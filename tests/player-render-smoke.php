@@ -1,0 +1,33 @@
+<?php
+/** Executes the real administrator player renderer with a tiny Joomla/DB test double. */
+namespace Joomla\CMS {
+    class Factory { public static function getApplication(){return new class {
+        function getDocument(){return new class {function addStyleSheet($path){}};}
+        function getIdentity(){return new class {function authorise($a,$c){return true;}};}
+    };} }
+}
+namespace Joomla\CMS\HTML { class HTMLHelper {public static function _($name){return '<input type="hidden" name="test-token" value="1">';}} }
+namespace Joomla\CMS\Router { class Route {public static function _($url,$x=true){return $url;}} }
+namespace Joomla\CMS\Uri { class Uri {public static function root($x=false){return '';}} }
+namespace Tandem\Component\Tandem\Administrator\Shared {
+    class TandemService {
+        public static function h($x){return htmlspecialchars((string)$x, ENT_QUOTES, 'UTF-8');}
+        public static function players($active=false){return [(object)['id'=>1,'first_name'=>'Test','last_name'=>'Spieler','nickname'=>'<script>','dwz'=>1842,'tandem_elo'=>'2200.00','active'=>1]];}
+        public static function player($id){return self::players()[0];}
+    }
+}
+namespace {
+    define('_JEXEC',1);
+    require __DIR__.'/../com_tandem/admin/src/Shared/RatingEngine.php';
+    require __DIR__.'/../com_tandem/admin/src/Service/AdminRenderer.php';
+    $renderer=new \Tandem\Component\Tandem\Administrator\Service\AdminRenderer();
+    $html=$renderer->render('players',1);
+    $checks=[
+        'whole-number Elo in player table'=>str_contains($html,'<td>2200</td>'),
+        'integer Elo in edit field'=>str_contains($html,'value="2200"'),
+        'nickname escaped'=>str_contains($html,'&lt;script&gt;') && !str_contains($html,'<script>'),
+        'primary actions use solid buttons'=>!str_contains($html,'btn-outline-primary') && str_contains($html,'btn-primary'),
+    ];
+    foreach($checks as $name=>$ok) echo ($ok?'PASS: ':'FAIL: ').$name."\n";
+    exit(in_array(false,$checks,true)?1:0);
+}

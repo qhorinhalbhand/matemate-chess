@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<extension type="component" method="upgrade">
+  <name>COM_TANDEM</name>
+  <element>com_tandem</element>
+  <author>OpenAI</author>
+  <creationDate>05.12.2026</creationDate>
+  <copyright>Copyright (C) 2026</copyright>
+  <license>GNU General Public License version 2 or later; see LICENSE.txt</license>
+  <version>1.0.0-beta4</version>
+  <scriptfile>script.php</scriptfile>
+  <description>COM_TANDEM_XML_DESCRIPTION</description>
+  <namespace path="src">Tandem\Component\Tandem</namespace>
+  <install>
+    <sql>
+      <file driver="mysql" charset="utf8">sql/install.mysql.utf8.sql</file>
+    </sql>
+  </install>
+  <files folder="site">
+    <folder>src</folder>
+  </files>
+  <media destination="com_tandem" folder="media">
+    <folder>css</folder>
+  </media>
+  <languages folder="language">
+    <language tag="de-DE">de-DE/com_tandem.ini</language>
+    <language tag="en-GB">en-GB/com_tandem.ini</language>
+  </languages>
+  <administration>
+    <menu img="class:chess-knight">COM_TANDEM</menu>
+    <submenu>
+      <menu view="dashboard">COM_TANDEM_DASHBOARD</menu>
+      <menu view="players">COM_TANDEM_PLAYERS</menu>
+      <menu view="tournaments">COM_TANDEM_TOURNAMENTS</menu>
+    </submenu>
+    <files folder="admin">
+      <filename>access.xml</filename>
+      <filename>config.xml</filename>
+      <folder>services</folder>
+      <folder>src</folder>
+      <folder>sql</folder>
+    </files>
+    <languages folder="admin/language">
+      <language tag="de-DE">de-DE/com_tandem.ini</language>
+      <language tag="de-DE">de-DE/com_tandem.sys.ini</language>
+      <language tag="en-GB">en-GB/com_tandem.ini</language>
+      <language tag="en-GB">en-GB/com_tandem.sys.ini</language>
+    </languages>
+  </administration>
+</extension>

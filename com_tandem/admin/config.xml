@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<config>
+  <fieldset name="permissions" label="JCONFIG_PERMISSIONS_LABEL">
+    <field name="rules" type="rules" component="com_tandem" section="component" label="JCONFIG_PERMISSIONS_LABEL" filter="rules" validate="rules" />
+  </fieldset>
+</config>

@@ -1,0 +1,48 @@
+<?php
+/**
+ * Pure tournament workflow rules, shared by administration and tests.
+ */
+namespace Tandem\Component\Tandem\Administrator\Shared;
+
+final class TournamentRules
+{
+    /** Map administrator mutations to their required component ACL action. */
+    public static function permissionForTask(string $task, int $playerId = 0): string
+    {
+        return match ($task) {
+            'save_player' => $playerId > 0 ? 'core.edit' : 'core.create',
+            'create_tournament' => 'core.create',
+            'delete_player' => 'core.delete',
+            'add_participants', 'create_fixed_team', 'delete_team', 'randomize_teams',
+            'set_team_name', 'generate_round', 'set_result', 'finalize_tournament',
+            'toggle_published', 'toggle_archived', 'change_round_count' => 'core.edit',
+            default => throw new \InvalidArgumentException('Unbekannte Aktion.'),
+        };
+    }
+
+    /** Upper bound only; historical pairings may make fewer rounds feasible. */
+    public static function maxRematchFreeRounds(int $count, bool $isDyp): int
+    {
+        if ($isDyp) return $count === 4 ? 1 : max(0, $count - 1);
+        return $count % 2 === 0 ? max(0, $count - 1) : $count;
+    }
+
+    public static function canChangeRoundCount(int $newCount, int $generated, bool $completed, bool $roundRobin): bool
+    {
+        return !$completed && !$roundRobin && $newCount >= max(1, $generated) && $newCount <= 30;
+    }
+
+    public static function canReportResult(bool $published, bool $isAdministrator): bool
+    {
+        return $published || $isAdministrator;
+    }
+
+    /**
+     * Random teams must be drawn from the final participant list. Adding a
+     * player after that draw would leave them unassigned to a team.
+     */
+    public static function canAddParticipants(bool $isPlanned, bool $isRandomFormat, bool $teamsAlreadyDrawn): bool
+    {
+        return $isPlanned && (!$isRandomFormat || !$teamsAlreadyDrawn);
+    }
+}

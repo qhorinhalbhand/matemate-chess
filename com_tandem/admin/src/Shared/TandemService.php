@@ -1,0 +1,925 @@
+<?php
+/**
+ * Tandem Tournament Manager - shared persistence and tournament logic.
+ * Joomla 6 / PHP 8.3+; deliberately dependency-free apart from Joomla DB.
+ */
+namespace Tandem\Component\Tandem\Administrator\Shared;
+
+\defined('_JEXEC') or die;
+
+use Joomla\CMS\Factory;
+use Joomla\Database\DatabaseInterface;
+
+require_once __DIR__ . '/PairingEngine.php';
+require_once __DIR__ . '/RatingEngine.php';
+require_once __DIR__ . '/TournamentRules.php';
+
+final class TandemService
+{
+    public const FORMAT_SWISS_FIXED = 'swiss_fixed';
+    public const FORMAT_RR_FIXED = 'rr_fixed';
+    public const FORMAT_SWISS_RANDOM = 'swiss_random';
+    public const FORMAT_RR_RANDOM = 'rr_random';
+    public const FORMAT_MONSTER_DYP = 'monster_dyp';
+
+    public static function db(): DatabaseInterface
+    {
+        return Factory::getContainer()->get(DatabaseInterface::class);
+    }
+
+    private static function fetchAll($query): array
+    {
+        $db = self::db();
+        $db->setQuery($query);
+        return $db->loadObjectList() ?: [];
+    }
+
+    private static function fetchOne($query): ?object
+    {
+        $db = self::db();
+        $db->setQuery($query);
+        $row = $db->loadObject();
+        return $row ?: null;
+    }
+
+    private static function insert(string $table, object $data): int
+    {
+        $db = self::db();
+        $db->insertObject('#__tandem_' . $table, $data, 'id');
+        return (int) $data->id;
+    }
+
+    private static function update(string $table, object $data): void
+    {
+        self::db()->updateObject('#__tandem_' . $table, $data, 'id');
+    }
+
+    /** Execute a write-heavy operation atomically. */
+    private static function transactional(callable $callback)
+    {
+        $db = self::db();
+        $db->transactionStart();
+        try {
+            $result = $callback();
+            $db->transactionCommit();
+            return $result;
+        } catch (\Throwable $e) {
+            $db->transactionRollback();
+            throw $e;
+        }
+    }
+
+    public static function h($value): string
+    {
+        return htmlspecialchars((string) $value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+    }
+
+    public static function formatName(?object $player): string
+    {
+        if (!$player) return 'Unbekannt';
+        $name = trim(($player->first_name ?? '') . ' ' . ($player->last_name ?? ''));
+        return $name . (!empty($player->nickname) ? ' (' . $player->nickname . ')' : '');
+    }
+
+    public static function formats(): array
+    {
+        return [
+            self::FORMAT_SWISS_FIXED => 'Schweizer System – feste Teams',
+            self::FORMAT_RR_FIXED => 'Rundenturnier – feste Teams',
+            self::FORMAT_SWISS_RANDOM => 'Schweizer System – zufällige Teams',
+            self::FORMAT_RR_RANDOM => 'Rundenturnier – zufällige Teams',
+            self::FORMAT_MONSTER_DYP => 'MonsterDYP – wechselnde Teams',
+        ];
+    }
+
+    public static function isDyp(object $tournament): bool
+    {
+        return $tournament->format === self::FORMAT_MONSTER_DYP;
+    }
+
+    public static function isRoundRobin(object $tournament): bool
+    {
+        return in_array($tournament->format, [self::FORMAT_RR_FIXED, self::FORMAT_RR_RANDOM], true);
+    }
+
+    public static function isRandom(object $tournament): bool
+    {
+        return in_array($tournament->format, [self::FORMAT_SWISS_RANDOM, self::FORMAT_RR_RANDOM], true);
+    }
+
+    public static function players(bool $activeOnly = false): array
+    {
+        $db = self::db();
+        $query = $db->getQuery(true)
+            ->select('*')->from($db->quoteName('#__tandem_players'))
+            ->order($db->quoteName('last_name') . ' ASC, ' . $db->quoteName('first_name') . ' ASC');
+        if ($activeOnly) $query->where($db->quoteName('active') . ' = 1');
+        return self::fetchAll($query);
+    }
+
+    public static function player(int $id): ?object
+    {
+        if ($id < 1) return null;
+        $db = self::db();
+        return self::fetchOne($db->getQuery(true)->select('*')->from($db->quoteName('#__tandem_players'))->where($db->quoteName('id') . ' = ' . $id));
+    }
+
+    public static function savePlayer(array $data, int $id = 0): int
+    {
+        $first = trim(strip_tags((string) ($data['first_name'] ?? '')));
+        $last = trim(strip_tags((string) ($data['last_name'] ?? '')));
+        $nick = trim(strip_tags((string) ($data['nickname'] ?? '')));
+        if ($first === '' || $last === '') throw new \RuntimeException('Vorname und Nachname sind Pflichtfelder.');
+        $dwz = max(0, min(4000, (int) ($data['dwz'] ?? 0)));
+        $elo = (float) ($data['tandem_elo'] ?? 1500);
+        if ($elo < 100 || $elo > 5000) throw new \RuntimeException('Die Tandem-ELO muss zwischen 100 und 5000 liegen.');
+        $active = !empty($data['active']) ? 1 : 0;
+        $db = self::db();
+        if ($id > 0) {
+            $old = self::player($id);
+            if (!$old) throw new \RuntimeException('Spieler nicht gefunden.');
+            $obj = (object) [
+                'id' => $id, 'first_name' => $first, 'last_name' => $last,
+                'nickname' => $nick, 'dwz' => $dwz, 'tandem_elo' => $elo,
+                'active' => $active, 'modified' => Factory::getDate()->toSql(),
+            ];
+            if ((float) $old->tandem_elo !== $elo) {
+                self::insert('rating_history', (object) [
+                    'player_id' => $id, 'tournament_id' => null,
+                    'value_before' => (float) $old->tandem_elo, 'value_after' => $elo,
+                    'change_value' => $elo - (float) $old->tandem_elo,
+                    'source_type' => 'manual', 'created' => Factory::getDate()->toSql(),
+                ]);
+            }
+            self::update('players', $obj);
+            return $id;
+        }
+        $obj = (object) [
+            'first_name' => $first, 'last_name' => $last, 'nickname' => $nick,
+            'dwz' => $dwz, 'tandem_elo' => $elo, 'active' => $active,
+            'created' => Factory::getDate()->toSql(), 'modified' => Factory::getDate()->toSql(),
+        ];
+        return self::insert('players', $obj);
+    }
+
+    public static function deletePlayer(int $id): void
+    {
+        if ($id < 1) return;
+        self::transactional(static function () use ($id): void {
+            $db = self::db();
+            $query = $db->getQuery(true)->select('COUNT(*)')->from($db->quoteName('#__tandem_tournament_players'))->where($db->quoteName('player_id') . ' = ' . $id);
+            $db->setQuery($query);
+            if ((int) $db->loadResult() > 0) throw new \RuntimeException('Dieser Spieler hat Turnierhistorie und kann deshalb nicht gelöscht werden. Bitte stattdessen deaktivieren.');
+            // Manual rating edits can exist before a player's first tournament;
+            // remove those orphanable history rows together with the player.
+            $db->setQuery($db->getQuery(true)->delete($db->quoteName('#__tandem_rating_history'))->where($db->quoteName('player_id') . ' = ' . $id))->execute();
+            $db->setQuery($db->getQuery(true)->delete($db->quoteName('#__tandem_players'))->where($db->quoteName('id') . ' = ' . $id))->execute();
+        });
+    }
+
+    public static function tournaments(?bool $archived = null, bool $publishedOnly = false): array
+    {
+        $db = self::db();
+        $query = $db->getQuery(true)->select('*')->from($db->quoteName('#__tandem_tournaments'))
+            ->order($db->quoteName('event_date') . ' DESC, ' . $db->quoteName('id') . ' DESC');
+        if ($archived !== null) $query->where($db->quoteName('archived') . ' = ' . (int) $archived);
+        if ($publishedOnly) $query->where($db->quoteName('published') . ' = 1');
+        return self::fetchAll($query);
+    }
+
+    public static function tournament(int $id): ?object
+    {
+        if ($id < 1) return null;
+        $db = self::db();
+        return self::fetchOne($db->getQuery(true)->select('*')->from($db->quoteName('#__tandem_tournaments'))->where($db->quoteName('id') . ' = ' . $id));
+    }
+
+    public static function createTournament(array $data, int $userId): int
+    {
+        $title = trim(strip_tags((string) ($data['title'] ?? '')));
+        if ($title === '') throw new \RuntimeException('Bitte einen Turniernamen angeben.');
+        $format = (string) ($data['format'] ?? self::FORMAT_SWISS_FIXED);
+        if (!isset(self::formats()[$format])) throw new \RuntimeException('Unbekannter Turniermodus.');
+        $date = trim((string) ($data['event_date'] ?? ''));
+        if (!preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $date, $dateParts) || !checkdate((int) $dateParts[2], (int) $dateParts[3], (int) $dateParts[1])) {
+            $date = Factory::getDate()->format('Y-m-d');
+        }
+        $rounds = max(1, min(30, (int) ($data['rounds'] ?? 5)));
+        $k = max(4, min(64, (int) ($data['k_factor'] ?? 24)));
+        return self::insert('tournaments', (object) [
+            'title' => $title, 'event_date' => $date, 'format' => $format,
+            'rounds' => $rounds, 'k_factor' => $k,
+            'published' => !empty($data['published']) ? 1 : 0,
+            'archived' => 0, 'status' => 'planned', 'created_by' => $userId,
+            'created' => Factory::getDate()->toSql(), 'modified' => Factory::getDate()->toSql(),
+        ]);
+    }
+
+    public static function setTournamentFlag(int $id, string $field, int $value): void
+    {
+        if (!in_array($field, ['published', 'archived'], true)) throw new \InvalidArgumentException('Ungültiges Feld.');
+        $t = self::tournament($id);
+        if (!$t) throw new \RuntimeException('Turnier nicht gefunden.');
+        if ($field === 'archived' && $value && $t->status !== 'completed') {
+            throw new \RuntimeException('Nur abgeschlossene Turniere können archiviert werden.');
+        }
+        self::update('tournaments', (object) ['id' => $id, $field => $value ? 1 : 0, 'modified' => Factory::getDate()->toSql()]);
+    }
+
+    public static function tournamentPlayers(int $tournamentId): array
+    {
+        $db = self::db();
+        $query = $db->getQuery(true)
+            ->select('tp.*, p.active AS player_active')
+            ->from($db->quoteName('#__tandem_tournament_players', 'tp'))
+            ->join('LEFT', $db->quoteName('#__tandem_players', 'p') . ' ON p.id = tp.player_id')
+            ->where('tp.tournament_id = ' . (int) $tournamentId)
+            ->order('tp.snapshot_last ASC, tp.snapshot_first ASC');
+        return self::fetchAll($query);
+    }
+
+    public static function addParticipants(int $tournamentId, array $playerIds): int
+    {
+        return self::transactional(static function () use ($tournamentId, $playerIds): int {
+            $t = self::tournament($tournamentId);
+            if (!$t) throw new \RuntimeException('Turnier nicht gefunden.');
+            $teamsAlreadyDrawn = (bool) self::fixedTeams($tournamentId);
+            if (!TournamentRules::canAddParticipants($t->status === 'planned', self::isRandom($t), $teamsAlreadyDrawn)) {
+                if ($t->status !== 'planned') {
+                    throw new \RuntimeException('Teilnehmer können nur vor der ersten Runde ergänzt werden.');
+                }
+                throw new \RuntimeException('Bei Zufallsteams ist die Teilnehmerliste nach der Auslosung gesperrt. Löschen Sie zuerst alle Teams, bevor Sie weitere Spieler hinzufügen.');
+            }
+            $added = 0;
+            $db = self::db();
+            foreach (array_unique(array_map('intval', $playerIds)) as $playerId) {
+                $p = self::player($playerId);
+                if (!$p || !(int) $p->active) continue;
+                $query = $db->getQuery(true)->select('COUNT(*)')->from($db->quoteName('#__tandem_tournament_players'))
+                    ->where('tournament_id = ' . $tournamentId . ' AND player_id = ' . $playerId);
+                $db->setQuery($query);
+                if ((int) $db->loadResult() > 0) continue;
+                self::insert('tournament_players', (object) [
+                    'tournament_id' => $tournamentId, 'player_id' => $playerId,
+                    'snapshot_first' => $p->first_name, 'snapshot_last' => $p->last_name,
+                    'snapshot_nickname' => $p->nickname, 'entry_dwz' => (int) $p->dwz,
+                    'entry_elo' => (float) $p->tandem_elo,
+                    'elo_change' => null, 'elo_before' => null, 'elo_after' => null,
+                ]);
+                $added++;
+            }
+            return $added;
+        });
+    }
+
+    public static function fixedTeams(int $tournamentId): array
+    {
+        $db = self::db();
+        return self::fetchAll($db->getQuery(true)->select('*')->from($db->quoteName('#__tandem_teams'))
+            ->where('tournament_id = ' . (int) $tournamentId . ' AND round_id IS NULL')->order('id ASC'));
+    }
+
+    public static function createFixedTeam(int $tournamentId, int $player1, int $player2, string $teamName = ''): int
+    {
+        $t = self::tournament($tournamentId);
+        if (!$t || $t->status !== 'planned' || !in_array($t->format, [self::FORMAT_SWISS_FIXED, self::FORMAT_RR_FIXED], true)) throw new \RuntimeException('Feste Teams können nur bei einem geplanten Turnier mit fester Teamzuordnung gepflegt werden.');
+        if ($player1 < 1 || $player2 < 1 || $player1 === $player2) throw new \RuntimeException('Bitte zwei unterschiedliche Spieler auswählen.');
+        $participants = array_column(self::tournamentPlayers($tournamentId), 'player_id');
+        if (!in_array($player1, array_map('intval', $participants), true) || !in_array($player2, array_map('intval', $participants), true)) throw new \RuntimeException('Beide Spieler müssen Teilnehmer dieses Turniers sein.');
+        $db = self::db();
+        $q = $db->getQuery(true)->select('COUNT(*)')->from($db->quoteName('#__tandem_teams'))
+            ->where('tournament_id = ' . $tournamentId . ' AND round_id IS NULL AND (player1_id IN (' . $player1 . ',' . $player2 . ') OR player2_id IN (' . $player1 . ',' . $player2 . '))');
+        $db->setQuery($q);
+        if ((int) $db->loadResult() > 0) throw new \RuntimeException('Mindestens einer der Spieler ist bereits einem festen Team zugeordnet.');
+        $snapshotById = [];
+        foreach (self::tournamentPlayers($tournamentId) as $participant) {
+            $snapshotById[(int) $participant->player_id] = $participant;
+        }
+        if (!isset($snapshotById[$player1], $snapshotById[$player2])) {
+            throw new \RuntimeException('Die Spielerdaten für dieses Turnier fehlen.');
+        }
+        // Team rating must use the registration snapshot, not a later edited player value.
+        $elo = ((float) $snapshotById[$player1]->entry_elo + (float) $snapshotById[$player2]->entry_elo) / 2;
+        return self::insert('teams', (object) [
+            'tournament_id' => $tournamentId, 'round_id' => null,
+            'team_name' => mb_substr(trim(strip_tags($teamName)), 0, 120), 'player1_id' => $player1,
+            'player2_id' => $player2, 'team_rating' => $elo,
+            'signature' => PairingEngine::pairKey($player1, $player2),
+        ]);
+    }
+
+    public static function deleteTeam(int $teamId): void
+    {
+        $team = self::fetchTeam($teamId);
+        if (!$team || $team->round_id !== null) {
+            throw new \RuntimeException('Dieses Team kann nicht gelöscht werden.');
+        }
+        $t = self::tournament((int) $team->tournament_id);
+        if (!$t || $t->status !== 'planned') {
+            throw new \RuntimeException('Teams können nur vor der ersten Runde gelöscht werden.');
+        }
+        $db = self::db();
+        $db->setQuery($db->getQuery(true)->delete($db->quoteName('#__tandem_teams'))->where('id = ' . $teamId))->execute();
+    }
+
+    public static function createRandomTeams(int $tournamentId): int
+    {
+        return self::transactional(static function () use ($tournamentId): int {
+            $t = self::tournament($tournamentId);
+            if (!$t || $t->status !== 'planned' || !self::isRandom($t)) {
+                throw new \RuntimeException('Zufallsteams können nur bei einem geplanten Turnier mit zufälliger Teamzuordnung erstellt werden.');
+            }
+            if (self::fixedTeams($tournamentId)) {
+                throw new \RuntimeException('Die Teams wurden bereits erstellt.');
+            }
+            $participants = self::tournamentPlayers($tournamentId);
+            if (count($participants) < 4 || count($participants) % 2 !== 0) {
+                throw new \RuntimeException('Für zufällige Tandemteams werden mindestens vier Spieler und eine gerade Teilnehmerzahl benötigt.');
+            }
+            shuffle($participants);
+            $created = 0;
+            for ($i = 0; $i < count($participants); $i += 2) {
+                $a = $participants[$i];
+                $b = $participants[$i + 1];
+                self::insert('teams', (object) [
+                    'tournament_id' => $tournamentId, 'round_id' => null,
+                    'team_name' => '', 'player1_id' => (int) $a->player_id,
+                    'player2_id' => (int) $b->player_id,
+                    'team_rating' => ((float) $a->entry_elo + (float) $b->entry_elo) / 2,
+                    'signature' => PairingEngine::pairKey($a->player_id, $b->player_id),
+                ]);
+                $created++;
+            }
+            return $created;
+        });
+    }
+
+    public static function setTeamName(int $teamId, string $teamName): void
+    {
+        $team = self::fetchTeam($teamId);
+        if (!$team || $team->round_id !== null) {
+            throw new \RuntimeException('Dieses Team kann nicht bearbeitet werden.');
+        }
+        $t = self::tournament((int) $team->tournament_id);
+        if (!$t || $t->status !== 'planned') {
+            throw new \RuntimeException('Teamnamen können nur vor der ersten Runde geändert werden.');
+        }
+        self::update('teams', (object) [
+            'id' => $teamId,
+            'team_name' => mb_substr(trim(strip_tags($teamName)), 0, 120),
+        ]);
+    }
+
+    private static function ensureTeams(object $tournament): array
+    {
+        $tid = (int) $tournament->id;
+        if (self::isDyp($tournament)) return [];
+        $teams = self::fixedTeams($tid);
+        if ($teams) return $teams;
+        if (!self::isRandom($tournament)) return [];
+        $participants = self::tournamentPlayers($tid);
+        if (count($participants) < 4 || count($participants) % 2 !== 0) throw new \RuntimeException('Für zufällige Tandemteams wird eine gerade Teilnehmerzahl von mindestens vier Spielern benötigt.');
+        shuffle($participants);
+        for ($i = 0; $i < count($participants); $i += 2) {
+            $a = $participants[$i]; $b = $participants[$i + 1];
+            self::insert('teams', (object) [
+                'tournament_id' => $tid, 'round_id' => null,
+                'team_name' => '', 'player1_id' => (int) $a->player_id,
+                'player2_id' => (int) $b->player_id,
+                'team_rating' => ((float) $a->entry_elo + (float) $b->entry_elo) / 2,
+                'signature' => PairingEngine::pairKey($a->player_id, $b->player_id),
+            ]);
+        }
+        return self::fixedTeams($tid);
+    }
+
+    public static function rounds(int $tournamentId): array
+    {
+        $db = self::db();
+        return self::fetchAll($db->getQuery(true)->select('*')->from($db->quoteName('#__tandem_rounds'))
+            ->where('tournament_id = ' . (int) $tournamentId)->order('round_no ASC'));
+    }
+
+    public static function changeRoundCount(int $tournamentId, int $newCount): void
+    {
+        $t = self::tournament($tournamentId);
+        if (!$t) throw new \RuntimeException('Turnier nicht gefunden.');
+        if (!TournamentRules::canChangeRoundCount($newCount, count(self::rounds($tournamentId)), $t->status === 'completed', self::isRoundRobin($t))) {
+            throw new \RuntimeException('Die Rundenzahl kann nur bei offenen Schweizer oder MonsterDYP-Turnieren geändert werden, zwischen der bereits erzeugten Rundenzahl (mindestens 1) und 30.');
+        }
+        self::update('tournaments', (object)['id'=>$tournamentId,'rounds'=>$newCount,'modified'=>Factory::getDate()->toSql()]);
+    }
+
+    public static function nextRound(int $tournamentId): int
+    {
+        return self::transactional(static fn() => self::buildNextRound($tournamentId));
+    }
+
+    private static function buildNextRound(int $tournamentId): int
+    {
+        $t = self::tournament($tournamentId);
+        if (!$t) throw new \RuntimeException('Turnier nicht gefunden.');
+        if ($t->status === 'completed') throw new \RuntimeException('Das Turnier ist bereits abgeschlossen.');
+        $rounds = self::rounds($tournamentId);
+        if ($rounds) {
+            $last = end($rounds);
+            $db = self::db();
+            $q = $db->getQuery(true)->select('COUNT(*)')->from($db->quoteName('#__tandem_matches'))
+                ->where('round_id = ' . (int) $last->id . ' AND winner_team_id IS NULL');
+            $db->setQuery($q);
+            if ((int) $db->loadResult() > 0) throw new \RuntimeException('Die vorherige Runde ist noch nicht vollständig gemeldet.');
+        }
+        // Round-robin length is derived from the team count, not the user-entered round field.
+        if (self::isRoundRobin($t)) {
+            $preTeams = self::ensureTeams($t);
+            if (count($preTeams) < 2 || count($preTeams) % 2 !== 0) {
+                throw new \RuntimeException('Ein Rundenturnier benötigt eine gerade Anzahl von mindestens zwei Teams.');
+            }
+            $derivedRounds = count($preTeams) - 1;
+            if ((int)$t->rounds !== $derivedRounds) {
+                self::update('tournaments', (object)['id'=>$tournamentId,'rounds'=>$derivedRounds]);
+                $t->rounds = $derivedRounds;
+            }
+        }
+        if (!$rounds && !self::isRoundRobin($t)) {
+            $participantCount = count(self::tournamentPlayers($tournamentId));
+            $count = self::isDyp($t) ? $participantCount : intdiv($participantCount, 2);
+            $upperBound = TournamentRules::maxRematchFreeRounds($count, self::isDyp($t));
+            if ($upperBound > 0 && (int) $t->rounds > $upperBound) {
+                throw new \RuntimeException('Mit dieser Teilnehmerzahl sind höchstens ' . $upperBound . ' Runden ohne Wiederholung möglich. Bitte die Rundenzahl vor dem Start anpassen.');
+            }
+        }
+        $roundNo = count($rounds) + 1;
+        $maxRounds = (int) $t->rounds;
+        if ($roundNo > $maxRounds) throw new \RuntimeException('Die konfigurierte Rundenzahl ist erreicht.');
+
+        $byeTeam = null;
+        $pairs = [];
+        $dypTeams = [];
+        $roundId = 0;
+
+        if (self::isDyp($t)) {
+            $participants = self::tournamentPlayers($tournamentId);
+            if (count($participants) < 4 || count($participants) % 4 !== 0) throw new \RuntimeException('MonsterDYP benötigt mindestens vier Teilnehmer und eine durch vier teilbare Spielerzahl.');
+            $points = self::playerPoints($tournamentId);
+            $partnerHistory = self::partnerHistory($tournamentId);
+            $playerRows = [];
+            foreach ($participants as $p) {
+                $playerRows[] = [
+                    'id' => (int) $p->player_id,
+                    'points' => (float) ($points[(int) $p->player_id] ?? 0),
+                    'rating' => (float) $p->entry_elo,
+                    'participant' => $p,
+                ];
+            }
+            $partnerPairs = PairingEngine::dypRoundPartners($playerRows, $partnerHistory, self::opponentHistory($tournamentId), $roundNo === 1);
+            $roundId = self::insert('rounds', (object) [
+                'tournament_id' => $tournamentId, 'round_no' => $roundNo,
+                'status' => 'open', 'created' => Factory::getDate()->toSql(),
+            ]);
+            foreach ($partnerPairs as $pair) {
+                $a = $pair[0]; $b = $pair[1];
+                $pa = $a['participant']; $pb = $b['participant'];
+                $teamId = self::insert('teams', (object) [
+                    'tournament_id' => $tournamentId, 'round_id' => $roundId,
+                    'team_name' => '', 'player1_id' => (int) $pa->player_id,
+                    'player2_id' => (int) $pb->player_id,
+                    'team_rating' => ((float) $pa->entry_elo + (float) $pb->entry_elo) / 2,
+                    'signature' => PairingEngine::pairKey($pa->player_id, $pb->player_id),
+                ]);
+                $dypTeams[] = ['id' => $teamId, 'points' => (($points[(int)$pa->player_id] ?? 0) + ($points[(int)$pb->player_id] ?? 0)) / 2,
+                    'rating' => ((float)$pa->entry_elo + (float)$pb->entry_elo) / 2,
+                    'signature' => PairingEngine::pairKey($pa->player_id, $pb->player_id),
+                    'members' => [(int) $pa->player_id, (int) $pb->player_id]];
+            }
+            $opponentHistory = self::opponentHistory($tournamentId);
+            $swiss = PairingEngine::swiss($dypTeams, $opponentHistory);
+            $byeTeam = $swiss['bye'];
+            foreach ($swiss['pairs'] as $pair) $pairs[] = [(int)$pair[0]['id'], (int)$pair[1]['id']];
+        } else {
+            $teams = self::ensureTeams($t);
+            if (count($teams) * 2 !== count(self::tournamentPlayers($tournamentId))) {
+                throw new \RuntimeException('Bitte ordnen Sie alle Teilnehmer genau einem festen Team zu.');
+            }
+            if (count($teams) < 2) {
+                throw new \RuntimeException('Ein Tandemturnier benötigt mindestens zwei vollständige Teams.');
+            }
+            if (self::isRoundRobin($t)) {
+                if (count($teams) % 2 !== 0) throw new \RuntimeException('Ein Rundenturnier mit der Vorgabe „Teams minus eins Runden“ benötigt eine gerade Teamzahl. Bitte ergänzen oder entfernen Sie ein Team.');
+                $schedule = PairingEngine::roundRobin(array_map(static fn($x) => (int)$x->id, $teams));
+                $pairs = $schedule[$roundNo - 1] ?? [];
+            } else {
+                $standing = self::teamStandings($tournamentId);
+                $points = [];
+                foreach ($standing as $s) $points[(int)$s->team_id] = (float)$s->points;
+                $byeCounts = self::teamByeCounts($tournamentId);
+                $items = [];
+                foreach ($teams as $team) {
+                    $items[] = ['id' => (int)$team->id, 'points' => (float)($points[(int)$team->id] ?? 0),
+                        'rating' => (float)$team->team_rating, 'signature' => (string)$team->signature,
+                        'byes' => (int)($byeCounts[(int)$team->id] ?? 0)];
+                }
+                $rematches = self::opponentHistory($tournamentId);
+                $swiss = PairingEngine::swiss($items, $rematches);
+                $byeTeam = $swiss['bye'];
+                foreach ($swiss['pairs'] as $pair) $pairs[] = [(int)$pair[0]['id'], (int)$pair[1]['id']];
+            }
+        }
+
+        if (!$roundId) {
+            $roundId = self::insert('rounds', (object) [
+                'tournament_id' => $tournamentId, 'round_no' => $roundNo,
+                'status' => 'open', 'created' => Factory::getDate()->toSql(),
+            ]);
+        }
+        if ($byeTeam) {
+            self::insert('byes', (object) ['tournament_id' => $tournamentId, 'round_id' => $roundId, 'team_id' => (int)$byeTeam['id']]);
+        }
+        foreach ($pairs as $i => $pair) {
+            self::insert('matches', (object) [
+                'tournament_id' => $tournamentId, 'round_id' => $roundId,
+                'match_no' => $i + 1, 'team1_id' => (int)$pair[0], 'team2_id' => (int)$pair[1],
+                'winner_team_id' => null, 'deciding_board' => null,
+                'reported_by' => null, 'reported_at' => null, 'note' => '',
+            ]);
+        }
+        self::update('tournaments', (object) ['id' => $tournamentId, 'status' => 'active', 'modified' => Factory::getDate()->toSql()]);
+        return $roundId;
+    }
+
+    public static function byes(int $roundId): array
+    {
+        $db = self::db();
+        $q = $db->getQuery(true)
+            ->select('b.team_id, t.team_name, t.player1_id, t.player2_id, t.tournament_id')
+            ->from($db->quoteName('#__tandem_byes', 'b'))
+            ->join('INNER', $db->quoteName('#__tandem_teams', 't') . ' ON t.id = b.team_id')
+            ->where('b.round_id = ' . (int) $roundId);
+        return self::fetchAll($q);
+    }
+
+    /** Team-mates shown in the player's historical profile, grouped by partner. */
+    public static function playerPartnersInTournament(int $tournamentId, int $playerId): array
+    {
+        $db = self::db();
+        $rows = self::fetchAll($db->getQuery(true)
+            ->select('t.player1_id, t.player2_id, COUNT(DISTINCT CASE WHEN t.round_id IS NULL THEN m.round_id ELSE t.round_id END) AS rounds_played')
+            ->from($db->quoteName('#__tandem_teams', 't'))
+            ->join('LEFT', $db->quoteName('#__tandem_matches', 'm') . ' ON (m.team1_id = t.id OR m.team2_id = t.id)')
+            ->where('t.tournament_id = ' . (int) $tournamentId)
+            ->where('(t.player1_id = ' . (int) $playerId . ' OR t.player2_id = ' . (int) $playerId . ')')
+            ->group('t.player1_id, t.player2_id'));
+        $out = [];
+        foreach ($rows as $row) {
+            $partnerId = (int) $row->player1_id === $playerId ? (int) $row->player2_id : (int) $row->player1_id;
+            $snap = self::fetchOne($db->getQuery(true)->select('snapshot_first, snapshot_last, snapshot_nickname')
+                ->from($db->quoteName('#__tandem_tournament_players'))
+                ->where('tournament_id = ' . (int) $tournamentId . ' AND player_id = ' . $partnerId));
+            if ($snap) {
+                $out[] = (object) [
+                    'player_id' => $partnerId,
+                    'name' => trim($snap->snapshot_first . ' ' . $snap->snapshot_last),
+                    'nickname' => $snap->snapshot_nickname,
+                    'rounds_played' => (int) $row->rounds_played,
+                ];
+            }
+        }
+        return $out;
+    }
+
+    public static function matches(int $tournamentId, ?int $roundId = null): array
+    {
+        $db = self::db();
+        $q = $db->getQuery(true)->select('m.*, r.round_no, t1.team_name AS team1_name, t2.team_name AS team2_name,
+                t1.player1_id AS t1p1, t1.player2_id AS t1p2, t2.player1_id AS t2p1, t2.player2_id AS t2p2,
+                t1.signature AS team1_signature, t2.signature AS team2_signature')
+            ->from($db->quoteName('#__tandem_matches', 'm'))
+            ->join('INNER', $db->quoteName('#__tandem_rounds', 'r') . ' ON r.id = m.round_id')
+            ->join('INNER', $db->quoteName('#__tandem_teams', 't1') . ' ON t1.id = m.team1_id')
+            ->join('INNER', $db->quoteName('#__tandem_teams', 't2') . ' ON t2.id = m.team2_id')
+            ->where('m.tournament_id = ' . (int)$tournamentId)->order('r.round_no ASC, m.match_no ASC');
+        if ($roundId) $q->where('m.round_id = ' . (int)$roundId);
+        return self::fetchAll($q);
+    }
+
+    public static function teamPlayers(int $teamId): array
+    {
+        $db = self::db();
+        $team = self::fetchOne($db->getQuery(true)->select('*')->from($db->quoteName('#__tandem_teams'))->where('id = ' . (int)$teamId));
+        if (!$team) return [];
+        $players = [];
+        foreach ([(int)$team->player1_id, (int)$team->player2_id] as $id) {
+            $snapshot = self::fetchOne($db->getQuery(true)->select('*')->from($db->quoteName('#__tandem_tournament_players'))
+                ->where('player_id = ' . $id . ' AND tournament_id = ' . (int)$team->tournament_id));
+            if ($snapshot) {
+                $players[] = (object)[
+                    'id' => $id, 'first_name' => $snapshot->snapshot_first,
+                    'last_name' => $snapshot->snapshot_last, 'nickname' => $snapshot->snapshot_nickname,
+                    'dwz' => $snapshot->entry_dwz, 'tandem_elo' => $snapshot->entry_elo,
+                ];
+            } else {
+                $p = self::player($id);
+                if ($p) $players[] = $p;
+            }
+        }
+        return $players;
+    }
+
+    public static function setMatchResult(int $matchId, int $winnerTeamId, int $board, int $userId, bool $allowOverwrite = false): void
+    {
+        self::transactional(static function () use ($matchId, $winnerTeamId, $board, $userId, $allowOverwrite): void {
+            self::saveMatchResult($matchId, $winnerTeamId, $board, $userId, $allowOverwrite);
+        });
+    }
+
+    private static function saveMatchResult(int $matchId, int $winnerTeamId, int $board, int $userId, bool $allowOverwrite): void
+    {
+        if ($board !== 1 && $board !== 2) throw new \RuntimeException('Bitte Brett 1 oder Brett 2 auswählen.');
+        $db = self::db();
+        $m = self::fetchOne($db->getQuery(true)->select('*')->from($db->quoteName('#__tandem_matches'))->where('id = ' . $matchId));
+        if (!$m) throw new \RuntimeException('Paarung nicht gefunden.');
+        $tournament = self::tournament((int) $m->tournament_id);
+        if (!$tournament || $tournament->status === 'completed') {
+            throw new \RuntimeException('Ergebnisse abgeschlossener Turniere können nicht mehr geändert werden.');
+        }
+        if (!TournamentRules::canReportResult((bool) $tournament->published, $allowOverwrite)) {
+            throw new \RuntimeException('Für nicht veröffentlichte Turniere sind keine öffentlichen Ergebnismeldungen erlaubt.');
+        }
+        $matchRound = self::fetchOne($db->getQuery(true)->select('round_no')
+            ->from($db->quoteName('#__tandem_rounds'))
+            ->where('id = ' . (int) $m->round_id));
+        $allRounds = self::rounds((int) $m->tournament_id);
+        $latestRoundNo = $allRounds ? (int) end($allRounds)->round_no : 0;
+        if (!$matchRound || !PairingEngine::isResultEditable((int) $matchRound->round_no, $latestRoundNo, false)) {
+            throw new \RuntimeException('Ergebnisse älterer Runden sind gesperrt, sobald eine spätere Runde erzeugt wurde.');
+        }
+        if (!in_array($winnerTeamId, [(int)$m->team1_id, (int)$m->team2_id], true)) throw new \RuntimeException('Der Sieger muss eines der beiden Teams sein.');
+        if ($m->winner_team_id !== null && !$allowOverwrite) throw new \RuntimeException('Für diese Paarung wurde bereits ein Ergebnis gemeldet.');
+        $db->updateObject('#__tandem_matches', (object) [
+            'id' => $matchId, 'winner_team_id' => $winnerTeamId,
+            'deciding_board' => $board, 'reported_by' => $userId,
+            'reported_at' => Factory::getDate()->toSql(),
+        ], 'id');
+        $q = $db->getQuery(true)->select('COUNT(*)')->from($db->quoteName('#__tandem_matches'))
+            ->where('round_id = ' . (int)$m->round_id . ' AND winner_team_id IS NULL');
+        $db->setQuery($q);
+        if ((int)$db->loadResult() === 0) $db->updateObject('#__tandem_rounds', (object)['id'=>(int)$m->round_id,'status'=>'completed'], 'id');
+    }
+
+    public static function finalizeTournament(int $tournamentId): void
+    {
+        self::transactional(static function () use ($tournamentId): void {
+            self::buildTournamentFinalization($tournamentId);
+        });
+    }
+
+    private static function buildTournamentFinalization(int $tournamentId): void
+    {
+        $t = self::tournament($tournamentId);
+        if (!$t) throw new \RuntimeException('Turnier nicht gefunden.');
+        if ($t->status === 'completed') throw new \RuntimeException('Das Turnier wurde bereits abgeschlossen.');
+        $rounds = self::rounds($tournamentId);
+        if (!$rounds) throw new \RuntimeException('Es gibt noch keine Runden.');
+        if (count($rounds) < (int) $t->rounds) {
+            throw new \RuntimeException('Es sind noch nicht alle vorgesehenen Turnierrunden gespielt.');
+        }
+        $db = self::db();
+        $q = $db->getQuery(true)->select('COUNT(*)')->from($db->quoteName('#__tandem_matches'))
+            ->where('tournament_id = ' . $tournamentId . ' AND winner_team_id IS NULL');
+        $db->setQuery($q);
+        if ((int)$db->loadResult() > 0) throw new \RuntimeException('Nicht alle Paarungen haben ein Ergebnis.');
+
+        $participants = self::tournamentPlayers($tournamentId);
+        $entry = [];
+        foreach ($participants as $p) $entry[(int)$p->player_id] = (float)$p->entry_elo;
+        $changes = array_fill_keys(array_keys($entry), 0.0);
+        foreach (self::matches($tournamentId) as $m) {
+            $team1 = self::fetchTeam($m->team1_id);
+            $team2 = self::fetchTeam($m->team2_id);
+            $r1 = RatingEngine::teamRating($entry[(int) $team1->player1_id] ?? 1500, $entry[(int) $team1->player2_id] ?? 1500);
+            $r2 = RatingEngine::teamRating($entry[(int) $team2->player1_id] ?? 1500, $entry[(int) $team2->player2_id] ?? 1500);
+            $delta1 = RatingEngine::matchDelta($r1, $r2, (int) $m->winner_team_id === (int) $m->team1_id, (int) $t->k_factor);
+            $delta2 = -$delta1;
+            foreach ([(int)$team1->player1_id, (int)$team1->player2_id] as $pid) $changes[$pid] = ($changes[$pid] ?? 0) + $delta1;
+            foreach ([(int)$team2->player1_id, (int)$team2->player2_id] as $pid) $changes[$pid] = ($changes[$pid] ?? 0) + $delta2;
+        }
+
+        foreach ($participants as $p) {
+            $pid = (int)$p->player_id;
+            $delta = round($changes[$pid] ?? 0, 2);
+            $player = self::player($pid);
+            if (!$player) continue;
+            $before = (float)$player->tandem_elo;
+            $after = round($before + $delta, 2);
+            self::update('players', (object)['id'=>$pid,'tandem_elo'=>$after,'modified'=>Factory::getDate()->toSql()]);
+            $db->updateObject('#__tandem_tournament_players', (object)[
+                'id'=>(int)$p->id, 'elo_change'=>$delta, 'elo_before'=>$before, 'elo_after'=>$after,
+            ], 'id');
+            self::insert('rating_history', (object)[
+                'player_id'=>$pid, 'tournament_id'=>$tournamentId,
+                'value_before'=>$before, 'value_after'=>$after, 'change_value'=>$delta,
+                'source_type'=>'tournament', 'created'=>Factory::getDate()->toSql(),
+            ]);
+        }
+        self::update('tournaments', (object)['id'=>$tournamentId,'status'=>'completed','modified'=>Factory::getDate()->toSql()]);
+    }
+
+    private static function fetchTeam(int $id): ?object
+    {
+        $db = self::db();
+        return self::fetchOne($db->getQuery(true)->select('*')->from($db->quoteName('#__tandem_teams'))->where('id = ' . $id));
+    }
+
+    private static function teamByeCounts(int $tournamentId): array
+    {
+        $rows = self::fetchAll(self::db()->getQuery(true)->select('team_id, COUNT(*) AS cnt')->from(self::db()->quoteName('#__tandem_byes'))
+            ->where('tournament_id = ' . $tournamentId)->group('team_id'));
+        $out=[]; foreach ($rows as $r) $out[(int)$r->team_id]=(int)$r->cnt; return $out;
+    }
+
+    /** Canonical opponent signature keys already encountered in earlier rounds. */
+    private static function opponentHistory(int $tournamentId): array
+    {
+        $tournament = self::tournament($tournamentId);
+        $out = [];
+        foreach (self::matches($tournamentId) as $match) {
+            if ($tournament && self::isDyp($tournament)) {
+                // In MonsterDYP a match-up is the same four players meeting,
+                // regardless of the partner split used for that round.
+                $out[] = PairingEngine::quartetKey(
+                    [(int) $match->t1p1, (int) $match->t1p2],
+                    [(int) $match->t2p1, (int) $match->t2p2]
+                );
+                continue;
+            }
+            $a = $match->team1_signature ?: (string) $match->team1_id;
+            $b = $match->team2_signature ?: (string) $match->team2_id;
+            $out[] = PairingEngine::pairKey($a, $b);
+        }
+        return $out;
+    }
+
+    /** Teammate pair keys from all previous MonsterDYP rounds. */
+    private static function partnerHistory(int $tournamentId): array
+    {
+        $db = self::db();
+        $rows = self::fetchAll($db->getQuery(true)->select('signature')->from($db->quoteName('#__tandem_teams'))
+            ->where('tournament_id = ' . $tournamentId . ' AND round_id IS NOT NULL'));
+        return array_map(static fn($r) => (string)$r->signature, $rows);
+    }
+
+    private static function teamStandings(int $tournamentId): array
+    {
+        $teams = self::fixedTeams($tournamentId);
+        if (!$teams) return [];
+        $stats=[];
+        foreach ($teams as $team) $stats[(int)$team->id]=(object)['team_id'=>(int)$team->id,'points'=>0.0,'buchholz'=>0.0,'sb'=>0.0,'rating'=>(float)$team->team_rating,'wins'=>0,'played'=>0];
+        $byes = self::fetchAll(self::db()->getQuery(true)->select('team_id')->from(self::db()->quoteName('#__tandem_byes'))->where('tournament_id = ' . $tournamentId));
+        foreach ($byes as $b) if (isset($stats[(int)$b->team_id])) $stats[(int)$b->team_id]->points++;
+        $matches = self::matches($tournamentId);
+        foreach ($matches as $m) {
+            $a=(int)$m->team1_id; $b=(int)$m->team2_id;
+            if (!isset($stats[$a],$stats[$b]) || !$m->winner_team_id) continue;
+            $winner=(int)$m->winner_team_id; $loser=$winner===$a?$b:$a;
+            $stats[$winner]->points++; $stats[$winner]->wins++; $stats[$winner]->played++; $stats[$loser]->played++;
+            // Tie-breaks use opponents' final tournament scores.
+            $stats[$winner]->sb += 0; // filled below once points are final
+        }
+        foreach ($matches as $m) {
+            $a=(int)$m->team1_id; $b=(int)$m->team2_id;
+            if (!isset($stats[$a],$stats[$b]) || !$m->winner_team_id) continue;
+            $winner=(int)$m->winner_team_id; $loser=$winner===$a?$b:$a;
+            $stats[$a]->buchholz += $stats[$b]->points; $stats[$b]->buchholz += $stats[$a]->points;
+            if ($winner===$a) $stats[$a]->sb += $stats[$b]->points;
+            else $stats[$b]->sb += $stats[$a]->points;
+        }
+        $list=array_values($stats);
+        usort($list, static function($a,$b): int {
+            foreach (['points','buchholz','sb'] as $f) { $c=$b->$f <=> $a->$f; if ($c!==0) return $c; }
+            return $a->team_id <=> $b->team_id;
+        });
+        $rank = 0;
+        $previous = null;
+        foreach ($list as $i => $s) {
+            $key = [(float) $s->points, (float) $s->buchholz, (float) $s->sb];
+            if ($previous === null || $key !== $previous) $rank = $i + 1;
+            $s->rank = $rank;
+            $previous = $key;
+        }
+        return $list;
+    }
+
+    private static function playerPoints(int $tournamentId): array
+    {
+        $points=[];
+        foreach (self::matches($tournamentId) as $m) {
+            if (!$m->winner_team_id) continue;
+            $winner=(int)$m->winner_team_id;
+            foreach ([(int)$m->t1p1,(int)$m->t1p2] as $pid) if ($winner===(int)$m->team1_id) $points[$pid]=($points[$pid]??0)+1;
+            foreach ([(int)$m->t2p1,(int)$m->t2p2] as $pid) if ($winner===(int)$m->team2_id) $points[$pid]=($points[$pid]??0)+1;
+        }
+        return $points;
+    }
+
+    public static function standings(int $tournamentId): array
+    {
+        $t=self::tournament($tournamentId);
+        if (!$t) return [];
+        if (!self::isDyp($t)) {
+            $teamStats=self::teamStandings($tournamentId);
+            $out=[];
+            foreach ($teamStats as $s) {
+                $team=self::fetchTeam((int)$s->team_id);
+                $players=self::teamPlayers((int)$s->team_id);
+                $out[]=(object)[
+                    'rank'=>$s->rank,'team_id'=>$s->team_id,'team_name'=>$team->team_name ?? '',
+                    'players'=>$players,'points'=>$s->points,'buchholz'=>$s->buchholz,
+                    'sb'=>$s->sb,'rating'=>$s->rating,'wins'=>$s->wins,'played'=>$s->played,
+                ];
+            }
+            return $out;
+        }
+        $participant=self::tournamentPlayers($tournamentId);
+        $stats=[];
+        foreach ($participant as $p) $stats[(int)$p->player_id]=(object)['player'=>$p,'points'=>0,'buchholz'=>0.0,'sb'=>0.0,'played'=>0,'wins'=>0,'rating'=>(float)$p->entry_elo];
+        $matches=self::matches($tournamentId);
+        foreach ($matches as $m) {
+            if (!$m->winner_team_id) continue;
+            $a=[(int)$m->t1p1,(int)$m->t1p2]; $b=[(int)$m->t2p1,(int)$m->t2p2];
+            $winner=(int)$m->winner_team_id;
+            foreach ($a as $pid) if (isset($stats[$pid])) { $stats[$pid]->played++; if($winner===(int)$m->team1_id){$stats[$pid]->points++;$stats[$pid]->wins++;} }
+            foreach ($b as $pid) if (isset($stats[$pid])) { $stats[$pid]->played++; if($winner===(int)$m->team2_id){$stats[$pid]->points++;$stats[$pid]->wins++;} }
+        }
+        foreach ($matches as $m) {
+            if (!$m->winner_team_id) continue;
+            $a=[(int)$m->t1p1,(int)$m->t1p2]; $b=[(int)$m->t2p1,(int)$m->t2p2];
+            $oppA = ($stats[$b[0]]->points ?? 0) + ($stats[$b[1]]->points ?? 0);
+            $oppB = ($stats[$a[0]]->points ?? 0) + ($stats[$a[1]]->points ?? 0);
+            $winner=(int)$m->winner_team_id;
+            foreach ($a as $pid) if (isset($stats[$pid])) { $stats[$pid]->buchholz += $oppA; if($winner===(int)$m->team1_id)$stats[$pid]->sb += $oppA; }
+            foreach ($b as $pid) if (isset($stats[$pid])) { $stats[$pid]->buchholz += $oppB; if($winner===(int)$m->team2_id)$stats[$pid]->sb += $oppB; }
+        }
+        $list=array_values($stats);
+        usort($list,static function($a,$b):int{ foreach(['points','buchholz','sb'] as $f){$c=$b->$f <=> $a->$f;if($c!==0)return $c;}return (int)$a->player->player_id <=>(int)$b->player->player_id;});
+        $rank = 0;
+        $previous = null;
+        foreach($list as $i=>$s){
+            $key = [(float)$s->points, (float)$s->buchholz, (float)$s->sb];
+            if ($previous === null || $key !== $previous) $rank = $i + 1;
+            $s->rank=$rank;
+            $s->name=trim($s->player->snapshot_first.' '.$s->player->snapshot_last);
+            $s->nickname=$s->player->snapshot_nickname;
+            $previous = $key;
+        }
+        return $list;
+    }
+
+    public static function tournamentStandingForPlayer(int $tournamentId, int $playerId): ?object
+    {
+        $t=self::tournament($tournamentId); if(!$t)return null;
+        $standing=self::standings($tournamentId);
+        if(self::isDyp($t)){
+            foreach($standing as $row) if((int)$row->player->player_id===$playerId)return $row;
+            return null;
+        }
+        foreach($standing as $row) foreach($row->players as $p) if((int)$p->id===$playerId)return $row;
+        return null;
+    }
+
+    public static function playerTournamentHistory(int $playerId, bool $publishedOnly = true): array
+    {
+        $db=self::db();
+        $q=$db->getQuery(true)->select('tp.*, t.title, t.event_date, t.archived, t.published, t.format, t.status')
+            ->from($db->quoteName('#__tandem_tournament_players','tp'))
+            ->join('INNER',$db->quoteName('#__tandem_tournaments','t').' ON t.id = tp.tournament_id')
+            ->where('tp.player_id = '.(int)$playerId)->order('t.event_date DESC, t.id DESC');
+        if($publishedOnly)$q->where('t.published = 1');
+        $rows=self::fetchAll($q);
+        foreach($rows as $row){
+            $s = $row->status === 'completed' ? self::tournamentStandingForPlayer((int) $row->tournament_id, $playerId) : null;
+            $row->rank = $s->rank ?? null;
+            $row->points = $s->points ?? null;
+        }
+        return $rows;
+    }
+
+    public static function ratingHistory(int $playerId): array
+    {
+        $db=self::db();
+        return self::fetchAll($db->getQuery(true)->select('rh.*, t.title AS tournament_title, t.event_date')
+            ->from($db->quoteName('#__tandem_rating_history','rh'))
+            ->join('LEFT',$db->quoteName('#__tandem_tournaments','t').' ON t.id = rh.tournament_id')
+            ->where('rh.player_id = '.(int)$playerId)
+            ->where('(rh.source_type <> ' . $db->quote('tournament') . ' OR t.published = 1)')
+            ->order('rh.created ASC, rh.id ASC'));
+    }
+
+    public static function dashboardCounts(): array
+    {
+        $db=self::db(); $out=[];
+        foreach(['players','tournaments','matches'] as $table){$db->setQuery($db->getQuery(true)->select('COUNT(*)')->from($db->quoteName('#__tandem_'.$table)));$out[$table]=(int)$db->loadResult();}
+        $db->setQuery($db->getQuery(true)->select('COUNT(*)')->from($db->quoteName('#__tandem_tournaments'))->where('archived = 0'));
+        $out['current']=(int)$db->loadResult();
+        return $out;
+    }
+}

@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.0.0-beta4 — 05.12.2026
+
+- Einheitliche gerundete Elo-Anzeige ohne Nachkommastellen, interne Rechengenauigkeit bleibt erhalten.
+- Kontrastreichere Schaltflächen im Backend.
+- Einzelne Administratorberechtigungen geprüft; öffentliche Ergebnismeldungen für unveröffentlichte Turniere gesperrt.
+- Swiss-Freilose: alternative Kandidaten prüfen. MonsterDYP: alternative Partnerkombinationen bei blockierten Gegnerpaarungen prüfen.
+- Anpassbare Rundenzahl für Swiss und MonsterDYP, Obergrenze vor Turnierbeginn geprüft.
+- 20 zusätzliche Regressions- und Renderer-Prüfungen. Keine Datenbankmigration.
+
+## 1.0.0-beta3 — 05.12.2026
+
+- Kritischen Ausgabefehler behoben: Backend- und Frontend-Controller geben das gerenderte HTML direkt aus, damit Joomla es beim Component-Dispatch erfasst.
+- Regressionstest `tests/controller-output-smoke.php` ergänzt.
+
 ## 1.0.0-beta2 — 04.12.2026
 
 - Ergebnisänderungen sind nur noch in der zuletzt erzeugten Runde möglich. Sobald eine spätere Runde existiert, bleiben frühere Ergebnisse gesperrt.

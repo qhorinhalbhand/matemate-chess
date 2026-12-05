@@ -1,0 +1,114 @@
+CREATE TABLE IF NOT EXISTS `#__tandem_players` (
+  `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `first_name` VARCHAR(120) NOT NULL,
+  `last_name` VARCHAR(120) NOT NULL,
+  `nickname` VARCHAR(120) NOT NULL DEFAULT '',
+  `dwz` INT UNSIGNED NOT NULL DEFAULT 0,
+  `tandem_elo` DECIMAL(8,2) NOT NULL DEFAULT 1500.00,
+  `active` TINYINT(1) NOT NULL DEFAULT 1,
+  `created` DATETIME NOT NULL,
+  `modified` DATETIME NOT NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_tandem_players_name` (`last_name`,`first_name`),
+  KEY `idx_tandem_players_active` (`active`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `#__tandem_tournaments` (
+  `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `title` VARCHAR(190) NOT NULL,
+  `event_date` DATE NOT NULL,
+  `format` VARCHAR(32) NOT NULL,
+  `rounds` TINYINT UNSIGNED NOT NULL DEFAULT 5,
+  `k_factor` TINYINT UNSIGNED NOT NULL DEFAULT 24,
+  `published` TINYINT(1) NOT NULL DEFAULT 0,
+  `archived` TINYINT(1) NOT NULL DEFAULT 0,
+  `status` VARCHAR(20) NOT NULL DEFAULT 'planned',
+  `created_by` INT UNSIGNED NOT NULL DEFAULT 0,
+  `created` DATETIME NOT NULL,
+  `modified` DATETIME NOT NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_tandem_tournaments_date` (`event_date`),
+  KEY `idx_tandem_tournaments_public` (`published`,`archived`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `#__tandem_tournament_players` (
+  `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `tournament_id` INT UNSIGNED NOT NULL,
+  `player_id` INT UNSIGNED NOT NULL,
+  `snapshot_first` VARCHAR(120) NOT NULL,
+  `snapshot_last` VARCHAR(120) NOT NULL,
+  `snapshot_nickname` VARCHAR(120) NOT NULL DEFAULT '',
+  `entry_dwz` INT UNSIGNED NOT NULL DEFAULT 0,
+  `entry_elo` DECIMAL(8,2) NOT NULL DEFAULT 1500.00,
+  `elo_change` DECIMAL(8,2) DEFAULT NULL,
+  `elo_before` DECIMAL(8,2) DEFAULT NULL,
+  `elo_after` DECIMAL(8,2) DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_tandem_tournament_player` (`tournament_id`,`player_id`),
+  KEY `idx_tandem_tp_player` (`player_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `#__tandem_rounds` (
+  `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `tournament_id` INT UNSIGNED NOT NULL,
+  `round_no` TINYINT UNSIGNED NOT NULL,
+  `status` VARCHAR(20) NOT NULL DEFAULT 'open',
+  `created` DATETIME NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_tandem_round` (`tournament_id`,`round_no`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `#__tandem_teams` (
+  `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `tournament_id` INT UNSIGNED NOT NULL,
+  `round_id` INT UNSIGNED DEFAULT NULL,
+  `team_name` VARCHAR(120) NOT NULL DEFAULT '',
+  `player1_id` INT UNSIGNED NOT NULL,
+  `player2_id` INT UNSIGNED NOT NULL,
+  `team_rating` DECIMAL(8,2) NOT NULL DEFAULT 1500.00,
+  `signature` VARCHAR(64) NOT NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_tandem_teams_tournament` (`tournament_id`,`round_id`),
+  KEY `idx_tandem_teams_players` (`player1_id`,`player2_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `#__tandem_matches` (
+  `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `tournament_id` INT UNSIGNED NOT NULL,
+  `round_id` INT UNSIGNED NOT NULL,
+  `match_no` SMALLINT UNSIGNED NOT NULL,
+  `team1_id` INT UNSIGNED NOT NULL,
+  `team2_id` INT UNSIGNED NOT NULL,
+  `winner_team_id` INT UNSIGNED DEFAULT NULL,
+  `deciding_board` TINYINT UNSIGNED DEFAULT NULL,
+  `reported_by` INT UNSIGNED DEFAULT NULL,
+  `reported_at` DATETIME DEFAULT NULL,
+  `note` VARCHAR(255) NOT NULL DEFAULT '',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_tandem_match_no` (`round_id`,`match_no`),
+  KEY `idx_tandem_matches_tournament` (`tournament_id`,`round_id`),
+  KEY `idx_tandem_matches_result` (`winner_team_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `#__tandem_byes` (
+  `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `tournament_id` INT UNSIGNED NOT NULL,
+  `round_id` INT UNSIGNED NOT NULL,
+  `team_id` INT UNSIGNED NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_tandem_bye` (`round_id`,`team_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `#__tandem_rating_history` (
+  `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `player_id` INT UNSIGNED NOT NULL,
+  `tournament_id` INT UNSIGNED DEFAULT NULL,
+  `value_before` DECIMAL(8,2) NOT NULL,
+  `value_after` DECIMAL(8,2) NOT NULL,
+  `change_value` DECIMAL(8,2) NOT NULL,
+  `source_type` VARCHAR(20) NOT NULL DEFAULT 'manual',
+  `created` DATETIME NOT NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_tandem_rating_player` (`player_id`,`created`),
+  KEY `idx_tandem_rating_tournament` (`tournament_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
