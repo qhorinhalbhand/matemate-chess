@@ -4,6 +4,7 @@
 use Joomla\CMS\Factory;
 use Joomla\CMS\Installer\InstallerAdapter;
 use Joomla\CMS\Installer\InstallerScriptInterface;
+use Joomla\Database\DatabaseInterface;
 
 return new class implements InstallerScriptInterface {
     private string $minimumJoomla = '6.2.0';
@@ -51,6 +52,22 @@ return new class implements InstallerScriptInterface {
 
     public function postflight(string $type, InstallerAdapter $adapter): bool
     {
+        if (in_array($type, ['install', 'update', 'discover_install'], true)) {
+            // No destructive migration: retained and pre-beta5 events keep their
+            // original fixed K. Inspect columns so retries and reinstalls are safe.
+            $db = Factory::getContainer()->get(DatabaseInterface::class);
+            $table = $db->replacePrefix('#__tandem_tournaments');
+            $columns = $db->getTableColumns($table);
+            foreach ([
+                'rating_mode' => "VARCHAR(12) NOT NULL DEFAULT 'fixed'",
+                'rating_policy' => "VARCHAR(255) NOT NULL DEFAULT ''",
+            ] as $name => $definition) {
+                if (!isset($columns[$name])) {
+                    $db->setQuery('ALTER TABLE ' . $db->quoteName($table) . ' ADD COLUMN '
+                        . $db->quoteName($name) . ' ' . $definition)->execute();
+                }
+            }
+        }
         return true;
     }
 };

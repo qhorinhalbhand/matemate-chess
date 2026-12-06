@@ -1,5 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <config>
+  <fieldset name="rating" label="COM_TANDEM_CONFIG_RATING" description="COM_TANDEM_CONFIG_RATING_DESC">
+    <field name="rating_k_new" type="number" label="COM_TANDEM_CONFIG_K_NEW" default="40" min="1" max="100" step="1" filter="integer" validate="number" />
+    <field name="rating_first_limit" type="number" label="COM_TANDEM_CONFIG_FIRST_LIMIT" default="30" min="1" max="99999" step="1" filter="integer" validate="number" />
+    <field name="rating_k_intermediate" type="number" label="COM_TANDEM_CONFIG_K_INTERMEDIATE" default="24" min="1" max="100" step="1" filter="integer" validate="number" />
+    <field name="rating_second_limit" type="number" label="COM_TANDEM_CONFIG_SECOND_LIMIT" default="100" min="2" max="100000" step="1" filter="integer" validate="number" />
+    <field name="rating_k_established" type="number" label="COM_TANDEM_CONFIG_K_ESTABLISHED" default="16" min="1" max="100" step="1" filter="integer" validate="number" />
+  </fieldset>
   <fieldset name="permissions" label="JCONFIG_PERMISSIONS_LABEL">
     <field name="rules" type="rules" component="com_tandem" section="component" label="JCONFIG_PERMISSIONS_LABEL" filter="rules" validate="rules" />
   </fieldset>

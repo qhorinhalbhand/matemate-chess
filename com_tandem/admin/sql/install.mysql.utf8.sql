@@ -20,6 +20,8 @@ CREATE TABLE IF NOT EXISTS `#__tandem_tournaments` (
   `format` VARCHAR(32) NOT NULL,
   `rounds` TINYINT UNSIGNED NOT NULL DEFAULT 5,
   `k_factor` TINYINT UNSIGNED NOT NULL DEFAULT 24,
+  `rating_mode` VARCHAR(12) NOT NULL DEFAULT 'fixed',
+  `rating_policy` VARCHAR(255) NOT NULL DEFAULT '',
   `published` TINYINT(1) NOT NULL DEFAULT 0,
   `archived` TINYINT(1) NOT NULL DEFAULT 0,
   `status` VARCHAR(20) NOT NULL DEFAULT 'planned',

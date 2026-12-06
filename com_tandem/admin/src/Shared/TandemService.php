@@ -8,6 +8,7 @@ namespace Tandem\Component\Tandem\Administrator\Shared;
 \defined('_JEXEC') or die;
 
 use Joomla\CMS\Factory;
+use Joomla\CMS\Component\ComponentHelper;
 use Joomla\Database\DatabaseInterface;
 
 require_once __DIR__ . '/PairingEngine.php';
@@ -69,6 +70,102 @@ final class TandemService
         }
     }
 
+    /** Serialize round generation, rating-mode changes and finalization. */
+    private static function lockTournament(int $id): object
+    {
+        $db = self::db();
+        $t = self::fetchOne('SELECT * FROM ' . $db->quoteName('#__tandem_tournaments')
+            . ' WHERE id = ' . $id . ' FOR UPDATE');
+        if (!$t) throw new \RuntimeException('Turnier nicht gefunden.');
+        return $t;
+    }
+
+    /** Settings apply to newly created rated tournaments; store an immutable snapshot. */
+    public static function ratingPolicy(): array
+    {
+        $params = ComponentHelper::getParams('com_tandem');
+        $settings = [];
+        foreach (RatingEngine::DEFAULT_POLICY as $key => $default) {
+            $settings[$key] = $params->get('rating_' . $key, $default);
+        }
+        return RatingEngine::policy($settings);
+    }
+
+    public static function tournamentRatingPolicy(object $t): array
+    {
+        if ($t->rating_mode !== 'auto') return RatingEngine::DEFAULT_POLICY;
+        $settings = json_decode((string) $t->rating_policy, true, 512, JSON_THROW_ON_ERROR);
+        if (!is_array($settings) || array_diff_key(RatingEngine::DEFAULT_POLICY, $settings)) {
+            throw new \RuntimeException('Die gespeicherten Wertungsregeln des Turniers sind unvollständig.');
+        }
+        return RatingEngine::policy($settings);
+    }
+
+    private static function ratingModeData(string $mode): array
+    {
+        if (!in_array($mode, ['auto', 'unrated'], true)) {
+            throw new \InvalidArgumentException('Bitte gewertet oder ungewertet auswählen.');
+        }
+        return [
+            'rating_mode' => $mode,
+            'rating_policy' => $mode === 'auto' ? json_encode(self::ratingPolicy(), JSON_THROW_ON_ERROR) : '',
+        ];
+    }
+
+    public static function changeRatingMode(int $id, string $mode): void
+    {
+        if (!in_array($mode, ['auto', 'unrated'], true)) {
+            throw new \InvalidArgumentException('Bitte gewertet oder ungewertet auswählen.');
+        }
+        self::transactional(static function () use ($id, $mode): void {
+            $t = self::lockTournament($id);
+            if (!TournamentRules::canChangeRatingMode($t->status, count(self::rounds($id)))) {
+                throw new \RuntimeException('Der Wertungsmodus ist ab der ersten Runde gesperrt.');
+            }
+            // Saving the same mode must not replace the existing policy snapshot.
+            if ($t->rating_mode === $mode) return;
+            self::update('tournaments', (object) (['id'=>$id, 'modified'=>Factory::getDate()->toSql()] + self::ratingModeData($mode)));
+        });
+    }
+
+    /** Count real matches in finalized rated events, including legacy fixed-K events. */
+    public static function ratedMatchStats(int $playerId): array
+    {
+        $db = self::db();
+        $q = $db->getQuery(true)->select('COUNT(*) AS played, COALESCE(SUM(CASE WHEN m.winner_team_id = tm.id THEN 1 ELSE 0 END), 0) AS wins')
+            ->from($db->quoteName('#__tandem_matches', 'm'))
+            ->join('INNER', $db->quoteName('#__tandem_teams', 'tm') . ' ON (tm.id = m.team1_id OR tm.id = m.team2_id) AND tm.tournament_id = m.tournament_id')
+            ->join('INNER', $db->quoteName('#__tandem_tournaments', 't') . ' ON t.id = m.tournament_id')
+            ->where('(tm.player1_id = ' . $playerId . ' OR tm.player2_id = ' . $playerId . ')')
+            ->where('m.winner_team_id IN (m.team1_id, m.team2_id)')
+            ->where('t.status = ' . $db->quote('completed'))
+            ->where('t.rating_mode IN (' . $db->quote('auto') . ', ' . $db->quote('fixed') . ')');
+        $row = self::fetchOne($q);
+        $played = (int) ($row->played ?? 0);
+        $wins = (int) ($row->wins ?? 0);
+        return ['played'=>$played, 'wins'=>$wins, 'losses'=>$played-$wins];
+    }
+
+    public static function playerRatingStats(object $player): array
+    {
+        $stats = self::ratedMatchStats((int) $player->id);
+        $db = self::db();
+        $q = $db->getQuery(true)->select('MAX(GREATEST(value_before, value_after))')
+            ->from($db->quoteName('#__tandem_rating_history'))->where('player_id = ' . (int) $player->id);
+        $db->setQuery($q);
+        $stats['peak'] = max((float) $player->tandem_elo, (float) $db->loadResult());
+        // An invalid global policy must not make historical public profiles unavailable.
+        try {
+            $policy = self::ratingPolicy();
+            $stats['k'] = RatingEngine::kForGames($stats['played'], $policy);
+            $stats['status'] = $stats['played'] < $policy['first_limit'] ? 'Vorläufig' : 'Etabliert';
+        } catch (\InvalidArgumentException $e) {
+            $stats['k'] = null;
+            $stats['status'] = 'Wertungsregeln prüfen';
+        }
+        return $stats;
+    }
+
     public static function h($value): string
     {
         return htmlspecialchars((string) $value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
@@ -126,6 +223,11 @@ final class TandemService
 
     public static function savePlayer(array $data, int $id = 0): int
     {
+        return self::transactional(static fn() => self::savePlayerRecord($data, $id));
+    }
+
+    private static function savePlayerRecord(array $data, int $id): int
+    {
         $first = trim(strip_tags((string) ($data['first_name'] ?? '')));
         $last = trim(strip_tags((string) ($data['last_name'] ?? '')));
         $nick = trim(strip_tags((string) ($data['nickname'] ?? '')));
@@ -136,7 +238,7 @@ final class TandemService
         $active = !empty($data['active']) ? 1 : 0;
         $db = self::db();
         if ($id > 0) {
-            $old = self::player($id);
+            $old = self::fetchOne('SELECT * FROM ' . $db->quoteName('#__tandem_players') . ' WHERE id = ' . $id . ' FOR UPDATE');
             if (!$old) throw new \RuntimeException('Spieler nicht gefunden.');
             $obj = (object) [
                 'id' => $id, 'first_name' => $first, 'last_name' => $last,
@@ -205,14 +307,14 @@ final class TandemService
             $date = Factory::getDate()->format('Y-m-d');
         }
         $rounds = max(1, min(30, (int) ($data['rounds'] ?? 5)));
-        $k = max(4, min(64, (int) ($data['k_factor'] ?? 24)));
-        return self::insert('tournaments', (object) [
+        $rating = self::ratingModeData((string) ($data['rating_mode'] ?? 'auto'));
+        return self::insert('tournaments', (object) ([
             'title' => $title, 'event_date' => $date, 'format' => $format,
-            'rounds' => $rounds, 'k_factor' => $k,
+            'rounds' => $rounds, 'k_factor' => 24,
             'published' => !empty($data['published']) ? 1 : 0,
             'archived' => 0, 'status' => 'planned', 'created_by' => $userId,
             'created' => Factory::getDate()->toSql(), 'modified' => Factory::getDate()->toSql(),
-        ]);
+        ] + $rating));
     }
 
     public static function setTournamentFlag(int $id, string $field, int $value): void
@@ -402,12 +504,13 @@ final class TandemService
 
     public static function changeRoundCount(int $tournamentId, int $newCount): void
     {
-        $t = self::tournament($tournamentId);
-        if (!$t) throw new \RuntimeException('Turnier nicht gefunden.');
-        if (!TournamentRules::canChangeRoundCount($newCount, count(self::rounds($tournamentId)), $t->status === 'completed', self::isRoundRobin($t))) {
-            throw new \RuntimeException('Die Rundenzahl kann nur bei offenen Schweizer oder MonsterDYP-Turnieren geändert werden, zwischen der bereits erzeugten Rundenzahl (mindestens 1) und 30.');
-        }
-        self::update('tournaments', (object)['id'=>$tournamentId,'rounds'=>$newCount,'modified'=>Factory::getDate()->toSql()]);
+        self::transactional(static function () use ($tournamentId, $newCount): void {
+            $t = self::lockTournament($tournamentId);
+            if (!TournamentRules::canChangeRoundCount($newCount, count(self::rounds($tournamentId)), $t->status === 'completed', self::isRoundRobin($t))) {
+                throw new \RuntimeException('Die Rundenzahl kann nur bei offenen Schweizer oder MonsterDYP-Turnieren geändert werden, zwischen der bereits erzeugten Rundenzahl (mindestens 1) und 30.');
+            }
+            self::update('tournaments', (object)['id'=>$tournamentId,'rounds'=>$newCount,'modified'=>Factory::getDate()->toSql()]);
+        });
     }
 
     public static function nextRound(int $tournamentId): int
@@ -417,8 +520,7 @@ final class TandemService
 
     private static function buildNextRound(int $tournamentId): int
     {
-        $t = self::tournament($tournamentId);
-        if (!$t) throw new \RuntimeException('Turnier nicht gefunden.');
+        $t = self::lockTournament($tournamentId);
         if ($t->status === 'completed') throw new \RuntimeException('Das Turnier ist bereits abgeschlossen.');
         $rounds = self::rounds($tournamentId);
         if ($rounds) {
@@ -627,19 +729,23 @@ final class TandemService
 
     public static function setMatchResult(int $matchId, int $winnerTeamId, int $board, int $userId, bool $allowOverwrite = false): void
     {
-        self::transactional(static function () use ($matchId, $winnerTeamId, $board, $userId, $allowOverwrite): void {
-            self::saveMatchResult($matchId, $winnerTeamId, $board, $userId, $allowOverwrite);
+        $db = self::db();
+        $row = self::fetchOne($db->getQuery(true)->select('tournament_id')->from($db->quoteName('#__tandem_matches'))->where('id = ' . $matchId));
+        if (!$row) throw new \RuntimeException('Paarung nicht gefunden.');
+        $tid = (int) $row->tournament_id;
+        self::transactional(static function () use ($tid, $matchId, $winnerTeamId, $board, $userId, $allowOverwrite): void {
+            $tournament = self::lockTournament($tid);
+            self::saveMatchResult($tournament, $matchId, $winnerTeamId, $board, $userId, $allowOverwrite);
         });
     }
 
-    private static function saveMatchResult(int $matchId, int $winnerTeamId, int $board, int $userId, bool $allowOverwrite): void
+    private static function saveMatchResult(object $tournament, int $matchId, int $winnerTeamId, int $board, int $userId, bool $allowOverwrite): void
     {
         if ($board !== 1 && $board !== 2) throw new \RuntimeException('Bitte Brett 1 oder Brett 2 auswählen.');
         $db = self::db();
         $m = self::fetchOne($db->getQuery(true)->select('*')->from($db->quoteName('#__tandem_matches'))->where('id = ' . $matchId));
-        if (!$m) throw new \RuntimeException('Paarung nicht gefunden.');
-        $tournament = self::tournament((int) $m->tournament_id);
-        if (!$tournament || $tournament->status === 'completed') {
+        if (!$m || (int) $m->tournament_id !== (int) $tournament->id) throw new \RuntimeException('Paarung nicht gefunden.');
+        if ($tournament->status === 'completed') {
             throw new \RuntimeException('Ergebnisse abgeschlossener Turniere können nicht mehr geändert werden.');
         }
         if (!TournamentRules::canReportResult((bool) $tournament->published, $allowOverwrite)) {
@@ -675,9 +781,14 @@ final class TandemService
 
     private static function buildTournamentFinalization(int $tournamentId): void
     {
-        $t = self::tournament($tournamentId);
-        if (!$t) throw new \RuntimeException('Turnier nicht gefunden.');
+        $t = self::lockTournament($tournamentId);
         if ($t->status === 'completed') throw new \RuntimeException('Das Turnier wurde bereits abgeschlossen.');
+        $db = self::db();
+        if ($t->rating_mode !== 'unrated') {
+            self::fetchAll('SELECT p.id FROM ' . $db->quoteName('#__tandem_players', 'p')
+                . ' INNER JOIN ' . $db->quoteName('#__tandem_tournament_players', 'tp')
+                . ' ON tp.player_id = p.id WHERE tp.tournament_id = ' . $tournamentId . ' ORDER BY p.id FOR UPDATE');
+        }
         $rounds = self::rounds($tournamentId);
         if (!$rounds) throw new \RuntimeException('Es gibt noch keine Runden.');
         if (count($rounds) < (int) $t->rounds) {
@@ -689,37 +800,44 @@ final class TandemService
         $db->setQuery($q);
         if ((int)$db->loadResult() > 0) throw new \RuntimeException('Nicht alle Paarungen haben ein Ergebnis.');
 
-        $participants = self::tournamentPlayers($tournamentId);
-        $entry = [];
-        foreach ($participants as $p) $entry[(int)$p->player_id] = (float)$p->entry_elo;
-        $changes = array_fill_keys(array_keys($entry), 0.0);
-        foreach (self::matches($tournamentId) as $m) {
-            $team1 = self::fetchTeam($m->team1_id);
-            $team2 = self::fetchTeam($m->team2_id);
-            $r1 = RatingEngine::teamRating($entry[(int) $team1->player1_id] ?? 1500, $entry[(int) $team1->player2_id] ?? 1500);
-            $r2 = RatingEngine::teamRating($entry[(int) $team2->player1_id] ?? 1500, $entry[(int) $team2->player2_id] ?? 1500);
-            $delta1 = RatingEngine::matchDelta($r1, $r2, (int) $m->winner_team_id === (int) $m->team1_id, (int) $t->k_factor);
-            $delta2 = -$delta1;
-            foreach ([(int)$team1->player1_id, (int)$team1->player2_id] as $pid) $changes[$pid] = ($changes[$pid] ?? 0) + $delta1;
-            foreach ([(int)$team2->player1_id, (int)$team2->player2_id] as $pid) $changes[$pid] = ($changes[$pid] ?? 0) + $delta2;
-        }
-
-        foreach ($participants as $p) {
-            $pid = (int)$p->player_id;
-            $delta = round($changes[$pid] ?? 0, 2);
-            $player = self::player($pid);
-            if (!$player) continue;
-            $before = (float)$player->tandem_elo;
-            $after = round($before + $delta, 2);
-            self::update('players', (object)['id'=>$pid,'tandem_elo'=>$after,'modified'=>Factory::getDate()->toSql()]);
-            $db->updateObject('#__tandem_tournament_players', (object)[
-                'id'=>(int)$p->id, 'elo_change'=>$delta, 'elo_before'=>$before, 'elo_after'=>$after,
-            ], 'id');
-            self::insert('rating_history', (object)[
-                'player_id'=>$pid, 'tournament_id'=>$tournamentId,
-                'value_before'=>$before, 'value_after'=>$after, 'change_value'=>$delta,
-                'source_type'=>'tournament', 'created'=>Factory::getDate()->toSql(),
-            ]);
+        if ($t->rating_mode !== 'unrated') {
+            $participants = self::tournamentPlayers($tournamentId);
+            $entry = []; $played = []; $matches = [];
+            foreach ($participants as $p) {
+                $pid = (int) $p->player_id;
+                $entry[$pid] = (float) $p->entry_elo;
+                $played[$pid] = $t->rating_mode === 'auto' ? self::ratedMatchStats($pid)['played'] : 0;
+            }
+            foreach (self::matches($tournamentId) as $m) {
+                if (!in_array((int) $m->winner_team_id, [(int) $m->team1_id, (int) $m->team2_id], true)) {
+                    throw new \RuntimeException('Ungültiger Sieger in einer Paarung.');
+                }
+                $matches[] = [
+                    'a'=>[(int) $m->t1p1, (int) $m->t1p2],
+                    'b'=>[(int) $m->t2p1, (int) $m->t2p2],
+                    'aWon'=>(int) $m->winner_team_id === (int) $m->team1_id,
+                ];
+            }
+            $changes = RatingEngine::tournamentChanges($entry, $played, $matches, $t->rating_mode,
+                self::tournamentRatingPolicy($t), (int) $t->k_factor);
+            foreach ($participants as $p) {
+                $pid = (int) $p->player_id;
+                if (!array_key_exists($pid, $changes)) continue; // Bye-only participants are not rated.
+                $delta = round($changes[$pid], 2);
+                $player = self::player($pid);
+                if (!$player) throw new \RuntimeException('Spieler der Paarung nicht gefunden.');
+                $before = (float) $player->tandem_elo;
+                $after = round($before + $delta, 2);
+                self::update('players', (object)['id'=>$pid,'tandem_elo'=>$after,'modified'=>Factory::getDate()->toSql()]);
+                $db->updateObject('#__tandem_tournament_players', (object)[
+                    'id'=>(int)$p->id, 'elo_change'=>$delta, 'elo_before'=>$before, 'elo_after'=>$after,
+                ], 'id');
+                self::insert('rating_history', (object)[
+                    'player_id'=>$pid, 'tournament_id'=>$tournamentId,
+                    'value_before'=>$before, 'value_after'=>$after, 'change_value'=>$delta,
+                    'source_type'=>'tournament', 'created'=>Factory::getDate()->toSql(),
+                ]);
+            }
         }
         self::update('tournaments', (object)['id'=>$tournamentId,'status'=>'completed','modified'=>Factory::getDate()->toSql()]);
     }
@@ -889,7 +1007,7 @@ final class TandemService
     public static function playerTournamentHistory(int $playerId, bool $publishedOnly = true): array
     {
         $db=self::db();
-        $q=$db->getQuery(true)->select('tp.*, t.title, t.event_date, t.archived, t.published, t.format, t.status')
+        $q=$db->getQuery(true)->select('tp.*, t.title, t.event_date, t.archived, t.published, t.format, t.status, t.rating_mode')
             ->from($db->quoteName('#__tandem_tournament_players','tp'))
             ->join('INNER',$db->quoteName('#__tandem_tournaments','t').' ON t.id = tp.tournament_id')
             ->where('tp.player_id = '.(int)$playerId)->order('t.event_date DESC, t.id DESC');

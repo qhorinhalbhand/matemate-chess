@@ -1,6 +1,6 @@
 # Tandem-Turnierverwaltung für Joomla
 
-**Version:** 1.0.0-beta4
+**Version:** 1.0.0-beta5
 **Komponente:** `com_tandem`
 **Mindestversion:** Joomla 6.2.0
 **PHP:** mindestens 8.3
@@ -10,7 +10,7 @@
 
 1. In Joomla als Administrator anmelden.
 2. **System → Installieren → Erweiterungen** öffnen.
-3. `com_tandem-1.0.0-beta4.zip` hochladen.
+3. `com_tandem-1.0.0-beta5.zip` hochladen.
 4. Danach unter **Komponenten → Tandem-Turnierverwaltung** die Verwaltung öffnen.
 5. Unter **Komponenten → Tandem-Turnierverwaltung → Optionen → Berechtigungen** bei **„Ergebnisse melden“** für die Benutzergruppe **„Registered“** (oder die gewünschten angemeldeten Gruppen) die Berechtigung **Erlaubt** setzen. Besucher ohne Anmeldung erhalten unabhängig davon kein Eingabeformular.
 6. Im Frontend einen Menüpunkt vom Typ **Systemlinks → URL** mit der relativen Adresse `index.php?option=com_tandem` anlegen oder die Komponente direkt über diese Adresse aufrufen.
@@ -29,10 +29,10 @@ Die Komponente prüft die Mindestversion beim Installieren. Beim Deinstallieren 
 - MonsterDYP paart in Runde 1 den höchsten mit dem niedrigsten Tandem-ELO-Wert. In späteren Runden werden möglichst unterschiedliche Punktestände als Partner zusammengeführt. Partnerwiederholungen werden verhindert. Außerdem darf dieselbe Vierergruppe nicht erneut gegeneinander antreten, auch wenn sie in einer späteren Runde anders zu Partnerteams kombiniert würde. Wenn keine vollständige neue Partner- und Gegnerkombination ohne Wiederholungen mehr möglich ist, wird keine Runde erzeugt.
 - Pro Begegnung gibt es zwei Bretter mit gegensätzlicher Farbverteilung. Der Sieg auf einem Brett entscheidet die Tandembegegnung; Remis-Eingaben sind nicht vorgesehen. Ergebnisse älterer Runden werden gesperrt, sobald eine spätere Runde erzeugt wurde, damit nachfolgende Paarungen nicht auf veralteten Ergebnissen beruhen.
 - Rangfolge nach Punkten, Buchholz und Sonneborn-Berger.
-- Tandem-ELO-Berechnung beim Turnierabschluss mit einstellbarem K-Faktor (Startwert 24). Die Teamwertung ist der Mittelwert der beiden Spielerwertungen; beide Teammitglieder erhalten die gleiche Änderung.
+- Gewertete und ungewertete Turniere; automatische spielerbezogene K-Faktoren nach der Anzahl gewerteter Begegnungen (40/24/16), zentral konfigurierbar.
 - Öffentliche Turnierlisten, Turniertabellen, Paarungen und Ergebnisanzeige.
 - Ergebnismeldung nur für angemeldete Benutzer, denen die Joomla-Berechtigung `tandem.report` zugewiesen wurde.
-- Spielerprofile mit Wertungsverlauf, Turnierplatzierungen, Tandem-ELO-Änderungen und Teamkollegen.
+- Spielerprofile mit aktueller und höchster Tandem-ELO, gewerteten Begegnungen, Siegen/Niederlagen, aktuellem K-Faktor, Wertungsstatus, Wertungsverlauf, Turnierplatzierungen, Tandem-ELO-Änderungen und Teamkollegen.
 - Archivansicht getrennt von aktuellen Turnieren; veröffentlichte archivierte Turniere bleiben in Spielerprofilen sichtbar.
 - Veröffentlichung und Archivierung sind voneinander unabhängige Einstellungen.
 
@@ -56,17 +56,33 @@ MonsterDYP benötigt mindestens vier Teilnehmer und eine Spielerzahl, die durch 
 
 ### Tandem-ELO
 
-Für jedes Match wird die erwartete Teamchance aus den beiden Teamdurchschnitten berechnet:
+Bei neuen Turnieren genügt die Auswahl **Gewertet (Standard)** oder **Ungewertet**. Die Wertungsregeln sind unter **Optionen / Berechtigungen → Tandem-ELO** einstellbar. Standard:
 
-`Änderung Team A = K × (tatsächliches Ergebnis − erwartetes Ergebnis)`
+| Bereits gespielte gewertete Begegnungen | K |
+| --- | ---: |
+| 0–29 | 40 |
+| 30–99 | 24 |
+| ab 100 | 16 |
 
-Team B erhält exakt die Gegenänderung. Bei einem Sieg gleich starker Teams und K=24 sind das beispielsweise +12 / −12 Punkte. Es handelt sich um die interne Tandem-ELO, nicht um eine offizielle FIDE-ELO- oder DWZ-Auswertung.
+Die Erwartungswerte werden wie bisher aus den Teamdurchschnitten der beim Teilnehmerbeitritt gespeicherten Elo berechnet. Für jeden Spieler gilt `Änderung = individueller K × (Ergebnis des Teams − erwartetes Ergebnis des Teams)`. Die Summe wird beim Turnierabschluss auf zwei Nachkommastellen gerundet und zur aktuellen Spielerwertung addiert. Unterschiedliche K-Faktoren können zu unterschiedlichen Elo-Änderungen zweier Partner und zu einer nicht ausgeglichenen Gesamtänderung führen.
+
+Es zählen tatsächlich ausgetragene, entschiedene Begegnungen in abgeschlossenen gewerteten Turnieren (einschließlich archivierter und älterer Fest-K-Turniere), nicht Freilose, ungewertete Turniere oder offene Partien. Neu angelegte Spieler beginnen mit null registrierten Begegnungen, unabhängig von ihrer Start-Elo. Die Anzahl wird beim Abschluss des Turniers aus der bisherigen abgeschlossenen Historie ermittelt und innerhalb des Turniers in Rundenreihenfolge fortgeschrieben. Ein Spieler mit 29 bisherigen Begegnungen erhält für die nächste gewertete Begegnung K=40 und danach K=24. Bei parallel stattfindenden Turnieren gilt die Reihenfolge der Turnierabschlüsse. Die Elo-Erwartungswerte innerhalb des Turniers bleiben auf Basis der gespeicherten Startwerte konstant.
+
+Neue gewertete Turniere speichern bei Erstellung beziehungsweise Umstellung auf automatische Wertung die globalen Regeln als Snapshot. Spätere Änderungen in den Optionen wirken nur auf neue Turniere oder neu umgestellte Turniere; der Wertungsmodus ist ab der ersten erzeugten Runde gesperrt. Ungewertete Turniere haben dieselben Paarungen und Tabellen, erscheinen in der Turnierhistorie als ungewertet, schreiben aber keine Elo-Änderungen und zählen nicht zur Erfahrung.
+
+Die höchste Elo ist der höchste gespeicherte Wert inklusive aktueller und historischer Vorher-/Nachher-Werte. Die Profilstatistik (Siege, Niederlagen, Erfahrung, Elo-Maximum) berücksichtigt alle gewerteten Begegnungen, auch solche in unveröffentlichten Turnieren, ohne deren Namen oder Ergebnisse offenzulegen. Der angezeigte aktuelle K-Faktor gilt nach den globalen Regeln für neue Turniere. Die Wertung ist eine interne Tandem-ELO, keine offizielle FIDE-ELO oder DWZ.
+
+### Update von Beta 1–4
+
+Vor dem Update die Datenbank sichern und das neue Installations-ZIP direkt über die Joomla-Erweiterungsinstallation einspielen, **nicht deinstallieren**. Beta 5 ergänzt zwei Spalten (`rating_mode`, `rating_policy`) in der Turniertabelle über eine wiederholbare Installer-Migration. Sie verändert keine vorhandenen Wertungszahlen oder historischen Ergebnisse. Bereits vorhandene Turniere behalten ihren festen K-Faktor. Ein noch nicht gestartetes älteres Turnier kann in seiner Detailansicht unter Wertungsmodus auf **Gewertet** (automatisch) oder **Ungewertet** umgestellt werden. Nach der ersten Runde bleibt der bisherige Modus erhalten.
 
 ## Teststatus / bekannte Einschränkung
 
 Die algorithmischen Hilfsklassen sind ohne Joomla-Abhängigkeit testbar. `php tests/run.php` prüft Rundenturnierpläne, Swiss-Paarungen, Freilose, MonsterDYP-Partner- und Gegnerwiederholungen, Ergebnissperren, Teilnehmer-Sperren nach Zufallsauslosung sowie Tandem-ELO-Grundformeln. `php tests/provider-smoke.php` prüft zusätzlich, dass der Joomla-Service-Provider den Namespace so an die Joomla-Fabriken übergibt, wie es Joomla 6 erwartet. `php tests/controller-output-smoke.php` schützt vor dem in Beta 2 aufgetretenen leeren Komponenten-Ausgabebereich.
 
-**Wichtig:** In dieser Entwicklungsumgebung steht keine vollständige Joomla-6.2-Installation mit MySQL/MariaDB zur Verfügung. Die PHP-Syntax, XML-Manifeste, der Service-Provider-Smoke-Test und die algorithmischen Tests können hier geprüft werden; der tatsächliche Installationslauf, Joomla-ACL-Verhalten und Datenbankablauf müssen vor dem produktiven Einsatz auf einer Joomla-6.2-Testinstallation verifiziert werden. Diese Ausgabe ist deshalb ausdrücklich eine Beta 4 und noch keine als produktionsreif bestätigte Version.
+**Wichtig:** In dieser Entwicklungsumgebung steht keine vollständige Joomla-6.2-Installation mit MySQL/MariaDB zur Verfügung. Die PHP-Syntax, XML-Manifeste, der Service-Provider-Smoke-Test und die algorithmischen Tests können hier geprüft werden; der tatsächliche Installationslauf, Joomla-ACL-Verhalten und Datenbankablauf müssen vor dem produktiven Einsatz auf einer Joomla-6.2-Testinstallation verifiziert werden. Diese Ausgabe ist deshalb ausdrücklich eine Beta 5 und noch keine als produktionsreif bestätigte Version.
+
+Neue Beta-5-Tests: `php tests/rating-policy.php` prüft die individuellen K-Faktoren, Grenzen, Erwartungswerte und Wertungsmodi. `php tests/rating-migration.php` prüft die Installer-Migration mit Test-Double. `php tests/rating-service.php` führt die echte Service- und Renderer-Logik mit einer Joomla-API-Testumgebung und einer In-Memory-SQLite-Datenbank aus (benötigt `python3` und `proc_open`). Die MySQL-DDL wird hierfür übersetzt und `FOR UPDATE` für SQLite entfernt; InnoDB-Sperren werden damit **nicht** getestet. Gesamtsuite: `for test in tests/*.php; do php "$test" || exit 1; done`.
 
 ## Beta 4 – Fehlerkorrekturen und Review
 

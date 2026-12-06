@@ -117,7 +117,7 @@ class SiteRenderer
             $date = date('d.m.Y', strtotime($t->event_date));
             $status = (int) $t->archived ? 'Archiviert' : S::h($t->status === 'completed' ? 'Abgeschlossen' : 'Laufend');
             $link = $this->url('tournament', '&id=' . (int) $t->id);
-            $html .= '<article class="tandem-card"><div class="tandem-card-meta">' . S::h($date) . ' · ' . S::h(S::formats()[$t->format] ?? $t->format) . '</div><h2><a href="' . $link . '">' . S::h($t->title) . '</a></h2><div class="tandem-card-foot"><span>' . $status . '</span><a href="' . $link . '">Turnier öffnen →</a></div></article>';
+            $html .= '<article class="tandem-card"><div class="tandem-card-meta">' . S::h($date) . ' · ' . S::h(S::formats()[$t->format] ?? $t->format) . ' · ' . S::h(R::modeLabel($t->rating_mode)) . '</div><h2><a href="' . $link . '">' . S::h($t->title) . '</a></h2><div class="tandem-card-foot"><span>' . $status . '</span><a href="' . $link . '">Turnier öffnen →</a></div></article>';
         }
         return $html . '</div>';
     }
@@ -144,7 +144,7 @@ class SiteRenderer
         $matches = S::matches($id);
         $isDyp = $t->format === S::FORMAT_MONSTER_DYP;
         $backTarget = $this->url('tournaments', ((int) $t->archived ? '&archived=1' : ''));
-        $html = '<div class="tandem-back"><a href="' . $backTarget . '">← Zur Turnierübersicht</a></div><section class="tandem-title"><div class="tandem-kicker">' . S::h(date('d.m.Y', strtotime($t->event_date))) . ' · ' . S::h(S::formats()[$t->format] ?? $t->format) . '</div><h2>' . S::h($t->title) . '</h2><p>' . ((int) $t->archived ? 'Archiviertes Turnier' : S::h(ucfirst($t->status))) . '</p></section>';
+        $html = '<div class="tandem-back"><a href="' . $backTarget . '">← Zur Turnierübersicht</a></div><section class="tandem-title"><div class="tandem-kicker">' . S::h(date('d.m.Y', strtotime($t->event_date))) . ' · ' . S::h(S::formats()[$t->format] ?? $t->format) . ' · ' . S::h(R::modeLabel($t->rating_mode)) . '</div><h2>' . S::h($t->title) . '</h2><p>' . ((int) $t->archived ? 'Archiviertes Turnier' : S::h(ucfirst($t->status))) . '</p></section>';
 
         $html .= '<section class="tandem-section"><h3>Tabelle</h3><div class="tandem-table-wrap"><table class="tandem-table"><thead><tr><th>Platz</th><th>' . ($isDyp ? 'Spieler' : 'Team') . '</th><th>Punkte</th><th>Buchholz</th><th>Sonneborn-Berger</th></tr></thead><tbody>';
         foreach ($standings as $row) {
@@ -219,9 +219,14 @@ class SiteRenderer
         }
         $history = S::playerTournamentHistory($id, true);
         $rating = S::ratingHistory($id);
+        $stats = S::playerRatingStats($p);
         $name = trim($p->first_name . ' ' . $p->last_name);
         $initials = mb_strtoupper(mb_substr($p->first_name, 0, 1) . mb_substr($p->last_name, 0, 1));
-        $html = '<div class="tandem-back"><a href="' . $this->url('tournaments') . '">← Zur Turnierübersicht</a></div><section class="tandem-profile"><div class="tandem-profile-head"><div class="tandem-avatar">' . S::h($initials) . '</div><div><div class="tandem-kicker">Spielerprofil</div><h2>' . S::h($name) . '</h2>' . ($p->nickname ? '<p>Kampfname: ' . S::h($p->nickname) . '</p>' : '') . '</div></div><div class="tandem-ratings"><div><span>DWZ</span><strong>' . (int) $p->dwz . '</strong></div><div><span>Aktuelle Tandem-ELO</span><strong>' . R::display((float) $p->tandem_elo) . '</strong></div></div></section>';
+        $html = '<div class="tandem-back"><a href="' . $this->url('tournaments') . '">← Zur Turnierübersicht</a></div><section class="tandem-profile"><div class="tandem-profile-head"><div class="tandem-avatar">' . S::h($initials) . '</div><div><div class="tandem-kicker">Spielerprofil</div><h2>' . S::h($name) . '</h2>' . ($p->nickname ? '<p>Kampfname: ' . S::h($p->nickname) . '</p>' : '') . '</div></div><div class="tandem-ratings"><div><span>DWZ</span><strong>' . (int) $p->dwz . '</strong></div><div><span>Aktuelle Tandem-ELO</span><strong>' . R::display((float) $p->tandem_elo) . '</strong></div>';
+        foreach (['Höchste Tandem-ELO'=>R::display($stats['peak']), 'Gewertete Begegnungen'=>$stats['played'], 'Siege'=>$stats['wins'], 'Niederlagen'=>$stats['losses'], 'Aktueller K-Faktor'=>$stats['k'] ?? '–', 'Wertungsstatus'=>$stats['status']] as $label=>$value) {
+            $html .= '<div><span>' . S::h($label) . '</span><strong>' . S::h($value) . '</strong></div>';
+        }
+        $html .= '</div><p class="tandem-footnote">Die Wertungsstatistik umfasst alle abgeschlossenen gewerteten Begegnungen, auch aus nicht veröffentlichten Turnieren. Freilose zählen nicht. Der aktuelle K-Faktor gilt nach den globalen Regeln für neue Turniere.</p></section>';
 
         $values = [];
         foreach ($rating as $r) {
@@ -243,7 +248,7 @@ class SiteRenderer
 
         $html .= '<section class="tandem-section"><h3>Turnierhistorie</h3><div class="tandem-table-wrap"><table class="tandem-table"><thead><tr><th>Turnier</th><th>Datum</th><th>Platzierung</th><th>ELO-Änderung</th><th>Mitspieler</th><th>Status</th></tr></thead><tbody>';
         foreach ($history as $h) {
-            $delta = $h->elo_change === null ? '–' : R::displayDelta((float) $h->elo_change);
+            $delta = $h->rating_mode === 'unrated' ? 'Ungewertet' : ($h->elo_change === null ? '–' : R::displayDelta((float) $h->elo_change));
             $partners = S::playerPartnersInTournament((int) $h->tournament_id, $id);
             $partnerLabels = [];
             foreach ($partners as $partner) {

@@ -1,0 +1,139 @@
+<?php
+/**
+ * Integration-style service tests using the real service and schema, a tiny
+ * Joomla database API adapter, and Python's in-memory SQLite. MySQL DDL is
+ * translated; FOR UPDATE is stripped because SQLite cannot test InnoDB locks.
+ * Run: php tests/rating-service.php (requires python3).
+ */
+namespace Joomla\Database { interface DatabaseInterface {} }
+namespace Joomla\CMS\Component {
+    class ComponentHelper {
+        public static array $params = [];
+        public static function getParams($component){return new class {
+            public function get($name,$default){return ComponentHelper::$params[$name]??$default;}
+        };}
+    }
+}
+namespace Joomla\CMS {
+    class Factory {
+        public static $db;
+        public static function getContainer(){return new class {public function get($id){return Factory::$db;}};}
+        public static function getApplication(){return new class {public function getDocument(){return new class {public function addStyleSheet($path){}};} public function getIdentity(){return new class {public function authorise($a,$c){return true;} public $guest=false;};} public function getInput(){return new class {public function getInt($k,$d=0){return $d;}};}};}
+        public static function getDate(){return new class {public function toSql(){return '2026-12-06 12:00:00';} public function format($fmt){return '2026-12-06';}};}
+    }
+}
+namespace Joomla\CMS\HTML { class HTMLHelper {public static function _($name){return '<input type="hidden" name="test-token" value="1">';}} }
+namespace Joomla\CMS\Router { class Route {public static function _($url,$x=true){return $url;}} }
+namespace Joomla\CMS\Uri { class Uri {public static function root($x=false){return '';}} }
+namespace {
+    use Joomla\CMS\Factory;
+    use Joomla\CMS\Component\ComponentHelper;
+    use Tandem\Component\Tandem\Administrator\Shared\TandemService as S;
+    define('_JEXEC',1);
+    require __DIR__.'/../com_tandem/admin/src/Shared/TandemService.php';
+    require __DIR__.'/../com_tandem/admin/src/Service/AdminRenderer.php';
+    require __DIR__.'/../com_tandem/site/src/Service/SiteRenderer.php';
+    // The local PHP CLI has no mbstring; this ASCII-only fixture can use basic strings.
+    if (!function_exists('mb_substr')) {function mb_substr($s,$start,$len){return substr($s,$start,$len);}}
+    if (!function_exists('mb_strtoupper')) {function mb_strtoupper($s){return strtoupper($s);}}
+    final class QueryDouble {
+        private $select='*',$from='',$joins=[],$where=[],$order='',$group='';
+        public function select($s){$this->select=$s;return $this;}
+        public function from($s){$this->from=$s;return $this;}
+        public function join($type,$s){$this->joins[]="$type JOIN $s";return $this;}
+        public function where($s){$this->where[]=$s;return $this;}
+        public function order($s){$this->order=$s;return $this;}
+        public function group($s){$this->group=$s;return $this;}
+        public function __toString(){return 'SELECT '.$this->select.' FROM '.$this->from.' '.implode(' ',$this->joins).($this->where?' WHERE '.implode(' AND ',$this->where):'').($this->group?' GROUP BY '.$this->group:'').($this->order?' ORDER BY '.$this->order:'');}
+    }
+    final class DbDouble implements \Joomla\Database\DatabaseInterface {
+        private $process,$pipes,$query;
+        public function __construct(){
+            $python=<<<'PY'
+import json,sys,sqlite3,re
+c=sqlite3.connect(':memory:', isolation_level=None)
+c.row_factory=sqlite3.Row
+c.create_function('GREATEST', -1, max)
+s=open(sys.argv[1]).read().replace('#__','test_')
+s=re.sub(r'INT UNSIGNED NOT NULL AUTO_INCREMENT', 'INTEGER PRIMARY KEY AUTOINCREMENT', s)
+s=re.sub(r'(?m)^  PRIMARY KEY \(`id`\),?\n','',s)
+s=re.sub(r'(?m)^  KEY [^\n]+\n','',s)
+s=re.sub(r'(?m)^  UNIQUE KEY `[^`]+` (\([^\n]+?\)),?$',r'  UNIQUE \1,',s)
+s=re.sub(r',\s*\) ENGINE=[^;]+;', '\n);',s)
+s=re.sub(r'\) ENGINE=[^;]+;', ');',s)
+c.executescript(s)
+for line in sys.stdin:
+ try:
+  q=json.loads(line); cur=c.execute(q['sql'],q.get('args',[])); rows=[dict(r) for r in cur.fetchall()] if cur.description else []
+  print(json.dumps({'rows':rows,'last':cur.lastrowid}),flush=True)
+ except Exception as e: print(json.dumps({'error':str(e)}),flush=True)
+PY;
+            $this->process=proc_open(['python3','-u','-c',$python,__DIR__.'/../com_tandem/admin/sql/install.mysql.utf8.sql'],[0=>['pipe','r'],1=>['pipe','w'],2=>['file','php://stderr','a']],$this->pipes);
+            if(!is_resource($this->process))throw new RuntimeException('Python SQLite test process could not start');
+        }
+        public function __destruct(){foreach($this->pipes as $p)if(is_resource($p))fclose($p);if(is_resource($this->process))proc_close($this->process);}
+        public function sql(string $sql,array $args=[]): array {
+            $sql=str_replace('#__','test_',$sql);$sql=preg_replace('/\s+FOR UPDATE\s*$/i','',$sql);
+            fwrite($this->pipes[0],json_encode(['sql'=>$sql,'args'=>$args],JSON_THROW_ON_ERROR)."\n");
+            $line=fgets($this->pipes[1]); if($line===false)throw new RuntimeException('SQLite test process exited');
+            $r=json_decode($line,true,512,JSON_THROW_ON_ERROR);if(isset($r['error']))throw new RuntimeException($r['error'].' SQL: '.$sql);return $r;
+        }
+        public function getQuery($new=true){return new QueryDouble();}
+        public function quoteName($n,$a=null){return '`'.$n.'`'.($a?' AS `'.$a.'`':'');}
+        public function quote($v){return "'".str_replace("'","''",$v)."'";}
+        public function setQuery($q){$this->query=(string)$q;return $this;}
+        public function loadObjectList(){return array_map(fn($x)=>(object)$x,$this->sql($this->query)['rows']);}
+        public function loadObject(){return $this->loadObjectList()[0]??null;}
+        public function loadResult(){return array_values($this->sql($this->query)['rows'][0]??[])[0]??null;}
+        public function insertObject($table,$obj,$key='id'){$a=(array)$obj;unset($a[$key]);$r=$this->sql('INSERT INTO '.$this->quoteName($table).' ('.implode(',',array_map(fn($x)=>$this->quoteName($x),array_keys($a))).') VALUES ('.implode(',',array_fill(0,count($a),'?')).')',array_values($a));$obj->$key=$r['last'];}
+        public function updateObject($table,$obj,$key='id'){$a=(array)$obj;$id=$a[$key];unset($a[$key]);$a=array_filter($a,fn($x)=>$x!==null);$this->sql('UPDATE '.$this->quoteName($table).' SET '.implode(',',array_map(fn($x)=>$this->quoteName($x).'=?',array_keys($a))).' WHERE '.$this->quoteName($key).'=?',[...array_values($a),$id]);}
+        public function transactionStart(){$this->sql('BEGIN');}
+        public function transactionCommit(){$this->sql('COMMIT');}
+        public function transactionRollback(){$this->sql('ROLLBACK');}
+        public function insert($table,$a){$obj=(object)$a;$this->insertObject('#__tandem_'.$table,$obj);return (int)$obj->id;}
+    }
+    $db=Factory::$db=new DbDouble();
+    $failed=0;
+    function check($label,$test){global $failed;try{if(!$test())throw new RuntimeException('unexpected result');echo "PASS: $label\n";}catch(Throwable $e){++$failed;echo "FAIL: $label: {$e->getMessage()}\n";}}
+    function createEvent($mode='auto',$rounds=2){return S::createTournament(['title'=>'Test','event_date'=>'2026-12-06','format'=>'swiss_fixed','rounds'=>$rounds,'rating_mode'=>$mode],1);}
+    function seedMatches($tid,$a,$b,$wins){global $db;$date='2026-12-06 12:00:00';
+        $ids=[];foreach([$a,$b] as $team){$ids[]=$db->insert('teams',['tournament_id'=>$tid,'player1_id'=>$team[0],'player2_id'=>$team[1],'signature'=>implode(':',$team)]);}
+        foreach($wins as $i=>$win){$rid=$db->insert('rounds',['tournament_id'=>$tid,'round_no'=>$i+1,'status'=>'completed','created'=>$date]);$db->insert('matches',['tournament_id'=>$tid,'round_id'=>$rid,'match_no'=>1,'team1_id'=>$ids[0],'team2_id'=>$ids[1],'winner_team_id'=>$ids[$win?0:1],'deciding_board'=>1]);}
+    }
+    function oldEvent($players,$wins){global $db;$tid=createEvent('unrated',1);$db->sql("UPDATE #__tandem_tournaments SET rating_mode='fixed', status='completed', archived=1 WHERE id=?",[$tid]);seedMatches($tid,array_slice($players,0,2),array_slice($players,2,2),$wins);return $tid;}
+    try {
+        $ids=[];foreach([2400,1400,2200,1600,1500,1500,1500] as $i=>$elo)$ids[]=S::savePlayer(['first_name'=>'P'.$i,'last_name'=>'Test','tandem_elo'=>$elo,'active'=>1]);
+        [$a,$b,$c,$d,$e,$f,$g]=$ids;
+        oldEvent([$a,$e,$f,$g],array_fill(0,29,true));oldEvent([$b,$e,$f,$g],array_fill(0,100,false));
+        check('Archived and unpublished legacy rated matches count; new player has zero',fn()=>S::ratedMatchStats($a)===['played'=>29,'wins'=>29,'losses'=>0]&&S::ratedMatchStats($b)===['played'=>100,'wins'=>0,'losses'=>100]&&S::ratedMatchStats($c)['played']===0);
+        $tid=createEvent();S::addParticipants($tid,[$a,$b,$c,$d]);seedMatches($tid,[$a,$b],[$c,$d],[true,false]);
+        ComponentHelper::$params=['rating_k_new'=>60,'rating_k_intermediate'=>50,'rating_k_established'=>20];
+        check('Created tournament snapshots policy and rejects rating changes after first round',function()use($tid){try{S::changeRatingMode($tid,'unrated');return false;}catch(RuntimeException $e){return S::tournamentRatingPolicy(S::tournament($tid))['k_new']===40;}});
+        check('Finalization uses stored K, different experience and threshold crossing',function()use($tid,$a,$b,$c,$d){S::finalizeTournament($tid);return (float)S::player($a)->tandem_elo===2408.0&&(float)S::player($b)->tandem_elo===1400.0&&(float)S::player($c)->tandem_elo===2200.0&&(float)S::player($d)->tandem_elo===1600.0&&S::tournament($tid)->status==='completed';});
+        check('Actual match stats and peak after finalization; current K uses global policy',function()use($a,$b){$x=S::playerRatingStats(S::player($a));return $x['played']===31&&$x['wins']===30&&$x['losses']===1&&$x['k']===50&&$x['peak']===2408.0&&$x['status']==='Etabliert'&&S::ratedMatchStats($b)['played']===102;});
+        check('Double finalization rejected and Elo unchanged',function()use($tid,$a){try{S::finalizeTournament($tid);return false;}catch(RuntimeException $e){return (float)S::player($a)->tandem_elo===2408.0;}});
+        $u=createEvent('auto',1);S::changeRatingMode($u,'unrated');S::addParticipants($u,[$a,$b,$c,$d]);seedMatches($u,[$a,$b],[$c,$d],[true]);
+        check('Unrated event finalizes without Elo/history/count changes',function()use($db,$u,$a){$before=$db->sql('SELECT COUNT(*) AS n FROM #__tandem_rating_history')['rows'][0]['n'];S::finalizeTournament($u);$after=$db->sql('SELECT COUNT(*) AS n FROM #__tandem_rating_history')['rows'][0]['n'];return $before===$after&&(float)S::player($a)->tandem_elo===2408.0&&S::ratedMatchStats($a)['played']===31&&S::tournament($u)->status==='completed'&&S::tournamentPlayers($u)[0]->elo_change===null;});
+        $planned=createEvent('unrated',1);S::changeRatingMode($planned,'auto');
+        check('Switch before first round uses latest global configuration',fn()=>S::tournamentRatingPolicy(S::tournament($planned))['k_new']===60);
+        // Preserve the fixed-K calculation for old tournaments awaiting completion.
+        $new=[];foreach(range(1,6) as $i)$new[]=S::savePlayer(['first_name'=>'New'.$i,'last_name'=>'Test','tandem_elo'=>1500,'active'=>1]);
+        $legacy=createEvent('unrated',1);$db->sql("UPDATE #__tandem_tournaments SET rating_mode='fixed', k_factor=12 WHERE id=?",[$legacy]);
+        S::addParticipants($legacy,$new);seedMatches($legacy,array_slice($new,0,2),array_slice($new,2,2),[true]);
+        $byeTeam=$db->insert('teams',['tournament_id'=>$legacy,'player1_id'=>$new[4],'player2_id'=>$new[5],'signature'=>implode(':',array_slice($new,4,2))]);
+        $rid=(int)S::rounds($legacy)[0]->id;$db->insert('byes',['tournament_id'=>$legacy,'round_id'=>$rid,'team_id'=>$byeTeam]);
+        check('Legacy fixed K remains effective; bye-only players get no rating history or experience',function()use($legacy,$new){S::finalizeTournament($legacy);return (float)S::player($new[0])->tandem_elo===1506.0&&(float)S::player($new[2])->tandem_elo===1494.0&&(float)S::player($new[4])->tandem_elo===1500.0&&S::ratedMatchStats($new[4])['played']===0;});
+        check('Completed event rejects later result correction',function()use($legacy){$m=S::matches($legacy)[0];try{S::setMatchResult((int)$m->id,(int)$m->team2_id,1,1,true);return false;}catch(RuntimeException $e){return S::matches($legacy)[0]->winner_team_id===$m->winner_team_id;}});
+        check('Admin creation form offers both rating modes with auto selected, no manual K input',function(){$html=(new \Tandem\Component\Tandem\Administrator\Service\AdminRenderer())->render('tournaments');return str_contains($html,'name="rating_mode" id="new_rating_auto" value="auto" checked')&&str_contains($html,'name="rating_mode" id="new_rating_unrated"')&&!str_contains($html,'name="k_factor"');});
+        check('Public player profile renders actual new rating statistics',function()use($a){$html=(new \Tandem\Component\Tandem\Site\Service\SiteRenderer())->render('player',$a);return str_contains($html,'Gewertete Begegnungen</span><strong>31')&&str_contains($html,'Höchste Tandem-ELO</span><strong>2408')&&str_contains($html,'Aktueller K-Faktor</span><strong>50')&&str_contains($html,'Etabliert');});
+        S::setTournamentFlag($u,'published',1);
+        check('Public tournament list distinguishes unrated events',fn()=>str_contains((new \Tandem\Component\Tandem\Site\Service\SiteRenderer())->render('tournaments'),'Ungewertet'));
+        check('Published unrated event appears as unrated in player history',fn()=>str_contains((new \Tandem\Component\Tandem\Site\Service\SiteRenderer())->render('player',$a),'<td>Ungewertet</td>'));
+        $reported=createEvent('unrated',1);S::addParticipants($reported,[$a,$b,$c,$d]);seedMatches($reported,[$a,$b],[$c,$d],[true]);
+        $m=S::matches($reported)[0];$db->sql('UPDATE #__tandem_matches SET winner_team_id=NULL WHERE id=?',[$m->id]);S::setTournamentFlag($reported,'published',1);
+        check('Result reporting still works and duplicate frontend reports are rejected',function()use($m,$reported){S::setMatchResult((int)$m->id,(int)$m->team2_id,2,1);try{S::setMatchResult((int)$m->id,(int)$m->team1_id,1,1);return false;}catch(RuntimeException $e){$x=S::matches($reported)[0];return (int)$x->winner_team_id===(int)$m->team2_id&&(int)$x->deciding_board===2;}});
+        ComponentHelper::$params=['rating_first_limit'=>100,'rating_second_limit'=>30];
+        check('Invalid global thresholds prevent new rated event but not unrated or player stats',function()use($a){try{createEvent('auto');return false;}catch(InvalidArgumentException $e){return S::playerRatingStats(S::player($a))['k']===null&&S::tournament(createEvent('unrated'))->rating_mode==='unrated';}});
+    } catch(Throwable $e){++$failed;echo 'FAIL: fixture/service setup: '.$e->getMessage()."\n";}
+    exit($failed?1:0);
+}

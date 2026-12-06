@@ -69,7 +69,7 @@ class DisplayController extends BaseController
                 $id = Service::createTournament([
                     'title'=>$input->post->getString('title'), 'event_date'=>$input->post->getString('event_date'),
                     'format'=>$input->post->getCmd('format'), 'rounds'=>$input->post->getInt('rounds',5),
-                    'k_factor'=>$input->post->getInt('k_factor',24), 'published'=>$input->post->getInt('published',0),
+                    'rating_mode'=>$input->post->getCmd('rating_mode','auto'), 'published'=>$input->post->getInt('published',0),
                 ], $userId);
                 $input->post->set('return_view', 'tournaments');
                 $input->post->set('return_id', $id);
@@ -88,6 +88,9 @@ class DisplayController extends BaseController
                 break;
             case 'set_team_name':
                 Service::setTeamName($input->post->getInt('team_id'), $input->post->getString('team_name'));
+                break;
+            case 'change_rating_mode':
+                Service::changeRatingMode($input->post->getInt('tournament_id'), $input->post->getCmd('rating_mode'));
                 break;
             case 'change_round_count':
                 Service::changeRoundCount($input->post->getInt('tournament_id'), $input->post->getInt('rounds'));

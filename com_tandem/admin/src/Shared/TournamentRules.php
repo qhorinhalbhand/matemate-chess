@@ -15,9 +15,14 @@ final class TournamentRules
             'delete_player' => 'core.delete',
             'add_participants', 'create_fixed_team', 'delete_team', 'randomize_teams',
             'set_team_name', 'generate_round', 'set_result', 'finalize_tournament',
-            'toggle_published', 'toggle_archived', 'change_round_count' => 'core.edit',
+            'toggle_published', 'toggle_archived', 'change_round_count', 'change_rating_mode' => 'core.edit',
             default => throw new \InvalidArgumentException('Unbekannte Aktion.'),
         };
+    }
+
+    public static function canChangeRatingMode(string $status, int $generated): bool
+    {
+        return $status === 'planned' && $generated === 0;
     }
 
     /** Upper bound only; historical pairings may make fewer rounds feasible. */

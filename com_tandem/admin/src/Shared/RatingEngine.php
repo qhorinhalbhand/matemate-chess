@@ -6,6 +6,77 @@ namespace Tandem\Component\Tandem\Administrator\Shared;
 
 final class RatingEngine
 {
+    public const DEFAULT_POLICY = [
+        'first_limit'=>30, 'second_limit'=>100, 'k_new'=>40,
+        'k_intermediate'=>24, 'k_established'=>16,
+    ];
+
+    /** Validate and normalize a policy, including values from Joomla Registry. */
+    public static function policy(array $settings = []): array
+    {
+        $policy = [];
+        foreach (self::DEFAULT_POLICY as $key => $default) {
+            $value = filter_var($settings[$key] ?? $default, FILTER_VALIDATE_INT);
+            $max = str_ends_with($key, '_limit') ? 100000 : 100;
+            if ($value === false || $value < 1 || $value > $max) {
+                throw new \InvalidArgumentException('Ungültige Tandem-ELO-Konfiguration: ' . $key);
+            }
+            $policy[$key] = $value;
+        }
+        if ($policy['first_limit'] >= $policy['second_limit']) {
+            throw new \InvalidArgumentException('Die zweite Erfahrungsgrenze muss größer als die erste sein.');
+        }
+        return $policy;
+    }
+
+    public static function kForGames(int $played, array $policy = self::DEFAULT_POLICY): int
+    {
+        return $played < $policy['first_limit'] ? $policy['k_new']
+            : ($played < $policy['second_limit'] ? $policy['k_intermediate'] : $policy['k_established']);
+    }
+
+    public static function modeLabel(string $mode): string
+    {
+        return match ($mode) {
+            'auto'=>'Gewertet (automatisch)', 'unrated'=>'Ungewertet',
+            'fixed'=>'Gewertet (bisheriger fester K-Faktor)',
+            default=>throw new \InvalidArgumentException('Unbekannter Wertungsmodus.'),
+        };
+    }
+
+    /**
+     * Matches must be in round order. Entry Elo remains fixed for the event;
+     * experience grows after each actual decisive match, not after a bye.
+     * Return only players who played at least one rated match.
+     */
+    public static function tournamentChanges(array $entry, array $played, array $matches, string $mode, array $policy, int $fixedK): array
+    {
+        self::modeLabel($mode);
+        if ($mode === 'unrated') return [];
+        $policy = self::policy($policy);
+        $changes = [];
+        foreach ($matches as $match) {
+            $a = $match['a']; $b = $match['b'];
+            $ids = array_merge($a, $b);
+            if (count($a) !== 2 || count($b) !== 2 || count(array_unique($ids)) !== 4) {
+                throw new \InvalidArgumentException('Ungültige Tandembegegnung.');
+            }
+            foreach ($ids as $id) {
+                if (!isset($entry[$id])) throw new \InvalidArgumentException('Fehlende Startwertung eines Spielers.');
+            }
+            $ra = self::teamRating($entry[$a[0]], $entry[$a[1]]);
+            $rb = self::teamRating($entry[$b[0]], $entry[$b[1]]);
+            $residual = self::matchDelta($ra, $rb, $match['aWon'], 1);
+            foreach ($ids as $id) {
+                $k = $mode === 'fixed' ? $fixedK : self::kForGames($played[$id] ?? 0, $policy);
+                if ($k < 1 || $k > 100) throw new \InvalidArgumentException('Ungültiger K-Faktor.');
+                $changes[$id] = ($changes[$id] ?? 0.0) + $k * (in_array($id, $a, true) ? $residual : -$residual);
+                $played[$id] = ($played[$id] ?? 0) + 1;
+            }
+        }
+        return $changes;
+    }
+
     /** Display whole Elo points without modifying calculation precision. */
     public static function display(float $value): string
     {

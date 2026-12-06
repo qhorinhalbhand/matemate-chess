@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.0-beta5 — 06.12.2026
+
+- Automatische spielerbezogene K-Faktoren: 40/24/16 bei 0–29/30–99/ab 100 abgeschlossenen gewerteten Begegnungen; zentral konfigurierbare Schwellen und Faktoren.
+- Gewertete bzw. ungewertete Turniere statt manueller K-Eingabe. Wertungsmodus bis zur ersten Runde änderbar, globale Regeln als Snapshot gespeichert.
+- Spielerstatistik mit höchster Elo, gewerteten Begegnungen, Siegen/Niederlagen, K-Faktor und Wertungsstatus. Freilose und ungewertete Begegnungen zählen nicht.
+- Wiederholbare, additive Datenbankmigration; bestehende Turniere behalten ihren festen K-Faktor, laufende und abgeschlossene Turniere werden nicht neu bewertet.
+- Transaktionale Sperren für Turnierabschluss, Ergebnismeldung, Rundenzahl und manuelle Elo-Änderung.
+- Neue Wertungs-, Migrations-, Service- und Renderer-Tests. Keine reale Joomla/MySQL-Integration oder InnoDB-Parallelität verifiziert.
+
 ## 1.0.0-beta4 — 05.12.2026
 
 - Einheitliche gerundete Elo-Anzeige ohne Nachkommastellen, interne Rechengenauigkeit bleibt erhalten.
