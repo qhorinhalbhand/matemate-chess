@@ -38,10 +38,10 @@ class DisplayController extends BaseController
                     Service::setMatchResult(
                         $input->post->getInt('match_id'),
                         $input->post->getInt('winner_team_id'),
-                        $input->post->getInt('deciding_board'),
                         (int) $user->id,
                         false,
-                        $tid
+                        $tid,
+                        $input->post->getInt('expected_winner', 0)
                     );
                     $app->enqueueMessage('Ergebnis wurde gespeichert.', 'message');
                 }

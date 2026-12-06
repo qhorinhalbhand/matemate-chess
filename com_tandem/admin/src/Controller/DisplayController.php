@@ -99,7 +99,7 @@ class DisplayController extends BaseController
                 Service::nextRound($input->post->getInt('tournament_id'));
                 break;
             case 'set_result':
-                Service::setMatchResult($input->post->getInt('match_id'), $input->post->getInt('winner_team_id'), $input->post->getInt('deciding_board'), $userId, true);
+                Service::setMatchResult($input->post->getInt('match_id'), $input->post->getInt('winner_team_id'), $userId, true, $input->post->getInt('return_id'), $input->post->getInt('expected_winner', 0));
                 break;
             case 'finalize_tournament':
                 Service::finalizeTournament($input->post->getInt('tournament_id'));

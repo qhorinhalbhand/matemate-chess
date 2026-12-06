@@ -181,16 +181,24 @@ class SiteRenderer
                 $b = $this->teamLabel($m, false);
                 $winner = '';
                 if ($m->winner_team_id) {
-                    $winner = (((int) $m->winner_team_id === (int) $m->team1_id) ? $a : $b) . ' gewinnt auf Brett ' . (int) $m->deciding_board;
+                    $winner = (((int) $m->winner_team_id === (int) $m->team1_id) ? $a : $b) . ' gewinnt';
                 }
                 $html .= '<article class="tandem-match"><div class="tandem-match-main"><span class="tandem-match-no">' . (int) $m->match_no . '</span><div class="tandem-match-body"><div class="tandem-team-pair"><div class="tandem-team-side"><small>Team 1 – links · wählt als Zweites</small><strong>' . $a . '</strong></div><span class="tandem-vs">gegen</span><div class="tandem-team-side"><small>Team 2 – rechts · wählt zuerst</small><strong>' . $b . '</strong></div></div><small>' . ($winner ? $winner : 'Ergebnis offen') . '</small></div></div>';
-                if (!$m->winner_team_id) {
-                    if ($canReport && (int) $round->round_no === $latest) {
-                        $html .= '<form class="tandem-report" method="post" action="' . $this->url('tournament', '&id=' . $id) . '">' . $this->token() . '<input type="hidden" name="tandem_task" value="submit_result"><input type="hidden" name="tournament_id" value="' . $id . '"><input type="hidden" name="match_id" value="' . (int) $m->id . '"><label>Sieger <select name="winner_team_id"><option value="' . (int) $m->team1_id . '">Team 1 (links)</option><option value="' . (int) $m->team2_id . '">Team 2 (rechts)</option></select></label><label>Entscheidendes Brett <select name="deciding_board"><option value="1">1</option><option value="2">2</option></select></label><button type="submit">Ergebnis melden</button></form>';
-                    } elseif ($user->guest && $t->status !== 'completed' && (int) $round->round_no === $latest) {
+                if ($canReport && (int) $round->round_no === $latest) {
+                    $current = (int) $m->winner_team_id;
+                    $html .= '<form class="tandem-report tandem-result-buttons" method="post" action="' . $this->url('tournament', '&id=' . $id) . '">' . $this->token()
+                        . '<input type="hidden" name="tandem_task" value="submit_result"><input type="hidden" name="tournament_id" value="' . $id . '"><input type="hidden" name="match_id" value="' . (int) $m->id . '"><input type="hidden" name="expected_winner" value="' . $current . '">';
+                    foreach ([(int) $m->team1_id, (int) $m->team2_id] as $side => $teamId) {
+                        if ($current === $teamId) continue;
+                        $label = ($current ? 'Korrigieren: ' : '') . 'Team ' . ($side + 1) . ' gewinnt';
+                        $html .= '<button class="' . ($current ? 'tandem-correction' : 'tandem-winner-button') . '" type="submit" name="winner_team_id" value="' . $teamId . '">' . $label . '</button>';
+                    }
+                    $html .= '</form>';
+                } elseif (!$m->winner_team_id && $t->status !== 'completed' && (int) $round->round_no === $latest) {
+                    if ($user->guest) {
                         $return = base64_encode('index.php?option=com_tandem&view=tournament&id=' . $id);
                         $html .= '<div class="tandem-login"><a href="' . Route::_('index.php?option=com_users&view=login&return=' . urlencode($return)) . '">Anmelden, um ein Ergebnis zu melden</a></div>';
-                    } elseif (!$user->guest && $t->status !== 'completed' && (int) $round->round_no === $latest) {
+                    } else {
                         $html .= '<div class="tandem-login">Für die Ergebnismeldung fehlt die Berechtigung.</div>';
                     }
                 }

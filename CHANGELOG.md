@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.0-beta9 — 06.12.2026
+
+- Direkte Sieger-Schaltflächen statt Sieger- und Brettauswahl im Backend und Frontend.
+- Ergebniskorrektur in der jüngsten Runde auch im Frontend mit der bestehenden Berechtigung `tandem.report`; serverseitige Prüfung auf abweichenden erwarteten Sieger, Turnierzugehörigkeit, Veröffentlichung und Rundensperre.
+- Keine neue Datenbankmigration: `deciding_board` bleibt nullable; neue und korrigierte Ergebnisse haben keine Brettangabe. Alte unveränderte Ergebnisse bleiben erhalten.
+- Regressionstests für die Bedienung, POST ohne Brettnummer und berechtigte bzw. blockierte Korrekturen.
+
 ## 1.0.0-beta8 — 06.12.2026
 
 - Keine automatische Brett- und Farbzuweisung: Team 2 (rechts) wählt zuerst, Team 1 (links) danach. Die Wahl erfolgt vor Ort.

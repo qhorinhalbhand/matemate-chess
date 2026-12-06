@@ -1,6 +1,6 @@
 # Tandem-Turnierverwaltung für Joomla
 
-**Version:** 1.0.0-beta8
+**Version:** 1.0.0-beta9
 **Komponente:** `com_tandem`
 **Mindestversion:** Joomla 6.2.0
 **PHP:** mindestens 8.3
@@ -10,13 +10,13 @@
 
 1. In Joomla als Administrator anmelden.
 2. **System → Installieren → Erweiterungen** öffnen.
-3. `com_tandem-1.0.0-beta8.zip` hochladen.
+3. `com_tandem-1.0.0-beta9.zip` hochladen.
 4. Danach unter **Komponenten → Tandem-Turnierverwaltung** die Verwaltung öffnen.
 5. Turnier öffnen und **Web freigeben** anklicken. Ein unveröffentlichtes Turnier bleibt für Gäste unsichtbar.
 6. **Menüs → Main Menu → Neu → Menüeintragstyp → Tandem-Turnierverwaltung → Turnierübersicht** auswählen. Zugriff: Public (Öffentlich), Status: Veröffentlicht. Als Startseite markieren (Stern), falls das Turnierportal die Homepage sein soll. Weitere Menütypen: Einzelnes Turnier, Turnierarchiv, Spielerverzeichnis und Tandem-ELO-Rangliste. Einen bestehenden URL-Menüeintrag auf den neuen Typ umstellen, statt einen zweiten Eintrag anzulegen.
 7. Optional eine Joomla-Benutzergruppe „Tandem-Turnierleitung“ als Untergruppe von Registered anlegen. Unter **Komponenten → Tandem-Turnierverwaltung → Optionen / Berechtigungen** gezielt **Ergebnisse melden** (`tandem.report`) und **Runden auslosen** (`tandem.pair`) erlauben. Keine Backend-Berechtigung nötig. Gästen und normalen Registrierten keine Schreibrechte erteilen.
 
-Direktaufruf: `index.php?option=com_tandem&view=tournaments`. Für eine konkrete Veranstaltung: `index.php?option=com_tandem&view=tournament&id=1` (ID ersetzen). Vor dem Login HTTPS sicherstellen. Ergebnisänderungen und Turnierabschluss bleiben im Backend. Öffentlich sichtbare Spielerverzeichnisse umfassen den gesamten zentralen Spielerbestand einschließlich inaktiver Spieler; nur zur Veröffentlichung freigegebene Turniere werden in der öffentlichen Historie aufgeführt.
+Direktaufruf: `index.php?option=com_tandem&view=tournaments`. Für eine konkrete Veranstaltung: `index.php?option=com_tandem&view=tournament&id=1` (ID ersetzen). Vor dem Login HTTPS sicherstellen. Berechtigte Ergebnismelder können Ergebnisse der jüngsten Runde auch im Frontend korrigieren; der Turnierabschluss bleibt im Backend. Öffentlich sichtbare Spielerverzeichnisse umfassen den gesamten zentralen Spielerbestand einschließlich inaktiver Spieler; nur zur Veröffentlichung freigegebene Turniere werden in der öffentlichen Historie aufgeführt.
 
 Die Komponente prüft die Mindestversion beim Installieren. Beim Deinstallieren bleiben die Tabellen bewusst erhalten, damit Spieler- und Turnierhistorien nicht versehentlich verloren gehen. Vor einer endgültigen Datenlöschung ist ein Datenbank-Backup nötig.
 
@@ -30,7 +30,7 @@ Die Komponente prüft die Mindestversion beim Installieren. Beim Deinstallieren 
 - Schweizer Paarungen berücksichtigen Punkte, Wertungssaat und bisherige Gegner; Freilose werden mit einem Punkt gutgeschrieben und möglichst nicht mehrfach an dasselbe Team vergeben.
 - Rundenturniere erzeugen `Anzahl Teams − 1` Runden und verlangen eine gerade Teamzahl.
 - MonsterDYP paart in Runde 1 den höchsten mit dem niedrigsten Tandem-ELO-Wert. In späteren Runden werden möglichst unterschiedliche Punktestände als Partner zusammengeführt. Partnerwiederholungen werden verhindert. Außerdem darf dieselbe Vierergruppe nicht erneut gegeneinander antreten, auch wenn sie in einer späteren Runde anders zu Partnerteams kombiniert würde. Wenn keine vollständige neue Partner- und Gegnerkombination ohne Wiederholungen mehr möglich ist, wird keine Runde erzeugt.
-- Pro Begegnung gibt es zwei Bretter mit gegensätzlicher Farbverteilung. Die Sitzplätze werden vor Ort gewählt: Team 2 (rechts) entscheidet zuerst, Team 1 (links) anschließend. Die Reihenfolge der Namen ist keine Brett- oder Farbzuweisung. Bei der Ergebnismeldung wird weiterhin das tatsächlich entscheidende Brett angegeben; die individuelle Sitzwahl wird nicht gespeichert. Der Sieg auf einem Brett entscheidet die Tandembegegnung; Remis-Eingaben sind nicht vorgesehen. Ergebnisse älterer Runden werden gesperrt, sobald eine spätere Runde erzeugt wurde, damit nachfolgende Paarungen nicht auf veralteten Ergebnissen beruhen.
+- Pro Begegnung gibt es zwei Bretter mit gegensätzlicher Farbverteilung. Die Sitzplätze werden vor Ort gewählt: Team 2 (rechts) entscheidet zuerst, Team 1 (links) anschließend. Die Reihenfolge der Namen ist keine Brett- oder Farbzuweisung. Bei der Ergebnismeldung genügt ein Klick auf „Team 1 gewinnt“ oder „Team 2 gewinnt“. Weder Sitzwahl noch entscheidendes Brett werden erfasst. Der Sieg auf einem Brett entscheidet die Tandembegegnung; Remis-Eingaben sind nicht vorgesehen. Ergebnisse älterer Runden werden gesperrt, sobald eine spätere Runde erzeugt wurde, damit nachfolgende Paarungen nicht auf veralteten Ergebnissen beruhen.
 - Rangfolge nach Punkten, Buchholz und Sonneborn-Berger.
 - Gewertete und ungewertete Turniere; automatische spielerbezogene K-Faktoren nach der Anzahl gewerteter Begegnungen (40/24/16), zentral konfigurierbar.
 - Öffentliche Turnierlisten, Teilnehmerlisten, Turniertabellen, Paarungen, Ergebnisanzeige, Spielerverzeichnis und Elo-Rangliste mit verlinkten Profilen.
@@ -85,11 +85,15 @@ Vor dem Update die Datenbank sichern und das neue Installations-ZIP direkt über
 
 Beta 7 direkt als ZIP über die Joomla-Erweiterungsinstallation einspielen, nicht deinstallieren. Vorher Datenbank sichern. Die additive, wiederholbare Migration legt die Tabelle für individuelle Freilose an; alte Daten und Teamfreilose bleiben erhalten. Die Beta-5-Migration bleibt für ältere Installationen erhalten. Menüpunkt auf den nativen Menütyp umstellen. Joomla-Cache bei Bedarf leeren.
 
+## Update von Beta 8
+
+Beta 9 benötigt keine neue Datenbankmigration. Das nullable Altfeld `deciding_board` bleibt aus Kompatibilitätsgründen erhalten. Alte Brettangaben werden nicht angezeigt, bleiben aber bei unveränderten Ergebnissen erhalten. Neue oder korrigierte Ergebnisse speichern keine Brettnummer. Die Korrektur ist für berechtigte Ergebnismelder nur in der jüngsten Runde möglich, solange das Turnier nicht abgeschlossen ist. Der Server vergleicht den erwarteten mit dem gespeicherten Sieger, um abweichende veraltete Eingaben abzuweisen.
+
 ## Teststatus / bekannte Einschränkung
 
 Die algorithmischen Hilfsklassen sind ohne Joomla-Abhängigkeit testbar. `php tests/run.php` prüft Rundenturnierpläne, Swiss-Paarungen, Freilose, MonsterDYP-Partner- und Gegnerwiederholungen, Ergebnissperren, Teilnehmer-Sperren nach Zufallsauslosung sowie Tandem-ELO-Grundformeln. `php tests/provider-smoke.php` prüft zusätzlich, dass der Joomla-Service-Provider den Namespace so an die Joomla-Fabriken übergibt, wie es Joomla 6 erwartet. `php tests/controller-output-smoke.php` schützt vor dem in Beta 2 aufgetretenen leeren Komponenten-Ausgabebereich.
 
-**Wichtig:** In dieser Entwicklungsumgebung steht keine vollständige Joomla-6.2-Installation mit MySQL/MariaDB zur Verfügung. Die PHP-Syntax, XML-Manifeste, der Service-Provider-Smoke-Test und die algorithmischen Tests können hier geprüft werden; der tatsächliche Installationslauf, Joomla-ACL-Verhalten und Datenbankablauf müssen vor dem produktiven Einsatz auf einer Joomla-6.2-Testinstallation verifiziert werden. Diese Ausgabe ist deshalb ausdrücklich eine Beta 7 und noch keine als produktionsreif bestätigte Version.
+**Wichtig:** In dieser Entwicklungsumgebung steht keine vollständige Joomla-6.2-Installation mit MySQL/MariaDB zur Verfügung. Die PHP-Syntax, XML-Manifeste, der Service-Provider-Smoke-Test und die algorithmischen Tests können hier geprüft werden; der tatsächliche Installationslauf, Joomla-ACL-Verhalten und Datenbankablauf müssen vor dem produktiven Einsatz auf einer Joomla-6.2-Testinstallation verifiziert werden. Diese Ausgabe ist deshalb ausdrücklich eine Beta 9 und noch keine als produktionsreif bestätigte Version.
 
 Beta-6-Tests: `php tests/site-routing.php` prüft Menüauswahl und SEF-Roundtrips; `php tests/rating-service.php` enthält zusätzlich öffentliche Controller-/ACL-/Rundenauslosungs- und Renderer-Tests. Der Live-Serverfehler konnte ohne dessen Fehlerdetails nicht reproduziert werden.
 

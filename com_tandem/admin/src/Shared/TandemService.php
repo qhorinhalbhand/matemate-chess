@@ -659,7 +659,7 @@ final class TandemService
             self::insert('matches', (object) [
                 'tournament_id' => $tournamentId, 'round_id' => $roundId,
                 'match_no' => $i + 1, 'team1_id' => (int)$pair[0], 'team2_id' => (int)$pair[1],
-                'winner_team_id' => null, 'deciding_board' => null,
+                'winner_team_id' => null,
                 'reported_by' => null, 'reported_at' => null, 'note' => '',
             ]);
         }
@@ -763,29 +763,28 @@ final class TandemService
         return $players;
     }
 
-    public static function setMatchResult(int $matchId, int $winnerTeamId, int $board, int $userId, bool $allowOverwrite = false, ?int $expectedTournament = null): void
+    public static function setMatchResult(int $matchId, int $winnerTeamId, int $userId, bool $isAdministrator = false, ?int $expectedTournament = null, int $expectedWinner = 0): void
     {
         $db = self::db();
         $row = self::fetchOne($db->getQuery(true)->select('tournament_id')->from($db->quoteName('#__tandem_matches'))->where('id = ' . $matchId));
         if (!$row) throw new \RuntimeException('Paarung nicht gefunden.');
         $tid = (int) $row->tournament_id;
         if ($expectedTournament !== null && $tid !== $expectedTournament) throw new \RuntimeException('Paarung gehört nicht zu diesem Turnier.');
-        self::transactional(static function () use ($tid, $matchId, $winnerTeamId, $board, $userId, $allowOverwrite): void {
+        self::transactional(static function () use ($tid, $matchId, $winnerTeamId, $userId, $isAdministrator, $expectedWinner): void {
             $tournament = self::lockTournament($tid);
-            self::saveMatchResult($tournament, $matchId, $winnerTeamId, $board, $userId, $allowOverwrite);
+            self::saveMatchResult($tournament, $matchId, $winnerTeamId, $userId, $isAdministrator, $expectedWinner);
         });
     }
 
-    private static function saveMatchResult(object $tournament, int $matchId, int $winnerTeamId, int $board, int $userId, bool $allowOverwrite): void
+    private static function saveMatchResult(object $tournament, int $matchId, int $winnerTeamId, int $userId, bool $isAdministrator, int $expectedWinner): void
     {
-        if ($board !== 1 && $board !== 2) throw new \RuntimeException('Bitte Brett 1 oder Brett 2 auswählen.');
         $db = self::db();
         $m = self::fetchOne($db->getQuery(true)->select('*')->from($db->quoteName('#__tandem_matches'))->where('id = ' . $matchId));
         if (!$m || (int) $m->tournament_id !== (int) $tournament->id) throw new \RuntimeException('Paarung nicht gefunden.');
         if ($tournament->status === 'completed') {
             throw new \RuntimeException('Ergebnisse abgeschlossener Turniere können nicht mehr geändert werden.');
         }
-        if (!TournamentRules::canReportResult((bool) $tournament->published, $allowOverwrite)) {
+        if (!TournamentRules::canReportResult((bool) $tournament->published, $isAdministrator)) {
             throw new \RuntimeException('Für nicht veröffentlichte Turniere sind keine öffentlichen Ergebnismeldungen erlaubt.');
         }
         $matchRound = self::fetchOne($db->getQuery(true)->select('round_no')
@@ -797,12 +796,22 @@ final class TandemService
             throw new \RuntimeException('Ergebnisse älterer Runden sind gesperrt, sobald eine spätere Runde erzeugt wurde.');
         }
         if (!in_array($winnerTeamId, [(int)$m->team1_id, (int)$m->team2_id], true)) throw new \RuntimeException('Der Sieger muss eines der beiden Teams sein.');
-        if ($m->winner_team_id !== null && !$allowOverwrite) throw new \RuntimeException('Für diese Paarung wurde bereits ein Ergebnis gemeldet.');
-        $db->updateObject('#__tandem_matches', (object) [
+        // An open-match form cannot overwrite a result, and a correction must
+        // refer to the winner currently stored. Check under the tournament lock.
+        if ((int) $m->winner_team_id !== $expectedWinner) {
+            throw new \RuntimeException('Das Ergebnis wurde inzwischen geändert. Bitte die Seite neu laden.');
+        }
+        if ($expectedWinner === $winnerTeamId) {
+            throw new \RuntimeException('Dieser Sieger ist bereits gespeichert.');
+        }
+        // Keep the nullable legacy column for upgrades/rollback. Do not invent
+        // a deciding board for new or corrected results.
+        $result = (object) [
             'id' => $matchId, 'winner_team_id' => $winnerTeamId,
-            'deciding_board' => $board, 'reported_by' => $userId,
+            'deciding_board' => null, 'reported_by' => $userId,
             'reported_at' => Factory::getDate()->toSql(),
-        ], 'id');
+        ];
+        $db->updateObject('#__tandem_matches', $result, 'id', true);
         $q = $db->getQuery(true)->select('COUNT(*)')->from($db->quoteName('#__tandem_matches'))
             ->where('round_id = ' . (int)$m->round_id . ' AND winner_team_id IS NULL');
         $db->setQuery($q);
