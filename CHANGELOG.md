@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.0-beta12 — 06.12.2026
+
+- Endgültiger Turnierabschluss im Backend: Ergebnisse sind danach auch mit `tandem.correct` nicht mehr änderbar, unabhängig vom Wertungs- und Archivstatus. Die bisherige rückwirkende Elo-Korrektur entfällt.
+- 80 Weihnachtskampfnamen als turnierabhängige, stabile Ersatznamen; persönliche Kampfnamen bleiben erhalten. Generierte Namen sind innerhalb eines Turniers eindeutig, bei Bedarf mit nummerierten Varianten.
+- Einheitliche Anzeige in Teilnehmerlisten, Tabellen, Paarungen, Freilosen und Spielerhistorien.
+- Regressionstests für Ergebnissperre, unveränderte Elo-Historie, Frontend-/Backend-Formulare und Namenszuordnung.
+- Keine neue Datenbankmigration.
+
 ## 1.0.0-beta11 — 06.12.2026
 
 - Hotfix: Referenzkompatible Datenbankaufrufe beim Abschluss einer Runde und bei der Elo-Auswertung.

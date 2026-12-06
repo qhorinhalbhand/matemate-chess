@@ -6,6 +6,125 @@ namespace Tandem\Component\Tandem\Administrator\Shared;
 
 final class TournamentRules
 {
+    /** Stable v1 pool: keep these names unchanged to preserve historical aliases. */
+    public const CHRISTMAS_NAMES = [
+        'Knecht-Ruprecht',
+        'Weihnachtsspringer',
+        'Isolierter-Freibauer-ohne-Geschenk',
+        'Schachmatt-im-Schnee',
+        'Rudolf-mit-der-roten-Dame',
+        'Glühwein-Gambit',
+        'Zimtstern-Zwischenzug',
+        'Lametta-Läufer',
+        'Tannenbaum-Taktiker',
+        'Plätzchen-Patzzer',
+        'Advents-Angreifer',
+        'Nikolaus-Narrenmatt',
+        'Christkind-Kombination',
+        'Rentier-Rochade',
+        'Lebkuchen-Legende',
+        'Schlitten-Schach',
+        'Stollen-Springer',
+        'Spekulatius-Spezialist',
+        'Marzipan-Matt',
+        'Schneemann-Sizilianer',
+        'Geschenke-Gabel',
+        'Kamin-König',
+        'Krippen-Kibitzer',
+        'Weihnachtswichtel',
+        'Frostiger-Fesselmeister',
+        'Mistelzweig-Mattsetzer',
+        'Punsch-Pin',
+        'Zuckerstangen-Zugzwang',
+        'Schneeflocken-Freibauer',
+        'Nussknacker-Nachziehender',
+        'Tannenzapfen-Turm',
+        'Keks-König',
+        'Engel-im-Endspiel',
+        'Eiskalter-En-Passant',
+        'Stern-von-Bethlehem-Gambit',
+        'Bauer-mit-Bommelmütze',
+        'Santa-Sacrifice',
+        'Santas-Schwarzfelderläufer',
+        'Dame-im-Dirndl-aus-Lametta',
+        'Rochade-unterm-Tannenbaum',
+        'Weihnachtsmanns-Wilde-Jagd',
+        'Schneeball-Schwindler',
+        'Heiligabend-Halbzug',
+        'König-ohne-Kerze',
+        'Hirten-mit-Hängepartie',
+        'Rentiere-im-Rückstand',
+        'Zimt-und-Zugzwang',
+        'Stille-Nacht-lautes-Matt',
+        'Schlittenfahrer-ohne-Bremse',
+        'Advents-Kalender-Kombinierer',
+        'Turm-mit-Tannengrün',
+        'Nikolaus-im-Zeitnotmodus',
+        'Keksdose-der-Verdammnis',
+        'Freibauer-vom-Nordpol',
+        'Der-letzte-Lebkuchen',
+        'Weihnachtsbaum-mit-Doppelbauer',
+        'Läufer-auf-dem-Lametta',
+        'Matt-mit-Marzipan',
+        'Patt-am-Polarkreis',
+        'Sternschnuppen-Springer',
+        'Wichtel-mit-Winterschlaf',
+        'Opfer-am-Opfertischchen',
+        'Tannenbaum-Tandem-Terror',
+        'Glöckchen-Gabeler',
+        'Nordpol-Najdorf',
+        'Heißer-Punsch-kalter-König',
+        'Schoko-Nikolaus-Schach',
+        'Frostbeulen-Fianchetto',
+        'Advents-Abzugsschach',
+        'Schneesturm-Schachmeister',
+        'Lametta-Legionär',
+        'Rentier-im-Regenponcho',
+        'Gingerbread-Großmeister',
+        'Weihnachtskugel-Königsgambit',
+        'Kaminfeuer-Konter',
+        'Christbaum-Königsjäger',
+        'Der-grimmige-Grinch-Gambit',
+        'Kerzenlicht-Kombinator',
+        'Weihnachtswunder-ohne-Dame',
+        'Feliz-Navimatt',
+    ];
+
+    /** Pseudorandom, event-specific aliases, stable without database writes.
+     * Reserve existing names and allocate in snapshot insertion order. For larger
+     * events, numbered variants keep generated aliases unique within the event.
+     */
+    public static function eventAliases(int $tournamentId, array $participants): array
+    {
+        $used = [];
+        $aliases = [];
+        $key = static fn(string $name): string => function_exists('mb_strtolower') ? mb_strtolower($name, 'UTF-8') : strtolower($name);
+        foreach ($participants as $p) {
+            $nickname = trim((string) $p->snapshot_nickname);
+            if ($nickname !== '') {
+                $used[$key($nickname)] = true;
+                $aliases[(int) $p->player_id] = $nickname;
+            }
+        }
+        usort($participants, static fn(object $a, object $b): int => (int) $a->id <=> (int) $b->id);
+        foreach ($participants as $p) {
+            $id = (int) $p->player_id;
+            if (isset($aliases[$id])) continue;
+            $pool = self::CHRISTMAS_NAMES;
+            $seed = $tournamentId . ':' . $id . ':';
+            usort($pool, static fn(string $a, string $b): int => strcmp(hash('sha256', $seed . $a), hash('sha256', $seed . $b)));
+            $i = 0;
+            do {
+                $cycle = intdiv($i, count($pool));
+                $name = $pool[$i % count($pool)] . ($cycle ? '-' . ($cycle + 1) : '');
+                $i++;
+            } while (isset($used[$key($name)]));
+            $aliases[$id] = $name;
+            $used[$key($name)] = true;
+        }
+        return $aliases;
+    }
+
     /** Map administrator mutations to their required component ACL action. */
     public static function permissionForTask(string $task, int $playerId = 0): string
     {

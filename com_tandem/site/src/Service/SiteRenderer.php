@@ -8,12 +8,14 @@ use Joomla\CMS\HTML\HTMLHelper;
 use Joomla\CMS\Router\Route;
 use Tandem\Component\Tandem\Administrator\Shared\TandemService as S;
 use Tandem\Component\Tandem\Administrator\Shared\RatingEngine as R;
+use Tandem\Component\Tandem\Administrator\Shared\TournamentRules as Rules;
 
 class SiteRenderer
 {
     /** @var array<int, object> */
     private array $participantIndex = [];
     private bool $nicknameOnly = false;
+    private array $eventAliases = [];
 
     private function url(string $view, string $query = ''): string
     {
@@ -32,7 +34,8 @@ class SiteRenderer
 
     private function eventPlayer(int $id, string $first, string $last, string $nickname): string
     {
-        if ($this->nicknameOnly) return S::h(trim($nickname) !== '' ? $nickname : 'Spieler #' . $id);
+        $nickname = $this->eventAliases[$id] ?? trim($nickname);
+        if ($this->nicknameOnly) return S::h($nickname !== '' ? $nickname : 'Spieler #' . $id);
         return $this->playerAnchor($id, trim($first.' '.$last).($nickname !== '' ? ' ('.$nickname.')' : ''));
     }
 
@@ -67,6 +70,7 @@ class SiteRenderer
     {
         Factory::getApplication()->getDocument()->getWebAssetManager()->registerAndUseStyle('com_tandem.site', 'com_tandem/site.css', ['version' => 'auto']);
         $this->nicknameOnly = false;
+        $this->eventAliases = [];
         $body = match ($view) {
             'tournament' => $this->tournament($id),
             'player' => $this->player($id),
@@ -111,6 +115,7 @@ class SiteRenderer
 
         $this->nicknameOnly = !empty($t->nickname_only);
         $participants = S::tournamentPlayers($id);
+        $this->eventAliases = Rules::eventAliases($id, $participants);
         $this->participantIndex = [];
         foreach ($participants as $participant) {
             $this->participantIndex[(int) $participant->player_id] = $participant;
@@ -163,7 +168,7 @@ class SiteRenderer
 
         $html .= '</tbody></table></div></section><section class="tandem-section"><h3>Paarungen und Ergebnisse</h3><p class="tandem-seat-rule"><strong>Sitzplatzwahl:</strong> Team 2 wählt zuerst (rechts), Team 1 wählt danach (links). Die Partner spielen an verschiedenen Brettern mit entgegengesetzten Farben. Die Reihenfolge der Namen legt keine Sitzplätze fest.</p>';
         $canReport = (bool) $t->published && $t->status !== 'completed' && !$user->guest && $user->authorise('tandem.report', 'com_tandem');
-        $canCorrect = (bool)$t->published && !$user->guest && $user->authorise('tandem.correct','com_tandem');
+        $canCorrect = (bool)$t->published && $t->status !== 'completed' && !$user->guest && $user->authorise('tandem.correct','com_tandem');
         foreach ($rounds as $round) {
             $html .= '<div class="tandem-round"><h4>Runde ' . (int) $round->round_no . '</h4>';
             foreach ($matches as $m) {
@@ -180,7 +185,7 @@ class SiteRenderer
                 $normalReport = $canReport && (int)$round->round_no === $latest;
                 $historical = !$normalReport && $canCorrect && (int)$m->winner_team_id > 0;
                 if ($normalReport || $historical) {
-                    if ($historical) $html .= '<p class="small">Nachträgliche Korrektur: Bereits ausgeloste Runden bleiben unverändert.' . ($t->status === 'completed' && $t->rating_mode !== 'unrated' ? ' Spätere Elo-Wertungen können die Korrektur verhindern.' : '') . '</p>';
+                    if ($historical) $html .= '<p class="small">Nachträgliche Korrektur: Bereits ausgeloste Runden bleiben unverändert.' . '</p>';
                     $current = (int) $m->winner_team_id;
                     $html .= '<form class="tandem-report tandem-result-buttons" method="post" action="' . $this->url('tournament', '&id=' . $id) . '">' . $this->token()
                         . '<input type="hidden" name="tandem_task" value="' . ($historical ? 'correct_result' : 'submit_result') . '"><input type="hidden" name="tournament_id" value="' . $id . '"><input type="hidden" name="match_id" value="' . (int) $m->id . '"><input type="hidden" name="expected_winner" value="' . $current . '">';
@@ -268,11 +273,12 @@ class SiteRenderer
 
         $html .= '<section class="tandem-section"><h3>Turnierhistorie</h3><div class="tandem-table-wrap"><table class="tandem-table"><thead><tr><th>Turnier</th><th>Datum</th><th>Platzierung</th><th>ELO-Änderung</th><th>Mitspieler</th><th>Status</th></tr></thead><tbody>';
         foreach ($history as $h) {
+            $this->nicknameOnly = !empty($h->nickname_only);
+            $this->eventAliases = Rules::eventAliases((int) $h->tournament_id, S::tournamentPlayers((int) $h->tournament_id));
             $delta = $h->rating_mode === 'unrated' ? 'Ungewertet' : ($h->elo_change === null ? '–' : R::displayDelta((float) $h->elo_change));
             $partners = S::playerPartnersInTournament((int) $h->tournament_id, $id);
             $partnerLabels = [];
             foreach ($partners as $partner) {
-                $this->nicknameOnly = !empty($h->nickname_only);
                 $partnerLabels[] = $this->eventPlayer((int)$partner->player_id, $partner->name, '', $partner->nickname) . ($partner->rounds_played > 1 ? ' <small>(' . (int) $partner->rounds_played . ' Runden)</small>' : '');
             }
             $html .= '<tr><td><a href="' . $this->url('tournament', '&id=' . (int) $h->tournament_id) . '">' . S::h($h->title) . '</a></td><td>' . S::h(date('d.m.Y', strtotime($h->event_date))) . '</td><td>' . ($h->rank ? (int) $h->rank . '. Platz' : '–') . '</td><td>' . S::h($delta) . '</td><td>' . ($partnerLabels ? implode(', ', $partnerLabels) : '–') . '</td><td>' . ((int) $h->archived ? 'Archiviert' : 'Aktuell') . '</td></tr>';

@@ -98,7 +98,7 @@ class AdminRenderer
         $html = '<div class="card mt-4"><div class="card-header d-flex justify-content-between flex-wrap"><strong>' . S::h($t->title) . ' · ' . S::h($t->event_date) . '</strong><div class="d-flex gap-2"><form method="post">' . $this->form('toggle_published', 'tournaments', $tid) . '<input type="hidden" name="tournament_id" value="' . $tid . '"><input type="hidden" name="value" value="' . ((int) $t->published ? 0 : 1) . '"><button class="btn btn-sm btn-outline-secondary">' . ((int) $t->published ? 'Web ausblenden' : 'Web freigeben') . '</button></form>' . $archiveControl . '</div></div><div class="card-body"><div class="row g-4"><div class="col-xl-5"><h3 class="h5">Teilnehmer</h3>';
         $html .= '<div class="alert alert-info py-2"><strong>Wertung:</strong> ' . S::h($this->ratingSummary($t)) . '</div>';
         $user = Factory::getApplication()->getIdentity();
-        $canCorrect = $user->authorise('tandem.correct','com_tandem');
+        $canCorrect = $t->status !== 'completed' && $user->authorise('tandem.correct','com_tandem');
         $canEdit = $user->authorise('core.edit','com_tandem');
         if ($canEdit) $html .= '<form method="post" class="mb-3">'.$this->form('change_nickname_only','tournaments',$tid).'<input type="hidden" name="tournament_id" value="'.$tid.'"><div class="form-check mb-2"><input class="form-check-input" type="checkbox" name="nickname_only" id="edit_nickname_only" value="1"'.(!empty($t->nickname_only)?' checked':'').'><label class="form-check-label" for="edit_nickname_only">Im Frontend nur Kampfnamen anzeigen</label></div><button class="btn btn-sm btn-primary">Namensanzeige speichern</button></form>';
         if (\Tandem\Component\Tandem\Administrator\Shared\TournamentRules::canChangeRatingMode($t->status, count($rounds))) {
@@ -150,7 +150,7 @@ class AdminRenderer
                     $resultForm .= '<button class="btn btn-sm ' . ($current ? 'btn-secondary' : 'btn-primary') . '" type="submit" name="winner_team_id" value="' . $teamId . '">' . ($current ? 'Korrigieren: ' : '') . 'Team ' . ($side + 1) . ' gewinnt</button>';
                 }
                 $resultForm .= '</form>';
-                if ($historical) $resultForm .= '<p class="small text-muted">Nachträgliche Korrektur – ausgeloste Paarungen bleiben unverändert.' . ($t->status === 'completed' && $t->rating_mode !== 'unrated' ? ' Spätere Elo-Wertungen können die Korrektur verhindern.' : '') . '</p>';
+                if ($historical) $resultForm .= '<p class="small text-muted">Nachträgliche Korrektur – ausgeloste Paarungen bleiben unverändert.' . '</p>';
             } else {
                 $resultForm = '<span class="text-muted small">Ergebnis gesperrt</span>';
             }
@@ -158,8 +158,8 @@ class AdminRenderer
                 . '<div class="text-muted small">Sitzplatzwahl: Team 2 wählt zuerst (rechts), Team 1 wählt danach (links). Partner spielen an verschiedenen Brettern mit entgegengesetzten Farben.</div>'
                 . '<div class="text-muted small">' . $res . '</div></td><td>' . $resultForm . '</td></tr>';
 }$html.='</tbody></table></div>';}
-        if($rounds&&count($rounds)>=(int)$t->rounds&&$t->status!=='completed')$html.='<form method="post" class="mt-3">'.$this->form('finalize_tournament','tournaments',$tid).'<input type="hidden" name="tournament_id" value="'.$tid.'"><button class="btn btn-success" onclick="return confirm(\'Turnier endgültig abschließen?\')">'.($t->rating_mode==='unrated'?'Turnier abschließen':'Turnier abschließen &amp; ELO berechnen').'</button></form>';
-        if($t->status==='completed')$html.='<div class="alert alert-success">'.($t->rating_mode==='unrated'?'Abgeschlossen – ungewertet.':'Abgeschlossen – Tandem-ELO wurde aktualisiert.').'</div>';
+        if($rounds&&count($rounds)>=(int)$t->rounds&&$t->status!=='completed')$html.='<form method="post" class="mt-3">'.$this->form('finalize_tournament','tournaments',$tid).'<input type="hidden" name="tournament_id" value="'.$tid.'"><button class="btn btn-success" onclick="return confirm(\'Turnier endgültig abschließen? Danach können auch Administratoren keine Ergebnisse mehr korrigieren.\')">'.($t->rating_mode==='unrated'?'Turnier abschließen':'Turnier abschließen &amp; ELO berechnen').'</button></form>';
+        if($t->status==='completed')$html.='<div class="alert alert-success">'.($t->rating_mode==='unrated'?'Abgeschlossen – ungewertet. Ergebnisse endgültig gesperrt.':'Abgeschlossen – Tandem-ELO wurde aktualisiert. Ergebnisse endgültig gesperrt.').'</div>';
         return $html.'</div></div></div></div></div>';
     }
 }

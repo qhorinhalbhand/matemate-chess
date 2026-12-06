@@ -153,4 +153,18 @@ $assert(PairingEngine::isResultEditable(2, 2, false), 'latest round result remai
 $assert(!PairingEngine::isResultEditable(1, 2, false), 'earlier round result is locked after next round generation');
 $assert(!PairingEngine::isResultEditable(2, 2, true), 'completed tournament results are locked');
 
+// Christmas fallback names are stable per event and never replace personal nicknames.
+$pool = TournamentRules::CHRISTMAS_NAMES;
+$assert(count($pool) === 80 && count(array_unique($pool)) === 80, 'exactly 80 distinct Christmas nicknames');
+$roster = [(object)['id'=>1,'player_id'=>101,'snapshot_nickname'=>'Knecht-Ruprecht']];
+for ($i=2; $i<=85; $i++) $roster[] = (object)['id'=>$i,'player_id'=>100+$i,'snapshot_nickname'=>''];
+$aliases = TournamentRules::eventAliases(51, $roster);
+$assert($aliases[101] === 'Knecht-Ruprecht', 'existing personal nickname is preserved');
+$assert(count($aliases) === 85 && count(array_unique($aliases)) === 85, 'generated aliases avoid personal names and remain unique beyond 80 participants');
+$assert($aliases === TournamentRules::eventAliases(51, array_reverse($roster)), 'event aliases are stable regardless of display order');
+$assert($aliases !== TournamentRules::eventAliases(52, $roster), 'different tournaments receive different pseudorandom distributions');
+$assert($roster[1]->snapshot_nickname === '', 'generated alias does not modify participant snapshots');
+$original = TournamentRules::eventAliases(51, array_slice($roster, 0, 10));
+$assert(array_intersect_key($aliases, $original) === $original, 'new unnamed participants do not change existing aliases');
+
 echo "All algorithm smoke tests passed.\n";

@@ -1,20 +1,24 @@
 # Tandem-Turnierverwaltung für Joomla
 
-**Version:** 1.0.0-beta11
+**Version:** 1.0.0-beta12
 **Komponente:** `com_tandem`
 **Mindestversion:** Joomla 6.2.0
 **PHP:** mindestens 8.3
 **Datenbank:** MySQL/MariaDB mit InnoDB und utf8mb4
 
-## Beta 11 – Hotfix
+## Beta 12 – endgültiger Turnierabschluss und Weihnachtskampfnamen
 
-Korrigiert die Joomla-Datenbankaufrufe beim letzten Ergebnis einer Runde und beim gewerteten Turnierabschluss. Die vorhandenen Daten und das Schema bleiben unverändert. Die Test-Doubles übernehmen nun die Referenzparameter der Joomla-Datenbankschnittstelle.
+Ab dem endgültigen Turnierabschluss im Backend sind sämtliche Ergebnisse auch für Administratoren und Superuser gesperrt. Die Sperre gilt für gewertete, ungewertete und archivierte Turniere. Während des laufenden Turniers bleiben historische Ergebniskorrekturen mit `tandem.correct` möglich; bereits ausgeloste Paarungen werden nicht verändert. Vor dem endgültigen Abschluss werden alle Ergebnisse geprüft; nach dem Abschluss ist keine erneute Elo-Auswertung möglich.
+
+Fehlende persönliche Kampfnamen werden in turnierbezogenen Frontend-Anzeigen durch eine pseudorandomisierte Zuordnung aus 80 weihnachtlichen Namen ersetzt. Mit aktivierter Option „Im Frontend nur Kampfnamen anzeigen“ erscheint ausschließlich der Kampfname, andernfalls der volle Name plus Kampfname. Die Zuordnung wird aus Turnier-ID, Spieler-ID und Teilnehmer-Snapshots berechnet und bleibt bei unverändertem Teilnehmerbestand stabil, auch nach erneutem Laden oder im Archiv. Eigene Kampfnamen haben Vorrang. Neu hinzugefügte Teilnehmer mit einem kollidierenden persönlichen Kampfnamen können die Zuordnung vor Turnierbeginn beeinflussen. Bei mehr als 80 benötigten Ersatznamen werden nummerierte Varianten verwendet. Zwischen Turnieren kann ein Name zufällig erneut auftreten. Die zentralen Spielerdaten werden nicht verändert. Keine zusätzliche Datenbankmigration gegenüber Beta 11.
+
+Der Beta-11-Hotfix für die Joomla-Datenbankaufrufe bleibt enthalten.
 
 ## Installation
 
 1. In Joomla als Administrator anmelden.
 2. **System → Installieren → Erweiterungen** öffnen.
-3. `com_tandem-1.0.0-beta11.zip` hochladen.
+3. `com_tandem-1.0.0-beta12.zip` hochladen.
 4. Danach unter **Komponenten → Tandem-Turnierverwaltung** die Verwaltung öffnen.
 5. Turnier öffnen und **Web freigeben** anklicken. Ein unveröffentlichtes Turnier bleibt für Gäste unsichtbar.
 6. **Menüs → Main Menu → Neu → Menüeintragstyp → Tandem-Turnierverwaltung → Turnierübersicht** auswählen. Zugriff: Public (Öffentlich), Status: Veröffentlicht. Als Startseite markieren (Stern), falls das Turnierportal die Homepage sein soll. Weitere Menütypen: Einzelnes Turnier, Turnierarchiv, Spielerverzeichnis und Tandem-ELO-Rangliste. Einen bestehenden URL-Menüeintrag auf den neuen Typ umstellen, statt einen zweiten Eintrag anzulegen.
@@ -95,17 +99,17 @@ Beta 9 benötigt keine neue Datenbankmigration. Das nullable Altfeld `deciding_b
 
 ## Update von Beta 9: Namensanzeige und historische Korrekturen
 
-Vorher Datenbank sichern, ZIP über die Erweiterungsinstallation einspielen und nicht deinstallieren. Die additive Migration ergänzt `nickname_only` (Standard 0), alte Daten bleiben erhalten. Bei der Turniererstellung oder in der bestehenden Turnierdetailansicht „Im Frontend nur Kampfnamen anzeigen“ wählen und ggf. „Namensanzeige speichern“. Die Einstellung wirkt auf Teilnehmer, Tabelle, Paarungen, Sieger, Freilose und Mitspielerangaben zur jeweiligen Veranstaltung. Ohne Kampfname erscheint `Spieler #ID`. Teamnamen und direkte Spielerprofil-Links werden in diesem Modus auf der Turnierseite unterdrückt. Das allgemeine Spielerverzeichnis und die Elo-Rangliste bleiben unverändert; dies ist keine Anonymisierung der Datenbank oder der gesamten Webseite.
+Vorher Datenbank sichern, ZIP über die Erweiterungsinstallation einspielen und nicht deinstallieren. Die additive Migration ergänzt `nickname_only` (Standard 0), alte Daten bleiben erhalten. Bei der Turniererstellung oder in der bestehenden Turnierdetailansicht „Im Frontend nur Kampfnamen anzeigen“ wählen und ggf. „Namensanzeige speichern“. Die Einstellung wirkt auf Teilnehmer, Tabelle, Paarungen, Sieger, Freilose und Mitspielerangaben zur jeweiligen Veranstaltung. Ohne Kampfname erscheint ab Beta 12 ein turnierbezogener Weihnachtskampfname. Teamnamen und direkte Spielerprofil-Links werden in diesem Modus auf der Turnierseite unterdrückt. Das allgemeine Spielerverzeichnis und die Elo-Rangliste bleiben unverändert; dies ist keine Anonymisierung der Datenbank oder der gesamten Webseite.
 
 Unter **Optionen / Berechtigungen** gibt es die separate Aktion **Ältere Ergebnisse korrigieren** (`tandem.correct`). Joomla-Superuser haben sie inhärent; bei der Einführung wird die unveränderte Standardgruppe Administrator (ID 7, Titel Administrator) explizit berechtigt. Abweichend benannte Administratorgruppen bitte manuell berechtigen. Andere Gruppen haben das Recht nur bei entsprechender ACL-Freigabe. Routineupdates setzen eine einmal entzogene Berechtigung nicht zurück. `tandem.report` bleibt für die jüngste laufende Runde zuständig. Beide Aktionen prüfen CSRF, Zugehörigkeit, Berechtigung und den erwarteten bisherigen Sieger; im Frontend muss das Turnier veröffentlicht sein.
 
-Ältere Ergebnisse laufender Turniere und abgeschlossene ungewertete Turniere (auch Archiv) sind mit dem neuen Recht korrigierbar. Punkte, Buchholz, Sonneborn-Berger und Platzierungen werden aus den korrigierten Ergebnissen neu berechnet. Bereits ausgeloste Runden und Freilose werden nicht rückwirkend geändert; die nächste Auslosung verwendet die korrigierten Punkte. Bei abgeschlossenen gewerteten Turnieren wird die ursprüngliche Bewertung mit unveränderten Start-Elo-Snapshots und gespeicherter K-Politik rekonstruiert. Die betroffenen vier Spieler, Turniersnapshots und vorhandenen Elo-Historieneinträge werden atomar berichtigt, nicht doppelt gebucht. Wenn ein betroffener Spieler spätere Wertungseinträge besitzt oder die alte Wertung nicht eindeutig rekonstruiert werden kann, wird die gesamte Korrektur ohne Datenänderung abgewiesen. Eine turnierübergreifende rückwirkende Elo-Neuberechnung ist noch nicht implementiert.
+Ältere Ergebnisse laufender Turniere sind mit dem Recht `tandem.correct` korrigierbar. Punkte, Buchholz, Sonneborn-Berger und Platzierungen werden aus den korrigierten Ergebnissen neu berechnet. Bereits ausgeloste Runden und Freilose werden nicht rückwirkend geändert; die nächste Auslosung verwendet die korrigierten Punkte. Ab Beta 12 sind abgeschlossene Turniere ausnahmslos gesperrt, auch wenn sie ungewertet oder archiviert sind. Die bisherige rückwirkende Elo-Korrektur ist entfernt.
 
 ## Teststatus / bekannte Einschränkung
 
 Die algorithmischen Hilfsklassen sind ohne Joomla-Abhängigkeit testbar. `php tests/run.php` prüft Rundenturnierpläne, Swiss-Paarungen, Freilose, MonsterDYP-Partner- und Gegnerwiederholungen, Ergebnissperren, Teilnehmer-Sperren nach Zufallsauslosung sowie Tandem-ELO-Grundformeln. `php tests/provider-smoke.php` prüft zusätzlich, dass der Joomla-Service-Provider den Namespace so an die Joomla-Fabriken übergibt, wie es Joomla 6 erwartet. `php tests/controller-output-smoke.php` schützt vor dem in Beta 2 aufgetretenen leeren Komponenten-Ausgabebereich.
 
-**Wichtig:** In dieser Entwicklungsumgebung steht keine vollständige Joomla-6.2-Installation mit MySQL/MariaDB zur Verfügung. Die PHP-Syntax, XML-Manifeste, der Service-Provider-Smoke-Test und die algorithmischen Tests können hier geprüft werden; der tatsächliche Installationslauf, Joomla-ACL-Verhalten und Datenbankablauf müssen vor dem produktiven Einsatz auf einer Joomla-6.2-Testinstallation verifiziert werden. Diese Ausgabe ist deshalb ausdrücklich eine Beta 10 und noch keine als produktionsreif bestätigte Version.
+**Wichtig:** In dieser Entwicklungsumgebung steht keine vollständige Joomla-6.2-Installation mit MySQL/MariaDB zur Verfügung. Die PHP-Syntax, XML-Manifeste, der Service-Provider-Smoke-Test und die algorithmischen Tests können hier geprüft werden; der tatsächliche Installationslauf, Joomla-ACL-Verhalten und Datenbankablauf müssen vor dem produktiven Einsatz auf einer Joomla-6.2-Testinstallation verifiziert werden. Diese Ausgabe ist deshalb ausdrücklich eine Beta 12 und noch keine als produktionsreif bestätigte Version.
 
 Beta-6-Tests: `php tests/site-routing.php` prüft Menüauswahl und SEF-Roundtrips; `php tests/rating-service.php` enthält zusätzlich öffentliche Controller-/ACL-/Rundenauslosungs- und Renderer-Tests. Der Live-Serverfehler konnte ohne dessen Fehlerdetails nicht reproduziert werden.
 
