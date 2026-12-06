@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.0-beta11 — 06.12.2026
+
+- Hotfix: Referenzkompatible Datenbankaufrufe beim Abschluss einer Runde und bei der Elo-Auswertung.
+- Test-Doubles bilden Referenzparameter von Joomla korrekt ab; Regressionstest mit elf Teilnehmern, zwei Ergebnissen und drei Freilosen.
+- Keine neue Datenbankmigration.
+
 ## 1.0.0-beta10 — 06.12.2026
 
 - Turnierbezogene, jederzeit änderbare Kampfnamenanzeige im Frontend einschließlich Tabelle, Paarungen, Siegern und Freilosen; neutraler Ersatz ohne Kampfname.

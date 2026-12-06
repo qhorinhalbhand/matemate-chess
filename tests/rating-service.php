@@ -97,8 +97,8 @@ PY;
         public function loadObjectList(){return array_map(fn($x)=>(object)$x,$this->sql($this->query)['rows']);}
         public function loadObject(){return $this->loadObjectList()[0]??null;}
         public function loadResult(){return array_values($this->sql($this->query)['rows'][0]??[])[0]??null;}
-        public function insertObject($table,$obj,$key='id'){$a=(array)$obj;unset($a[$key]);$r=$this->sql('INSERT INTO '.$this->quoteName($table).' ('.implode(',',array_map(fn($x)=>$this->quoteName($x),array_keys($a))).') VALUES ('.implode(',',array_fill(0,count($a),'?')).')',array_values($a));$obj->$key=$r['last'];}
-        public function updateObject($table,$obj,$key='id',$nulls=false){$a=(array)$obj;$id=$a[$key];unset($a[$key]);if(!$nulls)$a=array_filter($a,fn($x)=>$x!==null);$this->sql('UPDATE '.$this->quoteName($table).' SET '.implode(',',array_map(fn($x)=>$this->quoteName($x).'=?',array_keys($a))).' WHERE '.$this->quoteName($key).'=?',[...array_values($a),$id]);}
+        public function insertObject($table,&$obj,$key='id'){$a=(array)$obj;unset($a[$key]);$r=$this->sql('INSERT INTO '.$this->quoteName($table).' ('.implode(',',array_map(fn($x)=>$this->quoteName($x),array_keys($a))).') VALUES ('.implode(',',array_fill(0,count($a),'?')).')',array_values($a));$obj->$key=$r['last'];}
+        public function updateObject($table,&$obj,$key='id',$nulls=false){$a=(array)$obj;$id=$a[$key];unset($a[$key]);if(!$nulls)$a=array_filter($a,fn($x)=>$x!==null);$this->sql('UPDATE '.$this->quoteName($table).' SET '.implode(',',array_map(fn($x)=>$this->quoteName($x).'=?',array_keys($a))).' WHERE '.$this->quoteName($key).'=?',[...array_values($a),$id]);}
         public function transactionStart(){$this->sql('BEGIN');}
         public function transactionCommit(){$this->sql('COMMIT');}
         public function transactionRollback(){$this->sql('ROLLBACK');}
@@ -266,6 +266,22 @@ PY;
         check('Completed published unrated archive can be corrected; no Elo changes',function()use($controller,$renderer,$ids){$tid=createEvent('unrated',1);$pool=array_slice($ids,0,4);S::addParticipants($tid,$pool);seedMatches($tid,array_slice($pool,0,2),array_slice($pool,2,2),[true]);S::setTournamentFlag($tid,'published',1);S::finalizeTournament($tid);S::setTournamentFlag($tid,'archived',1);$m=S::matches($tid)[0];$elo=S::player($pool[0])->tandem_elo;Factory::$rights=['tandem.correct'];Factory::$post=['tandem_task'=>'correct_result','tournament_id'=>$tid,'match_id'=>(int)$m->id,'winner_team_id'=>(int)$m->team2_id,'expected_winner'=>(int)$m->team1_id];Factory::$messages=[];$controller->display();Factory::$post=[];return end(Factory::$messages)[1]==='message'&&(int)S::matches($tid)[0]->winner_team_id===(int)$m->team2_id&&S::player($pool[0])->tandem_elo===$elo&&(int)S::tournament($tid)->archived===1&&str_contains($renderer->render('tournament',$tid),'value="correct_result"');});
         check('Admin historical permission is separate from edit rights',function()use($adminController,$public,$firstMatch,$left,$right){$post=function()use($adminController,$public,$firstMatch,$left,$right){Factory::$messages=[];Factory::$post=['tandem_task'=>'correct_result','return_view'=>'tournaments','return_id'=>$public,'match_id'=>(int)$firstMatch->id,'winner_team_id'=>$right,'expected_winner'=>$left];$adminController->display();Factory::$post=[];return end(Factory::$messages)[1]??'';};Factory::$rights=['core.manage','core.edit'];if($post()!=='error')return false;Factory::$rights=['core.manage','tandem.correct'];return $post()==='message'&&(int)S::matches($public)[0]->winner_team_id===$right;});
         check('Nickname-only control appears for new and existing tournaments',function()use($public){Factory::$rights=['core.manage','core.edit'];$html=(new \Tandem\Component\Tandem\Administrator\Service\AdminRenderer())->render('tournaments',$public);return str_contains($html,'id="new_nickname_only"')&&str_contains($html,'id="edit_nickname_only"')&&str_contains($html,'value="change_nickname_only"');});
+        // Reproduce the reported 11-player round: two matches and three byes.
+        check('Two-result MonsterDYP round closes only after the final result and finalizes Elo',function()use($db){
+            $pool=[];
+            for($i=0;$i<11;$i++) $pool[]=S::savePlayer(['first_name'=>'RoundClose'.$i,'last_name'=>'Test','tandem_elo'=>1500,'active'=>1]);
+            $tid=S::createTournament(['title'=>'Round close regression','event_date'=>'2026-12-06','format'=>'monster_dyp','rounds'=>1,'rating_mode'=>'auto'],1);
+            S::addParticipants($tid,$pool); S::setTournamentFlag($tid,'published',1);
+            $rid=S::nextRound($tid); $matches=S::matches($tid,$rid);
+            if(count($matches)!==2 || count(S::individualByes($rid))!==3) return false;
+            S::setMatchResult((int)$matches[0]->id,(int)$matches[0]->team1_id,1,false,$tid);
+            if(S::rounds($tid)[0]->status!=='open' || (int)S::matches($tid,$rid)[1]->winner_team_id!==0) return false;
+            S::setMatchResult((int)$matches[1]->id,(int)$matches[1]->team2_id,1,false,$tid);
+            if(S::rounds($tid)[0]->status!=='completed' || array_sum(array_column(S::standings($tid),'points'))!==7) return false;
+            S::finalizeTournament($tid);
+            $history=$db->sql('SELECT * FROM #__tandem_rating_history WHERE tournament_id=?',[$tid])['rows'];
+            return S::tournament($tid)->status==='completed' && count($history)===8;
+        });
         ComponentHelper::$params=['rating_first_limit'=>100,'rating_second_limit'=>30];
         check('Invalid global thresholds prevent new rated event but not unrated or player stats',function()use($a){try{createEvent('auto');return false;}catch(InvalidArgumentException $e){return S::playerRatingStats(S::player($a))['k']===null&&S::tournament(createEvent('unrated'))->rating_mode==='unrated';}});
     } catch(Throwable $e){++$failed;echo 'FAIL: fixture/service setup: '.$e->getMessage()."\n";}

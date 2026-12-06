@@ -25,7 +25,7 @@ namespace {
         function quoteName($s){return '`'.$s.'`';}
         function getTableColumns($s){if($s!=='test_tandem_tournaments')throw new \RuntimeException('wrong table');return $this->columns;}
         function loadObject(){if(str_contains($this->sql,'#__usergroups'))return (object)['id'=>7];if(str_contains($this->sql,'#__assets'))return (object)['id'=>42,'rules'=>$this->rules];throw new \RuntimeException('unexpected query: '.$this->sql);}
-        function updateObject($table,$row,$key){if($table!=='#__assets'||$row->id!==42)throw new \RuntimeException('wrong ACL asset');$this->rules=$row->rules;$this->ruleWrites++;}
+        function updateObject($table,&$row,$key,$nulls=false){if($table!=='#__assets'||$row->id!==42)throw new \RuntimeException('wrong ACL asset');$this->rules=$row->rules;$this->ruleWrites++;}
         function setQuery($s){$this->sql=$s;return $this;}
         function execute(){if(str_starts_with($this->sql,'CREATE TABLE IF NOT EXISTS `#__tandem_individual_byes`')){$this->byeTable=true;return;}if(!preg_match('/^ALTER TABLE `test_tandem_tournaments` ADD COLUMN `(rating_mode|rating_policy|nickname_only)` /',$this->sql,$m)||isset($this->columns[$m[1]]))throw new \RuntimeException('unexpected SQL: '.$this->sql);$this->queries[]=$this->sql;$this->columns[$m[1]]=1;}
     }

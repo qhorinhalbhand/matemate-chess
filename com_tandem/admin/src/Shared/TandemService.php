@@ -821,7 +821,9 @@ final class TandemService
         $q = $db->getQuery(true)->select('COUNT(*)')->from($db->quoteName('#__tandem_matches'))
             ->where('round_id = ' . (int)$m->round_id . ' AND winner_team_id IS NULL');
         $db->setQuery($q);
-        if ((int)$db->loadResult() === 0) $db->updateObject('#__tandem_rounds', (object)['id'=>(int)$m->round_id,'status'=>'completed'], 'id');
+        if ((int) $db->loadResult() === 0) {
+            self::update('rounds', (object) ['id' => (int) $m->round_id, 'status' => 'completed']);
+        }
     }
 
     /** Revalue a completed event only when its affected players have no later rating entries.
@@ -936,9 +938,9 @@ final class TandemService
                 $before = (float) $player->tandem_elo;
                 $after = round($before + $delta, 2);
                 self::update('players', (object)['id'=>$pid,'tandem_elo'=>$after,'modified'=>Factory::getDate()->toSql()]);
-                $db->updateObject('#__tandem_tournament_players', (object)[
+                self::update('tournament_players', (object) [
                     'id'=>(int)$p->id, 'elo_change'=>$delta, 'elo_before'=>$before, 'elo_after'=>$after,
-                ], 'id');
+                ]);
                 self::insert('rating_history', (object)[
                     'player_id'=>$pid, 'tournament_id'=>$tournamentId,
                     'value_before'=>$before, 'value_after'=>$after, 'change_value'=>$delta,
