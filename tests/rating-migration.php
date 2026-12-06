@@ -20,21 +20,27 @@ namespace Joomla\CMS {
 namespace {
     define('_JEXEC',1);
     class SchemaDouble implements \Joomla\Database\DatabaseInterface {
-        public $columns=['id'=>1,'k_factor'=>1]; public $queries=[]; public $sql=''; public bool $byeTable=false;
+        public $columns=['id'=>1,'k_factor'=>1]; public $queries=[]; public $sql=''; public bool $byeTable=false; public string $rules='{"tandem.report":{"2":1},"core.edit":{"7":1}}'; public int $ruleWrites=0;
         function replacePrefix($s){return str_replace('#__','test_',$s);}
         function quoteName($s){return '`'.$s.'`';}
         function getTableColumns($s){if($s!=='test_tandem_tournaments')throw new \RuntimeException('wrong table');return $this->columns;}
+        function loadObject(){if(str_contains($this->sql,'#__usergroups'))return (object)['id'=>7];if(str_contains($this->sql,'#__assets'))return (object)['id'=>42,'rules'=>$this->rules];throw new \RuntimeException('unexpected query: '.$this->sql);}
+        function updateObject($table,$row,$key){if($table!=='#__assets'||$row->id!==42)throw new \RuntimeException('wrong ACL asset');$this->rules=$row->rules;$this->ruleWrites++;}
         function setQuery($s){$this->sql=$s;return $this;}
-        function execute(){if(str_starts_with($this->sql,'CREATE TABLE IF NOT EXISTS `#__tandem_individual_byes`')){$this->byeTable=true;return;}if(!preg_match('/^ALTER TABLE `test_tandem_tournaments` ADD COLUMN `(rating_mode|rating_policy)` /',$this->sql,$m)||isset($this->columns[$m[1]]))throw new \RuntimeException('unexpected SQL: '.$this->sql);$this->queries[]=$this->sql;$this->columns[$m[1]]=1;}
+        function execute(){if(str_starts_with($this->sql,'CREATE TABLE IF NOT EXISTS `#__tandem_individual_byes`')){$this->byeTable=true;return;}if(!preg_match('/^ALTER TABLE `test_tandem_tournaments` ADD COLUMN `(rating_mode|rating_policy|nickname_only)` /',$this->sql,$m)||isset($this->columns[$m[1]]))throw new \RuntimeException('unexpected SQL: '.$this->sql);$this->queries[]=$this->sql;$this->columns[$m[1]]=1;}
     }
     $db=new SchemaDouble(); \Joomla\CMS\Factory::$db=$db;
     $installer=require __DIR__.'/../com_tandem/script.php'; $adapter=new \Joomla\CMS\Installer\InstallerAdapter();
     $installer->postflight('update',$adapter);
-    $ok=$db->byeTable && count($db->queries)===2 && isset($db->columns['rating_mode'],$db->columns['rating_policy']) && str_contains($db->queries[0],"DEFAULT 'fixed'");
-    echo ($ok?'PASS':'FAIL').": Existing events keep fixed K and two new columns are added.\n";
-    $installer->postflight('update',$adapter); $again=count($db->queries)===2;
+    $ok=$db->byeTable && count($db->queries)===3 && isset($db->columns['rating_mode'],$db->columns['rating_policy'],$db->columns['nickname_only']) && str_contains($db->queries[0],"DEFAULT 'fixed'");
+    echo ($ok?'PASS':'FAIL').": Existing events keep fixed K and three new columns are added.\n";
+    $rules=json_decode($db->rules,true);
+    $grant=($rules['tandem.correct'][7]??null)===1 && ($rules['tandem.report'][2]??null)===1 && $db->ruleWrites===1;
+    echo ($grant?'PASS':'FAIL').": Administrator receives correction right; existing permissions preserved.\n";
+    unset($rules['tandem.correct']); $db->rules=json_encode($rules); // Administrator removed grant.
+    $installer->postflight('update',$adapter); $again=count($db->queries)===3 && $db->ruleWrites===1 && !isset(json_decode($db->rules,true)['tandem.correct']);
     echo ($again?'PASS':'FAIL').": Migration is idempotent.\n";
-    $installer->postflight('install',$adapter); $fresh=count($db->queries)===2;
+    $installer->postflight('install',$adapter); $fresh=count($db->queries)===3;
     echo ($fresh?'PASS':'FAIL').": Existing columns are not re-added on installation.\n";
-    exit($ok&&$again&&$fresh?0:1);
+    exit($ok&&$grant&&$again&&$fresh?0:1);
 }

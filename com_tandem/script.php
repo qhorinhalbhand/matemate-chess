@@ -59,9 +59,14 @@ return new class implements InstallerScriptInterface {
             $db->setQuery('CREATE TABLE IF NOT EXISTS `#__tandem_individual_byes` (   `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,   `tournament_id` INT UNSIGNED NOT NULL,   `round_id` INT UNSIGNED NOT NULL,   `player_id` INT UNSIGNED NOT NULL,   PRIMARY KEY (`id`),   UNIQUE KEY `uq_tandem_individual_bye` (`round_id`,`player_id`),   KEY `idx_tandem_individual_bye_tournament` (`tournament_id`,`player_id`) ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci')->execute();
             $table = $db->replacePrefix('#__tandem_tournaments');
             $columns = $db->getTableColumns($table);
+            // Seed only on introduction (or a fresh install), never on routine upgrades.
+            if (!isset($columns['nickname_only']) || $type === 'install') {
+                $this->seedCorrectionPermission($db);
+            }
             foreach ([
                 'rating_mode' => "VARCHAR(12) NOT NULL DEFAULT 'fixed'",
                 'rating_policy' => "VARCHAR(255) NOT NULL DEFAULT ''",
+                'nickname_only' => 'TINYINT(1) NOT NULL DEFAULT 0',
             ] as $name => $definition) {
                 if (!isset($columns[$name])) {
                     $db->setQuery('ALTER TABLE ' . $db->quoteName($table) . ' ADD COLUMN '
@@ -70,5 +75,18 @@ return new class implements InstallerScriptInterface {
             }
         }
         return true;
+    }
+
+    /** Standard Joomla Administrator group only; custom groups must be configured explicitly. */
+    private function seedCorrectionPermission(DatabaseInterface $db): void
+    {
+        $group = $db->setQuery("SELECT id FROM `#__usergroups` WHERE id = 7 AND title = 'Administrator'")->loadObject();
+        $asset = $db->setQuery("SELECT id, rules FROM `#__assets` WHERE name = 'com_tandem'")->loadObject();
+        if (!$group || !$asset) return;
+        $rules = json_decode((string)$asset->rules, true, 512, JSON_THROW_ON_ERROR);
+        if (!is_array($rules) || array_key_exists('tandem.correct', $rules)) return;
+        $rules['tandem.correct'] = [7 => 1];
+        $row = (object)['id'=>(int)$asset->id, 'rules'=>json_encode($rules, JSON_THROW_ON_ERROR)];
+        $db->updateObject('#__assets', $row, 'id');
     }
 };

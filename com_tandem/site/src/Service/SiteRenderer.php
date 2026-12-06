@@ -13,6 +13,7 @@ class SiteRenderer
 {
     /** @var array<int, object> */
     private array $participantIndex = [];
+    private bool $nicknameOnly = false;
 
     private function url(string $view, string $query = ''): string
     {
@@ -29,6 +30,12 @@ class SiteRenderer
         return '<a href="' . $this->url('player', '&id=' . $id) . '">' . S::h($label) . '</a>';
     }
 
+    private function eventPlayer(int $id, string $first, string $last, string $nickname): string
+    {
+        if ($this->nicknameOnly) return S::h(trim($nickname) !== '' ? $nickname : 'Spieler #' . $id);
+        return $this->playerAnchor($id, trim($first.' '.$last).($nickname !== '' ? ' ('.$nickname.')' : ''));
+    }
+
     private function teamLabel(object $match, bool $first): string
     {
         $ids = $first
@@ -41,25 +48,17 @@ class SiteRenderer
                 $labels[] = 'Unbekannt';
                 continue;
             }
-            $name = trim($p->snapshot_first . ' ' . $p->snapshot_last);
-            if ($p->snapshot_nickname !== '') {
-                $name .= ' (' . $p->snapshot_nickname . ')';
-            }
-            $labels[] = $this->playerAnchor($id, $name);
+            $labels[] = $this->eventPlayer($id, $p->snapshot_first, $p->snapshot_last, $p->snapshot_nickname);
         }
         $teamName = trim((string) ($first ? ($match->team1_name ?? '') : ($match->team2_name ?? '')));
-        return ($teamName !== '' ? '<span class="tandem-team-name">' . S::h($teamName) . ' · </span>' : '') . implode(' + ', $labels);
+        return (!$this->nicknameOnly && $teamName !== '' ? '<span class="tandem-team-name">' . S::h($teamName) . ' · </span>' : '') . implode(' + ', $labels);
     }
 
     private function playerListForTeam(int $teamId): string
     {
         $parts = [];
         foreach (S::teamPlayers($teamId) as $p) {
-            $name = trim($p->first_name . ' ' . $p->last_name);
-            if (!empty($p->nickname)) {
-                $name .= ' (' . $p->nickname . ')';
-            }
-            $parts[] = $this->playerAnchor((int) $p->id, $name);
+            $parts[] = $this->eventPlayer((int)$p->id, $p->first_name, $p->last_name, $p->nickname);
         }
         return implode(' + ', $parts);
     }
@@ -67,6 +66,7 @@ class SiteRenderer
     public function render(string $view, int $id = 0): string
     {
         Factory::getApplication()->getDocument()->getWebAssetManager()->registerAndUseStyle('com_tandem.site', 'com_tandem/site.css', ['version' => 'auto']);
+        $this->nicknameOnly = false;
         $body = match ($view) {
             'tournament' => $this->tournament($id),
             'player' => $this->player($id),
@@ -105,10 +105,11 @@ class SiteRenderer
             return '<div class="tandem-empty">Turnier nicht gefunden.</div>';
         }
         $user = Factory::getApplication()->getIdentity();
-        if (!(int) $t->published && !$user->authorise('core.manage', 'com_tandem')) {
+        if (!(int) $t->published && ($user->guest || !$user->authorise('core.manage', 'com_tandem'))) {
             return '<div class="tandem-empty">Dieses Turnier ist nicht öffentlich freigegeben.</div>';
         }
 
+        $this->nicknameOnly = !empty($t->nickname_only);
         $participants = S::tournamentPlayers($id);
         $this->participantIndex = [];
         foreach ($participants as $participant) {
@@ -124,8 +125,7 @@ class SiteRenderer
 
         $html .= '<section class="tandem-section"><h3>Teilnehmer (' . count($participants) . ')</h3><div class="tandem-table-wrap"><table class="tandem-table"><thead><tr><th>Spieler</th><th>Tandem-ELO bei Anmeldung</th></tr></thead><tbody>';
         foreach ($participants as $p) {
-            $name = trim($p->snapshot_first . ' ' . $p->snapshot_last) . ($p->snapshot_nickname !== '' ? ' (' . $p->snapshot_nickname . ')' : '');
-            $html .= '<tr><td>' . $this->playerAnchor((int) $p->player_id, $name) . '</td><td>' . R::display((float) $p->entry_elo) . '</td></tr>';
+            $html .= '<tr><td>' . $this->eventPlayer((int)$p->player_id, $p->snapshot_first, $p->snapshot_last, $p->snapshot_nickname) . '</td><td>' . R::display((float) $p->entry_elo) . '</td></tr>';
         }
         if (!$participants) $html .= '<tr><td colspan="2">Noch keine Teilnehmer eingetragen.</td></tr>';
         $html .= '</tbody></table></div></section>';
@@ -147,21 +147,13 @@ class SiteRenderer
         foreach ($standings as $row) {
             if ($isDyp) {
                 $p = $row->player;
-                $name = trim($p->snapshot_first . ' ' . $p->snapshot_last);
-                if ($p->snapshot_nickname !== '') {
-                    $name .= ' (' . $p->snapshot_nickname . ')';
-                }
-                $label = $this->playerAnchor((int) $p->player_id, $name);
+                $label = $this->eventPlayer((int)$p->player_id, $p->snapshot_first, $p->snapshot_last, $p->snapshot_nickname);
             } else {
                 $names = [];
                 foreach ($row->players as $p) {
-                    $name = trim($p->first_name . ' ' . $p->last_name);
-                    if (!empty($p->nickname)) {
-                        $name .= ' (' . $p->nickname . ')';
-                    }
-                    $names[] = $this->playerAnchor((int) $p->id, $name);
+                    $names[] = $this->eventPlayer((int)$p->id, $p->first_name, $p->last_name, $p->nickname);
                 }
-                $label = ($row->team_name ? '<span class="tandem-team-name">' . S::h($row->team_name) . ' · </span>' : '') . implode(' + ', $names);
+                $label = (!$this->nicknameOnly && $row->team_name ? '<span class="tandem-team-name">' . S::h($row->team_name) . ' · </span>' : '') . implode(' + ', $names);
             }
             $html .= '<tr><td>' . (int) $row->rank . '</td><td>' . $label . '</td><td>' . S::h($row->points) . '</td><td>' . number_format((float) $row->buchholz, 2, ',', '.') . '</td><td>' . number_format((float) $row->sb, 2, ',', '.') . '</td></tr>';
         }
@@ -171,6 +163,7 @@ class SiteRenderer
 
         $html .= '</tbody></table></div></section><section class="tandem-section"><h3>Paarungen und Ergebnisse</h3><p class="tandem-seat-rule"><strong>Sitzplatzwahl:</strong> Team 2 wählt zuerst (rechts), Team 1 wählt danach (links). Die Partner spielen an verschiedenen Brettern mit entgegengesetzten Farben. Die Reihenfolge der Namen legt keine Sitzplätze fest.</p>';
         $canReport = (bool) $t->published && $t->status !== 'completed' && !$user->guest && $user->authorise('tandem.report', 'com_tandem');
+        $canCorrect = (bool)$t->published && !$user->guest && $user->authorise('tandem.correct','com_tandem');
         foreach ($rounds as $round) {
             $html .= '<div class="tandem-round"><h4>Runde ' . (int) $round->round_no . '</h4>';
             foreach ($matches as $m) {
@@ -184,10 +177,13 @@ class SiteRenderer
                     $winner = (((int) $m->winner_team_id === (int) $m->team1_id) ? $a : $b) . ' gewinnt';
                 }
                 $html .= '<article class="tandem-match"><div class="tandem-match-main"><span class="tandem-match-no">' . (int) $m->match_no . '</span><div class="tandem-match-body"><div class="tandem-team-pair"><div class="tandem-team-side"><small>Team 1 – links · wählt als Zweites</small><strong>' . $a . '</strong></div><span class="tandem-vs">gegen</span><div class="tandem-team-side"><small>Team 2 – rechts · wählt zuerst</small><strong>' . $b . '</strong></div></div><small>' . ($winner ? $winner : 'Ergebnis offen') . '</small></div></div>';
-                if ($canReport && (int) $round->round_no === $latest) {
+                $normalReport = $canReport && (int)$round->round_no === $latest;
+                $historical = !$normalReport && $canCorrect && (int)$m->winner_team_id > 0;
+                if ($normalReport || $historical) {
+                    if ($historical) $html .= '<p class="small">Nachträgliche Korrektur: Bereits ausgeloste Runden bleiben unverändert.' . ($t->status === 'completed' && $t->rating_mode !== 'unrated' ? ' Spätere Elo-Wertungen können die Korrektur verhindern.' : '') . '</p>';
                     $current = (int) $m->winner_team_id;
                     $html .= '<form class="tandem-report tandem-result-buttons" method="post" action="' . $this->url('tournament', '&id=' . $id) . '">' . $this->token()
-                        . '<input type="hidden" name="tandem_task" value="submit_result"><input type="hidden" name="tournament_id" value="' . $id . '"><input type="hidden" name="match_id" value="' . (int) $m->id . '"><input type="hidden" name="expected_winner" value="' . $current . '">';
+                        . '<input type="hidden" name="tandem_task" value="' . ($historical ? 'correct_result' : 'submit_result') . '"><input type="hidden" name="tournament_id" value="' . $id . '"><input type="hidden" name="match_id" value="' . (int) $m->id . '"><input type="hidden" name="expected_winner" value="' . $current . '">';
                     foreach ([(int) $m->team1_id, (int) $m->team2_id] as $side => $teamId) {
                         if ($current === $teamId) continue;
                         $label = ($current ? 'Korrigieren: ' : '') . 'Team ' . ($side + 1) . ' gewinnt';
@@ -206,7 +202,7 @@ class SiteRenderer
             }
 
             if ($isDyp) foreach (S::individualByes((int)$round->id) as $bye) {
-                $html .= '<div class="tandem-bye"><strong>Freilos:</strong> '.$this->playerAnchor((int)$bye->player_id,trim($bye->snapshot_first.' '.$bye->snapshot_last)).' – erhält einen Punkt.</div>';
+                $html .= '<div class="tandem-bye"><strong>Freilos:</strong> '.$this->eventPlayer((int)$bye->player_id,$bye->snapshot_first,$bye->snapshot_last,$bye->snapshot_nickname).' – erhält einen Punkt.</div>';
             }
             foreach (S::byes((int) $round->id) as $bye) {
                 $html .= '<div class="tandem-bye"><strong>Freilos:</strong> ' . $this->playerListForTeam((int) $bye->team_id) . ' – erhält einen Punkt.</div>';
@@ -276,8 +272,8 @@ class SiteRenderer
             $partners = S::playerPartnersInTournament((int) $h->tournament_id, $id);
             $partnerLabels = [];
             foreach ($partners as $partner) {
-                $partnerName = $partner->name . ($partner->nickname !== '' ? ' (' . $partner->nickname . ')' : '');
-                $partnerLabels[] = $this->playerAnchor((int) $partner->player_id, $partnerName) . ($partner->rounds_played > 1 ? ' <small>(' . (int) $partner->rounds_played . ' Runden)</small>' : '');
+                $this->nicknameOnly = !empty($h->nickname_only);
+                $partnerLabels[] = $this->eventPlayer((int)$partner->player_id, $partner->name, '', $partner->nickname) . ($partner->rounds_played > 1 ? ' <small>(' . (int) $partner->rounds_played . ' Runden)</small>' : '');
             }
             $html .= '<tr><td><a href="' . $this->url('tournament', '&id=' . (int) $h->tournament_id) . '">' . S::h($h->title) . '</a></td><td>' . S::h(date('d.m.Y', strtotime($h->event_date))) . '</td><td>' . ($h->rank ? (int) $h->rank . '. Platz' : '–') . '</td><td>' . S::h($delta) . '</td><td>' . ($partnerLabels ? implode(', ', $partnerLabels) : '–') . '</td><td>' . ((int) $h->archived ? 'Archiviert' : 'Aktuell') . '</td></tr>';
         }

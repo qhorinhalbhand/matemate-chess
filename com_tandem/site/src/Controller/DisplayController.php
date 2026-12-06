@@ -22,6 +22,7 @@ class DisplayController extends BaseController
                 $user = $app->getIdentity();
                 $permission = match ($task) {
                     'submit_result' => 'tandem.report',
+                    'correct_result' => 'tandem.correct',
                     'generate_round' => 'tandem.pair',
                     default => throw new \RuntimeException('Unbekannte Aktion.'),
                 };
@@ -41,7 +42,8 @@ class DisplayController extends BaseController
                         (int) $user->id,
                         false,
                         $tid,
-                        $input->post->getInt('expected_winner', 0)
+                        $input->post->getInt('expected_winner', 0),
+                        $task === 'correct_result'
                     );
                     $app->enqueueMessage('Ergebnis wurde gespeichert.', 'message');
                 }

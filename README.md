@@ -1,6 +1,6 @@
 # Tandem-Turnierverwaltung für Joomla
 
-**Version:** 1.0.0-beta9
+**Version:** 1.0.0-beta10
 **Komponente:** `com_tandem`
 **Mindestversion:** Joomla 6.2.0
 **PHP:** mindestens 8.3
@@ -10,7 +10,7 @@
 
 1. In Joomla als Administrator anmelden.
 2. **System → Installieren → Erweiterungen** öffnen.
-3. `com_tandem-1.0.0-beta9.zip` hochladen.
+3. `com_tandem-1.0.0-beta10.zip` hochladen.
 4. Danach unter **Komponenten → Tandem-Turnierverwaltung** die Verwaltung öffnen.
 5. Turnier öffnen und **Web freigeben** anklicken. Ein unveröffentlichtes Turnier bleibt für Gäste unsichtbar.
 6. **Menüs → Main Menu → Neu → Menüeintragstyp → Tandem-Turnierverwaltung → Turnierübersicht** auswählen. Zugriff: Public (Öffentlich), Status: Veröffentlicht. Als Startseite markieren (Stern), falls das Turnierportal die Homepage sein soll. Weitere Menütypen: Einzelnes Turnier, Turnierarchiv, Spielerverzeichnis und Tandem-ELO-Rangliste. Einen bestehenden URL-Menüeintrag auf den neuen Typ umstellen, statt einen zweiten Eintrag anzulegen.
@@ -30,7 +30,7 @@ Die Komponente prüft die Mindestversion beim Installieren. Beim Deinstallieren 
 - Schweizer Paarungen berücksichtigen Punkte, Wertungssaat und bisherige Gegner; Freilose werden mit einem Punkt gutgeschrieben und möglichst nicht mehrfach an dasselbe Team vergeben.
 - Rundenturniere erzeugen `Anzahl Teams − 1` Runden und verlangen eine gerade Teamzahl.
 - MonsterDYP paart in Runde 1 den höchsten mit dem niedrigsten Tandem-ELO-Wert. In späteren Runden werden möglichst unterschiedliche Punktestände als Partner zusammengeführt. Partnerwiederholungen werden verhindert. Außerdem darf dieselbe Vierergruppe nicht erneut gegeneinander antreten, auch wenn sie in einer späteren Runde anders zu Partnerteams kombiniert würde. Wenn keine vollständige neue Partner- und Gegnerkombination ohne Wiederholungen mehr möglich ist, wird keine Runde erzeugt.
-- Pro Begegnung gibt es zwei Bretter mit gegensätzlicher Farbverteilung. Die Sitzplätze werden vor Ort gewählt: Team 2 (rechts) entscheidet zuerst, Team 1 (links) anschließend. Die Reihenfolge der Namen ist keine Brett- oder Farbzuweisung. Bei der Ergebnismeldung genügt ein Klick auf „Team 1 gewinnt“ oder „Team 2 gewinnt“. Weder Sitzwahl noch entscheidendes Brett werden erfasst. Der Sieg auf einem Brett entscheidet die Tandembegegnung; Remis-Eingaben sind nicht vorgesehen. Ergebnisse älterer Runden werden gesperrt, sobald eine spätere Runde erzeugt wurde, damit nachfolgende Paarungen nicht auf veralteten Ergebnissen beruhen.
+- Pro Begegnung gibt es zwei Bretter mit gegensätzlicher Farbverteilung. Die Sitzplätze werden vor Ort gewählt: Team 2 (rechts) entscheidet zuerst, Team 1 (links) anschließend. Die Reihenfolge der Namen ist keine Brett- oder Farbzuweisung. Bei der Ergebnismeldung genügt ein Klick auf „Team 1 gewinnt“ oder „Team 2 gewinnt“. Weder Sitzwahl noch entscheidendes Brett werden erfasst. Der Sieg auf einem Brett entscheidet die Tandembegegnung; Remis-Eingaben sind nicht vorgesehen. Normale Ergebnismelder dürfen nur die jüngste, nicht abgeschlossene Turnierrunde ändern. Die getrennte Berechtigung `tandem.correct` erlaubt nachträgliche Korrekturen; bestehende Paarungen bleiben unverändert.
 - Rangfolge nach Punkten, Buchholz und Sonneborn-Berger.
 - Gewertete und ungewertete Turniere; automatische spielerbezogene K-Faktoren nach der Anzahl gewerteter Begegnungen (40/24/16), zentral konfigurierbar.
 - Öffentliche Turnierlisten, Teilnehmerlisten, Turniertabellen, Paarungen, Ergebnisanzeige, Spielerverzeichnis und Elo-Rangliste mit verlinkten Profilen.
@@ -87,13 +87,21 @@ Beta 7 direkt als ZIP über die Joomla-Erweiterungsinstallation einspielen, nich
 
 ## Update von Beta 8
 
-Beta 9 benötigt keine neue Datenbankmigration. Das nullable Altfeld `deciding_board` bleibt aus Kompatibilitätsgründen erhalten. Alte Brettangaben werden nicht angezeigt, bleiben aber bei unveränderten Ergebnissen erhalten. Neue oder korrigierte Ergebnisse speichern keine Brettnummer. Die Korrektur ist für berechtigte Ergebnismelder nur in der jüngsten Runde möglich, solange das Turnier nicht abgeschlossen ist. Der Server vergleicht den erwarteten mit dem gespeicherten Sieger, um abweichende veraltete Eingaben abzuweisen.
+Beta 9 benötigt keine neue Datenbankmigration. Das nullable Altfeld `deciding_board` bleibt aus Kompatibilitätsgründen erhalten. Alte Brettangaben werden nicht angezeigt, bleiben aber bei unveränderten Ergebnissen erhalten. Neue oder korrigierte Ergebnisse speichern keine Brettnummer. In Beta 9 war die Korrektur für berechtigte Ergebnismelder nur in der jüngsten Runde möglich, solange das Turnier nicht abgeschlossen war. Der Server vergleicht den erwarteten mit dem gespeicherten Sieger, um abweichende veraltete Eingaben abzuweisen.
+
+## Update von Beta 9: Namensanzeige und historische Korrekturen
+
+Vorher Datenbank sichern, ZIP über die Erweiterungsinstallation einspielen und nicht deinstallieren. Die additive Migration ergänzt `nickname_only` (Standard 0), alte Daten bleiben erhalten. Bei der Turniererstellung oder in der bestehenden Turnierdetailansicht „Im Frontend nur Kampfnamen anzeigen“ wählen und ggf. „Namensanzeige speichern“. Die Einstellung wirkt auf Teilnehmer, Tabelle, Paarungen, Sieger, Freilose und Mitspielerangaben zur jeweiligen Veranstaltung. Ohne Kampfname erscheint `Spieler #ID`. Teamnamen und direkte Spielerprofil-Links werden in diesem Modus auf der Turnierseite unterdrückt. Das allgemeine Spielerverzeichnis und die Elo-Rangliste bleiben unverändert; dies ist keine Anonymisierung der Datenbank oder der gesamten Webseite.
+
+Unter **Optionen / Berechtigungen** gibt es die separate Aktion **Ältere Ergebnisse korrigieren** (`tandem.correct`). Joomla-Superuser haben sie inhärent; bei der Einführung wird die unveränderte Standardgruppe Administrator (ID 7, Titel Administrator) explizit berechtigt. Abweichend benannte Administratorgruppen bitte manuell berechtigen. Andere Gruppen haben das Recht nur bei entsprechender ACL-Freigabe. Routineupdates setzen eine einmal entzogene Berechtigung nicht zurück. `tandem.report` bleibt für die jüngste laufende Runde zuständig. Beide Aktionen prüfen CSRF, Zugehörigkeit, Berechtigung und den erwarteten bisherigen Sieger; im Frontend muss das Turnier veröffentlicht sein.
+
+Ältere Ergebnisse laufender Turniere und abgeschlossene ungewertete Turniere (auch Archiv) sind mit dem neuen Recht korrigierbar. Punkte, Buchholz, Sonneborn-Berger und Platzierungen werden aus den korrigierten Ergebnissen neu berechnet. Bereits ausgeloste Runden und Freilose werden nicht rückwirkend geändert; die nächste Auslosung verwendet die korrigierten Punkte. Bei abgeschlossenen gewerteten Turnieren wird die ursprüngliche Bewertung mit unveränderten Start-Elo-Snapshots und gespeicherter K-Politik rekonstruiert. Die betroffenen vier Spieler, Turniersnapshots und vorhandenen Elo-Historieneinträge werden atomar berichtigt, nicht doppelt gebucht. Wenn ein betroffener Spieler spätere Wertungseinträge besitzt oder die alte Wertung nicht eindeutig rekonstruiert werden kann, wird die gesamte Korrektur ohne Datenänderung abgewiesen. Eine turnierübergreifende rückwirkende Elo-Neuberechnung ist noch nicht implementiert.
 
 ## Teststatus / bekannte Einschränkung
 
 Die algorithmischen Hilfsklassen sind ohne Joomla-Abhängigkeit testbar. `php tests/run.php` prüft Rundenturnierpläne, Swiss-Paarungen, Freilose, MonsterDYP-Partner- und Gegnerwiederholungen, Ergebnissperren, Teilnehmer-Sperren nach Zufallsauslosung sowie Tandem-ELO-Grundformeln. `php tests/provider-smoke.php` prüft zusätzlich, dass der Joomla-Service-Provider den Namespace so an die Joomla-Fabriken übergibt, wie es Joomla 6 erwartet. `php tests/controller-output-smoke.php` schützt vor dem in Beta 2 aufgetretenen leeren Komponenten-Ausgabebereich.
 
-**Wichtig:** In dieser Entwicklungsumgebung steht keine vollständige Joomla-6.2-Installation mit MySQL/MariaDB zur Verfügung. Die PHP-Syntax, XML-Manifeste, der Service-Provider-Smoke-Test und die algorithmischen Tests können hier geprüft werden; der tatsächliche Installationslauf, Joomla-ACL-Verhalten und Datenbankablauf müssen vor dem produktiven Einsatz auf einer Joomla-6.2-Testinstallation verifiziert werden. Diese Ausgabe ist deshalb ausdrücklich eine Beta 9 und noch keine als produktionsreif bestätigte Version.
+**Wichtig:** In dieser Entwicklungsumgebung steht keine vollständige Joomla-6.2-Installation mit MySQL/MariaDB zur Verfügung. Die PHP-Syntax, XML-Manifeste, der Service-Provider-Smoke-Test und die algorithmischen Tests können hier geprüft werden; der tatsächliche Installationslauf, Joomla-ACL-Verhalten und Datenbankablauf müssen vor dem produktiven Einsatz auf einer Joomla-6.2-Testinstallation verifiziert werden. Diese Ausgabe ist deshalb ausdrücklich eine Beta 10 und noch keine als produktionsreif bestätigte Version.
 
 Beta-6-Tests: `php tests/site-routing.php` prüft Menüauswahl und SEF-Roundtrips; `php tests/rating-service.php` enthält zusätzlich öffentliche Controller-/ACL-/Rundenauslosungs- und Renderer-Tests. Der Live-Serverfehler konnte ohne dessen Fehlerdetails nicht reproduziert werden.
 

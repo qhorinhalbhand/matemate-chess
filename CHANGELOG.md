@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.0-beta10 — 06.12.2026
+
+- Turnierbezogene, jederzeit änderbare Kampfnamenanzeige im Frontend einschließlich Tabelle, Paarungen, Siegern und Freilosen; neutraler Ersatz ohne Kampfname.
+- Separate Joomla-ACL `tandem.correct` für ältere Ergebnisse; normale Melderechte bleiben auf die jüngste laufende Runde begrenzt.
+- Korrekturen aktualisieren Tabellenwerte und Spielerhistorien ohne Neuauslosung. Abgeschlossene gewertete Turniere werden atomar neu bewertet, sofern keine spätere Elo-Historie eines beteiligten Spielers betroffen ist. Andernfalls vollständiger Rollback.
+- Additive, wiederholbare Migration der Namensanzeige und einmalige Standardfreigabe für die Administratorgruppe.
+- Regressionstests für Namensanzeige, Berechtigungen, ältere Runden, Archiv, Wertungsberichtigung und Rollback.
+
 ## 1.0.0-beta9 — 06.12.2026
 
 - Direkte Sieger-Schaltflächen statt Sieger- und Brettauswahl im Backend und Frontend.

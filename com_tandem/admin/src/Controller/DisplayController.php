@@ -69,7 +69,7 @@ class DisplayController extends BaseController
                 $id = Service::createTournament([
                     'title'=>$input->post->getString('title'), 'event_date'=>$input->post->getString('event_date'),
                     'format'=>$input->post->getCmd('format'), 'rounds'=>$input->post->getInt('rounds',5),
-                    'rating_mode'=>$input->post->getCmd('rating_mode','auto'), 'published'=>$input->post->getInt('published',0),
+                    'nickname_only'=>$input->post->getInt('nickname_only',0), 'rating_mode'=>$input->post->getCmd('rating_mode','auto'), 'published'=>$input->post->getInt('published',0),
                 ], $userId);
                 $input->post->set('return_view', 'tournaments');
                 $input->post->set('return_id', $id);
@@ -98,8 +98,12 @@ class DisplayController extends BaseController
             case 'generate_round':
                 Service::nextRound($input->post->getInt('tournament_id'));
                 break;
+            case 'change_nickname_only':
+                Service::setTournamentFlag($input->post->getInt('tournament_id'), 'nickname_only', $input->post->getInt('nickname_only',0));
+                break;
+            case 'correct_result':
             case 'set_result':
-                Service::setMatchResult($input->post->getInt('match_id'), $input->post->getInt('winner_team_id'), $userId, true, $input->post->getInt('return_id'), $input->post->getInt('expected_winner', 0));
+                Service::setMatchResult($input->post->getInt('match_id'), $input->post->getInt('winner_team_id'), $userId, true, $input->post->getInt('return_id'), $input->post->getInt('expected_winner', 0), $task === 'correct_result');
                 break;
             case 'finalize_tournament':
                 Service::finalizeTournament($input->post->getInt('tournament_id'));

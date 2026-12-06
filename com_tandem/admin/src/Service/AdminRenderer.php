@@ -74,7 +74,7 @@ class AdminRenderer
         $list=S::tournaments(null,false); $t=$id?S::tournament($id):null;
         $html='<div class="row g-3"><div class="col-xl-5"><div class="card"><div class="card-header">Neues Tandemturnier</div><div class="card-body"><form method="post">'.$this->form('create_tournament','tournaments').$this->field('Turniername','title','','text',true).$this->field('Datum','event_date',Factory::getDate()->format('Y-m-d'),'date',true).'<div class="mb-3"><label class="form-label">Modus</label><select class="form-select" name="format">';
         foreach(S::formats() as $key=>$name)$html.='<option value="'.S::h($key).'">'.S::h($name).'</option>';
-        $html.='</select></div>'.$this->field('Runden (Schweizer System / MonsterDYP)','rounds',5,'number',true,'min="1" max="30"').$this->ratingModeField().'<div class="form-check mb-3"><input class="form-check-input" type="checkbox" name="published" id="pub" value="1"><label class="form-check-label" for="pub">Auf Webseite anzeigen</label></div><button class="btn btn-primary">Turnier anlegen</button></form><hr><small>Rundenturniere: Anzahl Runden = Anzahl Teams minus eins. Dafür muss die Teamzahl gerade sein.</small></div></div></div>';
+        $html.='</select></div>'.$this->field('Runden (Schweizer System / MonsterDYP)','rounds',5,'number',true,'min="1" max="30"').$this->ratingModeField().'<div class="form-check mb-3"><input class="form-check-input" type="checkbox" name="nickname_only" id="new_nickname_only" value="1"><label class="form-check-label" for="new_nickname_only">Im Frontend nur Kampfnamen anzeigen</label></div><div class="form-check mb-3"><input class="form-check-input" type="checkbox" name="published" id="pub" value="1"><label class="form-check-label" for="pub">Auf Webseite anzeigen</label></div><button class="btn btn-primary">Turnier anlegen</button></form><hr><small>Rundenturniere: Anzahl Runden = Anzahl Teams minus eins. Dafür muss die Teamzahl gerade sein.</small></div></div></div>';
         $html.='<div class="col-xl-7"><div class="card"><div class="card-header">Turnierübersicht</div><div class="table-responsive"><table class="table table-striped mb-0"><thead><tr><th>Turnier</th><th>Datum</th><th>Modus</th><th>Status</th><th></th></tr></thead><tbody>';
         foreach($list as $x)$html.='<tr><td>'.S::h($x->title).'</td><td>'.S::h($x->event_date).'</td><td>'.S::h(S::formats()[$x->format]??$x->format).'<br><small>'.S::h(R::modeLabel($x->rating_mode)).'</small></td><td>'.S::h($x->status).((int)$x->archived?' · Archiv':'').'</td><td><a class="btn btn-sm btn-primary" href="'.$this->url('tournaments',(int)$x->id).'">Öffnen</a></td></tr>';
         if(!$list)$html.='<tr><td colspan="5">Noch keine Turniere vorhanden.</td></tr>';
@@ -97,6 +97,10 @@ class AdminRenderer
         }
         $html = '<div class="card mt-4"><div class="card-header d-flex justify-content-between flex-wrap"><strong>' . S::h($t->title) . ' · ' . S::h($t->event_date) . '</strong><div class="d-flex gap-2"><form method="post">' . $this->form('toggle_published', 'tournaments', $tid) . '<input type="hidden" name="tournament_id" value="' . $tid . '"><input type="hidden" name="value" value="' . ((int) $t->published ? 0 : 1) . '"><button class="btn btn-sm btn-outline-secondary">' . ((int) $t->published ? 'Web ausblenden' : 'Web freigeben') . '</button></form>' . $archiveControl . '</div></div><div class="card-body"><div class="row g-4"><div class="col-xl-5"><h3 class="h5">Teilnehmer</h3>';
         $html .= '<div class="alert alert-info py-2"><strong>Wertung:</strong> ' . S::h($this->ratingSummary($t)) . '</div>';
+        $user = Factory::getApplication()->getIdentity();
+        $canCorrect = $user->authorise('tandem.correct','com_tandem');
+        $canEdit = $user->authorise('core.edit','com_tandem');
+        if ($canEdit) $html .= '<form method="post" class="mb-3">'.$this->form('change_nickname_only','tournaments',$tid).'<input type="hidden" name="tournament_id" value="'.$tid.'"><div class="form-check mb-2"><input class="form-check-input" type="checkbox" name="nickname_only" id="edit_nickname_only" value="1"'.(!empty($t->nickname_only)?' checked':'').'><label class="form-check-label" for="edit_nickname_only">Im Frontend nur Kampfnamen anzeigen</label></div><button class="btn btn-sm btn-primary">Namensanzeige speichern</button></form>';
         if (\Tandem\Component\Tandem\Administrator\Shared\TournamentRules::canChangeRatingMode($t->status, count($rounds))) {
             $html .= '<form method="post" class="mb-3">' . $this->form('change_rating_mode', 'tournaments', $tid)
                 . '<input type="hidden" name="tournament_id" value="' . $tid . '">';
@@ -134,17 +138,19 @@ class AdminRenderer
         $startProblem = !$rounds ? S::startProblem($t,count($participants),count($teams)) : null;
         if ($startProblem !== null && $t->status !== 'completed') $html .= '<div class="alert alert-warning">'.S::h($startProblem).'</div>';
         if($startProblem===null&&$t->status!=='completed'&&count($rounds)<(int)$t->rounds)$html.='<form method="post" class="mb-3">'.$this->form('generate_round','tournaments',$tid).'<input type="hidden" name="tournament_id" value="'.$tid.'"><button class="btn btn-primary">'.(count($rounds)?'Nächste Runde erzeugen':'1. Runde erzeugen').'</button></form>';
-        foreach($rounds as $r){$html.='<h4 class="h6 mt-3">Runde '.(int)$r->round_no.' – '.S::h($r->status).'</h4>';if(S::isDyp($t)) foreach(S::individualByes((int)$r->id) as $bye){$html.='<div class="alert alert-info py-2"><b>Freilos:</b> '.S::h(trim($bye->snapshot_first.' '.$bye->snapshot_last)).' – erhält einen Punkt.</div>';}foreach(S::byes((int)$r->id) as $bye){$byeNames=implode(' / ',array_map([S::class,'formatName'],S::teamPlayers((int)$bye->team_id)));$html.='<div class="alert alert-info py-2"><b>Freilos:</b> '.S::h($byeNames).' – erhält einen Punkt.</div>';}$html.='<div class="table-responsive"><table class="table table-sm table-bordered"><tbody>';foreach($matches as $m){if((int)$m->round_id!==(int)$r->id)continue;$a=implode(' / ',array_map([S::class,'formatName'],S::teamPlayers((int)$m->team1_id)));$b=implode(' / ',array_map([S::class,'formatName'],S::teamPlayers((int)$m->team2_id)));$res=$m->winner_team_id?'Sieger: '.(((int)$m->winner_team_id===(int)$m->team1_id)?S::h($a):S::h($b)):'Noch offen';$editable = \Tandem\Component\Tandem\Administrator\Shared\PairingEngine::isResultEditable((int) $r->round_no, count($rounds), $t->status === 'completed');
+        foreach($rounds as $r){$html.='<h4 class="h6 mt-3">Runde '.(int)$r->round_no.' – '.S::h($r->status).'</h4>';if(S::isDyp($t)) foreach(S::individualByes((int)$r->id) as $bye){$html.='<div class="alert alert-info py-2"><b>Freilos:</b> '.S::h(trim($bye->snapshot_first.' '.$bye->snapshot_last)).' – erhält einen Punkt.</div>';}foreach(S::byes((int)$r->id) as $bye){$byeNames=implode(' / ',array_map([S::class,'formatName'],S::teamPlayers((int)$bye->team_id)));$html.='<div class="alert alert-info py-2"><b>Freilos:</b> '.S::h($byeNames).' – erhält einen Punkt.</div>';}$html.='<div class="table-responsive"><table class="table table-sm table-bordered"><tbody>';foreach($matches as $m){if((int)$m->round_id!==(int)$r->id)continue;$a=implode(' / ',array_map([S::class,'formatName'],S::teamPlayers((int)$m->team1_id)));$b=implode(' / ',array_map([S::class,'formatName'],S::teamPlayers((int)$m->team2_id)));$res=$m->winner_team_id?'Sieger: '.(((int)$m->winner_team_id===(int)$m->team1_id)?S::h($a):S::h($b)):'Noch offen';$editable = $canEdit && \Tandem\Component\Tandem\Administrator\Shared\PairingEngine::isResultEditable((int) $r->round_no, count($rounds), $t->status === 'completed');
+            $historical = !$editable && $canCorrect && (int)$m->winner_team_id > 0;
             $resultForm = '';
-            if ($editable) {
+            if ($editable || $historical) {
                 $current = (int) $m->winner_team_id;
-                $resultForm = '<form method="post" class="d-flex flex-wrap gap-1">' . $this->form('set_result', 'tournaments', $tid)
+                $resultForm = '<form method="post" class="d-flex flex-wrap gap-1">' . $this->form($historical ? 'correct_result' : 'set_result', 'tournaments', $tid)
                     . '<input type="hidden" name="match_id" value="' . (int) $m->id . '"><input type="hidden" name="expected_winner" value="' . $current . '">';
                 foreach ([(int) $m->team1_id, (int) $m->team2_id] as $side => $teamId) {
                     if ($current === $teamId) continue;
                     $resultForm .= '<button class="btn btn-sm ' . ($current ? 'btn-secondary' : 'btn-primary') . '" type="submit" name="winner_team_id" value="' . $teamId . '">' . ($current ? 'Korrigieren: ' : '') . 'Team ' . ($side + 1) . ' gewinnt</button>';
                 }
                 $resultForm .= '</form>';
+                if ($historical) $resultForm .= '<p class="small text-muted">Nachträgliche Korrektur – ausgeloste Paarungen bleiben unverändert.' . ($t->status === 'completed' && $t->rating_mode !== 'unrated' ? ' Spätere Elo-Wertungen können die Korrektur verhindern.' : '') . '</p>';
             } else {
                 $resultForm = '<span class="text-muted small">Ergebnis gesperrt</span>';
             }
@@ -153,7 +159,7 @@ class AdminRenderer
                 . '<div class="text-muted small">' . $res . '</div></td><td>' . $resultForm . '</td></tr>';
 }$html.='</tbody></table></div>';}
         if($rounds&&count($rounds)>=(int)$t->rounds&&$t->status!=='completed')$html.='<form method="post" class="mt-3">'.$this->form('finalize_tournament','tournaments',$tid).'<input type="hidden" name="tournament_id" value="'.$tid.'"><button class="btn btn-success" onclick="return confirm(\'Turnier endgültig abschließen?\')">'.($t->rating_mode==='unrated'?'Turnier abschließen':'Turnier abschließen &amp; ELO berechnen').'</button></form>';
-        if($t->status==='completed')$html.='<div class="alert alert-success">Abgeschlossen – Tandem-ELO wurde aktualisiert.</div>';
+        if($t->status==='completed')$html.='<div class="alert alert-success">'.($t->rating_mode==='unrated'?'Abgeschlossen – ungewertet.':'Abgeschlossen – Tandem-ELO wurde aktualisiert.').'</div>';
         return $html.'</div></div></div></div></div>';
     }
 }
