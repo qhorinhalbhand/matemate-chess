@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.0-beta7 — 06.12.2026
+
+- MonsterDYP ab vier Spielern ohne Teilbarkeitszwang, rotierende individuelle Freilose mit einem Punkt; keine Elo, keine gewertete Begegnung und kein direkter Feinwertungsbeitrag.
+- Alternative faire Freilosgruppen werden bei blockierten Partner-/Gegnerpaarungen ausprobiert.
+- Startprüfung in Backend und Frontend und serverseitig: Mindestteilnehmerzahl, vollständige Teams und mathematische Obergrenze der Rundenzahl.
+- Additive, wiederholbare Datenbankmigration für individuelle Freilose.
+- Regressionstests für 5–11 Spieler, Freilosrotation, Punkte, Elo und blockierten Turnierstart.
+
 ## 1.0.0-beta6 — 06.12.2026
 
 - Fünf native öffentliche Joomla-Menütypen und eigener Router für die Menüauswahl und SEF-Links.

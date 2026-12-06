@@ -20,17 +20,17 @@ namespace Joomla\CMS {
 namespace {
     define('_JEXEC',1);
     class SchemaDouble implements \Joomla\Database\DatabaseInterface {
-        public $columns=['id'=>1,'k_factor'=>1]; public $queries=[]; public $sql='';
+        public $columns=['id'=>1,'k_factor'=>1]; public $queries=[]; public $sql=''; public bool $byeTable=false;
         function replacePrefix($s){return str_replace('#__','test_',$s);}
         function quoteName($s){return '`'.$s.'`';}
         function getTableColumns($s){if($s!=='test_tandem_tournaments')throw new \RuntimeException('wrong table');return $this->columns;}
         function setQuery($s){$this->sql=$s;return $this;}
-        function execute(){if(!preg_match('/^ALTER TABLE `test_tandem_tournaments` ADD COLUMN `(rating_mode|rating_policy)` /',$this->sql,$m)||isset($this->columns[$m[1]]))throw new \RuntimeException('unexpected SQL: '.$this->sql);$this->queries[]=$this->sql;$this->columns[$m[1]]=1;}
+        function execute(){if(str_starts_with($this->sql,'CREATE TABLE IF NOT EXISTS `#__tandem_individual_byes`')){$this->byeTable=true;return;}if(!preg_match('/^ALTER TABLE `test_tandem_tournaments` ADD COLUMN `(rating_mode|rating_policy)` /',$this->sql,$m)||isset($this->columns[$m[1]]))throw new \RuntimeException('unexpected SQL: '.$this->sql);$this->queries[]=$this->sql;$this->columns[$m[1]]=1;}
     }
     $db=new SchemaDouble(); \Joomla\CMS\Factory::$db=$db;
     $installer=require __DIR__.'/../com_tandem/script.php'; $adapter=new \Joomla\CMS\Installer\InstallerAdapter();
     $installer->postflight('update',$adapter);
-    $ok=count($db->queries)===2 && isset($db->columns['rating_mode'],$db->columns['rating_policy']) && str_contains($db->queries[0],"DEFAULT 'fixed'");
+    $ok=$db->byeTable && count($db->queries)===2 && isset($db->columns['rating_mode'],$db->columns['rating_policy']) && str_contains($db->queries[0],"DEFAULT 'fixed'");
     echo ($ok?'PASS':'FAIL').": Existing events keep fixed K and two new columns are added.\n";
     $installer->postflight('update',$adapter); $again=count($db->queries)===2;
     echo ($again?'PASS':'FAIL').": Migration is idempotent.\n";

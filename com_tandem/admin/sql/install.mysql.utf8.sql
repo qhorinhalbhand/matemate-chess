@@ -114,3 +114,13 @@ CREATE TABLE IF NOT EXISTS `#__tandem_rating_history` (
   KEY `idx_tandem_rating_player` (`player_id`,`created`),
   KEY `idx_tandem_rating_tournament` (`tournament_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `#__tandem_individual_byes` (
+  `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `tournament_id` INT UNSIGNED NOT NULL,
+  `round_id` INT UNSIGNED NOT NULL,
+  `player_id` INT UNSIGNED NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_tandem_individual_bye` (`round_id`,`player_id`),
+  KEY `idx_tandem_individual_bye_tournament` (`tournament_id`,`player_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

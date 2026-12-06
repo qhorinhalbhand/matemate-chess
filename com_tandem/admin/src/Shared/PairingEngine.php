@@ -113,6 +113,45 @@ final class PairingEngine
         return self::dypPartners($players, $previousPairs, false, $accept);
     }
 
+    /** Select individual byes jointly with legal partners and opponents.
+     * Fairness is strict: never skip a player with fewer previous byes in
+     * favour of a player with more. Within the eligible group try low scores first.
+     */
+    public static function dypRound(array $players, array $previousPairs, array $previousOpponents, bool $firstRound): array
+    {
+        if (count($players) < 4) throw new \RuntimeException('MonsterDYP benötigt mindestens vier Teilnehmer.');
+        $needed = count($players) % 4;
+        usort($players, static fn($a,$b) => (($a['byes']??0) <=> ($b['byes']??0))
+            ?: (($a['points']??0) <=> ($b['points']??0))
+            ?: (($a['rating']??0) <=> ($b['rating']??0)) ?: ($a['id'] <=> $b['id']));
+        $cutoff = $needed ? ($players[$needed-1]['byes']??0) : -1;
+        $mandatory = []; $eligible = [];
+        foreach ($players as $p) {
+            if (($p['byes']??0) < $cutoff) $mandatory[] = $p;
+            elseif (($p['byes']??0) === $cutoff) $eligible[] = $p;
+        }
+        $attempts = 0;
+        foreach (self::byeCombinations($eligible, $needed-count($mandatory)) as $choice) {
+            if (++$attempts > 250) break;
+            $byes = array_merge($mandatory,$choice);
+            $ids = array_column($byes,'id');
+            $active = array_values(array_filter($players, static fn($p)=>!in_array($p['id'],$ids,true)));
+            try {
+                $partners = self::dypRoundPartners($active,$previousPairs,$previousOpponents,$firstRound);
+                return ['partners'=>$partners,'byes'=>$byes];
+            } catch (\RuntimeException $e) { /* try another fair bye combination */ }
+        }
+        throw new \RuntimeException('MonsterDYP: keine gültige Paarung mit fairen Freilosen innerhalb der Suchgrenze gefunden. Bitte die Rundenzahl prüfen.');
+    }
+
+    private static function byeCombinations(array $eligible, int $needed, int $offset = 0, array $selected = []): \Generator
+    {
+        if ($needed === 0) { yield $selected; return; }
+        for ($i=$offset; $i<=count($eligible)-$needed; $i++) {
+            yield from self::byeCombinations($eligible,$needed-1,$i+1,array_merge($selected,[$eligible[$i]]));
+        }
+    }
+
     /** Returns the complete circle-method schedule for an even number of teams. */
     public static function roundRobin(array $ids): array
     {

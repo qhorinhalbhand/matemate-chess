@@ -162,7 +162,9 @@ class SiteRenderer
         $canPair = (bool) $t->published && !(int) $t->archived && $t->status !== 'completed' && !$user->guest && $user->authorise('tandem.pair', 'com_tandem');
         if ($canPair) {
             $html .= '<section class="tandem-section"><h3>Turnierleitung</h3>';
-            if ($open) $html .= '<p>Die laufende Runde muss zuerst vollständig gemeldet werden.</p>';
+            $startProblem = !$rounds ? S::startProblem($t,count($participants),count(S::fixedTeams($id))) : null;
+            if ($startProblem !== null) $html .= '<p>'.S::h($startProblem).'</p>';
+            elseif ($open) $html .= '<p>Die laufende Runde muss zuerst vollständig gemeldet werden.</p>';
             elseif ($latest >= (int) $t->rounds && !(!$rounds && S::isRoundRobin($t))) $html .= '<p>Alle vorgesehenen Runden wurden ausgelost. Der Turnierabschluss erfolgt im Backend.</p>';
             else $html .= '<form class="tandem-report" method="post" action="' . $this->url('tournament', '&id=' . $id) . '">' . $this->token() . '<input type="hidden" name="tandem_task" value="generate_round"><input type="hidden" name="tournament_id" value="' . $id . '"><input type="hidden" name="expected_rounds" value="' . count($rounds) . '"><button type="submit">' . ($rounds ? 'Nächste Runde auslosen' : 'Erste Runde auslosen') . '</button></form>';
             $html .= '</section>';
@@ -222,6 +224,9 @@ class SiteRenderer
                 $html .= '</article>';
             }
 
+            if ($isDyp) foreach (S::individualByes((int)$round->id) as $bye) {
+                $html .= '<div class="tandem-bye"><strong>Freilos:</strong> '.$this->playerAnchor((int)$bye->player_id,trim($bye->snapshot_first.' '.$bye->snapshot_last)).' – erhält einen Punkt.</div>';
+            }
             foreach (S::byes((int) $round->id) as $bye) {
                 $html .= '<div class="tandem-bye"><strong>Freilos:</strong> ' . $this->playerListForTeam((int) $bye->team_id) . ' – erhält einen Punkt.</div>';
             }

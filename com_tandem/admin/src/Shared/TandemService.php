@@ -513,6 +513,21 @@ final class TandemService
         });
     }
 
+    /** Shared preflight for both renderers and the transactional draw. */
+    public static function startProblem(object $t, int $players, int $teams): ?string
+    {
+        if ($players < 4) return 'Mindestens vier Teilnehmer werden benötigt. Bitte weitere Spieler hinzufügen.';
+        if (!self::isDyp($t)) {
+            if ($players % 2 !== 0) return 'Für feste Tandemteams ist eine gerade Teilnehmerzahl erforderlich.';
+            if ((!self::isRandom($t) || $teams > 0) && $teams * 2 !== $players) return 'Bitte alle Teilnehmer vollständigen Teams zuordnen.';
+            $teams = intdiv($players,2);
+            if (self::isRoundRobin($t)) return $teams % 2 !== 0 ? 'Für dieses Rundenturnier wird eine gerade Teamzahl benötigt.' : null;
+        }
+        $upperBound = TournamentRules::maxRematchFreeRounds(self::isDyp($t) ? $players : $teams,self::isDyp($t));
+        return (int)$t->rounds > $upperBound
+            ? 'Mit '.$players.' Teilnehmern sind höchstens '.$upperBound.' Runden ohne Wiederholung möglich. Bitte die Rundenzahl reduzieren oder weitere Spieler hinzufügen.' : null;
+    }
+
     public static function nextRound(int $tournamentId, bool $publicOnly = false, ?int $expectedRounds = null): int
     {
         return self::transactional(static fn() => self::buildNextRound($tournamentId, $publicOnly, $expectedRounds));
@@ -545,13 +560,9 @@ final class TandemService
                 $t->rounds = $derivedRounds;
             }
         }
-        if (!$rounds && !self::isRoundRobin($t)) {
-            $participantCount = count(self::tournamentPlayers($tournamentId));
-            $count = self::isDyp($t) ? $participantCount : intdiv($participantCount, 2);
-            $upperBound = TournamentRules::maxRematchFreeRounds($count, self::isDyp($t));
-            if ($upperBound > 0 && (int) $t->rounds > $upperBound) {
-                throw new \RuntimeException('Mit dieser Teilnehmerzahl sind höchstens ' . $upperBound . ' Runden ohne Wiederholung möglich. Bitte die Rundenzahl vor dem Start anpassen.');
-            }
+        if (!$rounds) {
+            $error = self::startProblem($t, count(self::tournamentPlayers($tournamentId)), count(self::fixedTeams($tournamentId)));
+            if ($error !== null) throw new \RuntimeException($error);
         }
         $roundNo = count($rounds) + 1;
         $maxRounds = (int) $t->rounds;
@@ -564,7 +575,7 @@ final class TandemService
 
         if (self::isDyp($t)) {
             $participants = self::tournamentPlayers($tournamentId);
-            if (count($participants) < 4 || count($participants) % 4 !== 0) throw new \RuntimeException('MonsterDYP benötigt mindestens vier Teilnehmer und eine durch vier teilbare Spielerzahl.');
+            $byeCounts = self::individualByeCounts($tournamentId);
             $points = self::playerPoints($tournamentId);
             $partnerHistory = self::partnerHistory($tournamentId);
             $playerRows = [];
@@ -574,13 +585,18 @@ final class TandemService
                     'points' => (float) ($points[(int) $p->player_id] ?? 0),
                     'rating' => (float) $p->entry_elo,
                     'participant' => $p,
+                    'byes' => $byeCounts[(int)$p->player_id] ?? 0,
                 ];
             }
-            $partnerPairs = PairingEngine::dypRoundPartners($playerRows, $partnerHistory, self::opponentHistory($tournamentId), $roundNo === 1);
+            $draw = PairingEngine::dypRound($playerRows, $partnerHistory, self::opponentHistory($tournamentId), $roundNo === 1);
+            $partnerPairs = $draw['partners'];
             $roundId = self::insert('rounds', (object) [
                 'tournament_id' => $tournamentId, 'round_no' => $roundNo,
                 'status' => 'open', 'created' => Factory::getDate()->toSql(),
             ]);
+            foreach ($draw['byes'] as $bye) {
+                self::insert('individual_byes',(object)['tournament_id'=>$tournamentId,'round_id'=>$roundId,'player_id'=>(int)$bye['id']]);
+            }
             foreach ($partnerPairs as $pair) {
                 $a = $pair[0]; $b = $pair[1];
                 $pa = $a['participant']; $pb = $b['participant'];
@@ -649,6 +665,24 @@ final class TandemService
         }
         self::update('tournaments', (object) ['id' => $tournamentId, 'status' => 'active', 'modified' => Factory::getDate()->toSql()]);
         return $roundId;
+    }
+
+    public static function individualByes(int $roundId): array
+    {
+        $db=self::db();
+        return self::fetchAll($db->getQuery(true)->select('b.player_id, tp.snapshot_first, tp.snapshot_last, tp.snapshot_nickname')
+            ->from($db->quoteName('#__tandem_individual_byes','b'))
+            ->join('INNER',$db->quoteName('#__tandem_tournament_players','tp').' ON tp.tournament_id=b.tournament_id AND tp.player_id=b.player_id')
+            ->where('b.round_id = '.(int)$roundId)->order('b.player_id ASC'));
+    }
+
+    private static function individualByeCounts(int $tournamentId): array
+    {
+        $db=self::db();
+        $rows=self::fetchAll($db->getQuery(true)->select('player_id, COUNT(*) AS cnt')->from($db->quoteName('#__tandem_individual_byes'))
+            ->where('tournament_id = '.(int)$tournamentId)->group('player_id'));
+        $out=[]; foreach($rows as $r) $out[(int)$r->player_id]=(int)$r->cnt;
+        return $out;
     }
 
     public static function byes(int $roundId): array
@@ -932,7 +966,7 @@ final class TandemService
 
     private static function playerPoints(int $tournamentId): array
     {
-        $points=[];
+        $points=self::individualByeCounts($tournamentId);
         foreach (self::matches($tournamentId) as $m) {
             if (!$m->winner_team_id) continue;
             $winner=(int)$m->winner_team_id;
@@ -962,7 +996,8 @@ final class TandemService
         }
         $participant=self::tournamentPlayers($tournamentId);
         $stats=[];
-        foreach ($participant as $p) $stats[(int)$p->player_id]=(object)['player'=>$p,'points'=>0,'buchholz'=>0.0,'sb'=>0.0,'played'=>0,'wins'=>0,'rating'=>(float)$p->entry_elo];
+        $byeCounts=self::individualByeCounts($tournamentId);
+        foreach ($participant as $p) $stats[(int)$p->player_id]=(object)['player'=>$p,'points'=>$byeCounts[(int)$p->player_id]??0,'buchholz'=>0.0,'sb'=>0.0,'played'=>0,'wins'=>0,'rating'=>(float)$p->entry_elo];
         $matches=self::matches($tournamentId);
         foreach ($matches as $m) {
             if (!$m->winner_team_id) continue;

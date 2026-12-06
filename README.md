@@ -1,6 +1,6 @@
 # Tandem-Turnierverwaltung für Joomla
 
-**Version:** 1.0.0-beta6
+**Version:** 1.0.0-beta7
 **Komponente:** `com_tandem`
 **Mindestversion:** Joomla 6.2.0
 **PHP:** mindestens 8.3
@@ -10,7 +10,7 @@
 
 1. In Joomla als Administrator anmelden.
 2. **System → Installieren → Erweiterungen** öffnen.
-3. `com_tandem-1.0.0-beta6.zip` hochladen.
+3. `com_tandem-1.0.0-beta7.zip` hochladen.
 4. Danach unter **Komponenten → Tandem-Turnierverwaltung** die Verwaltung öffnen.
 5. Turnier öffnen und **Web freigeben** anklicken. Ein unveröffentlichtes Turnier bleibt für Gäste unsichtbar.
 6. **Menüs → Main Menu → Neu → Menüeintragstyp → Tandem-Turnierverwaltung → Turnierübersicht** auswählen. Zugriff: Public (Öffentlich), Status: Veröffentlicht. Als Startseite markieren (Stern), falls das Turnierportal die Homepage sein soll. Weitere Menütypen: Einzelnes Turnier, Turnierarchiv, Spielerverzeichnis und Tandem-ELO-Rangliste. Einen bestehenden URL-Menüeintrag auf den neuen Typ umstellen, statt einen zweiten Eintrag anzulegen.
@@ -57,7 +57,7 @@ Die gewünschte Formel `Teams − 1` ergibt bei einem vollständigen Rundenturni
 
 ### MonsterDYP
 
-MonsterDYP benötigt mindestens vier Teilnehmer und eine Spielerzahl, die durch vier teilbar ist. Eine Runde wird verweigert, wenn keine vollständig neue Partnerkombination mehr existiert.
+MonsterDYP unterstützt jede Teilnehmerzahl ab vier. Pro Runde werden so viele vollständige Vierergruppen wie möglich gebildet; die übrigen 0–3 Spieler erhalten je ein individuelles Freilos (1 Punkt, keine Elo, keine gewertete Begegnung, kein direkter Buchholz-/Sonneborn-Berger-Beitrag). Die Anzahl bisheriger Freilose hat Vorrang, danach werden niedrigere Punktzahl und niedrigere Elo bevorzugt. Die Suche prüft alternative gleich faire Freilosgruppen, wenn keine legalen Partner/Gegner gefunden werden. Eine Runde wird verweigert, wenn unter den Regeln und innerhalb der Suchgrenzen keine gültige Paarung gefunden wird.
 
 ### Tandem-ELO
 
@@ -83,13 +83,13 @@ Vor dem Update die Datenbank sichern und das neue Installations-ZIP direkt über
 
 ## Update von Beta 5
 
-Beta 6 direkt als ZIP über die Joomla-Erweiterungsinstallation einspielen, nicht deinstallieren. Keine neue Schemaänderung; die Beta-5-Migration bleibt für ältere Installationen erhalten. Menüpunkt auf den nativen Menütyp umstellen. Joomla-Cache bei Bedarf leeren.
+Beta 7 direkt als ZIP über die Joomla-Erweiterungsinstallation einspielen, nicht deinstallieren. Vorher Datenbank sichern. Die additive, wiederholbare Migration legt die Tabelle für individuelle Freilose an; alte Daten und Teamfreilose bleiben erhalten. Die Beta-5-Migration bleibt für ältere Installationen erhalten. Menüpunkt auf den nativen Menütyp umstellen. Joomla-Cache bei Bedarf leeren.
 
 ## Teststatus / bekannte Einschränkung
 
 Die algorithmischen Hilfsklassen sind ohne Joomla-Abhängigkeit testbar. `php tests/run.php` prüft Rundenturnierpläne, Swiss-Paarungen, Freilose, MonsterDYP-Partner- und Gegnerwiederholungen, Ergebnissperren, Teilnehmer-Sperren nach Zufallsauslosung sowie Tandem-ELO-Grundformeln. `php tests/provider-smoke.php` prüft zusätzlich, dass der Joomla-Service-Provider den Namespace so an die Joomla-Fabriken übergibt, wie es Joomla 6 erwartet. `php tests/controller-output-smoke.php` schützt vor dem in Beta 2 aufgetretenen leeren Komponenten-Ausgabebereich.
 
-**Wichtig:** In dieser Entwicklungsumgebung steht keine vollständige Joomla-6.2-Installation mit MySQL/MariaDB zur Verfügung. Die PHP-Syntax, XML-Manifeste, der Service-Provider-Smoke-Test und die algorithmischen Tests können hier geprüft werden; der tatsächliche Installationslauf, Joomla-ACL-Verhalten und Datenbankablauf müssen vor dem produktiven Einsatz auf einer Joomla-6.2-Testinstallation verifiziert werden. Diese Ausgabe ist deshalb ausdrücklich eine Beta 6 und noch keine als produktionsreif bestätigte Version.
+**Wichtig:** In dieser Entwicklungsumgebung steht keine vollständige Joomla-6.2-Installation mit MySQL/MariaDB zur Verfügung. Die PHP-Syntax, XML-Manifeste, der Service-Provider-Smoke-Test und die algorithmischen Tests können hier geprüft werden; der tatsächliche Installationslauf, Joomla-ACL-Verhalten und Datenbankablauf müssen vor dem produktiven Einsatz auf einer Joomla-6.2-Testinstallation verifiziert werden. Diese Ausgabe ist deshalb ausdrücklich eine Beta 7 und noch keine als produktionsreif bestätigte Version.
 
 Beta-6-Tests: `php tests/site-routing.php` prüft Menüauswahl und SEF-Roundtrips; `php tests/rating-service.php` enthält zusätzlich öffentliche Controller-/ACL-/Rundenauslosungs- und Renderer-Tests. Der Live-Serverfehler konnte ohne dessen Fehlerdetails nicht reproduziert werden.
 
@@ -109,3 +109,7 @@ Neue Beta-5-Tests: `php tests/rating-policy.php` prüft die individuellen K-Fakt
 ## Beta 3 – Fehlerkorrektur
 
 Die Backend- und Frontend-Controller geben das gerenderte HTML jetzt direkt aus. Joomla fängt diese Ausgabe beim Dispatch der Komponente ab. In Beta 2 wurde der Inhalt lediglich in den Dokumentpuffer geschrieben, wodurch die Komponentenansichten leer blieben. Regressionstest: `php tests/controller-output-smoke.php`.
+
+## Beta 7: Startprüfung
+
+Vor der ersten Runde prüfen Backend, Frontend und Service, ob genügend Spieler bzw. vollständige Teams vorhanden sind und die gewünschte Rundenzahl die mathematische Obergrenze überschreitet. MonsterDYP: Pro Runde sind m = floor(N/4) Begegnungen mit je zwei neuen Partnerpaaren und einer neuen Vierergruppe erforderlich. Die Obergrenze ist min(floor(N(N−1)/(4m)), floor(C(N,4)/m)). Sie ist keine Garantie für jede mögliche dynamische Paarungsfolge; auch die Freilosrotation und die bisherigen Paarungen können eine spätere Runde unmöglich machen. Der Algorithmus sucht begrenzt und bricht ohne Teilrunde ab, wenn keine zulässige Kombination gefunden wird. Die Turnierleitung kann die Rundenzahl im Backend reduzieren oder vor dem Start weitere Teilnehmer hinzufügen; keine automatische Änderung der Turnierregeln.

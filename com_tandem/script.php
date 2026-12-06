@@ -56,6 +56,7 @@ return new class implements InstallerScriptInterface {
             // No destructive migration: retained and pre-beta5 events keep their
             // original fixed K. Inspect columns so retries and reinstalls are safe.
             $db = Factory::getContainer()->get(DatabaseInterface::class);
+            $db->setQuery('CREATE TABLE IF NOT EXISTS `#__tandem_individual_byes` (   `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,   `tournament_id` INT UNSIGNED NOT NULL,   `round_id` INT UNSIGNED NOT NULL,   `player_id` INT UNSIGNED NOT NULL,   PRIMARY KEY (`id`),   UNIQUE KEY `uq_tandem_individual_bye` (`round_id`,`player_id`),   KEY `idx_tandem_individual_bye_tournament` (`tournament_id`,`player_id`) ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci')->execute();
             $table = $db->replacePrefix('#__tandem_tournaments');
             $columns = $db->getTableColumns($table);
             foreach ([

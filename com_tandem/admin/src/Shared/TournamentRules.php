@@ -28,7 +28,15 @@ final class TournamentRules
     /** Upper bound only; historical pairings may make fewer rounds feasible. */
     public static function maxRematchFreeRounds(int $count, bool $isDyp): int
     {
-        if ($isDyp) return $count === 4 ? 1 : max(0, $count - 1);
+        if ($isDyp) {
+            if ($count < 4) return 0;
+            $matches = intdiv($count, 4);
+            // Every match uses two previously unused partner pairs and one quartet.
+            $partnerBound = intdiv($count * ($count - 1), 4 * $matches);
+            $quartetBound = intdiv($count * ($count - 1) * ($count - 2) * ($count - 3), 24 * $matches);
+            return min($partnerBound, $quartetBound);
+        }
+        if ($count < 2) return 0;
         return $count % 2 === 0 ? max(0, $count - 1) : $count;
     }
 

@@ -185,6 +185,46 @@ PY;
         Factory::$rights=['*'];Factory::$request=['view'=>'tournaments'];Factory::$guest=true;
         check('Public controller emits tournament list without login',function()use($controller){ob_start();$controller->display();$html=ob_get_clean();return str_contains($html,'Turnier öffnen')&&str_contains($html,'Tandem-Schach');});
         Factory::$guest=false;
+        // MonsterDYP must accept incomplete quartets and award individual byes.
+        foreach ([5,6,7,8,9,10,11] as $n) {
+            check('DYP individual byes with '.$n.' participants',function()use($n,$ids,$new,$renderer){
+                $pool=array_slice(array_merge($ids,$new),0,$n);
+                $tid=S::createTournament(['title'=>'DYP '.$n,'event_date'=>'2026-12-06','format'=>'monster_dyp','rounds'=>2,'rating_mode'=>'unrated','published'=>1],1);
+                S::addParticipants($tid,$pool); S::setTournamentFlag($tid,'published',1);
+                $seen=[];
+                for($i=0;$i<2;$i++){
+                    $rid=S::nextRound($tid);$byes=S::individualByes($rid);$matches=S::matches($tid,$rid);
+                    if(count($byes)!==$n%4||count($matches)!==intdiv($n,4))return false;
+                    $all=[];foreach($byes as $bye){$pid=(int)$bye->player_id;if(isset($seen[$pid]))return false;$seen[$pid]=true;$all[]=$pid;}
+                    foreach($matches as $m){array_push($all,(int)$m->t1p1,(int)$m->t1p2,(int)$m->t2p1,(int)$m->t2p2);S::setMatchResult((int)$m->id,(int)$m->team1_id,1,1);}
+                    if(count(array_unique($all))!==$n||count($all)!==$n)return false;
+                }
+                $stand=S::standings($tid);$total=array_sum(array_column($stand,'points'));
+                $played=array_sum(array_column($stand,'played'));
+                return $total===2*(2*intdiv($n,4)+$n%4)&&$played===8*intdiv($n,4)&&($n%4===0||str_contains($renderer->render('tournament',$tid),'Freilos:'));
+            });
+        }
+        check('Too many planned DYP rounds block start without writing rounds, then allow reduction',function()use($ids){
+            $tid=S::createTournament(['title'=>'DYP limit','event_date'=>'2026-12-06','format'=>'monster_dyp','rounds'=>8,'rating_mode'=>'unrated'],1);
+            S::addParticipants($tid,array_slice($ids,0,5));
+            try{S::nextRound($tid);return false;}catch(RuntimeException $e){if(!str_contains($e->getMessage(),'5')||S::rounds($tid)||S::tournament($tid)->status!=='planned')return false;}
+            S::changeRoundCount($tid,2);return S::nextRound($tid)>0;
+        });
+        check('DYP bye-only player does not receive Elo or experience; bye has no opponent tie-break',function()use($ids){
+            $tid=S::createTournament(['title'=>'Rated DYP','event_date'=>'2026-12-06','format'=>'monster_dyp','rounds'=>1,'rating_mode'=>'auto'],1);
+            S::addParticipants($tid,array_slice($ids,0,5));$rid=S::nextRound($tid);$bye=(int)S::individualByes($rid)[0]->player_id;
+            $elo=S::player($bye)->tandem_elo;$played=S::ratedMatchStats($bye)['played'];
+            $m=S::matches($tid,$rid)[0];S::setMatchResult((int)$m->id,(int)$m->team1_id,1,1,true);
+            $row=S::tournamentStandingForPlayer($tid,$bye);S::finalizeTournament($tid);
+            return $row->points===1 && (float)$row->buchholz===0.0 && (float)$row->sb===0.0 && $row->played===0 && S::player($bye)->tandem_elo===$elo && S::ratedMatchStats($bye)['played']===$played;
+        });
+        check('First-round preflight warns in both renderers, including Swiss too few teams',function()use($ids,$renderer){
+            $tid=S::createTournament(['title'=>'Too few','event_date'=>'2026-12-06','format'=>'monster_dyp','rounds'=>8,'rating_mode'=>'unrated'],1);
+            S::addParticipants($tid,array_slice($ids,0,4));S::setTournamentFlag($tid,'published',1);Factory::$rights=['*'];
+            $front=$renderer->render('tournament',$tid);$admin=(new \Tandem\Component\Tandem\Administrator\Service\AdminRenderer())->render('tournaments',$tid);
+            $swiss=(object)['format'=>'swiss_fixed','rounds'=>3];
+            return str_contains($front,'höchstens 1 Runden')&&!str_contains($front,'value="generate_round"')&&str_contains($admin,'höchstens 1 Runden')&&S::startProblem($swiss,4,2)!==null;
+        });
         ComponentHelper::$params=['rating_first_limit'=>100,'rating_second_limit'=>30];
         check('Invalid global thresholds prevent new rated event but not unrated or player stats',function()use($a){try{createEvent('auto');return false;}catch(InvalidArgumentException $e){return S::playerRatingStats(S::player($a))['k']===null&&S::tournament(createEvent('unrated'))->rating_mode==='unrated';}});
     } catch(Throwable $e){++$failed;echo 'FAIL: fixture/service setup: '.$e->getMessage()."\n";}
