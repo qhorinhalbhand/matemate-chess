@@ -1,0 +1,81 @@
+<?php
+namespace Tandem\Component\Tandem\Site\Service;
+
+\defined('_JEXEC') or die;
+
+use Joomla\CMS\Component\Router\RouterInterface;
+use Joomla\CMS\Menu\AbstractMenu;
+
+/** Select a matching native Joomla menu item; preserve detail identities in SEF routes. */
+final class Router implements RouterInterface
+{
+    private const LISTS = ['tournaments', 'archive', 'players', 'ranking'];
+    private const DETAILS = ['tournament', 'player'];
+
+    public function __construct(private AbstractMenu $menu) {}
+
+    private function matches(object $item, string $view, int $id): bool
+    {
+        return $item->type === 'component' && $item->component === 'com_tandem'
+            && ($item->query['view'] ?? 'tournaments') === $view
+            && (int) ($item->query['id'] ?? 0) === $id;
+    }
+
+    public function preprocess($query)
+    {
+        $view = (string) ($query['view'] ?? 'tournaments');
+        $id = (int) ($query['id'] ?? 0);
+        $fallback = null;
+        // SiteMenu filters the results by language and access level.
+        $items = $this->menu->getItems('component', 'com_tandem');
+        if (!isset($query['view']) && !isset($query['id']) && isset($query['Itemid'])) {
+            foreach ($items as $item) if ((int) $query['Itemid'] === (int) $item->id && $item->type === 'component') return $query;
+        }
+        foreach ($items as $item) {
+            if ($this->matches($item, $view, $id)) {
+                $query['Itemid'] = (int) $item->id;
+                return $query;
+            }
+            if ($this->matches($item, 'tournaments', 0)) $fallback ??= (int) $item->id;
+        }
+        if ($fallback !== null) $query['Itemid'] = $fallback;
+        else unset($query['Itemid']);
+        return $query;
+    }
+
+    public function build(&$query)
+    {
+        $view = (string) ($query['view'] ?? 'tournaments');
+        $id = (int) ($query['id'] ?? 0);
+        $item = isset($query['Itemid']) ? $this->menu->getItem((int) $query['Itemid']) : null;
+        if ($item && $this->matches($item, $view, $id)) {
+            unset($query['view'], $query['id']);
+            return [];
+        }
+        if (in_array($view, self::DETAILS, true) && $id > 0) {
+            unset($query['view'], $query['id']);
+            return [$view, (string) $id];
+        }
+        if (in_array($view, self::LISTS, true)) {
+            unset($query['view'], $query['id']);
+            return [$view];
+        }
+        return [];
+    }
+
+    public function parse(&$segments)
+    {
+        $view = (string) ($segments[0] ?? '');
+        if (in_array($view, self::LISTS, true) && count($segments) === 1) {
+            $segments = [];
+            return ['view' => $view];
+        }
+        if (in_array($view, self::DETAILS, true) && count($segments) === 2
+            && ctype_digit((string) $segments[1]) && (int) $segments[1] > 0) {
+            $id = (int) $segments[1];
+            $segments = [];
+            return ['view' => $view, 'id' => $id];
+        }
+        return [];
+    }
+}

@@ -5,7 +5,7 @@ require_once __DIR__ . '/../src/Shared/TandemService.php';
 
 use Joomla\CMS\Dispatcher\ComponentDispatcherFactoryInterface;
 use Joomla\CMS\Extension\ComponentInterface;
-use Joomla\CMS\Extension\MVCComponent;
+use Tandem\Component\Tandem\Administrator\Extension\TandemComponent;
 use Joomla\CMS\Extension\Service\Provider\ComponentDispatcherFactory;
 use Joomla\CMS\Extension\Service\Provider\MVCFactory;
 use Joomla\CMS\MVC\Factory\MVCFactoryInterface;
@@ -19,7 +19,7 @@ return new class implements ServiceProviderInterface {
         $container->registerServiceProvider(new MVCFactory($namespace));
         $container->registerServiceProvider(new ComponentDispatcherFactory($namespace));
         $container->set(ComponentInterface::class, function (Container $container) {
-            $component = new MVCComponent($container->get(ComponentDispatcherFactoryInterface::class));
+            $component = new TandemComponent($container->get(ComponentDispatcherFactoryInterface::class));
             $component->setMVCFactory($container->get(MVCFactoryInterface::class));
             return $component;
         });

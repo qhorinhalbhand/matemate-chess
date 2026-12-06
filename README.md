@@ -1,6 +1,6 @@
 # Tandem-Turnierverwaltung für Joomla
 
-**Version:** 1.0.0-beta5
+**Version:** 1.0.0-beta6
 **Komponente:** `com_tandem`
 **Mindestversion:** Joomla 6.2.0
 **PHP:** mindestens 8.3
@@ -10,10 +10,13 @@
 
 1. In Joomla als Administrator anmelden.
 2. **System → Installieren → Erweiterungen** öffnen.
-3. `com_tandem-1.0.0-beta5.zip` hochladen.
+3. `com_tandem-1.0.0-beta6.zip` hochladen.
 4. Danach unter **Komponenten → Tandem-Turnierverwaltung** die Verwaltung öffnen.
-5. Unter **Komponenten → Tandem-Turnierverwaltung → Optionen → Berechtigungen** bei **„Ergebnisse melden“** für die Benutzergruppe **„Registered“** (oder die gewünschten angemeldeten Gruppen) die Berechtigung **Erlaubt** setzen. Besucher ohne Anmeldung erhalten unabhängig davon kein Eingabeformular.
-6. Im Frontend einen Menüpunkt vom Typ **Systemlinks → URL** mit der relativen Adresse `index.php?option=com_tandem` anlegen oder die Komponente direkt über diese Adresse aufrufen.
+5. Turnier öffnen und **Web freigeben** anklicken. Ein unveröffentlichtes Turnier bleibt für Gäste unsichtbar.
+6. **Menüs → Main Menu → Neu → Menüeintragstyp → Tandem-Turnierverwaltung → Turnierübersicht** auswählen. Zugriff: Public (Öffentlich), Status: Veröffentlicht. Als Startseite markieren (Stern), falls das Turnierportal die Homepage sein soll. Weitere Menütypen: Einzelnes Turnier, Turnierarchiv, Spielerverzeichnis und Tandem-ELO-Rangliste. Einen bestehenden URL-Menüeintrag auf den neuen Typ umstellen, statt einen zweiten Eintrag anzulegen.
+7. Optional eine Joomla-Benutzergruppe „Tandem-Turnierleitung“ als Untergruppe von Registered anlegen. Unter **Komponenten → Tandem-Turnierverwaltung → Optionen / Berechtigungen** gezielt **Ergebnisse melden** (`tandem.report`) und **Runden auslosen** (`tandem.pair`) erlauben. Keine Backend-Berechtigung nötig. Gästen und normalen Registrierten keine Schreibrechte erteilen.
+
+Direktaufruf: `index.php?option=com_tandem&view=tournaments`. Für eine konkrete Veranstaltung: `index.php?option=com_tandem&view=tournament&id=1` (ID ersetzen). Vor dem Login HTTPS sicherstellen. Ergebnisänderungen und Turnierabschluss bleiben im Backend. Öffentlich sichtbare Spielerverzeichnisse umfassen den gesamten zentralen Spielerbestand einschließlich inaktiver Spieler; nur zur Veröffentlichung freigegebene Turniere werden in der öffentlichen Historie aufgeführt.
 
 Die Komponente prüft die Mindestversion beim Installieren. Beim Deinstallieren bleiben die Tabellen bewusst erhalten, damit Spieler- und Turnierhistorien nicht versehentlich verloren gehen. Vor einer endgültigen Datenlöschung ist ein Datenbank-Backup nötig.
 
@@ -30,7 +33,9 @@ Die Komponente prüft die Mindestversion beim Installieren. Beim Deinstallieren 
 - Pro Begegnung gibt es zwei Bretter mit gegensätzlicher Farbverteilung. Der Sieg auf einem Brett entscheidet die Tandembegegnung; Remis-Eingaben sind nicht vorgesehen. Ergebnisse älterer Runden werden gesperrt, sobald eine spätere Runde erzeugt wurde, damit nachfolgende Paarungen nicht auf veralteten Ergebnissen beruhen.
 - Rangfolge nach Punkten, Buchholz und Sonneborn-Berger.
 - Gewertete und ungewertete Turniere; automatische spielerbezogene K-Faktoren nach der Anzahl gewerteter Begegnungen (40/24/16), zentral konfigurierbar.
-- Öffentliche Turnierlisten, Turniertabellen, Paarungen und Ergebnisanzeige.
+- Öffentliche Turnierlisten, Teilnehmerlisten, Turniertabellen, Paarungen, Ergebnisanzeige, Spielerverzeichnis und Elo-Rangliste mit verlinkten Profilen.
+- Native Joomla-Menütypen und eigener SEF-Router.
+- Frontend-Rundenauslosung mit eigener Berechtigung und Prüfung des Rundenstands.
 - Ergebnismeldung nur für angemeldete Benutzer, denen die Joomla-Berechtigung `tandem.report` zugewiesen wurde.
 - Spielerprofile mit aktueller und höchster Tandem-ELO, gewerteten Begegnungen, Siegen/Niederlagen, aktuellem K-Faktor, Wertungsstatus, Wertungsverlauf, Turnierplatzierungen, Tandem-ELO-Änderungen und Teamkollegen.
 - Archivansicht getrennt von aktuellen Turnieren; veröffentlichte archivierte Turniere bleiben in Spielerprofilen sichtbar.
@@ -76,11 +81,17 @@ Die höchste Elo ist der höchste gespeicherte Wert inklusive aktueller und hist
 
 Vor dem Update die Datenbank sichern und das neue Installations-ZIP direkt über die Joomla-Erweiterungsinstallation einspielen, **nicht deinstallieren**. Beta 5 ergänzt zwei Spalten (`rating_mode`, `rating_policy`) in der Turniertabelle über eine wiederholbare Installer-Migration. Sie verändert keine vorhandenen Wertungszahlen oder historischen Ergebnisse. Bereits vorhandene Turniere behalten ihren festen K-Faktor. Ein noch nicht gestartetes älteres Turnier kann in seiner Detailansicht unter Wertungsmodus auf **Gewertet** (automatisch) oder **Ungewertet** umgestellt werden. Nach der ersten Runde bleibt der bisherige Modus erhalten.
 
+## Update von Beta 5
+
+Beta 6 direkt als ZIP über die Joomla-Erweiterungsinstallation einspielen, nicht deinstallieren. Keine neue Schemaänderung; die Beta-5-Migration bleibt für ältere Installationen erhalten. Menüpunkt auf den nativen Menütyp umstellen. Joomla-Cache bei Bedarf leeren.
+
 ## Teststatus / bekannte Einschränkung
 
 Die algorithmischen Hilfsklassen sind ohne Joomla-Abhängigkeit testbar. `php tests/run.php` prüft Rundenturnierpläne, Swiss-Paarungen, Freilose, MonsterDYP-Partner- und Gegnerwiederholungen, Ergebnissperren, Teilnehmer-Sperren nach Zufallsauslosung sowie Tandem-ELO-Grundformeln. `php tests/provider-smoke.php` prüft zusätzlich, dass der Joomla-Service-Provider den Namespace so an die Joomla-Fabriken übergibt, wie es Joomla 6 erwartet. `php tests/controller-output-smoke.php` schützt vor dem in Beta 2 aufgetretenen leeren Komponenten-Ausgabebereich.
 
-**Wichtig:** In dieser Entwicklungsumgebung steht keine vollständige Joomla-6.2-Installation mit MySQL/MariaDB zur Verfügung. Die PHP-Syntax, XML-Manifeste, der Service-Provider-Smoke-Test und die algorithmischen Tests können hier geprüft werden; der tatsächliche Installationslauf, Joomla-ACL-Verhalten und Datenbankablauf müssen vor dem produktiven Einsatz auf einer Joomla-6.2-Testinstallation verifiziert werden. Diese Ausgabe ist deshalb ausdrücklich eine Beta 5 und noch keine als produktionsreif bestätigte Version.
+**Wichtig:** In dieser Entwicklungsumgebung steht keine vollständige Joomla-6.2-Installation mit MySQL/MariaDB zur Verfügung. Die PHP-Syntax, XML-Manifeste, der Service-Provider-Smoke-Test und die algorithmischen Tests können hier geprüft werden; der tatsächliche Installationslauf, Joomla-ACL-Verhalten und Datenbankablauf müssen vor dem produktiven Einsatz auf einer Joomla-6.2-Testinstallation verifiziert werden. Diese Ausgabe ist deshalb ausdrücklich eine Beta 6 und noch keine als produktionsreif bestätigte Version.
+
+Beta-6-Tests: `php tests/site-routing.php` prüft Menüauswahl und SEF-Roundtrips; `php tests/rating-service.php` enthält zusätzlich öffentliche Controller-/ACL-/Rundenauslosungs- und Renderer-Tests. Der Live-Serverfehler konnte ohne dessen Fehlerdetails nicht reproduziert werden.
 
 Neue Beta-5-Tests: `php tests/rating-policy.php` prüft die individuellen K-Faktoren, Grenzen, Erwartungswerte und Wertungsmodi. `php tests/rating-migration.php` prüft die Installer-Migration mit Test-Double. `php tests/rating-service.php` führt die echte Service- und Renderer-Logik mit einer Joomla-API-Testumgebung und einer In-Memory-SQLite-Datenbank aus (benötigt `python3` und `proc_open`). Die MySQL-DDL wird hierfür übersetzt und `FOR UPDATE` für SQLite entfernt; InnoDB-Sperren werden damit **nicht** getestet. Gesamtsuite: `for test in tests/*.php; do php "$test" || exit 1; done`.
 

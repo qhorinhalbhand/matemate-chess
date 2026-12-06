@@ -513,16 +513,18 @@ final class TandemService
         });
     }
 
-    public static function nextRound(int $tournamentId): int
+    public static function nextRound(int $tournamentId, bool $publicOnly = false, ?int $expectedRounds = null): int
     {
-        return self::transactional(static fn() => self::buildNextRound($tournamentId));
+        return self::transactional(static fn() => self::buildNextRound($tournamentId, $publicOnly, $expectedRounds));
     }
 
-    private static function buildNextRound(int $tournamentId): int
+    private static function buildNextRound(int $tournamentId, bool $publicOnly, ?int $expectedRounds): int
     {
         $t = self::lockTournament($tournamentId);
+        if ($publicOnly && (!(int) $t->published || (int) $t->archived)) throw new \RuntimeException('Nur veröffentlichte, nicht archivierte Turniere können im Frontend ausgelost werden.');
         if ($t->status === 'completed') throw new \RuntimeException('Das Turnier ist bereits abgeschlossen.');
         $rounds = self::rounds($tournamentId);
+        if ($expectedRounds !== null && $expectedRounds !== count($rounds)) throw new \RuntimeException('Die Rundenzahl hat sich geändert. Bitte aktualisieren Sie die Seite.');
         if ($rounds) {
             $last = end($rounds);
             $db = self::db();
@@ -727,12 +729,13 @@ final class TandemService
         return $players;
     }
 
-    public static function setMatchResult(int $matchId, int $winnerTeamId, int $board, int $userId, bool $allowOverwrite = false): void
+    public static function setMatchResult(int $matchId, int $winnerTeamId, int $board, int $userId, bool $allowOverwrite = false, ?int $expectedTournament = null): void
     {
         $db = self::db();
         $row = self::fetchOne($db->getQuery(true)->select('tournament_id')->from($db->quoteName('#__tandem_matches'))->where('id = ' . $matchId));
         if (!$row) throw new \RuntimeException('Paarung nicht gefunden.');
         $tid = (int) $row->tournament_id;
+        if ($expectedTournament !== null && $tid !== $expectedTournament) throw new \RuntimeException('Paarung gehört nicht zu diesem Turnier.');
         self::transactional(static function () use ($tid, $matchId, $winnerTeamId, $board, $userId, $allowOverwrite): void {
             $tournament = self::lockTournament($tid);
             self::saveMatchResult($tournament, $matchId, $winnerTeamId, $board, $userId, $allowOverwrite);

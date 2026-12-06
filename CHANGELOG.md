@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.0-beta6 — 06.12.2026
+
+- Fünf native öffentliche Joomla-Menütypen und eigener Router für die Menüauswahl und SEF-Links.
+- Öffentliche Teilnehmerliste, Spielerverzeichnis und Tandem-ELO-Rangliste.
+- Neue getrennte Berechtigung `tandem.pair` für die erste und nächste Runde im Frontend. Nur veröffentlichte offene Turniere; CSRF- und Rundenstandsprüfung im Controller/Service.
+- Ergebnismeldungen prüfen zusätzlich die Zugehörigkeit zum Turnier; explizite Formularziele.
+- WebAssetManager für Frontend-Stylesheet; deutsche Statusanzeige.
+- Neue Router-, Provider- und Frontend-Service-/ACL-Tests. Keine neue Datenbankmigration. Live-Joomla-Test weiterhin erforderlich.
+
 ## 1.0.0-beta5 — 06.12.2026
 
 - Automatische spielerbezogene K-Faktoren: 40/24/16 bei 0–29/30–99/ab 100 abgeschlossenen gewerteten Begegnungen; zentral konfigurierbare Schwellen und Faktoren.

@@ -7,5 +7,6 @@
     <action name="core.delete" title="JACTION_DELETE" description="JACTION_DELETE_COMPONENT_DESC" />
     <action name="core.edit" title="JACTION_EDIT" description="JACTION_EDIT_COMPONENT_DESC" />
     <action name="tandem.report" title="COM_TANDEM_ACTION_REPORT" description="COM_TANDEM_ACTION_REPORT_DESC" />
+    <action name="tandem.pair" title="COM_TANDEM_ACTION_PAIR" description="COM_TANDEM_ACTION_PAIR_DESC" />
   </section>
 </access>

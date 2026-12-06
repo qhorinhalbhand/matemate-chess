@@ -6,7 +6,7 @@
   <creationDate>06.12.2026</creationDate>
   <copyright>Copyright (C) 2026</copyright>
   <license>GNU General Public License version 2 or later; see LICENSE.txt</license>
-  <version>1.0.0-beta5</version>
+  <version>1.0.0-beta6</version>
   <scriptfile>script.php</scriptfile>
   <description>COM_TANDEM_XML_DESCRIPTION</description>
   <namespace path="src">Tandem\Component\Tandem</namespace>
@@ -17,6 +17,7 @@
   </install>
   <files folder="site">
     <folder>src</folder>
+    <folder>tmpl</folder>
   </files>
   <media destination="com_tandem" folder="media">
     <folder>css</folder>

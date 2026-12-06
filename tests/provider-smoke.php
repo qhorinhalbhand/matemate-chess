@@ -10,7 +10,14 @@ namespace Joomla\DI {
         public array $services = [];
         public function registerServiceProvider($provider): void { $this->providers[] = $provider; }
         public function set(string $key, $service): void { $this->services[$key] = $service; }
+        public function get(string $key) { return isset($this->services[$key]) ? ($this->services[$key])($this) : new \stdClass(); }
     }
+}
+namespace Joomla\CMS\Application { interface CMSApplicationInterface {} }
+namespace Joomla\CMS\Menu { class AbstractMenu {} }
+namespace Joomla\CMS\Component\Router {
+    interface RouterInterface {public function preprocess($query);public function build(&$query);public function parse(&$segments);}
+    interface RouterServiceInterface {public function createRouter(\Joomla\CMS\Application\CMSApplicationInterface $application, \Joomla\CMS\Menu\AbstractMenu $menu): RouterInterface;}
 }
 namespace Joomla\CMS\Dispatcher { interface ComponentDispatcherFactoryInterface {} }
 namespace Joomla\CMS\Extension {
@@ -38,4 +45,11 @@ namespace {
         exit(1);
     }
     echo "PASS: Joomla component factories receive the base component namespace.\n";
+    require __DIR__.'/../com_tandem/admin/src/Extension/TandemComponent.php';
+    require __DIR__.'/../com_tandem/site/src/Service/Router.php';
+    $component=$container->get(\Joomla\CMS\Extension\ComponentInterface::class);
+    if (!$component instanceof \Joomla\CMS\Component\Router\RouterServiceInterface || !($component->createRouter(new class implements \Joomla\CMS\Application\CMSApplicationInterface {},new \Joomla\CMS\Menu\AbstractMenu()) instanceof \Tandem\Component\Tandem\Site\Service\Router)) {
+        echo "FAIL: Joomla component does not supply the site router.\n";exit(1);
+    }
+    echo "PASS: Joomla component supplies the registered site router.\n";
 }

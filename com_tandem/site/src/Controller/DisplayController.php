@@ -16,21 +16,35 @@ class DisplayController extends BaseController
         $app = Factory::getApplication();
         $input = $app->getInput();
         $task = $input->post->getCmd('tandem_task', '');
-        if ($task === 'submit_result') {
+        if ($task !== '') {
             try {
                 if (!Session::checkToken('post')) throw new \RuntimeException('Ungültiges Sicherheitstoken.');
                 $user = $app->getIdentity();
-                if ($user->guest || !$user->authorise('tandem.report', 'com_tandem')) {
-                    throw new \RuntimeException('Nur angemeldete Benutzer mit der Berechtigung „Ergebnisse melden“ dürfen Ergebnisse eintragen.');
+                $permission = match ($task) {
+                    'submit_result' => 'tandem.report',
+                    'generate_round' => 'tandem.pair',
+                    default => throw new \RuntimeException('Unbekannte Aktion.'),
+                };
+                if ($user->guest || !$user->authorise($permission, 'com_tandem')) {
+                    throw new \RuntimeException('Für diese Aktion fehlt die erforderliche Berechtigung.');
                 }
-                Service::setMatchResult(
-                    $input->post->getInt('match_id'),
-                    $input->post->getInt('winner_team_id'),
-                    $input->post->getInt('deciding_board'),
-                    (int)$user->id,
-                    false
-                );
-                $app->enqueueMessage('Ergebnis wurde gespeichert.', 'message');
+                $tid = $input->post->getInt('tournament_id');
+                if ($task === 'generate_round') {
+                    $expected = $input->post->getInt('expected_rounds', -1);
+                    if ($expected < 0) throw new \RuntimeException('Ungültiger Rundenstand.');
+                    Service::nextRound($tid, true, $expected);
+                    $app->enqueueMessage('Runde wurde ausgelost.', 'message');
+                } else {
+                    Service::setMatchResult(
+                        $input->post->getInt('match_id'),
+                        $input->post->getInt('winner_team_id'),
+                        $input->post->getInt('deciding_board'),
+                        (int) $user->id,
+                        false,
+                        $tid
+                    );
+                    $app->enqueueMessage('Ergebnis wurde gespeichert.', 'message');
+                }
             } catch (\Throwable $e) {
                 $app->enqueueMessage($e->getMessage(), 'error');
             }

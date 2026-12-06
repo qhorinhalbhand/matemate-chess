@@ -17,7 +17,7 @@ class SiteRenderer
 
     private function url(string $view, string $query = ''): string
     {
-        return Route::_('index.php?option=com_tandem&view=' . $view . $query, false);
+        return S::h(Route::_('index.php?option=com_tandem&view=' . $view . $query, false));
     }
 
     private function token(): string
@@ -93,21 +93,24 @@ class SiteRenderer
 
     public function render(string $view, int $id = 0): string
     {
-        Factory::getApplication()->getDocument()->addStyleSheet(Uri::root(true) . '/media/com_tandem/css/site.css');
+        Factory::getApplication()->getDocument()->getWebAssetManager()->registerAndUseStyle('com_tandem.site', Uri::root(true) . '/media/com_tandem/css/site.css', ['version' => 'auto']);
         $body = match ($view) {
             'tournament' => $this->tournament($id),
             'player' => $this->player($id),
+            'players' => $this->directory(false),
+            'ranking' => $this->directory(true),
+            'archive' => $this->tournaments(true),
             default => $this->tournaments(),
         };
 
-        return '<div class="tandem-public container"><header class="tandem-head"><div><div class="tandem-kicker">Turnierübersicht</div><h1>Tandem-Schach</h1><p>Turniere, Paarungen, Tabellen und Spielerhistorien</p></div><nav><a href="' . $this->url('tournaments') . '">Aktuelle Turniere</a><a href="' . $this->url('tournaments', '&archived=1') . '">Archiviert</a></nav></header>' . $body . '</div>';
+        return '<div class="tandem-public container"><header class="tandem-head"><div><div class="tandem-kicker">Turnierübersicht</div><h1>Tandem-Schach</h1><p>Turniere, Paarungen, Tabellen und Spielerhistorien</p></div><nav><a href="' . $this->url('tournaments') . '">Aktuelle Turniere</a><a href="' . $this->url('archive') . '">Archiviert</a><a href="' . $this->url('players') . '">Spielerverzeichnis</a><a href="' . $this->url('ranking') . '">ELO-Rangliste</a></nav></header>' . $body . '</div>';
     }
 
-    private function tournaments(): string
+    private function tournaments(bool $archiveView = false): string
     {
-        $archived = Factory::getApplication()->getInput()->getInt('archived', 0) === 1;
+        $archived = $archiveView || Factory::getApplication()->getInput()->getInt('archived', 0) === 1;
         $rows = S::tournaments($archived, true);
-        $html = '<div class="tandem-tabs"><a class="' . (!$archived ? 'is-active' : '') . '" href="' . $this->url('tournaments') . '">Aktuelle Turniere</a><a class="' . ($archived ? 'is-active' : '') . '" href="' . $this->url('tournaments', '&archived=1') . '">Archiviert</a></div>';
+        $html = '<div class="tandem-tabs"><a class="' . (!$archived ? 'is-active' : '') . '" href="' . $this->url('tournaments') . '">Aktuelle Turniere</a><a class="' . ($archived ? 'is-active' : '') . '" href="' . $this->url('archive') . '">Archiviert</a></div>';
         if (!$rows) {
             return $html . '<div class="tandem-empty">' . ($archived ? 'Keine archivierten Turniere veröffentlicht.' : 'Derzeit sind keine Turniere veröffentlicht.') . '</div>';
         }
@@ -115,7 +118,7 @@ class SiteRenderer
         $html .= '<div class="tandem-grid">';
         foreach ($rows as $t) {
             $date = date('d.m.Y', strtotime($t->event_date));
-            $status = (int) $t->archived ? 'Archiviert' : S::h($t->status === 'completed' ? 'Abgeschlossen' : 'Laufend');
+            $status = (int) $t->archived ? 'Archiviert' : S::h(match ($t->status) { 'completed' => 'Abgeschlossen', 'planned' => 'Geplant', default => 'Laufend' });
             $link = $this->url('tournament', '&id=' . (int) $t->id);
             $html .= '<article class="tandem-card"><div class="tandem-card-meta">' . S::h($date) . ' · ' . S::h(S::formats()[$t->format] ?? $t->format) . ' · ' . S::h(R::modeLabel($t->rating_mode)) . '</div><h2><a href="' . $link . '">' . S::h($t->title) . '</a></h2><div class="tandem-card-foot"><span>' . $status . '</span><a href="' . $link . '">Turnier öffnen →</a></div></article>';
         }
@@ -143,8 +146,27 @@ class SiteRenderer
         $rounds = S::rounds($id);
         $matches = S::matches($id);
         $isDyp = $t->format === S::FORMAT_MONSTER_DYP;
-        $backTarget = $this->url('tournaments', ((int) $t->archived ? '&archived=1' : ''));
-        $html = '<div class="tandem-back"><a href="' . $backTarget . '">← Zur Turnierübersicht</a></div><section class="tandem-title"><div class="tandem-kicker">' . S::h(date('d.m.Y', strtotime($t->event_date))) . ' · ' . S::h(S::formats()[$t->format] ?? $t->format) . ' · ' . S::h(R::modeLabel($t->rating_mode)) . '</div><h2>' . S::h($t->title) . '</h2><p>' . ((int) $t->archived ? 'Archiviertes Turnier' : S::h(ucfirst($t->status))) . '</p></section>';
+        $backTarget = $this->url((int) $t->archived ? 'archive' : 'tournaments');
+        $html = '<div class="tandem-back"><a href="' . $backTarget . '">← Zur Turnierübersicht</a></div><section class="tandem-title"><div class="tandem-kicker">' . S::h(date('d.m.Y', strtotime($t->event_date))) . ' · ' . S::h(S::formats()[$t->format] ?? $t->format) . ' · ' . S::h(R::modeLabel($t->rating_mode)) . '</div><h2>' . S::h($t->title) . '</h2><p>' . ((int) $t->archived ? 'Archiviertes Turnier' : S::h(match ($t->status) { 'completed' => 'Abgeschlossen', 'planned' => 'Geplant', default => 'Laufend' })) . '</p></section>';
+
+        $html .= '<section class="tandem-section"><h3>Teilnehmer (' . count($participants) . ')</h3><div class="tandem-table-wrap"><table class="tandem-table"><thead><tr><th>Spieler</th><th>Tandem-ELO bei Anmeldung</th></tr></thead><tbody>';
+        foreach ($participants as $p) {
+            $name = trim($p->snapshot_first . ' ' . $p->snapshot_last) . ($p->snapshot_nickname !== '' ? ' (' . $p->snapshot_nickname . ')' : '');
+            $html .= '<tr><td>' . $this->playerAnchor((int) $p->player_id, $name) . '</td><td>' . R::display((float) $p->entry_elo) . '</td></tr>';
+        }
+        if (!$participants) $html .= '<tr><td colspan="2">Noch keine Teilnehmer eingetragen.</td></tr>';
+        $html .= '</tbody></table></div></section>';
+        $latest = $rounds ? (int) end($rounds)->round_no : 0;
+        $open = false;
+        foreach ($matches as $m) if (!$m->winner_team_id) $open = true;
+        $canPair = (bool) $t->published && !(int) $t->archived && $t->status !== 'completed' && !$user->guest && $user->authorise('tandem.pair', 'com_tandem');
+        if ($canPair) {
+            $html .= '<section class="tandem-section"><h3>Turnierleitung</h3>';
+            if ($open) $html .= '<p>Die laufende Runde muss zuerst vollständig gemeldet werden.</p>';
+            elseif ($latest >= (int) $t->rounds && !(!$rounds && S::isRoundRobin($t))) $html .= '<p>Alle vorgesehenen Runden wurden ausgelost. Der Turnierabschluss erfolgt im Backend.</p>';
+            else $html .= '<form class="tandem-report" method="post" action="' . $this->url('tournament', '&id=' . $id) . '">' . $this->token() . '<input type="hidden" name="tandem_task" value="generate_round"><input type="hidden" name="tournament_id" value="' . $id . '"><input type="hidden" name="expected_rounds" value="' . count($rounds) . '"><button type="submit">' . ($rounds ? 'Nächste Runde auslosen' : 'Erste Runde auslosen') . '</button></form>';
+            $html .= '</section>';
+        }
 
         $html .= '<section class="tandem-section"><h3>Tabelle</h3><div class="tandem-table-wrap"><table class="tandem-table"><thead><tr><th>Platz</th><th>' . ($isDyp ? 'Spieler' : 'Team') . '</th><th>Punkte</th><th>Buchholz</th><th>Sonneborn-Berger</th></tr></thead><tbody>';
         foreach ($standings as $row) {
@@ -188,12 +210,12 @@ class SiteRenderer
                 }
                 $html .= '<article class="tandem-match"><div class="tandem-match-main"><span class="tandem-match-no">' . (int) $m->match_no . '</span><div><strong>' . $a . '</strong><span class="tandem-vs">gegen</span><strong>' . $b . '</strong>' . $this->boardAssignments($m) . '<small>' . ($winner ? $winner : 'Ergebnis offen') . '</small></div></div>';
                 if (!$m->winner_team_id) {
-                    if ($canReport) {
-                        $html .= '<form class="tandem-report" method="post">' . $this->token() . '<input type="hidden" name="tandem_task" value="submit_result"><input type="hidden" name="tournament_id" value="' . $id . '"><input type="hidden" name="match_id" value="' . (int) $m->id . '"><label>Sieger <select name="winner_team_id"><option value="' . (int) $m->team1_id . '">Team 1</option><option value="' . (int) $m->team2_id . '">Team 2</option></select></label><label>Entscheidendes Brett <select name="deciding_board"><option value="1">1</option><option value="2">2</option></select></label><button type="submit">Ergebnis melden</button></form>';
-                    } elseif ($user->guest) {
+                    if ($canReport && (int) $round->round_no === $latest) {
+                        $html .= '<form class="tandem-report" method="post" action="' . $this->url('tournament', '&id=' . $id) . '">' . $this->token() . '<input type="hidden" name="tandem_task" value="submit_result"><input type="hidden" name="tournament_id" value="' . $id . '"><input type="hidden" name="match_id" value="' . (int) $m->id . '"><label>Sieger <select name="winner_team_id"><option value="' . (int) $m->team1_id . '">Team 1</option><option value="' . (int) $m->team2_id . '">Team 2</option></select></label><label>Entscheidendes Brett <select name="deciding_board"><option value="1">1</option><option value="2">2</option></select></label><button type="submit">Ergebnis melden</button></form>';
+                    } elseif ($user->guest && $t->status !== 'completed' && (int) $round->round_no === $latest) {
                         $return = base64_encode('index.php?option=com_tandem&view=tournament&id=' . $id);
                         $html .= '<div class="tandem-login"><a href="' . Route::_('index.php?option=com_users&view=login&return=' . urlencode($return)) . '">Anmelden, um ein Ergebnis zu melden</a></div>';
-                    } else {
+                    } elseif (!$user->guest && $t->status !== 'completed' && (int) $round->round_no === $latest) {
                         $html .= '<div class="tandem-login">Für die Ergebnismeldung fehlt die Berechtigung.</div>';
                     }
                 }
@@ -209,6 +231,22 @@ class SiteRenderer
             $html .= '<div class="tandem-empty">Die Paarungen erscheinen nach der Erzeugung der ersten Runde.</div>';
         }
         return $html . '</section>';
+    }
+
+    private function directory(bool $ranking): string
+    {
+        $players = S::players();
+        if ($ranking) usort($players, static fn($a, $b) => (float) $b->tandem_elo <=> (float) $a->tandem_elo ?: strcasecmp($a->last_name, $b->last_name) ?: strcasecmp($a->first_name, $b->first_name) ?: (int) $a->id <=> (int) $b->id);
+        $html = '<section class="tandem-section"><h2>' . ($ranking ? 'Tandem-ELO-Rangliste' : 'Spielerverzeichnis') . '</h2><p>' . count($players) . ' Spieler · Profil durch Klick auf den Namen öffnen.</p><div class="tandem-table-wrap"><table class="tandem-table"><thead><tr>' . ($ranking ? '<th>Platz</th>' : '') . '<th>Spieler</th><th>Kampfname</th><th>DWZ</th><th>Tandem-ELO</th><th>Status</th></tr></thead><tbody>';
+        $rank = 0; $previous = null;
+        foreach ($players as $i => $p) {
+            $elo = (float) $p->tandem_elo;
+            if ($previous === null || $elo !== $previous) $rank = $i + 1;
+            $previous = $elo;
+            $html .= '<tr>' . ($ranking ? '<td>' . $rank . '</td>' : '') . '<td>' . $this->playerAnchor((int) $p->id, trim($p->first_name . ' ' . $p->last_name)) . '</td><td>' . S::h($p->nickname) . '</td><td>' . (int) $p->dwz . '</td><td>' . R::display($elo) . '</td><td>' . ((int) $p->active ? 'Aktiv' : 'Inaktiv') . '</td></tr>';
+        }
+        if (!$players) $html .= '<tr><td colspan="' . ($ranking ? 6 : 5) . '">Noch keine Spieler vorhanden.</td></tr>';
+        return $html . '</tbody></table></div></section>';
     }
 
     private function player(int $id): string

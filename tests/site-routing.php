@@ -1,0 +1,31 @@
+<?php
+namespace Joomla\CMS\Component\Router { interface RouterInterface {public function preprocess($query);public function build(&$query);public function parse(&$segments);} }
+namespace Joomla\CMS\Menu { class AbstractMenu {public array $items=[]; public function getItems($a,$b){return array_values(array_filter($this->items,fn($i)=>$i->component===$b));} public function getItem($id){foreach($this->items as $i)if($i->id===$id)return $i;return null;}} }
+namespace {
+    define('_JEXEC',1);
+    $path=__DIR__.'/../com_tandem/site/src/Service/Router.php';
+    if (!is_file($path)) {echo "FAIL: missing native component router\n";exit(1);}
+    require $path;
+    $menu=new \Joomla\CMS\Menu\AbstractMenu();
+    foreach([[1,'tournaments',0],[2,'tournament',7],[3,'archive',0],[4,'ranking',0],[5,'players',0]] as [$id,$view,$tid]){
+        $q=['option'=>'com_tandem','view'=>$view];if($tid)$q['id']=$tid;
+        $menu->items[]=(object)['id'=>$id,'component'=>'com_tandem','type'=>'component','query'=>$q];
+    }
+    $router=new \Tandem\Component\Tandem\Site\Service\Router($menu);
+    $checks=[];
+    $q=$router->preprocess(['option'=>'com_tandem','Itemid'=>4]);$checks['Itemid-only menu links retain the requested menu']=$q['Itemid']===4;
+    $q=$router->preprocess(['option'=>'com_tandem','view'=>'tournament','id'=>7]);$checks['exact single tournament menu selected']=$q['Itemid']===2;
+    $segments=$router->build($q);$checks['matching menu needs no extra route segments']=$segments===[]&&!isset($q['view'],$q['id']);
+    $q=$router->preprocess(['option'=>'com_tandem','view'=>'tournament','id'=>8]);$checks['other tournament uses list menu']=$q['Itemid']===1;
+    $segments=$router->build($q);$checks['other tournament retains route identity']=$segments===['tournament','8'];
+    $parsed=$router->parse($segments);$checks['detail route roundtrip']=$parsed===['view'=>'tournament','id'=>8]&&$segments===[];
+    $q=$router->preprocess(['option'=>'com_tandem','view'=>'ranking']);$checks['ranking menu selected']=$q['Itemid']===4;
+    $q=$router->preprocess(['option'=>'com_tandem','view'=>'player','id'=>3]);$checks['player falls back to tournament list menu']=$q['Itemid']===1;
+    $segments=$router->build($q);$checks['player route roundtrip']=$router->parse($segments)===['view'=>'player','id'=>3]&&$segments===[];
+    $segments=['nonsense'];$checks['unknown route not silently consumed']=$router->parse($segments)===[]&&$segments===['nonsense'];
+    $manifest=file_get_contents(__DIR__.'/../com_tandem/tandem.xml');
+    $checks['manifest installs menu layout directory']=str_contains($manifest,'<folder>tmpl</folder>');
+    foreach(['tournaments','tournament','archive','players','ranking'] as $view)$checks['menu layout '.$view]=is_file(__DIR__.'/../com_tandem/site/tmpl/'.$view.'/default.xml');
+    foreach($checks as $name=>$ok)echo ($ok?'PASS: ':'FAIL: ').$name."\n";
+    exit(in_array(false,$checks,true)?1:0);
+}

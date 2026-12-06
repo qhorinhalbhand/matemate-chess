@@ -15,13 +15,23 @@ namespace Joomla\CMS\Component {
     }
 }
 namespace Joomla\CMS {
+    class TestInput {public $post; public function __construct(private array $values=[],?array $post=null){if($post!==null)$this->post=new self($post);}public function getInt($k,$d=0){return (int)($this->values[$k]??$d);}public function getCmd($k,$d=''){return (string)($this->values[$k]??$d);}public function getMethod(){return Factory::$post?'POST':'GET';}}
     class Factory {
         public static $db;
         public static function getContainer(){return new class {public function get($id){return Factory::$db;}};}
-        public static function getApplication(){return new class {public function getDocument(){return new class {public function addStyleSheet($path){}};} public function getIdentity(){return new class {public function authorise($a,$c){return true;} public $guest=false;};} public function getInput(){return new class {public function getInt($k,$d=0){return $d;}};}};}
+        public static array $rights = ['*']; public static bool $guest = false; public static array $request = [], $post = [], $messages = []; public static string $redirect = '';
+        public static function getApplication(){return new class {
+            public function getDocument(){return new class {public function addStyleSheet($path){} public function getWebAssetManager(){return new class {public function registerAndUseStyle(...$args){}};}};}
+            public function getIdentity(){return new class {public function authorise($a,$c){return in_array('*',Factory::$rights)||in_array($a,Factory::$rights);} public bool $guest; public int $id=5; public function __construct(){$this->guest=Factory::$guest;}};}
+            public function getInput(){return new TestInput(Factory::$request,Factory::$post);}
+            public function enqueueMessage($message,$type='message'){Factory::$messages[]=[$message,$type];}
+            public function redirect($url){Factory::$redirect=$url;}
+        };}
         public static function getDate(){return new class {public function toSql(){return '2026-12-06 12:00:00';} public function format($fmt){return '2026-12-06';}};}
     }
 }
+namespace Joomla\CMS\MVC\Controller { class BaseController {} }
+namespace Joomla\CMS\Session { class Session {public static bool $valid=true; public static function checkToken($method){return self::$valid;}} }
 namespace Joomla\CMS\HTML { class HTMLHelper {public static function _($name){return '<input type="hidden" name="test-token" value="1">';}} }
 namespace Joomla\CMS\Router { class Route {public static function _($url,$x=true){return $url;}} }
 namespace Joomla\CMS\Uri { class Uri {public static function root($x=false){return '';}} }
@@ -33,6 +43,7 @@ namespace {
     require __DIR__.'/../com_tandem/admin/src/Shared/TandemService.php';
     require __DIR__.'/../com_tandem/admin/src/Service/AdminRenderer.php';
     require __DIR__.'/../com_tandem/site/src/Service/SiteRenderer.php';
+    require __DIR__.'/../com_tandem/site/src/Controller/DisplayController.php';
     // The local PHP CLI has no mbstring; this ASCII-only fixture can use basic strings.
     if (!function_exists('mb_substr')) {function mb_substr($s,$start,$len){return substr($s,$start,$len);}}
     if (!function_exists('mb_strtoupper')) {function mb_strtoupper($s){return strtoupper($s);}}
@@ -132,6 +143,48 @@ PY;
         $reported=createEvent('unrated',1);S::addParticipants($reported,[$a,$b,$c,$d]);seedMatches($reported,[$a,$b],[$c,$d],[true]);
         $m=S::matches($reported)[0];$db->sql('UPDATE #__tandem_matches SET winner_team_id=NULL WHERE id=?',[$m->id]);S::setTournamentFlag($reported,'published',1);
         check('Result reporting still works and duplicate frontend reports are rejected',function()use($m,$reported){S::setMatchResult((int)$m->id,(int)$m->team2_id,2,1);try{S::setMatchResult((int)$m->id,(int)$m->team1_id,1,1);return false;}catch(RuntimeException $e){$x=S::matches($reported)[0];return (int)$x->winner_team_id===(int)$m->team2_id&&(int)$x->deciding_board===2;}});
+        // A public event with 4 fixed teams and two rounds, through the real controller.
+        $public=createEvent('unrated',2); $eight=array_slice(array_merge($ids,$new),0,8);
+        S::addParticipants($public,$eight);
+        foreach(array_chunk($eight,2) as $team) S::createFixedTeam($public,$team[0],$team[1]);
+        $renderer=new \Tandem\Component\Tandem\Site\Service\SiteRenderer();
+        $controller=new \Tandem\Component\Tandem\Site\Controller\DisplayController();
+        $draw=function($expected)use($controller,$public){Factory::$messages=[];Factory::$post=['tandem_task'=>'generate_round','tournament_id'=>$public,'expected_rounds'=>$expected];$controller->display();Factory::$post=[];return end(Factory::$messages)[1]??'';};
+        Factory::$rights=['tandem.pair'];Factory::$guest=false;
+        check('Unpublished event cannot be paired through public controller',fn()=>$draw(0)==='error'&&count(S::rounds($public))===0);
+        S::setTournamentFlag($public,'published',1);
+        Factory::$guest=true;Factory::$rights=['*'];
+        check('Guest sees published participants but no draw controls',function()use($renderer,$public){$html=$renderer->render('tournament',$public);return str_contains($html,'Teilnehmer (8)')&&!str_contains($html,'value="generate_round"');});
+        check('Guest cannot pair by crafted POST',fn()=>$draw(0)==='error'&&count(S::rounds($public))===0);
+        Factory::$guest=false;Factory::$rights=['tandem.report'];
+        check('Reporter cannot pair by crafted POST',fn()=>$draw(0)==='error'&&count(S::rounds($public))===0);
+        Factory::$rights=['tandem.pair'];
+        check('Pairing permission displays first round control',fn()=>str_contains($renderer->render('tournament',$public),'value="generate_round"'));
+        \Joomla\CMS\Session\Session::$valid=false;
+        check('Invalid CSRF token cannot generate round',fn()=>$draw(0)==='error'&&count(S::rounds($public))===0);
+        \Joomla\CMS\Session\Session::$valid=true;
+        check('Authorized public draw creates first round',fn()=>$draw(0)==='message'&&count(S::rounds($public))===1);
+        check('Open round blocks next draw',fn()=>$draw(1)==='error'&&count(S::rounds($public))===1);
+        check('Pairer without report permission sees no result form',fn()=>!str_contains($renderer->render('tournament',$public),'value="submit_result"'));
+        $firstMatch=S::matches($public)[0];
+        $report=function($tournamentId)use($controller,$firstMatch){Factory::$messages=[];Factory::$post=['tandem_task'=>'submit_result','tournament_id'=>$tournamentId,'match_id'=>(int)$firstMatch->id,'winner_team_id'=>(int)$firstMatch->team1_id,'deciding_board'=>1];$controller->display();Factory::$post=[];return end(Factory::$messages)[1]??'';};
+        check('Pairer cannot report results by crafted POST',fn()=>$report($public)==='error'&&S::matches($public)[0]->winner_team_id===null);
+        Factory::$rights=['tandem.report'];
+        check('Reporter cannot submit a match belonging to another tournament',fn()=>$report($reported)==='error'&&S::matches($public)[0]->winner_team_id===null);
+        Factory::$guest=true;
+        check('Guest cannot submit a result by crafted POST',fn()=>$report($public)==='error'&&S::matches($public)[0]->winner_team_id===null);
+        Factory::$guest=false;
+        check('Reporter sees result form with explicit target',function()use($renderer,$public){$html=$renderer->render('tournament',$public);return str_contains($html,'value="submit_result"')&&str_contains($html,'method="post" action=');});
+        foreach(S::matches($public) as $match){Factory::$messages=[];Factory::$post=['tandem_task'=>'submit_result','tournament_id'=>$public,'match_id'=>(int)$match->id,'winner_team_id'=>(int)$match->team1_id,'deciding_board'=>1];$controller->display();if((end(Factory::$messages)[1]??'')!=='message')throw new RuntimeException('Result POST failed');}Factory::$post=[];
+        Factory::$rights=['tandem.pair'];
+        check('Stale round submission rejected even after results entered',fn()=>$draw(0)==='error'&&count(S::rounds($public))===1);
+        check('Pairer can generate next round after all results',fn()=>$draw(1)==='message'&&count(S::rounds($public))===2);
+        check('Player directory and Elo ranking render public rows',fn()=>str_contains($renderer->render('players'),'<h2>Spielerverzeichnis</h2>')&&str_contains($renderer->render('ranking'),'<h2>Tandem-ELO-Rangliste</h2>')&&str_contains($renderer->render('ranking'),'2408'));
+        S::setTournamentFlag($u,'archived',1);
+        check('Public archive displays published archived tournament',fn()=>str_contains($renderer->render('archive'),'view=tournament&amp;id='.$u)&&!str_contains($renderer->render('tournaments'),'view=tournament&amp;id='.$u));
+        Factory::$rights=['*'];Factory::$request=['view'=>'tournaments'];Factory::$guest=true;
+        check('Public controller emits tournament list without login',function()use($controller){ob_start();$controller->display();$html=ob_get_clean();return str_contains($html,'Turnier öffnen')&&str_contains($html,'Tandem-Schach');});
+        Factory::$guest=false;
         ComponentHelper::$params=['rating_first_limit'=>100,'rating_second_limit'=>30];
         check('Invalid global thresholds prevent new rated event but not unrated or player stats',function()use($a){try{createEvent('auto');return false;}catch(InvalidArgumentException $e){return S::playerRatingStats(S::player($a))['k']===null&&S::tournament(createEvent('unrated'))->rating_mode==='unrated';}});
     } catch(Throwable $e){++$failed;echo 'FAIL: fixture/service setup: '.$e->getMessage()."\n";}
