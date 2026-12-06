@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.0-beta13 — 06.12.2026
+
+- Neuer sichtbarer Name: Power Chess and Tandem Tournament-Companion. Komponentenschlüssel bleibt `com_tandem`.
+- Erste Ausbaustufe der Einzelturniere: gemeinsame Spieler, Turniere und Runden, eigene Partientabelle, Schweizer Vereinsmodus, Klassisch/Rapid/Blitz/Chess960, Farbverteilung, Remis und kampflose Ergebnisse.
+- Separate Ergebnisformulare, Tabelle, Veröffentlichung, Archiv und Spielerhistorie; keine Einzel-Elo-Auswertung in dieser Beta.
+- Transaktionale Sperren und additive Migration; bisherige Tandem-Elo und Partien werden nicht verändert.
+- Roadmap für weitere Einzelturniermodi, Serien und externe Wertungen; Tests für Einzelpartien, ACL und endgültigen Abschluss.
+
 ## 1.0.0-beta12 — 06.12.2026
 
 - Endgültiger Turnierabschluss im Backend: Ergebnisse sind danach auch mit `tandem.correct` nicht mehr änderbar, unabhängig vom Wertungs- und Archivstatus. Die bisherige rückwirkende Elo-Korrektur entfällt.

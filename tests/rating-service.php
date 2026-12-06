@@ -214,7 +214,7 @@ PY;
         S::setTournamentFlag($u,'archived',1);
         check('Public archive displays published archived tournament',fn()=>str_contains($renderer->render('archive'),'view=tournament&amp;id='.$u)&&!str_contains($renderer->render('tournaments'),'view=tournament&amp;id='.$u));
         Factory::$rights=['*'];Factory::$request=['view'=>'tournaments'];Factory::$guest=true;
-        check('Public controller emits tournament list without login',function()use($controller){ob_start();$controller->display();$html=ob_get_clean();return str_contains($html,'Turnier öffnen')&&str_contains($html,'Tandem-Schach');});
+        check('Public controller emits tournament list without login',function()use($controller){ob_start();$controller->display();$html=ob_get_clean();return str_contains($html,'Turnier öffnen')&&str_contains($html,'Power Chess and Tandem Tournament-Companion');});
         Factory::$guest=false;
         // MonsterDYP must accept incomplete quartets and award individual byes.
         foreach ([5,6,7,8,9,10,11] as $n) {
@@ -300,6 +300,68 @@ PY;
             S::finalizeTournament($tid);
             $history=$db->sql('SELECT * FROM #__tandem_rating_history WHERE tournament_id=?',[$tid])['rows'];
             return S::tournament($tid)->status==='completed' && count($history)===8;
+        });
+        check('Individual event supports draw, forfeit, bye and final lock without tandem rating changes',function()use($ids,$db){
+            $tid=S::createTournament(['title'=>'Individual foundation','event_date'=>'2026-12-06','format'=>'single_swiss','discipline'=>'rapid','rounds'=>1,'rating_mode'=>'auto'],1);
+            $pool=array_slice($ids,0,5); S::addParticipants($tid,$pool);
+            $before=array_map(fn($id)=>S::player($id)->tandem_elo,$pool);
+            $rid=S::nextRound($tid); $games=S::singleGames($tid);
+            if(count($games)!==2 || count(S::individualByes($rid))!==1 || S::tournament($tid)->discipline!=='rapid') return false;
+            S::setSingleResult($tid,(int)$games[0]->id,'draw','',1,true);
+            S::setSingleResult($tid,(int)$games[1]->id,'white_forfeit','',1,true);
+            $stats=S::standings($tid);
+            if(abs(array_sum(array_column($stats,'points'))-3)>0.001 || S::rounds($tid)[0]->status!=='completed') return false;
+            S::finalizeTournament($tid);
+            try{S::setSingleResult($tid,(int)$games[0]->id,'white','draw',1,true,true);return false;}catch(RuntimeException $e){}
+            return S::tournament($tid)->status==='completed' && $before===array_map(fn($id)=>S::player($id)->tandem_elo,$pool) && S::tournamentStandingForPlayer($tid,$pool[0])!==null;
+        });
+        check('Single game reporting is public only with permission, CSRF, matching tournament and stale result protection',function()use($ids,$controller,$renderer){
+            $tid=S::createTournament(['title'=>'Public rapid','format'=>'single_swiss','discipline'=>'rapid','rounds'=>1],1);
+            S::addParticipants($tid,array_slice($ids,0,4)); S::nextRound($tid); $g=S::singleGames($tid)[0];
+            S::setTournamentFlag($tid,'published',1);
+            $post=function($result,$expected='')use($tid,$g,$controller){Factory::$messages=[];Factory::$post=['tandem_task'=>'single_result','tournament_id'=>$tid,'game_id'=>(int)$g->id,'result'=>$result,'expected_result'=>$expected];$controller->display();Factory::$post=[];return end(Factory::$messages)[1]??'';};
+            Factory::$guest=true; Factory::$rights=[];
+            if(str_contains($renderer->render('tournament',$tid),'name="result"')||$post('draw')!=='error')return false;
+            Factory::$guest=false; Factory::$rights=['tandem.report'];
+            if(!str_contains($renderer->render('tournament',$tid),'name="result"'))return false;
+            \Joomla\CMS\Session\Session::$valid=false; try{if($post('draw')!=='error')return false;}finally{\Joomla\CMS\Session\Session::$valid=true;}
+            if($post('draw')!=='message'||$post('white')!=='error'||$post('white','draw')!=='message')return false;
+            S::setTournamentFlag($tid,'published',0);
+            if($post('black','white')!=='error')return false;
+            Factory::$rights=['*'];
+            return S::singleGames($tid)[0]->result==='white';
+        });
+        check('Single Swiss avoids repeat opponents, validates round count and keeps historical corrections separate',function()use($ids,$controller,$renderer){
+            $tid=S::createTournament(['title'=>'Swiss individual','format'=>'single_swiss','discipline'=>'960','rounds'=>6,'rating_mode'=>'unrated'],1);
+            S::addParticipants($tid,array_slice($ids,0,4));
+            try{S::nextRound($tid);return false;}catch(RuntimeException $e){}
+            if(S::rounds($tid))return false;
+            S::changeRoundCount($tid,2); S::setTournamentFlag($tid,'published',1);
+            S::nextRound($tid);$first=S::singleGames($tid);
+            S::setSingleResult($tid,(int)$first[0]->id,'draw','',1,true);
+            try{S::nextRound($tid);return false;}catch(RuntimeException $e){}
+            S::setSingleResult($tid,(int)$first[1]->id,'white','',1,true);
+            $rows=S::standings($tid);$byId=[];foreach($rows as $row)$byId[(int)$row->player->player_id]=$row;
+            if($byId[(int)$first[0]->white_id]->sb!==0.25||$byId[(int)$first[1]->black_id]->buchholz!==1.0)return false;
+            S::nextRound($tid);$all=S::singleGames($tid);$pairs=[];foreach($all as $g){$p=\Tandem\Component\Tandem\Administrator\Shared\PairingEngine::pairKey($g->white_id,$g->black_id);if(isset($pairs[$p]))return false;$pairs[$p]=true;}
+            try{S::setSingleResult($tid,(int)$first[0]->id,'black','draw',1,true);return false;}catch(RuntimeException $e){}
+            S::setSingleResult($tid,(int)$first[0]->id,'black','draw',1,true,true);
+            try{S::finalizeTournament($tid);return false;}catch(RuntimeException $e){}
+            return S::singleGames($tid)[0]->result==='black' && count($all)===4 && str_contains($renderer->render('tournament',$tid),'Chess960');
+        });
+        check('Individual event administration form, result controls, finalization and separate ACL',function()use($ids,$adminController){
+            $tid=S::createTournament(['title'=>'Admin individual','format'=>'single_swiss','discipline'=>'classic','rounds'=>1],1);
+            S::addParticipants($tid,array_slice($ids,0,2)); S::nextRound($tid); $g=S::singleGames($tid)[0];
+            Factory::$rights=['core.manage'];
+            $render=fn()=>(new \Tandem\Component\Tandem\Administrator\Service\AdminRenderer())->render('tournaments',$tid);
+            if(str_contains($render(),'name="result"'))return false;
+            $post=function()use($tid,$g,$adminController){Factory::$messages=[];Factory::$post=['tandem_task'=>'single_result','return_view'=>'tournaments','return_id'=>$tid,'game_id'=>(int)$g->id,'result'=>'draw','expected_result'=>''];$adminController->display();Factory::$post=[];return end(Factory::$messages)[1]??'';};
+            if($post()!=='error')return false;
+            Factory::$rights=['core.manage','core.edit'];
+            if(!str_contains($render(),'name="result"')||$post()!=='message'||!str_contains($render(),'value="finalize_tournament"'))return false;
+            S::finalizeTournament($tid);
+            if(str_contains($render(),'name="result"'))return false;
+            Factory::$rights=['*'];return true;
         });
         ComponentHelper::$params=['rating_first_limit'=>100,'rating_second_limit'=>30];
         check('Invalid global thresholds prevent new rated event but not unrated or player stats',function()use($a){try{createEvent('auto');return false;}catch(InvalidArgumentException $e){return S::playerRatingStats(S::player($a))['k']===null&&S::tournament(createEvent('unrated'))->rating_mode==='unrated';}});

@@ -1,10 +1,18 @@
-# Tandem-Turnierverwaltung für Joomla
+# Power Chess and Tandem Tournament-Companion
 
-**Version:** 1.0.0-beta12
+**Version:** 1.0.0-beta13
 **Komponente:** `com_tandem`
 **Mindestversion:** Joomla 6.2.0
 **PHP:** mindestens 8.3
 **Datenbank:** MySQL/MariaDB mit InnoDB und utf8mb4
+
+## Beta 13 – Einzelspielerturniere (erste Ausbaustufe)
+
+Neu: Wähle im Backend unter Turniere den Modus **Einzel – Schweizer System (Vereinsmodus)** und die Disziplin Klassisch, Rapid, Blitz oder Chess960. Die Teilnehmer werden wie bisher aus dem lokalen Spielerbestand ausgewählt. Die automatische Paarung berücksichtigt Punkte, vorhandene DWZ, bisherige Gegner, Freilose und Farbbalance; sie ist noch nicht FIDE-zertifiziert. Weiß/Schwarz werden in jeder Partie gespeichert. Ergebniscodes: 1:0, ½:½, 0:1, kampflose Siege und beidseitiges Nichtantreten. In dieser Ausbaustufe bleiben Einzelturniere ungewertet; es wird keine Tandem-Elo geändert. Freilose und kampflose Partien erhalten in dieser Beta keinen direkten Buchholz-/SB-Beitrag (vereinsinterne Übergangsregel). Finale Sperre und bisherige ACL gelten auch hier. Teilnehmer werden vor Turnierbeginn aufgenommen; Nachmeldungen und manuelle Paarungen sind noch nicht verfügbar.
+
+Upgrade: Datenbank sichern und ZIP ohne Deinstallation einspielen. Der Installer ergänzt `discipline` (Standard `tandem`) und eine separate `single_games`-Tabelle. Alte Tandemturniere bleiben erhalten. Der sichtbare Name wurde geändert, die Joomla-Komponentenkennung bleibt bis zur finalen Neuinstallation `com_tandem`.
+
+Roadmap: siehe [Design](docs/superpowers/specs/2026-12-06-club-chess-design.md) und [Implementierungsplan](docs/superpowers/plans/2026-12-06-single-games.md). Die offizielle externe FIDE/DSB-Wertungsdatenbank, automatische Downloads, Chess960-Elo, KO/Rundenturniere und Serienwertung sind noch nicht implementiert. Die bereitgestellte Swiss-Chess-LST/SWX-Datei wird nicht in das Paket aufgenommen. Die Datenquellen für den geplanten Import sind die offiziellen FIDE-Ratinglisten und DSB-CSV-Downloads.
 
 ## Beta 12 – endgültiger Turnierabschluss und Weihnachtskampfnamen
 
@@ -18,7 +26,7 @@ Der Beta-11-Hotfix für die Joomla-Datenbankaufrufe bleibt enthalten.
 
 1. In Joomla als Administrator anmelden.
 2. **System → Installieren → Erweiterungen** öffnen.
-3. `com_tandem-1.0.0-beta12.zip` hochladen.
+3. `com_tandem-1.0.0-beta13.zip` hochladen.
 4. Danach unter **Komponenten → Tandem-Turnierverwaltung** die Verwaltung öffnen.
 5. Turnier öffnen und **Web freigeben** anklicken. Ein unveröffentlichtes Turnier bleibt für Gäste unsichtbar.
 6. **Menüs → Main Menu → Neu → Menüeintragstyp → Tandem-Turnierverwaltung → Turnierübersicht** auswählen. Zugriff: Public (Öffentlich), Status: Veröffentlicht. Als Startseite markieren (Stern), falls das Turnierportal die Homepage sein soll. Weitere Menütypen: Einzelnes Turnier, Turnierarchiv, Spielerverzeichnis und Tandem-ELO-Rangliste. Einen bestehenden URL-Menüeintrag auf den neuen Typ umstellen, statt einen zweiten Eintrag anzulegen.
@@ -109,7 +117,7 @@ Unter **Optionen / Berechtigungen** gibt es die separate Aktion **Ältere Ergebn
 
 Die algorithmischen Hilfsklassen sind ohne Joomla-Abhängigkeit testbar. `php tests/run.php` prüft Rundenturnierpläne, Swiss-Paarungen, Freilose, MonsterDYP-Partner- und Gegnerwiederholungen, Ergebnissperren, Teilnehmer-Sperren nach Zufallsauslosung sowie Tandem-ELO-Grundformeln. `php tests/provider-smoke.php` prüft zusätzlich, dass der Joomla-Service-Provider den Namespace so an die Joomla-Fabriken übergibt, wie es Joomla 6 erwartet. `php tests/controller-output-smoke.php` schützt vor dem in Beta 2 aufgetretenen leeren Komponenten-Ausgabebereich.
 
-**Wichtig:** In dieser Entwicklungsumgebung steht keine vollständige Joomla-6.2-Installation mit MySQL/MariaDB zur Verfügung. Die PHP-Syntax, XML-Manifeste, der Service-Provider-Smoke-Test und die algorithmischen Tests können hier geprüft werden; der tatsächliche Installationslauf, Joomla-ACL-Verhalten und Datenbankablauf müssen vor dem produktiven Einsatz auf einer Joomla-6.2-Testinstallation verifiziert werden. Diese Ausgabe ist deshalb ausdrücklich eine Beta 12 und noch keine als produktionsreif bestätigte Version.
+**Wichtig:** In dieser Entwicklungsumgebung steht keine vollständige Joomla-6.2-Installation mit MySQL/MariaDB zur Verfügung. Die PHP-Syntax, XML-Manifeste, der Service-Provider-Smoke-Test und die algorithmischen Tests können hier geprüft werden; der tatsächliche Installationslauf, Joomla-ACL-Verhalten und Datenbankablauf müssen vor dem produktiven Einsatz auf einer Joomla-6.2-Testinstallation verifiziert werden. Diese Ausgabe ist deshalb ausdrücklich eine Beta 13 und noch keine als produktionsreif bestätigte Version.
 
 Beta-6-Tests: `php tests/site-routing.php` prüft Menüauswahl und SEF-Roundtrips; `php tests/rating-service.php` enthält zusätzlich öffentliche Controller-/ACL-/Rundenauslosungs- und Renderer-Tests. Der Live-Serverfehler konnte ohne dessen Fehlerdetails nicht reproduziert werden.
 

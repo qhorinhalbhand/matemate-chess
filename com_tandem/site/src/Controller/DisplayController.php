@@ -21,8 +21,8 @@ class DisplayController extends BaseController
                 if (!Session::checkToken('post')) throw new \RuntimeException('Ungültiges Sicherheitstoken.');
                 $user = $app->getIdentity();
                 $permission = match ($task) {
-                    'submit_result' => 'tandem.report',
-                    'correct_result' => 'tandem.correct',
+                    'submit_result', 'single_result' => 'tandem.report',
+                    'correct_result', 'single_correct' => 'tandem.correct',
                     'generate_round' => 'tandem.pair',
                     default => throw new \RuntimeException('Unbekannte Aktion.'),
                 };
@@ -35,6 +35,9 @@ class DisplayController extends BaseController
                     if ($expected < 0) throw new \RuntimeException('Ungültiger Rundenstand.');
                     Service::nextRound($tid, true, $expected);
                     $app->enqueueMessage('Runde wurde ausgelost.', 'message');
+                } elseif ($task==='single_result'||$task==='single_correct') {
+                    Service::setSingleResult($tid,$input->post->getInt('game_id'),$input->post->getCmd('result'),$input->post->getCmd('expected_result',''),(int)$user->id,false,$task==='single_correct');
+                    $app->enqueueMessage('Ergebnis wurde gespeichert.', 'message');
                 } else {
                     Service::setMatchResult(
                         $input->post->getInt('match_id'),

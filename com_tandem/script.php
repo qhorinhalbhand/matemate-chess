@@ -57,6 +57,7 @@ return new class implements InstallerScriptInterface {
             // original fixed K. Inspect columns so retries and reinstalls are safe.
             $db = Factory::getContainer()->get(DatabaseInterface::class);
             $db->setQuery('CREATE TABLE IF NOT EXISTS `#__tandem_individual_byes` (   `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,   `tournament_id` INT UNSIGNED NOT NULL,   `round_id` INT UNSIGNED NOT NULL,   `player_id` INT UNSIGNED NOT NULL,   PRIMARY KEY (`id`),   UNIQUE KEY `uq_tandem_individual_bye` (`round_id`,`player_id`),   KEY `idx_tandem_individual_bye_tournament` (`tournament_id`,`player_id`) ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci')->execute();
+            $db->setQuery('CREATE TABLE IF NOT EXISTS `#__tandem_single_games` (   `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,   `tournament_id` INT UNSIGNED NOT NULL,   `round_id` INT UNSIGNED NOT NULL,   `board_no` SMALLINT UNSIGNED NOT NULL,   `white_id` INT UNSIGNED NOT NULL,   `black_id` INT UNSIGNED NOT NULL,   `result` VARCHAR(20) DEFAULT NULL,   `reported_by` INT UNSIGNED DEFAULT NULL,   `reported_at` DATETIME DEFAULT NULL,   PRIMARY KEY (`id`),   UNIQUE KEY `uq_tandem_single_board` (`round_id`,`board_no`),   KEY `idx_tandem_single_event` (`tournament_id`,`round_id`) ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci')->execute();
             $table = $db->replacePrefix('#__tandem_tournaments');
             $columns = $db->getTableColumns($table);
             // Seed only on introduction (or a fresh install), never on routine upgrades.
@@ -67,6 +68,7 @@ return new class implements InstallerScriptInterface {
                 'rating_mode' => "VARCHAR(12) NOT NULL DEFAULT 'fixed'",
                 'rating_policy' => "VARCHAR(255) NOT NULL DEFAULT ''",
                 'nickname_only' => 'TINYINT(1) NOT NULL DEFAULT 0',
+                'discipline' => "VARCHAR(16) NOT NULL DEFAULT 'tandem'",
             ] as $name => $definition) {
                 if (!isset($columns[$name])) {
                     $db->setQuery('ALTER TABLE ' . $db->quoteName($table) . ' ADD COLUMN '

@@ -68,7 +68,7 @@ class DisplayController extends BaseController
             case 'create_tournament':
                 $id = Service::createTournament([
                     'title'=>$input->post->getString('title'), 'event_date'=>$input->post->getString('event_date'),
-                    'format'=>$input->post->getCmd('format'), 'rounds'=>$input->post->getInt('rounds',5),
+                    'format'=>$input->post->getCmd('format'), 'discipline'=>$input->post->getCmd('discipline','classic'), 'rounds'=>$input->post->getInt('rounds',5),
                     'nickname_only'=>$input->post->getInt('nickname_only',0), 'rating_mode'=>$input->post->getCmd('rating_mode','auto'), 'published'=>$input->post->getInt('published',0),
                 ], $userId);
                 $input->post->set('return_view', 'tournaments');
@@ -96,10 +96,14 @@ class DisplayController extends BaseController
                 Service::changeRoundCount($input->post->getInt('tournament_id'), $input->post->getInt('rounds'));
                 break;
             case 'generate_round':
-                Service::nextRound($input->post->getInt('tournament_id'));
+                Service::nextRound($input->post->getInt('tournament_id'), false, ($expected=$input->post->getInt('expected_rounds',-1))>=0?$expected:null);
                 break;
             case 'change_nickname_only':
                 Service::setTournamentFlag($input->post->getInt('tournament_id'), 'nickname_only', $input->post->getInt('nickname_only',0));
+                break;
+            case 'single_result':
+            case 'single_correct':
+                Service::setSingleResult($input->post->getInt('return_id'), $input->post->getInt('game_id'), $input->post->getCmd('result'), $input->post->getCmd('expected_result',''), $userId, true, $task==='single_correct');
                 break;
             case 'correct_result':
             case 'set_result':

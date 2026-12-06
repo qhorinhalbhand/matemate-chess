@@ -14,6 +14,8 @@ use Joomla\Database\DatabaseInterface;
 require_once __DIR__ . '/PairingEngine.php';
 require_once __DIR__ . '/RatingEngine.php';
 require_once __DIR__ . '/TournamentRules.php';
+require_once __DIR__ . '/SingleEngine.php';
+require_once __DIR__ . '/SingleRenderer.php';
 
 final class TandemService
 {
@@ -22,6 +24,7 @@ final class TandemService
     public const FORMAT_SWISS_RANDOM = 'swiss_random';
     public const FORMAT_RR_RANDOM = 'rr_random';
     public const FORMAT_MONSTER_DYP = 'monster_dyp';
+    public const FORMAT_SINGLE_SWISS = 'single_swiss';
 
     public static function db(): DatabaseInterface
     {
@@ -119,7 +122,7 @@ final class TandemService
         }
         self::transactional(static function () use ($id, $mode): void {
             $t = self::lockTournament($id);
-            if (!TournamentRules::canChangeRatingMode($t->status, count(self::rounds($id)))) {
+            if (self::isSingle($t) || !TournamentRules::canChangeRatingMode($t->status, count(self::rounds($id)))) {
                 throw new \RuntimeException('Der Wertungsmodus ist ab der ersten Runde gesperrt.');
             }
             // Saving the same mode must not replace the existing policy snapshot.
@@ -186,7 +189,19 @@ final class TandemService
             self::FORMAT_SWISS_RANDOM => 'Schweizer System – zufällige Teams',
             self::FORMAT_RR_RANDOM => 'Rundenturnier – zufällige Teams',
             self::FORMAT_MONSTER_DYP => 'MonsterDYP – wechselnde Teams',
+            self::FORMAT_SINGLE_SWISS => 'Einzel – Schweizer System (Vereinsmodus)',
         ];
+    }
+
+    public static function isSingle(object $tournament): bool
+    {
+        return $tournament->format === self::FORMAT_SINGLE_SWISS;
+    }
+
+    public static function formatLabel(object $t): string
+    {
+        $base=self::formats()[$t->format]??$t->format;
+        return self::isSingle($t)?$base.' · '.(SingleEngine::DISCIPLINES[$t->discipline??'classic']??'Schach'):$base;
     }
 
     public static function isDyp(object $tournament): bool
@@ -307,9 +322,12 @@ final class TandemService
             $date = Factory::getDate()->format('Y-m-d');
         }
         $rounds = max(1, min(30, (int) ($data['rounds'] ?? 5)));
-        $rating = self::ratingModeData((string) ($data['rating_mode'] ?? 'auto'));
+        $single = $format === self::FORMAT_SINGLE_SWISS;
+        $discipline = $single ? (string)($data['discipline']??'classic') : 'tandem';
+        if ($single && !isset(SingleEngine::DISCIPLINES[$discipline])) throw new \RuntimeException('Unbekannte Schachdisziplin.');
+        $rating = self::ratingModeData($single ? 'unrated' : (string) ($data['rating_mode'] ?? 'auto'));
         return self::insert('tournaments', (object) ([
-            'title' => $title, 'event_date' => $date, 'format' => $format,
+            'title' => $title, 'event_date' => $date, 'format' => $format, 'discipline'=>$discipline,
             'rounds' => $rounds, 'k_factor' => 24,
             'published' => !empty($data['published']) ? 1 : 0,
             'nickname_only' => !empty($data['nickname_only']) ? 1 : 0,
@@ -344,8 +362,7 @@ final class TandemService
     public static function addParticipants(int $tournamentId, array $playerIds): int
     {
         return self::transactional(static function () use ($tournamentId, $playerIds): int {
-            $t = self::tournament($tournamentId);
-            if (!$t) throw new \RuntimeException('Turnier nicht gefunden.');
+            $t = self::lockTournament($tournamentId);
             $teamsAlreadyDrawn = (bool) self::fixedTeams($tournamentId);
             if (!TournamentRules::canAddParticipants($t->status === 'planned', self::isRandom($t), $teamsAlreadyDrawn)) {
                 if ($t->status !== 'planned') {
@@ -517,6 +534,11 @@ final class TandemService
     /** Shared preflight for both renderers and the transactional draw. */
     public static function startProblem(object $t, int $players, int $teams): ?string
     {
+        if (self::isSingle($t)) {
+            if ($players < 2) return 'Mindestens zwei Teilnehmer werden benötigt.';
+            $max = TournamentRules::maxRematchFreeRounds($players,false);
+            return (int)$t->rounds > $max ? 'Zu wenige Spieler für die geplanten Runden (höchstens '.$max.').' : null;
+        }
         if ($players < 4) return 'Mindestens vier Teilnehmer werden benötigt. Bitte weitere Spieler hinzufügen.';
         if (!self::isDyp($t)) {
             if ($players % 2 !== 0) return 'Für feste Tandemteams ist eine gerade Teilnehmerzahl erforderlich.';
@@ -541,6 +563,7 @@ final class TandemService
         if ($t->status === 'completed') throw new \RuntimeException('Das Turnier ist bereits abgeschlossen.');
         $rounds = self::rounds($tournamentId);
         if ($expectedRounds !== null && $expectedRounds !== count($rounds)) throw new \RuntimeException('Die Rundenzahl hat sich geändert. Bitte aktualisieren Sie die Seite.');
+        if (self::isSingle($t)) return self::buildSingleRound($t,$rounds);
         if ($rounds) {
             $last = end($rounds);
             $db = self::db();
@@ -666,6 +689,58 @@ final class TandemService
         }
         self::update('tournaments', (object) ['id' => $tournamentId, 'status' => 'active', 'modified' => Factory::getDate()->toSql()]);
         return $roundId;
+    }
+
+    public static function singleGames(int $tournamentId): array
+    {
+        $db=self::db();
+        return self::fetchAll($db->getQuery(true)->select('g.*, r.round_no')
+            ->from($db->quoteName('#__tandem_single_games','g'))
+            ->join('INNER',$db->quoteName('#__tandem_rounds','r').' ON r.id=g.round_id AND r.tournament_id=g.tournament_id')
+            ->where('g.tournament_id = '.$tournamentId)->order('r.round_no ASC, g.board_no ASC'));
+    }
+
+    private static function buildSingleRound(object $t,array $rounds): int
+    {
+        $tid=(int)$t->id;
+        if ($rounds && end($rounds)->status!=='completed') throw new \RuntimeException('Die vorherige Runde ist noch offen.');
+        $n=count($rounds)+1;
+        if ($n>(int)$t->rounds) throw new \RuntimeException('Die Rundenzahl ist erreicht.');
+        $participants=self::tournamentPlayers($tid);
+        if (!$rounds && ($error=self::startProblem($t,count($participants),0))!==null) throw new \RuntimeException($error);
+        $games=self::singleGames($tid); $byes=self::individualByeCounts($tid);
+        $items=[]; $history=[];
+        foreach (SingleEngine::standings($participants,$games,$byes) as $row) {
+            $id=(int)$row->player->player_id;
+            $items[]=['id'=>$id,'signature'=>(string)$id,'points'=>$row->points,'rating'=>(float)$row->player->entry_dwz,'byes'=>$byes[$id]??0];
+        }
+        foreach ($games as $g) $history[]=PairingEngine::pairKey($g->white_id,$g->black_id);
+        $draw=PairingEngine::swiss($items,$history);
+        $rid=self::insert('rounds',(object)['tournament_id'=>$tid,'round_no'=>$n,'status'=>'open','created'=>Factory::getDate()->toSql()]);
+        foreach ($draw['pairs'] as $i=>$pair) {
+            [$white,$black]=SingleEngine::colors((int)$pair[0]['id'],(int)$pair[1]['id'],$games,$n);
+            self::insert('single_games',(object)['tournament_id'=>$tid,'round_id'=>$rid,'board_no'=>$i+1,'white_id'=>$white,'black_id'=>$black]);
+        }
+        if ($draw['bye']) self::insert('individual_byes',(object)['tournament_id'=>$tid,'round_id'=>$rid,'player_id'=>(int)$draw['bye']['id']]);
+        self::update('tournaments',(object)['id'=>$tid,'status'=>'active','modified'=>Factory::getDate()->toSql()]);
+        return $rid;
+    }
+
+    public static function setSingleResult(int $tid,int $gameId,string $result,string $expected,int $userId,bool $admin=false,bool $historical=false): void
+    {
+        if (!isset(SingleEngine::RESULTS[$result])) throw new \RuntimeException('Ungültiges Partieergebnis.');
+        self::transactional(static function () use ($tid,$gameId,$result,$expected,$userId,$admin,$historical): void {
+            $t=self::lockTournament($tid);
+            if (!self::isSingle($t) || $t->status==='completed' || (!$admin && (!(int)$t->published || (int)$t->archived))) throw new \RuntimeException('Ergebnisänderung nicht erlaubt.');
+            $game=null;
+            foreach (self::singleGames($tid) as $g) if ((int)$g->id===$gameId) {$game=$g;break;}
+            if (!$game || (string)$game->result!==$expected || ($historical && $expected==='')) throw new \RuntimeException('Partie oder Ergebnisstand ungültig. Bitte neu laden.');
+            if (!$historical && (int)$game->round_no!==count(self::rounds($tid))) throw new \RuntimeException('Ältere Ergebnisse sind gesperrt.');
+            self::update('single_games',(object)['id'=>$gameId,'result'=>$result,'reported_by'=>$userId,'reported_at'=>Factory::getDate()->toSql()]);
+            $open=false;
+            foreach (self::singleGames($tid) as $g) if ((int)$g->round_id===(int)$game->round_id && $g->result===null) {$open=true;break;}
+            if (!$open) self::update('rounds',(object)['id'=>(int)$game->round_id,'status'=>'completed']);
+        });
     }
 
     public static function individualByes(int $roundId): array
@@ -835,6 +910,13 @@ final class TandemService
         $t = self::lockTournament($tournamentId);
         if ($t->status === 'completed') throw new \RuntimeException('Das Turnier wurde bereits abgeschlossen.');
         $db = self::db();
+        if (self::isSingle($t)) {
+            $rounds=self::rounds($tournamentId);
+            if (count($rounds)!==(int)$t->rounds || array_filter($rounds,static fn($r)=>$r->status!=='completed')) throw new \RuntimeException('Nicht alle vorgesehenen Runden sind abgeschlossen.');
+            foreach (self::singleGames($tournamentId) as $g) if ($g->result===null) throw new \RuntimeException('Nicht alle Partien haben ein Ergebnis.');
+            self::update('tournaments',(object)['id'=>$tournamentId,'status'=>'completed','modified'=>Factory::getDate()->toSql()]);
+            return;
+        }
         if ($t->rating_mode !== 'unrated') {
             self::fetchAll('SELECT p.id FROM ' . $db->quoteName('#__tandem_players', 'p')
                 . ' INNER JOIN ' . $db->quoteName('#__tandem_tournament_players', 'tp')
@@ -994,6 +1076,7 @@ final class TandemService
     {
         $t=self::tournament($tournamentId);
         if (!$t) return [];
+        if (self::isSingle($t)) return SingleEngine::standings(self::tournamentPlayers($tournamentId),self::singleGames($tournamentId),self::individualByeCounts($tournamentId));
         if (!self::isDyp($t)) {
             $teamStats=self::teamStandings($tournamentId);
             $out=[];
@@ -1048,7 +1131,7 @@ final class TandemService
     {
         $t=self::tournament($tournamentId); if(!$t)return null;
         $standing=self::standings($tournamentId);
-        if(self::isDyp($t)){
+        if(self::isDyp($t)||self::isSingle($t)){
             foreach($standing as $row) if((int)$row->player->player_id===$playerId)return $row;
             return null;
         }

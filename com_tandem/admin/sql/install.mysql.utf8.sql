@@ -18,6 +18,7 @@ CREATE TABLE IF NOT EXISTS `#__tandem_tournaments` (
   `title` VARCHAR(190) NOT NULL,
   `event_date` DATE NOT NULL,
   `format` VARCHAR(32) NOT NULL,
+  `discipline` VARCHAR(16) NOT NULL DEFAULT 'tandem',
   `rounds` TINYINT UNSIGNED NOT NULL DEFAULT 5,
   `k_factor` TINYINT UNSIGNED NOT NULL DEFAULT 24,
   `rating_mode` VARCHAR(12) NOT NULL DEFAULT 'fixed',
@@ -124,4 +125,19 @@ CREATE TABLE IF NOT EXISTS `#__tandem_individual_byes` (
   PRIMARY KEY (`id`),
   UNIQUE KEY `uq_tandem_individual_bye` (`round_id`,`player_id`),
   KEY `idx_tandem_individual_bye_tournament` (`tournament_id`,`player_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `#__tandem_single_games` (
+  `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `tournament_id` INT UNSIGNED NOT NULL,
+  `round_id` INT UNSIGNED NOT NULL,
+  `board_no` SMALLINT UNSIGNED NOT NULL,
+  `white_id` INT UNSIGNED NOT NULL,
+  `black_id` INT UNSIGNED NOT NULL,
+  `result` VARCHAR(20) DEFAULT NULL,
+  `reported_by` INT UNSIGNED DEFAULT NULL,
+  `reported_at` DATETIME DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_tandem_single_board` (`round_id`,`board_no`),
+  KEY `idx_tandem_single_event` (`tournament_id`,`round_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
