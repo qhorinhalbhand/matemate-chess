@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.0-beta8 — 06.12.2026
+
+- Keine automatische Brett- und Farbzuweisung: Team 2 (rechts) wählt zuerst, Team 1 (links) danach. Die Wahl erfolgt vor Ort.
+- Frontend zeigt die Teams klar links und rechts; Backend verwendet dieselbe Sitzplatzregel. Das entscheidende Brett bleibt bei der Ergebnismeldung erhalten.
+- Frontend-CSS wird über die dokumentierte Joomla-Medien-URI registriert; Regressionstests für beide Ansichten und den Asset-Pfad. Keine neue Datenbankmigration.
+
 ## 1.0.0-beta7 — 06.12.2026
 
 - MonsterDYP ab vier Spielern ohne Teilbarkeitszwang, rotierende individuelle Freilose mit einem Punkt; keine Elo, keine gewertete Begegnung und kein direkter Feinwertungsbeitrag.

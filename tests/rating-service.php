@@ -17,11 +17,11 @@ namespace Joomla\CMS\Component {
 namespace Joomla\CMS {
     class TestInput {public $post; public function __construct(private array $values=[],?array $post=null){if($post!==null)$this->post=new self($post);}public function getInt($k,$d=0){return (int)($this->values[$k]??$d);}public function getCmd($k,$d=''){return (string)($this->values[$k]??$d);}public function getMethod(){return Factory::$post?'POST':'GET';}}
     class Factory {
-        public static $db;
+        public static $db; public static array $styles = [];
         public static function getContainer(){return new class {public function get($id){return Factory::$db;}};}
         public static array $rights = ['*']; public static bool $guest = false; public static array $request = [], $post = [], $messages = []; public static string $redirect = '';
         public static function getApplication(){return new class {
-            public function getDocument(){return new class {public function addStyleSheet($path){} public function getWebAssetManager(){return new class {public function registerAndUseStyle(...$args){}};}};}
+            public function getDocument(){return new class {public function addStyleSheet($path){} public function getWebAssetManager(){return new class {public function registerAndUseStyle(...$args){Factory::$styles[]=$args;}};}};}
             public function getIdentity(){return new class {public function authorise($a,$c){return in_array('*',Factory::$rights)||in_array($a,Factory::$rights);} public bool $guest; public int $id=5; public function __construct(){$this->guest=Factory::$guest;}};}
             public function getInput(){return new TestInput(Factory::$request,Factory::$post);}
             public function enqueueMessage($message,$type='message'){Factory::$messages[]=[$message,$type];}
@@ -166,6 +166,9 @@ PY;
         check('Authorized public draw creates first round',fn()=>$draw(0)==='message'&&count(S::rounds($public))===1);
         check('Open round blocks next draw',fn()=>$draw(1)==='error'&&count(S::rounds($public))===1);
         check('Pairer without report permission sees no result form',fn()=>!str_contains($renderer->render('tournament',$public),'value="submit_result"'));
+        check('Public pairings show left and right teams without assigning seats',function()use($renderer,$public){$html=$renderer->render('tournament',$public);return str_contains($html,'Team 1 – links')&&str_contains($html,'Team 2 – rechts')&&str_contains($html,'Team 2 wählt zuerst')&&str_contains($html,'Team 1 wählt danach')&&!str_contains($html,'(Weiß)')&&!str_contains($html,'(Schwarz)');});
+        check('Admin pairings explain the same free seating rule',function()use($public){$html=(new \Tandem\Component\Tandem\Administrator\Service\AdminRenderer())->render('tournaments',$public);return str_contains($html,'Team 2 wählt zuerst')&&str_contains($html,'Team 1 wählt danach')&&!str_contains($html,'Spieler 1 (Weiß)');});
+        check('Site CSS registered using extension-relative Joomla media URI',function()use($renderer,$public){Factory::$styles=[];$renderer->render('tournament',$public);return (Factory::$styles[0][1]??null)==='com_tandem/site.css';});
         $firstMatch=S::matches($public)[0];
         $report=function($tournamentId)use($controller,$firstMatch){Factory::$messages=[];Factory::$post=['tandem_task'=>'submit_result','tournament_id'=>$tournamentId,'match_id'=>(int)$firstMatch->id,'winner_team_id'=>(int)$firstMatch->team1_id,'deciding_board'=>1];$controller->display();Factory::$post=[];return end(Factory::$messages)[1]??'';};
         check('Pairer cannot report results by crafted POST',fn()=>$report($public)==='error'&&S::matches($public)[0]->winner_team_id===null);

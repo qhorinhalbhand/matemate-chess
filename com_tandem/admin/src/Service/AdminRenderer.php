@@ -138,13 +138,13 @@ class AdminRenderer
             $resultForm = '';
             if ($editable) {
                 $resultForm = '<form method="post" class="d-flex flex-wrap gap-1">' . $this->form('set_result', 'tournaments', $tid)
-                    . '<input type="hidden" name="match_id" value="' . (int) $m->id . '"><select name="winner_team_id" class="form-select form-select-sm"><option value="' . (int) $m->team1_id . '">Team 1 gewinnt</option><option value="' . (int) $m->team2_id . '">Team 2 gewinnt</option></select>'
+                    . '<input type="hidden" name="match_id" value="' . (int) $m->id . '"><select name="winner_team_id" class="form-select form-select-sm"><option value="' . (int) $m->team1_id . '">Team 1 (links) gewinnt</option><option value="' . (int) $m->team2_id . '">Team 2 (rechts) gewinnt</option></select>'
                     . '<select name="deciding_board" class="form-select form-select-sm"><option value="1">Brett 1</option><option value="2">Brett 2</option></select><button class="btn btn-sm btn-primary">' . ($m->winner_team_id ? 'Korrektur speichern' : 'Ergebnis') . '</button></form>';
             } else {
                 $resultForm = '<span class="text-muted small">Ergebnis gesperrt</span>';
             }
             $html .= '<tr><td>' . (int) $m->match_no . '. ' . S::h($a) . ' <b>–</b> ' . S::h($b)
-                . '<div class="text-muted small">Brett 1: Team 1 Spieler 1 (Weiß) gegen Team 2 Spieler 1 (Schwarz) · Brett 2: Team 2 Spieler 2 (Weiß) gegen Team 1 Spieler 2 (Schwarz)</div>'
+                . '<div class="text-muted small">Sitzplatzwahl: Team 2 wählt zuerst (rechts), Team 1 wählt danach (links). Partner spielen an verschiedenen Brettern mit entgegengesetzten Farben.</div>'
                 . '<div class="text-muted small">' . $res . '</div></td><td>' . $resultForm . '</td></tr>';
 }$html.='</tbody></table></div>';}
         if($rounds&&count($rounds)>=(int)$t->rounds&&$t->status!=='completed')$html.='<form method="post" class="mt-3">'.$this->form('finalize_tournament','tournaments',$tid).'<input type="hidden" name="tournament_id" value="'.$tid.'"><button class="btn btn-success" onclick="return confirm(\'Turnier endgültig abschließen?\')">'.($t->rating_mode==='unrated'?'Turnier abschließen':'Turnier abschließen &amp; ELO berechnen').'</button></form>';

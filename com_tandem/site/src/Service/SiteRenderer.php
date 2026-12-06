@@ -6,7 +6,6 @@ namespace Tandem\Component\Tandem\Site\Service;
 use Joomla\CMS\Factory;
 use Joomla\CMS\HTML\HTMLHelper;
 use Joomla\CMS\Router\Route;
-use Joomla\CMS\Uri\Uri;
 use Tandem\Component\Tandem\Administrator\Shared\TandemService as S;
 use Tandem\Component\Tandem\Administrator\Shared\RatingEngine as R;
 
@@ -52,32 +51,6 @@ class SiteRenderer
         return ($teamName !== '' ? '<span class="tandem-team-name">' . S::h($teamName) . ' · </span>' : '') . implode(' + ', $labels);
     }
 
-    private function boardAssignments(object $match): string
-    {
-        $ids = [
-            (int) $match->t1p1,
-            (int) $match->t1p2,
-            (int) $match->t2p1,
-            (int) $match->t2p2,
-        ];
-        $labels = [];
-        foreach ($ids as $id) {
-            $p = $this->participantIndex[$id] ?? null;
-            if (!$p) {
-                $labels[$id] = 'Unbekannt';
-                continue;
-            }
-            $name = trim($p->snapshot_first . ' ' . $p->snapshot_last);
-            if ($p->snapshot_nickname !== '') {
-                $name .= ' (' . $p->snapshot_nickname . ')';
-            }
-            $labels[$id] = $this->playerAnchor($id, $name);
-        }
-        // Fixed board arrangement: Team 1 player 1 has White on board 1;
-        // Team 2 player 2 has White on board 2. Partners play opposite colours.
-        return '<small class="tandem-boards"><span>Brett 1: ' . $labels[$ids[0]] . ' (Weiß) – ' . $labels[$ids[2]] . ' (Schwarz)</span><span>Brett 2: ' . $labels[$ids[3]] . ' (Weiß) – ' . $labels[$ids[1]] . ' (Schwarz)</span></small>';
-    }
-
     private function playerListForTeam(int $teamId): string
     {
         $parts = [];
@@ -93,7 +66,7 @@ class SiteRenderer
 
     public function render(string $view, int $id = 0): string
     {
-        Factory::getApplication()->getDocument()->getWebAssetManager()->registerAndUseStyle('com_tandem.site', Uri::root(true) . '/media/com_tandem/css/site.css', ['version' => 'auto']);
+        Factory::getApplication()->getDocument()->getWebAssetManager()->registerAndUseStyle('com_tandem.site', 'com_tandem/site.css', ['version' => 'auto']);
         $body = match ($view) {
             'tournament' => $this->tournament($id),
             'player' => $this->player($id),
@@ -196,7 +169,7 @@ class SiteRenderer
             $html .= '<tr><td colspan="5">Die Tabelle wird angezeigt, sobald die ersten Ergebnisse vorliegen.</td></tr>';
         }
 
-        $html .= '</tbody></table></div></section><section class="tandem-section"><h3>Paarungen und Ergebnisse</h3>';
+        $html .= '</tbody></table></div></section><section class="tandem-section"><h3>Paarungen und Ergebnisse</h3><p class="tandem-seat-rule"><strong>Sitzplatzwahl:</strong> Team 2 wählt zuerst (rechts), Team 1 wählt danach (links). Die Partner spielen an verschiedenen Brettern mit entgegengesetzten Farben. Die Reihenfolge der Namen legt keine Sitzplätze fest.</p>';
         $canReport = (bool) $t->published && $t->status !== 'completed' && !$user->guest && $user->authorise('tandem.report', 'com_tandem');
         foreach ($rounds as $round) {
             $html .= '<div class="tandem-round"><h4>Runde ' . (int) $round->round_no . '</h4>';
@@ -210,10 +183,10 @@ class SiteRenderer
                 if ($m->winner_team_id) {
                     $winner = (((int) $m->winner_team_id === (int) $m->team1_id) ? $a : $b) . ' gewinnt auf Brett ' . (int) $m->deciding_board;
                 }
-                $html .= '<article class="tandem-match"><div class="tandem-match-main"><span class="tandem-match-no">' . (int) $m->match_no . '</span><div><strong>' . $a . '</strong><span class="tandem-vs">gegen</span><strong>' . $b . '</strong>' . $this->boardAssignments($m) . '<small>' . ($winner ? $winner : 'Ergebnis offen') . '</small></div></div>';
+                $html .= '<article class="tandem-match"><div class="tandem-match-main"><span class="tandem-match-no">' . (int) $m->match_no . '</span><div class="tandem-match-body"><div class="tandem-team-pair"><div class="tandem-team-side"><small>Team 1 – links · wählt als Zweites</small><strong>' . $a . '</strong></div><span class="tandem-vs">gegen</span><div class="tandem-team-side"><small>Team 2 – rechts · wählt zuerst</small><strong>' . $b . '</strong></div></div><small>' . ($winner ? $winner : 'Ergebnis offen') . '</small></div></div>';
                 if (!$m->winner_team_id) {
                     if ($canReport && (int) $round->round_no === $latest) {
-                        $html .= '<form class="tandem-report" method="post" action="' . $this->url('tournament', '&id=' . $id) . '">' . $this->token() . '<input type="hidden" name="tandem_task" value="submit_result"><input type="hidden" name="tournament_id" value="' . $id . '"><input type="hidden" name="match_id" value="' . (int) $m->id . '"><label>Sieger <select name="winner_team_id"><option value="' . (int) $m->team1_id . '">Team 1</option><option value="' . (int) $m->team2_id . '">Team 2</option></select></label><label>Entscheidendes Brett <select name="deciding_board"><option value="1">1</option><option value="2">2</option></select></label><button type="submit">Ergebnis melden</button></form>';
+                        $html .= '<form class="tandem-report" method="post" action="' . $this->url('tournament', '&id=' . $id) . '">' . $this->token() . '<input type="hidden" name="tandem_task" value="submit_result"><input type="hidden" name="tournament_id" value="' . $id . '"><input type="hidden" name="match_id" value="' . (int) $m->id . '"><label>Sieger <select name="winner_team_id"><option value="' . (int) $m->team1_id . '">Team 1 (links)</option><option value="' . (int) $m->team2_id . '">Team 2 (rechts)</option></select></label><label>Entscheidendes Brett <select name="deciding_board"><option value="1">1</option><option value="2">2</option></select></label><button type="submit">Ergebnis melden</button></form>';
                     } elseif ($user->guest && $t->status !== 'completed' && (int) $round->round_no === $latest) {
                         $return = base64_encode('index.php?option=com_tandem&view=tournament&id=' . $id);
                         $html .= '<div class="tandem-login"><a href="' . Route::_('index.php?option=com_users&view=login&return=' . urlencode($return)) . '">Anmelden, um ein Ergebnis zu melden</a></div>';
