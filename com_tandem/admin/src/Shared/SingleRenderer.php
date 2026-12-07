@@ -48,11 +48,13 @@ final class SingleRenderer
     {
         return '<script>(function(){const root=document.currentScript.previousElementSibling;if(!root)return;const fields=Array.from(root.querySelectorAll("select"));function refresh(){const used=new Set(fields.map(f=>f.value).filter(Boolean));for(const f of fields)for(const o of f.options){o.hidden=!!o.value&&o.value!==f.value&&used.has(o.value);o.disabled=o.hidden;}}for(const f of fields)f.addEventListener("change",refresh);refresh();})();</script>';
     }
-    private static function correctionForm(object $round,array $games,array $byes,callable $name,int $tid,string $action): string
+    private static function correctionForm(object $round,array $games,array $byes,callable $name,int $tid,string $action,bool $double=false): string
     {
+        $revision=TandemService::pairingRevision($games,(int)($byes[0]->player_id??0));
+        if($double)$games=array_values(array_filter($games,static fn($g)=>(int)$g->board_no%2===1));
         $ids=[];foreach($games as $g){$ids[]=(int)$g->white_id;$ids[]=(int)$g->black_id;}$bye=(int)($byes[0]->player_id??0);if($bye)$ids[]=$bye;
         $select=static function(string $field,int $selected)use($ids,$name):string{$html='<select class="form-select form-select-sm" name="'.$field.'">';foreach($ids as $id)$html.='<option value="'.$id.'"'.($id===$selected?' selected':'').'>'.TandemService::h(html_entity_decode(strip_tags($name($id)),ENT_QUOTES|ENT_HTML5,'UTF-8')).'</option>';return $html.'</select>';};
-        $html='<details><summary>Paarungen dieser Runde korrigieren</summary><p>Alle bisherigen Personen genau einmal zuordnen. Ergebnisse bleiben am jeweiligen Brett und an der Farbe. Andere Runden bleiben unverändert.</p>'.self::form('correct_single_pairings',$tid,$action,true).'<input type="hidden" name="round_id" value="'.(int)$round->id.'"><input type="hidden" name="revision" value="'.TandemService::pairingRevision($games,$bye).'"><table class="table table-sm"><thead><tr><th>Brett</th><th>Weiß</th><th>Schwarz</th></tr></thead><tbody>';
+        $html='<details><summary>Paarungen dieser Runde korrigieren</summary><p>Alle bisherigen Personen genau einmal zuordnen. Ergebnisse bleiben am jeweiligen Brett und an der Farbe. Andere Runden bleiben unverändert.</p>'.self::form('correct_single_pairings',$tid,$action,true).'<input type="hidden" name="round_id" value="'.(int)$round->id.'"><input type="hidden" name="revision" value="'.$revision.'"><table class="table table-sm"><thead><tr><th>Brett</th><th>Weiß</th><th>Schwarz</th></tr></thead><tbody>';
         foreach($games as $g)$html.='<tr><td>'.(int)$g->board_no.'</td><td>'.$select('correct_pairs['.(int)$g->id.'][0]',(int)$g->white_id).'</td><td>'.$select('correct_pairs['.(int)$g->id.'][1]',(int)$g->black_id).'</td></tr>';
         $html.='</tbody></table>';if($bye)$html.='<label>Freilos '.$select('correct_bye',$bye).'</label>';
         return $html.'<button class="btn btn-warning" type="submit" onclick="return confirm(\'Paarungen korrigieren? Ergebnisse bleiben an Brett und Farbe.\')">Paarungen korrigieren</button></form></details>';
@@ -67,6 +69,7 @@ final class SingleRenderer
             $html.='<tr><td>'.$r->rank.'</td><td>'.$name((int)$r->player->player_id).(!(int)$r->player->tournament_active?' <small>(pausiert)</small>':'').'</td><td>'.TandemService::h($r->points).(TandemService::adjustmentList($r->player)?'<br><small>Punktkorrektur: '.TandemService::h(TandemService::adjustmentText($r->player)).'</small>':'').'</td><td>'.number_format($r->buchholz,2,',','.').'</td><td>'.number_format($r->sb,2,',','.').'</td></tr>';
         }
         $html.='</tbody></table></div></section><section class="tandem-section"><h3>Runden und Ergebnisse</h3><p class="small">Vereinsmodus: keine FIDE-zertifizierte Paarung. Freilose und kampflose Partien tragen nicht direkt zu Buchholz oder Sonneborn-Berger bei.</p>';
+        if(TandemService::isSingleDoubleSwiss($t))$html.='<p>Doppelpartien: zwei Partien je Begegnung mit Farbwechsel; jede Partie zählt einzeln, Freilos zwei Punkte.</p>';
         $pairButton='';
         if (!$closed && $canPair) {
             $active=array_values(array_filter(TandemService::tournamentPlayers($tid),static fn($p)=>(int)$p->tournament_active===1));
@@ -77,7 +80,7 @@ final class SingleRenderer
         }
         foreach ($rounds as $round) {
             $html.=$admin?'<div class="tandem-round"><h4>Runde '.(int)$round->round_no.'</h4>':'<details class="tandem-round"'.((int)$round->round_no===$latest?' open':'').'><summary>Runde '.(int)$round->round_no.'</summary>';
-            if($admin&&!$closed&&$canCorrect){$roundGames=array_values(array_filter($games,static fn($g)=>(int)$g->round_id===(int)$round->id));if($roundGames)$html.=self::correctionForm($round,$roundGames,TandemService::individualByes((int)$round->id),$name,$tid,$action);}
+            if($admin&&!$closed&&$canCorrect){$roundGames=array_values(array_filter($games,static fn($g)=>(int)$g->round_id===(int)$round->id));if($roundGames)$html.=self::correctionForm($round,$roundGames,TandemService::individualByes((int)$round->id),$name,$tid,$action,TandemService::isSingleDoubleSwiss($t));}
             foreach($games as $g) {
                 if ((int)$g->round_id!==(int)$round->id) continue;
                 $current=(string)$g->result;
@@ -94,7 +97,7 @@ final class SingleRenderer
                 }
                 $html.='</article>';
             }
-            foreach(TandemService::individualByes((int)$round->id) as $bye) $html.='<div class="tandem-bye">Freilos: '.$name((int)$bye->player_id).' – 1 Punkt</div>';
+            foreach(TandemService::individualByes((int)$round->id) as $bye) $html.='<div class="tandem-bye">Freilos: '.$name((int)$bye->player_id).' – '.(TandemService::isSingleDoubleSwiss($t)?'2 Punkte':'1 Punkt').'</div>';
             $html.=$admin?'</div>':'</details>';
         }
         if(!$admin&&$rounds&&$pairButton!=='')$html.=$pairButton.(TandemService::isSingleRoundRobin($t)?'':'<a class="btn btn-outline-secondary" href="#tandem-manual-'.$tid.'">Zur manuellen Paarung</a>');

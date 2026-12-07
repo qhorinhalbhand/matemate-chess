@@ -26,6 +26,7 @@ final class TandemService
     public const FORMAT_RR_RANDOM = 'rr_random';
     public const FORMAT_MONSTER_DYP = 'monster_dyp';
     public const FORMAT_SINGLE_SWISS = 'single_swiss';
+    public const FORMAT_SINGLE_SWISS_DOUBLE = 'single_swiss_double';
     public const FORMAT_SINGLE_RR = 'single_rr';
     public const FORMAT_SINGLE_RR_DOUBLE = 'single_rr_double';
 
@@ -193,6 +194,7 @@ final class TandemService
             self::FORMAT_RR_RANDOM => 'Rundenturnier – zufällige Teams',
             self::FORMAT_MONSTER_DYP => 'MonsterDYP – wechselnde Teams',
             self::FORMAT_SINGLE_SWISS => 'Einzel – Schweizer System (Vereinsmodus)',
+            self::FORMAT_SINGLE_SWISS_DOUBLE => 'Einzel – Schweizer System mit Doppelpartien',
             self::FORMAT_SINGLE_RR => 'Einzel – Rundenturnier',
             self::FORMAT_SINGLE_RR_DOUBLE => 'Einzel – Doppelrundenturnier',
         ];
@@ -200,8 +202,11 @@ final class TandemService
 
     public static function isSingle(object $tournament): bool
     {
-        return in_array($tournament->format,[self::FORMAT_SINGLE_SWISS,self::FORMAT_SINGLE_RR,self::FORMAT_SINGLE_RR_DOUBLE],true);
+        return in_array($tournament->format,[self::FORMAT_SINGLE_SWISS,self::FORMAT_SINGLE_SWISS_DOUBLE,self::FORMAT_SINGLE_RR,self::FORMAT_SINGLE_RR_DOUBLE],true);
     }
+
+    public static function isSingleDoubleSwiss(object $t): bool
+    {return $t->format===self::FORMAT_SINGLE_SWISS_DOUBLE;}
 
     public static function isSingleRoundRobin(object $t): bool
     {
@@ -877,6 +882,12 @@ final class TandemService
 
     /** The first successfully committed automatic draw selects the tournament's method.
      * Manual draws never select or change it. Legacy rounds did not record a method. */
+    private static function singleStandings(object $t,array $participants,array $games,array $byes): array
+    {
+        if(self::isSingleDoubleSwiss($t))$byes=array_map(static fn($n)=>2*$n,$byes);
+        return SingleEngine::standings($participants,$games,$byes);
+    }
+
     public static function singleCanDraw(object $t): bool
     {
         if(!self::isSingleRoundRobin($t))return count(self::rounds((int)$t->id))<(int)$t->rounds;
@@ -914,7 +925,10 @@ final class TandemService
         if(self::isSingleRoundRobin($t)){
             if($mode!=='swiss'||$manual||$manualBye)throw new \RuntimeException('Rundenturniere werden automatisch geplant; Korrekturen sind im Backend möglich.');
             $remaining=self::singleRoundRobinRemaining($t);$draw=['pairs'=>$remaining[0],'bye'=>0];
-        }else $draw=SingleEngine::draw(SingleEngine::standings($participants,$games,$byes),$games,$byes,$n,$mode,$manual,$manualBye);
+        }else $draw=SingleEngine::draw(self::singleStandings($t,$participants,$games,$byes),$games,$byes,$n,$mode,$manual,$manualBye);
+        if(self::isSingleDoubleSwiss($t)){
+            $double=[];foreach($draw['pairs'] as $pair){$double[]=$pair;$double[]=array_reverse($pair);}$draw['pairs']=$double;
+        }
         $rid=self::insert('rounds',(object)['tournament_id'=>$tid,'round_no'=>$n,'status'=>'open','created'=>Factory::getDate()->toSql()]);
         foreach ($draw['pairs'] as $i=>[$white,$black]) {
             self::insert('single_games',(object)['tournament_id'=>$tid,'round_id'=>$rid,'board_no'=>$i+1,'white_id'=>$white,'black_id'=>$black]);
@@ -935,7 +949,10 @@ final class TandemService
             $t=self::lockTournament($tid);if(!self::isSingle($t)||$t->status==='completed'||(int)$t->archived)throw new \RuntimeException('Paarungskorrektur gesperrt.');
             $games=array_values(array_filter(self::singleGames($tid),static fn($g)=>(int)$g->round_id===$rid));
             $oldByes=self::individualByes($rid);$oldBye=(int)($oldByes[0]->player_id??0);
-            if(!$games||!hash_equals(self::pairingRevision($games,$oldBye),$revision)||count($games)!==count($pairs)||(!$oldBye!==!$bye))throw new \RuntimeException('Rundenstand geändert oder ungültig.');
+            if(!$games||!hash_equals(self::pairingRevision($games,$oldBye),$revision)||(!$oldBye!==!$bye))throw new \RuntimeException('Rundenstand geändert oder ungültig.');
+            $double=self::isSingleDoubleSwiss($t);$allGames=$games;
+            if($double)$games=array_values(array_filter($games,static fn($g)=>(int)$g->board_no%2===1));
+            if(count($games)!==count($pairs))throw new \RuntimeException('Ungültige Zahl der Brettzuordnungen.');
             $before=$oldBye?[$oldBye]:[];$after=$bye?[$bye]:[];
             foreach($games as $g){$before[]=(int)$g->white_id;$before[]=(int)$g->black_id;$pair=$pairs[(int)$g->id]??null;if(!is_array($pair)||count($pair)!==2)throw new \RuntimeException('Ungültige Brettzuordnung.');foreach($pair as $pid){if(!is_scalar($pid)||!ctype_digit((string)$pid))throw new \RuntimeException('Ungültige Personenzuordnung.');$after[]=(int)$pid;}}
             sort($before);sort($after);if($before!==$after||count(array_unique($after))!==count($after))throw new \RuntimeException('Alle bisherigen Personen genau einmal einsetzen.');
@@ -946,6 +963,9 @@ final class TandemService
                     $key=$double?$w.':'.$b:PairingEngine::pairKey($w,$b);
                     if(isset($seen[$key]))throw new \RuntimeException('Diese Begegnung wurde bereits ausgelost.');$seen[$key]=true;
                 }
+            }
+            if($double){
+                $expanded=[];foreach($allGames as $i=>$g){$first=$allGames[$i-$i%2];$pair=array_values($pairs[(int)$first->id]);$expanded[(int)$g->id]=$i%2?array_reverse($pair):$pair;}$pairs=$expanded;$games=$allGames;
             }
             foreach($games as $g){$pair=array_values($pairs[(int)$g->id]);self::update('single_games',(object)['id'=>(int)$g->id,'white_id'=>(int)$pair[0],'black_id'=>(int)$pair[1]]);}
             if($oldBye&&$oldBye!==$bye)self::update('individual_byes',(object)['id'=>(int)$oldByes[0]->id,'player_id'=>$bye]);
@@ -1306,7 +1326,7 @@ final class TandemService
     {
         $t=self::tournament($tournamentId);
         if (!$t) return [];
-        if (self::isSingle($t)) return SingleEngine::standings(self::tournamentPlayers($tournamentId),self::singleGames($tournamentId),self::individualByeCounts($tournamentId));
+        if (self::isSingle($t)) return self::singleStandings($t,self::tournamentPlayers($tournamentId),self::singleGames($tournamentId),self::individualByeCounts($tournamentId));
         if (!self::isDyp($t)) {
             $teamStats=self::teamStandings($tournamentId);
             $out=[];

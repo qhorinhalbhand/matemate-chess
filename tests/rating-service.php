@@ -582,6 +582,17 @@ PY;
             S::setParticipantActive($tid,$a,true,2);for($guard=0;S::singleCanDraw(S::tournament($tid))&&$guard<15;$guard++){S::nextRound($tid);foreach(S::singleGames($tid) as $g)if($g->result===null)S::setSingleResult($tid,(int)$g->id,'draw','',1,true);}
             S::finalizeTournament($tid);return count(S::singleGames($tid))===10;
         });
+        check('Double Swiss pairs twice with reversed colors and scores two-game byes',function()use($ids,$renderer){
+            $tid=S::createTournament(['title'=>'Double Swiss','format'=>'single_swiss_double','rounds'=>2,'published'=>1],1);[$a,$b,$c,$d,$e]=array_slice($ids,0,5);S::addParticipants($tid,[$a,$b,$c,$d,$e]);
+            $rid=S::nextRound($tid,false,0,'manual',[[$a,$b],[$c,$d]],$e);$games=S::singleGames($tid);
+            if(count($games)!==4||(int)$games[1]->white_id!==$b||(int)$games[1]->black_id!==$a)return false;
+            if((float)S::tournamentStandingForPlayer($tid,$e)->points!==2.0)return false;
+            $rev=S::pairingRevision($games,$e);S::correctSinglePairings($tid,$rid,[(int)$games[0]->id=>[$a,$c],(int)$games[2]->id=>[$b,$d]],$e,$rev);
+            $games=S::singleGames($tid);if((int)$games[1]->white_id!==$c||(int)$games[1]->black_id!==$a)return false;
+            foreach($games as $g)S::setSingleResult($tid,(int)$g->id,'draw','',1,true);
+            S::nextRound($tid,false,1,'swiss');foreach(S::singleGames($tid) as $g)if($g->result===null)S::setSingleResult($tid,(int)$g->id,'white','',1,true);
+            S::finalizeTournament($tid);return count(S::singleGames($tid))===8&&array_sum(array_column(S::standings($tid),'points'))===12.0&&str_contains($renderer->render('tournament',$tid),'Doppelpartien');
+        });
         check('Invalid global thresholds prevent new rated event but not unrated or player stats',function()use($a){try{createEvent('auto');return false;}catch(InvalidArgumentException $e){return S::playerRatingStats(S::player($a))['k']===null&&S::tournament(createEvent('unrated'))->rating_mode==='unrated';}});
     } catch(Throwable $e){++$failed;echo 'FAIL: fixture/service setup: '.$e->getMessage()."\n";}
     exit($failed?1:0);
