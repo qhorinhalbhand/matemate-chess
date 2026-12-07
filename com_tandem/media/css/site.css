@@ -18,3 +18,8 @@
 
 .tandem-round > summary { cursor:pointer; font-weight:700; font-size:1.15rem; padding:.75rem .4rem; }
 .tandem-round > summary:focus-visible { outline:2px solid currentColor; outline-offset:3px; }
+
+.tandem-section details:has(select[name^="manual_pairs"]) {border:1px solid #dce2e9;border-radius:8px;padding:.8rem;margin:.75rem 0;}
+.tandem-section details:has(select[name^="manual_pairs"]) summary {cursor:pointer;font-weight:650;}
+.tandem-section form:has(select[name="pairing_mode"]) {display:flex;align-items:end;gap:.65rem;flex-wrap:wrap;margin:.75rem 0;}
+.tandem-section select[name^="manual_pairs"] {min-width:9rem;}

@@ -1,12 +1,21 @@
 # Power Chess and Tandem Tournament-Companion
 
-**Version:** 1.0.0-beta13.2
+**Version:** 1.0.0-beta14
 **Komponente:** `com_tandem`
 **Mindestversion:** Joomla 6.2.0
 **PHP:** mindestens 8.3
 **Datenbank:** MySQL/MariaDB mit InnoDB und utf8mb4
 
-## Beta 13.2 – Jahrgangsgrenzen und Geburtsdatum
+## Beta 14 – Schweizer Einzelturniere
+
+- Vor jeder Runde können berechtigte Turnierleiter im Frontend (`tandem.pair`) und Backend (`core.edit` bei Backendzugang) Schweizer System, Zufall oder manuelle Paarung wählen. Zufall ignoriert Punkte und DWZ bei der Gegnerwahl, ist aber keine mathematisch gleichverteilte Stichprobe aller gültigen Paarungen. Keine Wiederholung früher ausgeloster Gegner, auch nicht bei kampflosen Partien (Vereinskonvention). Die manuelle Maske speichert Brettreihenfolge und Farben exakt wie eingegeben; sämtliche aktiven Teilnehmer müssen einmal vorkommen, bei ungerader Zahl mit einem Freilos. Kein Teilimport fehlerhafter Paarungen.
+- Schweizer Vereinsmodus: Punktgruppen, obere gegen untere Hälfte als Präferenz, Farbausgleich, zwei gleiche Farben in Folge nach Möglichkeit nicht durch eine dritte ergänzen. Startfarbe per Zufall, abwechselnd pro Brett. Zuerst Suche nach farbverträglicher vollständiger Paarung, dann bei Bedarf gelockerte Farbregeln. Freilos mit einem Punkt: möglichst wenige bisherige Freilose oder volle kampflose Siege; im Schweizer Modus unter diesen zunächst niedrige Punktzahl/DWZ. Begrenzte Suche (25.000 Suchknoten je Pass), Fehlermeldung statt ungültiger Paarung. Keine offizielle FIDE-Zertifizierung; Feinwertungen ungespielter Partien bleiben bisherige Vereinsregel. Referenz: https://handbook.fide.com/chapter/C0401202507 und https://handbook.fide.com/chapter/C0403202602.
+- Teilnehmerstatus nur für dieses Einzelturnier: Aktiv, pausiert, reaktiviert. Backend-Nachmeldungen vor oder zwischen noch auszulösenden Runden, mit 0 Punkten für verpasste Runden. Keine Änderung einer offenen Runde oder abgeschlossener Veranstaltung. Vergangene Partien, Punkte, Gegner und Freilose bleiben bestehen. Die bereits vorhandene Tabelle und Preislogik behalten alle registrierten Teilnehmer. Ein zuvor pausierter Teilnehmer bekommt bei Reaktivierung keinen Bonus für verpasste Runden. Bestehende Tandem-Modi bleiben unverändert. Nachmeldung speichert Eintrittsrunde.
+- U-Jahrgangspreise: ausschließlich im angegebenen Jahr oder später geboren, einschließlich der Grenze. Die alte Richtungsauswahl entfällt. Alte `before`-Flags werden für noch offene Turniere nicht mehr beachtet; bereits gespeicherte Preisträger bleiben unverändert. Ü und Datenschutz wie Beta 13.2.
+- Datenbank-Upgrade additiv: `tournament_active` (Standard 1), `entry_round` (Standard 1) in `#__tandem_tournament_players`. Vor Installation sichern. Keine Änderungen vorhandener Paarungen. Bei Nachmeldungen kann ein persönlicher Kampfname mit einem bisherigen generierten Alias kollidieren; die generierten Aliasse werden wie bisher neu berechnet.
+- Frontend/Backend-Service- und Paarungstests: `php tests/rating-service.php`, `php tests/single-pairing.php`; vollständige Testsuite weiterhin `for t in tests/*.php; do php "$t" || exit 1; done`. KO, Rundenturnier, Doppelrunden, Serien und Elo-Import folgen im bestehenden Plan.
+
+## Beta 13.2 – Jahrgangsgrenzen und Geburtsdatum (historisch)
 
 - Geburtsdatum optional im Backend; wenn bekannt, leitet es das Geburtsjahr ab. Bestehende Geburtsjahre bleiben unverändert, unbekannte Tage werden nicht erfunden. Keine öffentliche Ausgabe von Geburtsjahr oder Geburtsdatum.
 - U-Preise: vierstelliger Jahrgang, einschließlich der Grenze. Pro Turnier kann die Richtung gewählt werden: bis einschließlich (früher geboren, Standard entsprechend Anforderung) oder ab einschließlich (später geboren, übliche Jugendwertung). Alte U-Altersgrenzen werden beim Lesen anhand des Turnierjahrs in die gleichwertige Ab-Jahrgangsgrenze umgerechnet (z. B. U12 in 2026 → ab 2015). Bereits eingefrorene Preisträger bleiben unverändert.
@@ -45,7 +54,7 @@ Der Beta-11-Hotfix für die Joomla-Datenbankaufrufe bleibt enthalten.
 
 1. In Joomla als Administrator anmelden.
 2. **System → Installieren → Erweiterungen** öffnen.
-3. `com_tandem-1.0.0-beta13.2.zip` hochladen.
+3. `com_tandem-1.0.0-beta14.zip` hochladen.
 4. Danach unter **Komponenten → Tandem-Turnierverwaltung** die Verwaltung öffnen.
 5. Turnier öffnen und **Web freigeben** anklicken. Ein unveröffentlichtes Turnier bleibt für Gäste unsichtbar.
 6. **Menüs → Main Menu → Neu → Menüeintragstyp → Tandem-Turnierverwaltung → Turnierübersicht** auswählen. Zugriff: Public (Öffentlich), Status: Veröffentlicht. Als Startseite markieren (Stern), falls das Turnierportal die Homepage sein soll. Weitere Menütypen: Einzelnes Turnier, Turnierarchiv, Spielerverzeichnis und Tandem-ELO-Rangliste. Einen bestehenden URL-Menüeintrag auf den neuen Typ umstellen, statt einen zweiten Eintrag anzulegen.

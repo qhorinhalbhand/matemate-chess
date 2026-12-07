@@ -33,10 +33,7 @@ class AdminRenderer
     {
         $c=$t?json_decode((string)($t->prize_config??''),true):null;
         $c=PrizeEngine::validate(is_array($c)?$c:PrizeEngine::DEFAULTS,$t?(string)$t->event_date:null);
-        $html='<fieldset class="mb-3"><legend class="h6">Preise</legend><p class="small">Punktwerte 1–10, keine Doppelvergabe. 0 bedeutet kein Sonderpreis. U = Geburtsjahr einschließlich der gewählten Grenze; Ü = vollendetes Alter am Turniertag (einschließlich Geburtstag). Ein Preis je Person; höherer Punktwert hat Vorrang. Bei vollständigem Gleichstand gilt die stabile Tabellenreihenfolge; bei festen Teams folgt die Einzelpreisreihenfolge der Teamtabelle.</p>';
-        $html.='<label class="form-label">U-Jahrgänge: Richtung</label><select class="form-select mb-2" name="prizes[u_direction]">';
-        foreach(['before'=>'Geboren im angegebenen Jahr oder früher (bis)','after'=>'Geboren im angegebenen Jahr oder später (ab, Jugendwertung)'] as $v=>$label)$html.='<option value="'.$v.'"'.(($c['u_direction']??'before')===$v?' selected':'').'>'.$label.'</option>';
-        $html.='</select>';
+        $html='<fieldset class="mb-3"><legend class="h6">Preise</legend><p class="small">Punktwerte 1–10, keine Doppelvergabe. 0 bedeutet kein Sonderpreis. U = geboren im angegebenen Jahr oder später; Ü = vollendetes Alter am Turniertag (einschließlich Geburtstag). Ein Preis je Person; höherer Punktwert hat Vorrang. Bei vollständigem Gleichstand gilt die stabile Tabellenreihenfolge; bei festen Teams folgt die Einzelpreisreihenfolge der Teamtabelle.</p>';
         foreach(PrizeEngine::KEYS as $key){
             $rank=str_starts_with($key,'rank');$age=$key[0]==='u'||$key[0]==='o';
             $label=$rank?PrizeEngine::label($key,$c):($key==='female'?'Beste Spielerin':($key[0]==='u'?'U-Gruppe ':'Ü-Gruppe ').substr($key,1));
@@ -141,6 +138,7 @@ class AdminRenderer
     private function singleDetail(object $t): string
     {
         $id=(int)$t->id; $participants=S::tournamentPlayers($id); $user=Factory::getApplication()->getIdentity();
+        $rounds=S::rounds($id);$canChange=S::participantWindow($t,$rounds);
         $edit=$user->authorise('core.edit','com_tandem'); $correct=$user->authorise('tandem.correct','com_tandem');
         $action=$this->url('tournaments',$id); $names=[];
         foreach($participants as $p) $names[(int)$p->player_id]=S::h(trim($p->snapshot_first.' '.$p->snapshot_last));
@@ -152,8 +150,8 @@ class AdminRenderer
             if ($t->status==='completed') $html.=SingleRenderer::form('toggle_archived',$id,$action,true).'<input type="hidden" name="value" value="'.((int)$t->archived?0:1).'"><button class="btn btn-secondary">'.((int)$t->archived?'Aus Archiv holen':'Archivieren').'</button></form>';
             else {
                 $html.=SingleRenderer::form('change_round_count',$id,$action,true).'<label>Geplante Runden <input class="form-control" name="rounds" type="number" min="'.max(1,count(S::rounds($id))).'" max="30" value="'.(int)$t->rounds.'" required></label><button class="btn btn-secondary">Rundenzahl ändern</button></form>';
-                if ($t->status==='planned') {
-                    $html.=SingleRenderer::form('add_participants',$id,$action,true).'<label>Teilnehmer aus dem Spielerbestand</label><select class="form-select" name="player_ids[]" multiple size="7">';
+                if ($canChange) {
+                    $html.=SingleRenderer::form('add_participants',$id,$action,true).'<input type="hidden" name="expected_rounds" value="'.count($rounds).'"><label>Teilnehmer aus dem Spielerbestand</label><select class="form-select" name="player_ids[]" multiple size="7">';
                     foreach(S::players(true) as $p) if(!isset($names[(int)$p->id])) $html.='<option value="'.(int)$p->id.'">'.S::h($p->first_name.' '.$p->last_name.' · DWZ '.$p->dwz).'</option>';
                     $html.='</select><button class="btn btn-primary">Spieler hinzufügen</button></form>';
                 }
@@ -161,7 +159,13 @@ class AdminRenderer
         }
         $html.=$this->eventControls($t).$this->prizeResults($t);
         $html.='<h3>Teilnehmer ('.count($participants).')</h3><ul>';
-        foreach($participants as $p) $html.='<li>'.$name((int)$p->player_id).' · DWZ '.(int)$p->entry_dwz.'</li>';
+        foreach($participants as $p){
+            $pid=(int)$p->player_id;$active=(int)$p->tournament_active===1;
+            $html.='<li>'.$name($pid).' · DWZ '.(int)$p->entry_dwz.($active?' · Aktiv':' · Pausiert').((int)$p->entry_round>1?' · Nachmeldung ab Runde '.(int)$p->entry_round:'');
+            if($edit&&$canChange)$html.=SingleRenderer::form('set_participant_active',$id,$action,true).'<input type="hidden" name="expected_rounds" value="'.count($rounds).'"><input type="hidden" name="player_id" value="'.$pid.'"><button class="btn btn-sm btn-outline-secondary" name="active" value="'.($active?0:1).'" type="submit">'.($active?'Pausieren':'Reaktivieren').'</button></form>';
+            $html.='</li>';
+        }
+        if($edit&&!$canChange&&$t->status!=='completed')$html.='<li>Nachmeldungen und Pausen sind zwischen den Runden möglich.</li>';
         return $html.'</ul>'.SingleRenderer::games($t,$name,$action,true,$edit,$correct,$edit,$edit).'</div></div>';
     }
 

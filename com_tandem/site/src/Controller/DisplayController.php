@@ -33,7 +33,8 @@ class DisplayController extends BaseController
                 if ($task === 'generate_round') {
                     $expected = $input->post->getInt('expected_rounds', -1);
                     if ($expected < 0) throw new \RuntimeException('Ungültiger Rundenstand.');
-                    Service::nextRound($tid, true, $expected);
+                    $mode=$input->post->getCmd('pairing_mode','swiss');
+                    Service::nextRound($tid,true,$expected,$mode,$mode==='manual'?(array)$input->post->get('manual_pairs',[],'array'):[],$input->post->getInt('manual_bye',0));
                     $app->enqueueMessage('Runde wurde ausgelost.', 'message');
                 } elseif ($task==='single_result'||$task==='single_correct') {
                     Service::setSingleResult($tid,$input->post->getInt('game_id'),$input->post->getCmd('result'),$input->post->getCmd('expected_result',''),(int)$user->id,false,$task==='single_correct');

@@ -44,6 +44,8 @@ CREATE TABLE IF NOT EXISTS `#__tandem_tournament_players` (
   `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
   `tournament_id` INT UNSIGNED NOT NULL,
   `player_id` INT UNSIGNED NOT NULL,
+  `tournament_active` TINYINT(1) NOT NULL DEFAULT 1,
+  `entry_round` TINYINT UNSIGNED NOT NULL DEFAULT 1,
   `snapshot_first` VARCHAR(120) NOT NULL,
   `snapshot_last` VARCHAR(120) NOT NULL,
   `snapshot_nickname` VARCHAR(120) NOT NULL DEFAULT '',

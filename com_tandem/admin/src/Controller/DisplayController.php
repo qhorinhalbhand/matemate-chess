@@ -76,7 +76,12 @@ class DisplayController extends BaseController
                 $input->post->set('return_id', $id);
                 break;
             case 'add_participants':
-                Service::addParticipants($input->post->getInt('tournament_id'), (array)$input->post->get('player_ids', [], 'array'));
+                Service::addParticipants($input->post->getInt('tournament_id'), (array)$input->post->get('player_ids', [], 'array'), ($expected=$input->post->getInt('expected_rounds',-1))>=0?$expected:null);
+                break;
+            case 'set_participant_active':
+                $active=$input->post->getInt('active',-1);
+                if(!in_array($active,[0,1],true))throw new \RuntimeException('Ungültiger Teilnehmerstatus.');
+                Service::setParticipantActive($input->post->getInt('tournament_id'),$input->post->getInt('player_id'),(bool)$active,$input->post->getInt('expected_rounds',-1));
                 break;
             case 'create_fixed_team':
                 Service::createFixedTeam($input->post->getInt('tournament_id'), $input->post->getInt('player1_id'), $input->post->getInt('player2_id'), $input->post->getString('team_name'));
@@ -97,7 +102,10 @@ class DisplayController extends BaseController
                 Service::changeRoundCount($input->post->getInt('tournament_id'), $input->post->getInt('rounds'));
                 break;
             case 'generate_round':
-                Service::nextRound($input->post->getInt('tournament_id'), false, ($expected=$input->post->getInt('expected_rounds',-1))>=0?$expected:null);
+                $mode=$input->post->getCmd('pairing_mode','swiss');
+                $expected=$input->post->getInt('expected_rounds',-1);
+                if($mode!=='swiss'&&$expected<0)throw new \RuntimeException('Ungültiger Rundenstand.');
+                Service::nextRound($input->post->getInt('tournament_id'),false,$expected>=0?$expected:null,$mode,$mode==='manual'?(array)$input->post->get('manual_pairs',[],'array'):[],$input->post->getInt('manual_bye',0));
                 break;
             case 'delete_tournament':
                 Service::deleteTournament($input->post->getInt('tournament_id'));

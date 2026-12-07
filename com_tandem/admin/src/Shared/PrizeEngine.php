@@ -11,13 +11,8 @@ final class PrizeEngine
     public static function validate(array $input, ?string $eventDate = null): array
     {
         $out=[]; $used=[]; $groups=[];
-        $legacy = false;
-        foreach (['u1','u2','u3'] as $key) {
-            if (!empty($input[$key]) && !isset($input[$key.'_year']) && isset($input[$key.'_age'])) $legacy = true;
-        }
-        $direction = $input['u_direction'] ?? ($legacy ? 'after' : 'before');
-        if (!in_array($direction, ['before','after'], true)) throw new \InvalidArgumentException('Ungültige Jahrgangsrichtung.');
-        $out['u_direction']=$direction;
+        // User clarified U means born in or after the cutoff year. Old direction flags are ignored.
+        $out['u_direction']='after';
         foreach(self::KEYS as $key){
             $required=str_starts_with($key,'rank');
             $raw=$input[$key]??($required?self::DEFAULTS[$key]:0);
@@ -55,7 +50,7 @@ final class PrizeEngine
     {
         if(str_starts_with($key,'rank')) return substr($key,4).'. Platz';
         if($key==='female') return 'Beste Spielerin';
-        if($key[0]==='u')return 'Beste Person U-Jahrgang '.(($config['u_direction']??'before')==='after'?'ab ':'bis ').(int)($config[$key.'_year']??0);
+        if($key[0]==='u')return 'Beste Person U-Jahrgang ab '.(int)($config[$key.'_year']??0);
         return 'Beste Person Ü'.(int)($config[$key.'_age']??0);
     }
     /** $people is an ordered, unique list of individual participants. */
@@ -79,7 +74,7 @@ final class PrizeEngine
                 if($key[0]==='u'){
                     if($birth<1900||$birth>$year||($birthDate!==''&&$birthDate>$eventDate))continue;
                     $cutoff=$config[$key.'_year'];
-                    if($config['u_direction']==='after'?$birth<$cutoff:$birth>$cutoff)continue;
+                    if($birth<$cutoff)continue;
                 }
                 if($key[0]==='o'){
                     if($birth<1900||$birth>$year)continue;

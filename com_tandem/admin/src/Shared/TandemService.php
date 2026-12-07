@@ -429,12 +429,15 @@ final class TandemService
         return self::fetchAll($query);
     }
 
-    public static function addParticipants(int $tournamentId, array $playerIds): int
+    public static function addParticipants(int $tournamentId, array $playerIds, ?int $expectedRounds = null): int
     {
-        return self::transactional(static function () use ($tournamentId, $playerIds): int {
+        return self::transactional(static function () use ($tournamentId, $playerIds, $expectedRounds): int {
             $t = self::lockTournament($tournamentId);
             $teamsAlreadyDrawn = (bool) self::fixedTeams($tournamentId);
-            if (!TournamentRules::canAddParticipants($t->status === 'planned', self::isRandom($t), $teamsAlreadyDrawn)) {
+            $rounds=self::rounds($tournamentId);
+            if($expectedRounds!==null&&$expectedRounds!==count($rounds))throw new \RuntimeException('Rundenstand geändert. Bitte neu laden.');
+            if(self::isSingle($t))self::assertParticipantWindow($t,$rounds);
+            elseif (!TournamentRules::canAddParticipants($t->status === 'planned', self::isRandom($t), $teamsAlreadyDrawn)) {
                 if ($t->status !== 'planned') {
                     throw new \RuntimeException('Teilnehmer können nur vor der ersten Runde ergänzt werden.');
                 }
@@ -453,12 +456,34 @@ final class TandemService
                     'tournament_id' => $tournamentId, 'player_id' => $playerId,
                     'snapshot_first' => $p->first_name, 'snapshot_last' => $p->last_name,
                     'snapshot_nickname' => $p->nickname, 'entry_dwz' => (int) $p->dwz,
-                    'entry_elo' => (float) $p->tandem_elo,
+                    'entry_elo' => (float) $p->tandem_elo, 'tournament_active'=>1, 'entry_round'=>count($rounds)+1,
                     'elo_change' => null, 'elo_before' => null, 'elo_after' => null,
                 ]);
                 $added++;
             }
             return $added;
+        });
+    }
+
+    /** Participant state is local to the event, never the global player flag. */
+    public static function participantWindow(object $t,array $rounds): bool
+    {
+        return self::isSingle($t)&&$t->status!=='completed'&&!(int)$t->archived&&count($rounds)<(int)$t->rounds&&(!$rounds||end($rounds)->status==='completed');
+    }
+    private static function assertParticipantWindow(object $t,array $rounds): void
+    {
+        if(!self::participantWindow($t,$rounds))throw new \RuntimeException('Teilnehmeränderungen sind nur vor oder zwischen noch auszulösenden Einzelrunden möglich.');
+    }
+    public static function setParticipantActive(int $tid,int $pid,bool $active,int $expectedRounds): void
+    {
+        self::transactional(static function()use($tid,$pid,$active,$expectedRounds):void{
+            $t=self::lockTournament($tid);$rounds=self::rounds($tid);
+            if(count($rounds)!==$expectedRounds)throw new \RuntimeException('Rundenstand geändert. Bitte neu laden.');
+            self::assertParticipantWindow($t,$rounds);
+            foreach(self::tournamentPlayers($tid) as $p)if((int)$p->player_id===$pid){
+                self::update('tournament_players',(object)['id'=>(int)$p->id,'tournament_active'=>(int)$active]);return;
+            }
+            throw new \RuntimeException('Spieler ist kein Teilnehmer dieses Turniers.');
         });
     }
 
@@ -621,19 +646,20 @@ final class TandemService
             ? 'Mit '.$players.' Teilnehmern sind höchstens '.$upperBound.' Runden ohne Wiederholung möglich. Bitte die Rundenzahl reduzieren oder weitere Spieler hinzufügen.' : null;
     }
 
-    public static function nextRound(int $tournamentId, bool $publicOnly = false, ?int $expectedRounds = null): int
+    public static function nextRound(int $tournamentId, bool $publicOnly = false, ?int $expectedRounds = null,string $mode = 'swiss',array $manual = [],int $manualBye = 0): int
     {
-        return self::transactional(static fn() => self::buildNextRound($tournamentId, $publicOnly, $expectedRounds));
+        return self::transactional(static fn() => self::buildNextRound($tournamentId, $publicOnly, $expectedRounds,$mode,$manual,$manualBye));
     }
 
-    private static function buildNextRound(int $tournamentId, bool $publicOnly, ?int $expectedRounds): int
+    private static function buildNextRound(int $tournamentId, bool $publicOnly, ?int $expectedRounds,string $mode,array $manual,int $manualBye): int
     {
         $t = self::lockTournament($tournamentId);
         if ($publicOnly && (!(int) $t->published || (int) $t->archived)) throw new \RuntimeException('Nur veröffentlichte, nicht archivierte Turniere können im Frontend ausgelost werden.');
         if ($t->status === 'completed') throw new \RuntimeException('Das Turnier ist bereits abgeschlossen.');
         $rounds = self::rounds($tournamentId);
         if ($expectedRounds !== null && $expectedRounds !== count($rounds)) throw new \RuntimeException('Die Rundenzahl hat sich geändert. Bitte aktualisieren Sie die Seite.');
-        if (self::isSingle($t)) return self::buildSingleRound($t,$rounds);
+        if (self::isSingle($t)) return self::buildSingleRound($t,$rounds,$mode,$manual,$manualBye);
+        if($mode!=='swiss'||$manual||$manualBye)throw new \RuntimeException('Diese Paarungsoption ist nur für Einzelturniere verfügbar.');
         if ($rounds) {
             $last = end($rounds);
             $db = self::db();
@@ -770,28 +796,22 @@ final class TandemService
             ->where('g.tournament_id = '.$tournamentId)->order('r.round_no ASC, g.board_no ASC'));
     }
 
-    private static function buildSingleRound(object $t,array $rounds): int
+    private static function buildSingleRound(object $t,array $rounds,string $mode,array $manual,int $manualBye): int
     {
         $tid=(int)$t->id;
         if ($rounds && end($rounds)->status!=='completed') throw new \RuntimeException('Die vorherige Runde ist noch offen.');
         $n=count($rounds)+1;
         if ($n>(int)$t->rounds) throw new \RuntimeException('Die Rundenzahl ist erreicht.');
         $participants=self::tournamentPlayers($tid);
-        if (!$rounds && ($error=self::startProblem($t,count($participants),0))!==null) throw new \RuntimeException($error);
+        $active=array_filter($participants,static fn($p)=>(int)$p->tournament_active===1);
+        if (!$rounds && ($error=self::startProblem($t,count($active),0))!==null) throw new \RuntimeException($error);
         $games=self::singleGames($tid); $byes=self::individualByeCounts($tid);
-        $items=[]; $history=[];
-        foreach (SingleEngine::standings($participants,$games,$byes) as $row) {
-            $id=(int)$row->player->player_id;
-            $items[]=['id'=>$id,'signature'=>(string)$id,'points'=>$row->points,'rating'=>(float)$row->player->entry_dwz,'byes'=>$byes[$id]??0];
-        }
-        foreach ($games as $g) $history[]=PairingEngine::pairKey($g->white_id,$g->black_id);
-        $draw=PairingEngine::swiss($items,$history);
+        $draw=SingleEngine::draw(SingleEngine::standings($participants,$games,$byes),$games,$byes,$n,$mode,$manual,$manualBye);
         $rid=self::insert('rounds',(object)['tournament_id'=>$tid,'round_no'=>$n,'status'=>'open','created'=>Factory::getDate()->toSql()]);
-        foreach ($draw['pairs'] as $i=>$pair) {
-            [$white,$black]=SingleEngine::colors((int)$pair[0]['id'],(int)$pair[1]['id'],$games,$n);
+        foreach ($draw['pairs'] as $i=>[$white,$black]) {
             self::insert('single_games',(object)['tournament_id'=>$tid,'round_id'=>$rid,'board_no'=>$i+1,'white_id'=>$white,'black_id'=>$black]);
         }
-        if ($draw['bye']) self::insert('individual_byes',(object)['tournament_id'=>$tid,'round_id'=>$rid,'player_id'=>(int)$draw['bye']['id']]);
+        if ($draw['bye']) self::insert('individual_byes',(object)['tournament_id'=>$tid,'round_id'=>$rid,'player_id'=>$draw['bye']]);
         self::update('tournaments',(object)['id'=>$tid,'status'=>'active','modified'=>Factory::getDate()->toSql()]);
         return $rid;
     }

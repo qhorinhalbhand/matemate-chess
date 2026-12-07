@@ -131,7 +131,7 @@ class SiteRenderer
         $prizes=\Tandem\Component\Tandem\Administrator\Shared\PrizeEngine::render($t,$name);
         if (S::isSingle($t)) {
             $html='<div class="tandem-back"><a href="'.$this->url('tournaments').'">Zur Turnierübersicht</a></div><section class="tandem-title"><h2>'.S::h($t->title).'</h2><p>'.S::h(S::formatLabel($t)).' · '.S::h($t->event_date).' · Ungewertet</p></section><h3>Teilnehmer ('.count($participants).')</h3><div class="tandem-table-wrap"><table class="tandem-table"><thead><tr><th>Spieler</th><th>DWZ bei Anmeldung</th></tr></thead><tbody>';
-            foreach($participants as $p) $html.='<tr><td>'.$name((int)$p->player_id).'</td><td>'.((int)$p->entry_dwz?:'–').'</td></tr>';
+            foreach($participants as $p) $html.='<tr><td>'.$name((int)$p->player_id).(!(int)$p->tournament_active?' <small>(pausiert)</small>':'').((int)$p->entry_round>1?' <small>(ab Runde '.(int)$p->entry_round.')</small>':'').'</td><td>'.((int)$p->entry_dwz?:'–').'</td></tr>';
             $allowed=(bool)$t->published&&!(int)$t->archived&&!$user->guest;
             return $html.'</tbody></table></div>'.$prizes.SingleRenderer::games($t,$name,Route::_('index.php?option=com_tandem&view=tournament&id='.$id,false),false,$allowed&&$user->authorise('tandem.report','com_tandem'),$allowed&&$user->authorise('tandem.correct','com_tandem'),$allowed&&$user->authorise('tandem.pair','com_tandem'),false);
         }

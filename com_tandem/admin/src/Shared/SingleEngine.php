@@ -53,6 +53,109 @@ final class SingleEngine
         return $list;
     }
 
+    /** Club Swiss draw with bounded search, score-group preferences and color costs.
+     * Random mode ignores score/rating for opponents, but keeps bye fairness and no repeats.
+     * Manual mode preserves explicit colors and board order; every active player appears exactly once.
+     */
+    public static function draw(array $rows,array $games,array $byes,int $roundNo,string $mode,array $manual=[],int $manualBye=0): array
+    {
+        if(!in_array($mode,['swiss','random','manual'],true)) throw new \InvalidArgumentException('Ungültiger Paarungsmodus.');
+        $items=[];$history=[];$byeCounts=$byes;
+        foreach($games as $g){
+            $w=(int)$g->white_id;$b=(int)$g->black_id;
+            $history[PairingEngine::pairKey($w,$b)]=true;
+            if($g->result==='white_forfeit')$byeCounts[$w]=($byeCounts[$w]??0)+1;
+            if($g->result==='black_forfeit')$byeCounts[$b]=($byeCounts[$b]??0)+1;
+        }
+        foreach($rows as $r){$p=$r->player;if(!(int)($p->tournament_active??1))continue;$id=(int)$p->player_id;$items[$id]=['id'=>$id,'points'=>$r->points,'rating'=>(int)$p->entry_dwz,'byes'=>$byeCounts[$id]??0];}
+        if(count($items)<2)throw new \RuntimeException('Mindestens zwei aktive Teilnehmer werden benötigt.');
+        $ids=array_keys($items);$odd=count($ids)%2===1;
+        $min=min(array_column($items,'byes'));
+        if($mode==='manual'){
+            $used=[];$pairs=[];
+            foreach($manual as $pair){
+                if(!is_array($pair)||count($pair)!==2||!isset($pair[0],$pair[1]))throw new \InvalidArgumentException('Jedes Brett benötigt Weiß und Schwarz.');
+                foreach($pair as $value)if(!is_scalar($value)||!ctype_digit((string)$value)||(int)$value<1)throw new \InvalidArgumentException('Ungültige Spielerauswahl.');
+                [$w,$b]=array_map('intval',$pair);
+                if($w===$b||!isset($items[$w],$items[$b])||isset($used[$w])||isset($used[$b]))throw new \RuntimeException('Jeder aktive Spieler darf nur einmal gepaart werden.');
+                if(isset($history[PairingEngine::pairKey($w,$b)]))throw new \RuntimeException('Diese Gegner wurden bereits gepaart.');
+                $used[$w]=$used[$b]=true;$pairs[]=[$w,$b];
+            }
+            if($odd){if(!isset($items[$manualBye])||isset($used[$manualBye])||$items[$manualBye]['byes']!==$min)throw new \RuntimeException('Ungültiges Freilos: ein noch nicht gepaarter Spieler mit möglichst wenigen Freilosen/kampflosen Siegen ist erforderlich.');$used[$manualBye]=true;}
+            elseif($manualBye!==0)throw new \RuntimeException('Bei gerader Teilnehmerzahl ist kein Freilos erlaubt.');
+            if(count($used)!==count($ids))throw new \RuntimeException('Die manuelle Paarung muss alle aktiven Spieler enthalten.');
+            return ['pairs'=>$pairs,'bye'=>$odd?$manualBye:0];
+        }
+        if($mode==='random')shuffle($ids);
+        else usort($ids,static fn($a,$b)=>($items[$b]['points']<=>$items[$a]['points'])?:($items[$b]['rating']<=>$items[$a]['rating'])?:($a<=>$b));
+        $seed=array_flip($ids);$color=self::colorHistory($ids,$games);
+        $byeCandidates=[0];
+        if($odd){
+            $byeCandidates=array_values(array_filter($ids,static fn($id)=>$items[$id]['byes']===$min));
+            if($mode!=='random')usort($byeCandidates,static fn($a,$b)=>($items[$a]['points']<=>$items[$b]['points'])?:($items[$a]['rating']<=>$items[$b]['rating'])?:($seed[$b]<=>$seed[$a]));
+        }
+        // Try compatible colors first, then permit a club-mode exception if necessary.
+        // Bound both passes independently so an impossible strict pass cannot consume the relaxed budget.
+        foreach($mode==='swiss'?[true,false]:[false] as $strict){
+            $nodes=0;
+            foreach($byeCandidates as $bye){
+                $remaining=array_values(array_filter($ids,static fn($id)=>$id!==$bye));
+                $searchSeed=array_flip($remaining);
+                $pairs=self::searchPairs($remaining,$items,$history,$color,$searchSeed,$mode,$roundNo,$nodes,$strict);
+                if($pairs!==null){
+                    if($roundNo===1){
+                        // Initial colors alternate by board after a coin toss, not by player rating.
+                        $start=random_int(0,1);
+                        foreach($pairs as $i=>&$pair){usort($pair,static fn($a,$b)=>$searchSeed[$a]<=>$searchSeed[$b]);if(($start+$i)%2)$pair=array_reverse($pair);}unset($pair);
+                    }
+                    return ['pairs'=>$pairs,'bye'=>$bye];
+                }
+                if($nodes>=25000)break;
+            }
+        }
+        throw new \RuntimeException('Keine vollständige Paarung ohne Wiederholungen und mit zulässigem Freilos gefunden (begrenzte Suche). Bitte Teilnehmer oder Rundenzahl prüfen.');
+    }
+
+    private static function colorHistory(array $ids,array $games): array
+    {
+        $out=array_fill_keys($ids,[]);
+        foreach($games as $g){if(!in_array($g->result,['white','draw','black'],true))continue;
+            foreach([(int)$g->white_id=>1,(int)$g->black_id=>-1] as $id=>$color)if(isset($out[$id]))$out[$id][]=$color;
+        }return $out;
+    }
+    private static function colorCost(array $history,int $next): int
+    {
+        $balance=array_sum($history)+$next;$last=array_slice($history,-2);
+        return (abs($balance)>2?100:0)+(count($last)===2&&$last[0]===$next&&$last[1]===$next?100:0)+4*abs($balance)+(end($history)===$next?1:0);
+    }
+    private static function orientation(int $a,int $b,array $color,int $roundNo): array
+    {
+        $x=self::colorCost($color[$a],1)+self::colorCost($color[$b],-1);$y=self::colorCost($color[$b],1)+self::colorCost($color[$a],-1);
+        return [$x<$y||($x===$y&&$roundNo%2===1)?[$a,$b]:[$b,$a],min($x,$y)];
+    }
+    private static function searchPairs(array $ids,array $items,array $history,array $color,array $seed,string $mode,int $roundNo,int &$nodes,bool $strict): ?array
+    {
+        if(!$ids)return [];
+        if(++$nodes>25000)return null;
+        // Most constrained player first, then original seed order. This avoids common dead ends.
+        $pick=$ids[0];$fewest=PHP_INT_MAX;
+        foreach($ids as $a){$n=0;foreach($ids as $b)if($a!==$b&&!isset($history[PairingEngine::pairKey($a,$b)])&&(!$strict||self::orientation($a,$b,$color,$roundNo)[1]<100))$n++;if($n<$fewest){$pick=$a;$fewest=$n;}}
+        if(!$fewest)return null;
+        $others=array_values(array_filter($ids,static fn($id)=>$id!==$pick));$candidates=[];
+        foreach($others as $b){if(isset($history[PairingEngine::pairKey($pick,$b)]))continue;
+            [$pair,$cost]=self::orientation($pick,$b,$color,$roundNo);
+            if($strict&&$cost>=100)continue;
+            // Approximate Dutch preferences: score proximity, color constraints, then top/bottom half.
+            $group=array_values(array_filter(array_keys($seed),static fn($id)=>$items[$id]['points']===$items[$pick]['points']));
+            $pos=array_flip($group);$half=max(1,intdiv(count($group),2));
+            $distance=isset($pos[$b])?abs(abs($pos[$pick]-$pos[$b])-$half):abs($seed[$pick]-$seed[$b]);
+            $candidates[]=['id'=>$b,'pair'=>$pair,'key'=>$mode==='random'?[$seed[$b]]:[abs($items[$pick]['points']-$items[$b]['points']),$cost,$distance,$seed[$b]]];
+        }
+        usort($candidates,static fn($a,$b)=>$a['key']<=>$b['key']);
+        foreach($candidates as $c){$rest=self::searchPairs(array_values(array_filter($others,static fn($id)=>$id!==$c['id'])),$items,$history,$color,$seed,$mode,$roundNo,$nodes,$strict);if($rest!==null){array_unshift($rest,$c['pair']);return $rest;}if($nodes>=25000)break;}
+        return null;
+    }
+
     /** Prefer equal color counts, then avoid same last color. Not a certified Dutch algorithm. */
     public static function colors(int $a,int $b,array $games,int $roundNo): array
     {

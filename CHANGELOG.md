@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.0-beta14 — 07.12.2026
+
+- Einzel-Schweizer: automatische, zufällige und manuelle Paarungen je Runde, stärkere Farb- und Punktgruppenpräferenzen.
+- Teilnehmer zwischen Runden nachmelden, pausieren und reaktivieren; bisherige Ergebnisse unverändert.
+- U-Jahrgangspreise ausschließlich ab einschließlich dem Grenzjahr; archivierte Preise unverändert.
+- Additive Migration für Teilnehmerstatus und Eintrittsrunde; neue Regressionstests.
+
 ## 1.0.0-beta13.2 — 07.12.2026
 
 - U-Preise mit Jahrgangsgrenze und auswählbarer Richtung, Altgrenzen kompatibel.

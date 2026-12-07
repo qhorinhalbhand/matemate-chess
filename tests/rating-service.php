@@ -15,7 +15,7 @@ namespace Joomla\CMS\Component {
     }
 }
 namespace Joomla\CMS {
-    class TestInput {public $post; public function __construct(private array $values=[],?array $post=null){if($post!==null)$this->post=new self($post);}public function getInt($k,$d=0){return (int)($this->values[$k]??$d);}public function getCmd($k,$d=''){return (string)($this->values[$k]??$d);}public function getMethod(){return Factory::$post?'POST':'GET';}}
+    class TestInput {public $post; public function __construct(private array $values=[],?array $post=null){if($post!==null)$this->post=new self($post);}public function getInt($k,$d=0){return (int)($this->values[$k]??$d);}public function getCmd($k,$d=''){return (string)($this->values[$k]??$d);}public function get($k,$d=null,$filter=null){return $this->values[$k]??$d;}public function getMethod(){return Factory::$post?'POST':'GET';}}
     class Factory {
         public static $db; public static array $styles = [];
         public static function getContainer(){return new class {public function get($id){return Factory::$db;}};}
@@ -404,6 +404,57 @@ PY;
             for($i=0;$i<2;$i++){S::nextRound($tid);foreach(S::singleGames($tid) as $g)if($g->result===null)S::setSingleResult($tid,(int)$g->id,'draw','',1,true);}
             Factory::$rights=['tandem.pair'];$html=$renderer->render('tournament',$tid);Factory::$rights=['*'];
             return substr_count($html,'Nächste Runde auslosen')===2&&str_contains($html,'<details class="tandem-round"><summary>Runde 1')&&str_contains($html,'<details class="tandem-round" open><summary>Runde 2');
+        });
+        check('Beta14 manual round validates coverage, repeat opponents, byes and stale round',function()use($ids){
+            $tid=S::createTournament(['title'=>'Manual Swiss','format'=>'single_swiss','rounds'=>3],1);
+            [$a,$b,$c,$d,$e]=array_slice($ids,0,5); S::addParticipants($tid,[$a,$b,$c,$d,$e]);
+            foreach([[[[$a,$b],[$a,$c]],$e],[[[$a,$b]],$e],[[[$a,$b],[$c,$d]],0]] as [$pairs,$bye]){
+                try{S::nextRound($tid,false,0,'manual',$pairs,$bye);return false;}catch(RuntimeException|InvalidArgumentException $x){}
+            }
+            if(S::rounds($tid))return false;
+            $rid=S::nextRound($tid,false,0,'manual',[[$a,$b],[$c,$d]],$e);
+            $g=S::singleGames($tid);if(count($g)!==2||(int)$g[0]->white_id!==$a||(int)$g[0]->black_id!==$b||(int)S::individualByes($rid)[0]->player_id!==$e)return false;
+            foreach($g as $x)S::setSingleResult($tid,(int)$x->id,'draw','',1,true);
+            try{S::nextRound($tid,false,1,'manual',[[$b,$a],[$d,$e]],$c);return false;}catch(RuntimeException|InvalidArgumentException $x){}
+            try{S::nextRound($tid,false,0,'random');return false;}catch(RuntimeException $x){}
+            return count(S::rounds($tid))===1;
+        });
+        check('Beta14 participant changes only between rounds; random draw preserves history and excludes paused players',function()use($ids){
+            $tid=S::createTournament(['title'=>'Late arrivals','format'=>'single_swiss','rounds'=>3],1);
+            [$a,$b,$c,$d,$e,$f]=array_slice($ids,0,6);S::addParticipants($tid,[$a,$b,$c,$d]);
+            S::nextRound($tid,false,0,'random');$first=S::singleGames($tid);
+            try{S::addParticipants($tid,[$e]);return false;}catch(RuntimeException $x){}
+            try{S::setParticipantActive($tid,$a,false,1);return false;}catch(RuntimeException $x){}
+            foreach($first as $g)S::setSingleResult($tid,(int)$g->id,'draw','',1,true);
+            S::setParticipantActive($tid,$a,false,1);S::addParticipants($tid,[$e,$f]);
+            $row=S::tournamentStandingForPlayer($tid,$e);if($row->points!=0)return false;
+            $rid=S::nextRound($tid,false,1,'random');$all=S::singleGames($tid);$used=[];
+            foreach($all as $g)if((int)$g->round_id===$rid){$used[]=(int)$g->white_id;$used[]=(int)$g->black_id;S::setSingleResult($tid,(int)$g->id,'draw','',1,true);}
+            foreach(S::individualByes($rid) as $bye)$used[]=(int)$bye->player_id;
+            sort($used);$expected=[$b,$c,$d,$e,$f];sort($expected);if($used!==$expected)return false;
+            S::setParticipantActive($tid,$a,true,2);$rows=S::standings($tid);
+            foreach($rows as $row)if((int)$row->player->player_id===$a&&($row->points!=0.5||(int)$row->player->tournament_active!==1))return false;
+            return count(S::rounds($tid))===2&&(int)S::player($a)->active===1;
+        });
+        check('Beta14 front manual draw needs pair ACL and token, renders controls and saves chosen colors',function()use($ids,$controller,$renderer){
+            $tid=S::createTournament(['title'=>'Manual public','format'=>'single_swiss','rounds'=>1,'published'=>1],1);
+            [$a,$b,$c,$d]=array_slice($ids,0,4);S::addParticipants($tid,[$a,$b,$c,$d]);
+            $post=function()use($controller,$tid,$a,$b,$c,$d){Factory::$messages=[];Factory::$post=['tandem_task'=>'generate_round','tournament_id'=>$tid,'expected_rounds'=>0,'pairing_mode'=>'manual','manual_pairs'=>[[$b,$a],[$d,$c]]];$controller->display();Factory::$post=[];return end(Factory::$messages)[1]??'';};
+            try{Factory::$guest=false;Factory::$rights=['tandem.report'];if($post()!=='error'||str_contains($renderer->render('tournament',$tid),'name="manual_pairs[0][0]"'))return false;
+                Factory::$rights=['tandem.pair'];$html=$renderer->render('tournament',$tid);if(!str_contains($html,'name="manual_pairs[0][0]"')||!str_contains($html,'value="random"'))return false;
+                \Joomla\CMS\Session\Session::$valid=false;if($post()!=='error')return false;\Joomla\CMS\Session\Session::$valid=true;
+                if($post()!=='message'||$post()!=='error')return false;
+                $g=S::singleGames($tid);return count($g)===2&&(int)$g[0]->white_id===$b&&(int)$g[0]->black_id===$a;
+            }finally{Factory::$rights=['*'];Factory::$guest=false;\Joomla\CMS\Session\Session::$valid=true;}
+        });
+        check('Beta14 admin pause ACL, stale state and no change after finalization',function()use($ids,$adminController){
+            $tid=S::createTournament(['title'=>'Admin pause','format'=>'single_swiss','rounds'=>1],1);[$a,$b,$c]=array_slice($ids,0,3);S::addParticipants($tid,[$a,$b,$c]);
+            $post=function($active,$expected=0)use($tid,$a,$adminController){Factory::$messages=[];Factory::$post=['tandem_task'=>'set_participant_active','return_view'=>'tournaments','return_id'=>$tid,'tournament_id'=>$tid,'player_id'=>$a,'expected_rounds'=>$expected,'active'=>$active];$adminController->display();Factory::$post=[];return end(Factory::$messages)[1]??'';};
+            try{Factory::$rights=['core.manage'];if($post(0)!=='error')return false;Factory::$rights=['core.manage','core.edit'];if($post(0)!=='message'||$post(1,1)!=='error')return false;
+                $h=(new \Tandem\Component\Tandem\Administrator\Service\AdminRenderer())->render('tournaments',$tid);if(!str_contains($h,'Reaktivieren')||str_contains($h,'U-Jahrgänge: Richtung'))return false;
+                S::nextRound($tid);$g=S::singleGames($tid);if(count($g)!==1||(int)$g[0]->white_id===$a||(int)$g[0]->black_id===$a)return false;
+                S::setSingleResult($tid,(int)$g[0]->id,'draw','',1,true);S::finalizeTournament($tid);return $post(1,1)==='error'&&(int)S::player($a)->active===1;
+            }finally{Factory::$rights=['*'];}
         });
         ComponentHelper::$params=['rating_first_limit'=>100,'rating_second_limit'=>30];
         check('Invalid global thresholds prevent new rated event but not unrated or player stats',function()use($a){try{createEvent('auto');return false;}catch(InvalidArgumentException $e){return S::playerRatingStats(S::player($a))['k']===null&&S::tournament(createEvent('unrated'))->rating_mode==='unrated';}});
