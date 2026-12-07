@@ -53,6 +53,34 @@ final class SingleEngine
         return $list;
     }
 
+    public static function knockoutGroups(array $games): array
+    {
+        $groups=[];foreach($games as $g)$groups[PairingEngine::pairKey((int)$g->white_id,(int)$g->black_id)][]=$g;
+        return array_values($groups);
+    }
+
+    /** Regulation games are summed; further games are individual sudden-death tiebreaks. */
+    public static function knockoutState(array $games,int $legs): array
+    {
+        $out=['winners'=>[],'slots'=>[],'replays'=>[],'open'=>false,'obsolete'=>[]];
+        foreach(self::knockoutGroups($games) as $group){
+            $a=(int)$group[0]->white_id;$b=(int)$group[0]->black_id;$score=[$a=>0.0,$b=>0.0];$winner=0;$decided=false;
+            if(count($group)<$legs)throw new \RuntimeException('Unvollständige KO-Begegnung.');
+            foreach(array_slice($group,0,$legs) as $g){if($g->result===null){$out['open']=true;continue 2;}[$w,$s]=self::scores($g->result);$score[(int)$g->white_id]+=$w;$score[(int)$g->black_id]+=$s;}
+            if($score[$a]!==$score[$b]){$winner=$score[$a]>$score[$b]?$a:$b;$decided=true;}
+            elseif($score[$a]===0.0)$decided=true;
+            foreach(array_slice($group,$legs) as $g){
+                if($decided){if($g->result===null)$out['obsolete'][]=(int)$g->id;continue;}
+                if($g->result===null){$out['open']=true;continue 2;}
+                [$w,$s]=self::scores($g->result);
+                if($g->result!=='draw'){$winner=$w>$s?(int)$g->white_id:($s>$w?(int)$g->black_id:0);$decided=true;}
+            }
+            if($winner){$out['winners'][]=$winner;$out['slots']['game:'.(int)$group[0]->id]=$winner;}
+            if(!$decided){$last=end($group);$out['replays'][]=[(int)$last->black_id,(int)$last->white_id];}
+        }
+        return $out;
+    }
+
     /** Berger-style schedule. A zero slot is a rest, never a point. */
     public static function remainingRoundRobin(array $ids,array $games,bool $double): array
     {

@@ -26,6 +26,8 @@ final class TandemService
     public const FORMAT_RR_RANDOM = 'rr_random';
     public const FORMAT_MONSTER_DYP = 'monster_dyp';
     public const FORMAT_SINGLE_SWISS = 'single_swiss';
+    public const FORMAT_SINGLE_KO = 'single_ko';
+    public const FORMAT_SINGLE_KO_DOUBLE = 'single_ko_double';
     public const FORMAT_SINGLE_SWISS_DOUBLE = 'single_swiss_double';
     public const FORMAT_SINGLE_RR = 'single_rr';
     public const FORMAT_SINGLE_RR_DOUBLE = 'single_rr_double';
@@ -194,6 +196,8 @@ final class TandemService
             self::FORMAT_RR_RANDOM => 'Rundenturnier – zufällige Teams',
             self::FORMAT_MONSTER_DYP => 'MonsterDYP – wechselnde Teams',
             self::FORMAT_SINGLE_SWISS => 'Einzel – Schweizer System (Vereinsmodus)',
+            self::FORMAT_SINGLE_KO => 'Einzel – KO-System',
+            self::FORMAT_SINGLE_KO_DOUBLE => 'Einzel – KO-System mit Doppelpartien',
             self::FORMAT_SINGLE_SWISS_DOUBLE => 'Einzel – Schweizer System mit Doppelpartien',
             self::FORMAT_SINGLE_RR => 'Einzel – Rundenturnier',
             self::FORMAT_SINGLE_RR_DOUBLE => 'Einzel – Doppelrundenturnier',
@@ -202,8 +206,11 @@ final class TandemService
 
     public static function isSingle(object $tournament): bool
     {
-        return in_array($tournament->format,[self::FORMAT_SINGLE_SWISS,self::FORMAT_SINGLE_SWISS_DOUBLE,self::FORMAT_SINGLE_RR,self::FORMAT_SINGLE_RR_DOUBLE],true);
+        return in_array($tournament->format,[self::FORMAT_SINGLE_SWISS,self::FORMAT_SINGLE_SWISS_DOUBLE,self::FORMAT_SINGLE_RR,self::FORMAT_SINGLE_RR_DOUBLE,self::FORMAT_SINGLE_KO,self::FORMAT_SINGLE_KO_DOUBLE],true);
     }
+
+    public static function isSingleKnockout(object $t): bool
+    {return in_array($t->format,[self::FORMAT_SINGLE_KO,self::FORMAT_SINGLE_KO_DOUBLE],true);}
 
     public static function isSingleDoubleSwiss(object $t): bool
     {return $t->format===self::FORMAT_SINGLE_SWISS_DOUBLE;}
@@ -491,7 +498,7 @@ final class TandemService
     /** Participant state is local to the event, never the global player flag. */
     public static function participantWindow(object $t,array $rounds): bool
     {
-        return $t->status!=='completed'&&!(int)$t->archived&&(self::isRoundRobin($t)||self::isSingleRoundRobin($t)||count($rounds)<(int)$t->rounds)&&(!$rounds||end($rounds)->status==='completed');
+        return $t->status!=='completed'&&!(int)$t->archived&&(self::isRoundRobin($t)||self::isSingleRoundRobin($t)||self::isSingleKnockout($t)||count($rounds)<(int)$t->rounds)&&(!$rounds||end($rounds)->status==='completed');
     }
     private static function assertParticipantWindow(object $t,array $rounds): void
     {
@@ -683,7 +690,7 @@ final class TandemService
     {
         self::transactional(static function () use ($tournamentId, $newCount): void {
             $t = self::lockTournament($tournamentId);
-            if (!TournamentRules::canChangeRoundCount($newCount, count(self::rounds($tournamentId)), $t->status === 'completed', self::isRoundRobin($t)||self::isSingleRoundRobin($t))) {
+            if (!TournamentRules::canChangeRoundCount($newCount, count(self::rounds($tournamentId)), $t->status === 'completed', self::isRoundRobin($t)||self::isSingleRoundRobin($t)||self::isSingleKnockout($t))) {
                 throw new \RuntimeException('Die Rundenzahl kann nur bei offenen Schweizer oder MonsterDYP-Turnieren geändert werden, zwischen der bereits erzeugten Rundenzahl (mindestens 1) und 30.');
             }
             self::update('tournaments', (object)['id'=>$tournamentId,'rounds'=>$newCount,'modified'=>Factory::getDate()->toSql()]);
@@ -695,7 +702,7 @@ final class TandemService
     {
         if (self::isSingle($t)) {
             if ($players < 2) return 'Mindestens zwei Teilnehmer werden benötigt.';
-            if(self::isSingleRoundRobin($t))return null;
+            if(self::isSingleRoundRobin($t)||self::isSingleKnockout($t))return null;
             $max = TournamentRules::maxRematchFreeRounds($players,false);
             return (int)$t->rounds > $max ? 'Zu wenige Spieler für die geplanten Runden (höchstens '.$max.').' : null;
         }
@@ -885,11 +892,46 @@ final class TandemService
     private static function singleStandings(object $t,array $participants,array $games,array $byes): array
     {
         if(self::isSingleDoubleSwiss($t))$byes=array_map(static fn($n)=>2*$n,$byes);
-        return SingleEngine::standings($participants,$games,$byes);
+        $rows=SingleEngine::standings($participants,$games,$byes);
+        if(!self::isSingleKnockout($t))return $rows;
+        $progress=[];$rounds=self::rounds((int)$t->id);
+        foreach($rounds as $r){
+            $rn=(int)$r->round_no;$rg=array_values(array_filter($games,static fn($g)=>(int)$g->round_id===(int)$r->id));
+            foreach($rg as $g)foreach([(int)$g->white_id,(int)$g->black_id] as $pid)$progress[$pid]=$rn;
+            foreach(self::koRoundWinners($t,(int)$r->id,$rg) as $pid)$progress[$pid]=$rn+1;
+        }
+        $eligible=self::singleEligibleParticipants($t);$champion=$rounds&&end($rounds)->status==='completed'&&count($eligible)===1?(int)$eligible[0]->player_id:0;
+        foreach($rows as $r){$pid=(int)$r->player->player_id;$r->ko_progress=$pid===$champion?PHP_INT_MAX:($progress[$pid]??0);}
+        usort($rows,static fn($a,$b)=>($b->ko_progress<=>$a->ko_progress)?:($b->points<=>$a->points)?:($b->buchholz<=>$a->buchholz)?:($b->sb<=>$a->sb)?:((int)$a->player->player_id<=>(int)$b->player->player_id));
+        $prev=null;$rank=0;foreach($rows as $i=>$r){$key=[$r->ko_progress,$r->points,$r->buchholz,$r->sb];if($key!==$prev)$rank=$i+1;$r->rank=$rank;$prev=$key;}
+        return $rows;
+    }
+
+    private static function koLegs(object $t): int
+    {return $t->format===self::FORMAT_SINGLE_KO_DOUBLE?2:1;}
+
+    private static function koRoundWinnerSlots(object $t,int $rid,array $games): array
+    {
+        $ids=SingleEngine::knockoutState($games,self::koLegs($t))['slots'];
+        foreach(self::individualByes($rid) as $bye)$ids['bye:'.(int)$bye->id]=(int)$bye->player_id;
+        return $ids;
+    }
+    private static function koRoundWinners(object $t,int $rid,array $games): array
+    {return array_values(self::koRoundWinnerSlots($t,$rid,$games));}
+
+    public static function singleEligibleParticipants(object $t): array
+    {
+        $active=self::activeParticipants((int)$t->id);
+        if(!self::isSingleKnockout($t))return $active;
+        $rounds=self::rounds((int)$t->id);if(!$rounds)return $active;
+        $last=end($rounds);$games=array_values(array_filter(self::singleGames((int)$t->id),static fn($g)=>(int)$g->round_id===(int)$last->id));
+        $ids=self::koRoundWinners($t,(int)$last->id,$games);$next=count($rounds)+1;
+        return array_values(array_filter($active,static fn($p)=>in_array((int)$p->player_id,$ids,true)||(int)$p->entry_round===$next));
     }
 
     public static function singleCanDraw(object $t): bool
     {
+        if(self::isSingleKnockout($t))return count(self::singleEligibleParticipants($t))>=2;
         if(!self::isSingleRoundRobin($t))return count(self::rounds((int)$t->id))<(int)$t->rounds;
         return (bool)self::singleRoundRobinRemaining($t);
     }
@@ -902,7 +944,7 @@ final class TandemService
     {
         if(self::isSingleRoundRobin($t))return ['swiss'=>'Rundenturnier (automatisch)'];
         $locked=(string)($t->automatic_pairing??'');
-        $modes=['swiss'=>'Schweizer System','random'=>'Zufall (ohne Wiederholungen)'];
+        $modes=self::isSingleKnockout($t)?['swiss'=>'Setzung nach Wertung','random'=>'Zufall']:['swiss'=>'Schweizer System','random'=>'Zufall (ohne Wiederholungen)'];
         if ($locked==='') return $modes;
         if (!isset($modes[$locked])) throw new \RuntimeException('Ungültiger gespeicherter Paarungsmodus.');
         return [$locked=>$modes[$locked]];
@@ -925,8 +967,16 @@ final class TandemService
         if(self::isSingleRoundRobin($t)){
             if($mode!=='swiss'||$manual||$manualBye)throw new \RuntimeException('Rundenturniere werden automatisch geplant; Korrekturen sind im Backend möglich.');
             $remaining=self::singleRoundRobinRemaining($t);$draw=['pairs'=>$remaining[0],'bye'=>0];
-        }else $draw=SingleEngine::draw(self::singleStandings($t,$participants,$games,$byes),$games,$byes,$n,$mode,$manual,$manualBye);
-        if(self::isSingleDoubleSwiss($t)){
+        }else {
+            $rows=self::singleStandings($t,$participants,$games,$byes);
+            if(self::isSingleKnockout($t)){
+                $ids=array_map('intval',array_column(self::singleEligibleParticipants($t),'player_id'));
+                $rows=array_values(array_filter($rows,static fn($r)=>in_array((int)$r->player->player_id,$ids,true)));
+                foreach($rows as $r){$r->points=0.0;$r->player->entry_dwz=(int)match($t->discipline??'classic'){'rapid'=>$r->player->entry_rapid_elo??0,'blitz'=>$r->player->entry_blitz_elo??0,'960'=>$r->player->entry_chess960_elo??0,default=>$r->player->entry_dwz};}
+            }
+            $draw=SingleEngine::draw($rows,$games,$byes,$n,$mode,$manual,$manualBye);
+        }
+        if(self::isSingleDoubleSwiss($t)||$t->format===self::FORMAT_SINGLE_KO_DOUBLE){
             $double=[];foreach($draw['pairs'] as $pair){$double[]=$pair;$double[]=array_reverse($pair);}$draw['pairs']=$double;
         }
         $rid=self::insert('rounds',(object)['tournament_id'=>$tid,'round_no'=>$n,'status'=>'open','created'=>Factory::getDate()->toSql()]);
@@ -936,7 +986,8 @@ final class TandemService
         if ($draw['bye']) self::insert('individual_byes',(object)['tournament_id'=>$tid,'round_id'=>$rid,'player_id'=>$draw['bye']]);
         $update=(object)['id'=>$tid,'status'=>'active','modified'=>Factory::getDate()->toSql()];
         if(self::isSingleRoundRobin($t))$update->rounds=$n+count($remaining)-1;
-        elseif ($mode!=='manual' && (string)($t->automatic_pairing??'')==='') $update->automatic_pairing=$mode;
+        if(self::isSingleKnockout($t))$update->rounds=$n;
+        if(!self::isSingleRoundRobin($t) && $mode!=='manual' && (string)($t->automatic_pairing??'')==='') $update->automatic_pairing=$mode;
         self::update('tournaments',$update);
         return $rid;
     }
@@ -950,26 +1001,59 @@ final class TandemService
             $games=array_values(array_filter(self::singleGames($tid),static fn($g)=>(int)$g->round_id===$rid));
             $oldByes=self::individualByes($rid);$oldBye=(int)($oldByes[0]->player_id??0);
             if(!$games||!hash_equals(self::pairingRevision($games,$oldBye),$revision)||(!$oldBye!==!$bye))throw new \RuntimeException('Rundenstand geändert oder ungültig.');
-            $double=self::isSingleDoubleSwiss($t);$allGames=$games;
+            $double=self::isSingleDoubleSwiss($t);$ko=self::isSingleKnockout($t);$allGames=$games;
+            $oldWinners=$ko?self::koRoundWinnerSlots($t,$rid,$games):[];
             if($double)$games=array_values(array_filter($games,static fn($g)=>(int)$g->board_no%2===1));
+            if($ko)$games=array_map(static fn($group)=>$group[0],SingleEngine::knockoutGroups($games));
             if(count($games)!==count($pairs))throw new \RuntimeException('Ungültige Zahl der Brettzuordnungen.');
             $before=$oldBye?[$oldBye]:[];$after=$bye?[$bye]:[];
             foreach($games as $g){$before[]=(int)$g->white_id;$before[]=(int)$g->black_id;$pair=$pairs[(int)$g->id]??null;if(!is_array($pair)||count($pair)!==2)throw new \RuntimeException('Ungültige Brettzuordnung.');foreach($pair as $pid){if(!is_scalar($pid)||!ctype_digit((string)$pid))throw new \RuntimeException('Ungültige Personenzuordnung.');$after[]=(int)$pid;}}
             sort($before);sort($after);if($before!==$after||count(array_unique($after))!==count($after))throw new \RuntimeException('Alle bisherigen Personen genau einmal einsetzen.');
             if(self::isSingleRoundRobin($t)){
-                $seen=[];$double=$t->format===self::FORMAT_SINGLE_RR_DOUBLE;
+                $seen=[];$rrDouble=$t->format===self::FORMAT_SINGLE_RR_DOUBLE;
                 foreach(self::singleGames($tid) as $g){
                     [$w,$b]=(int)$g->round_id===$rid?array_map('intval',array_values($pairs[(int)$g->id])):[(int)$g->white_id,(int)$g->black_id];
-                    $key=$double?$w.':'.$b:PairingEngine::pairKey($w,$b);
+                    $key=$rrDouble?$w.':'.$b:PairingEngine::pairKey($w,$b);
                     if(isset($seen[$key]))throw new \RuntimeException('Diese Begegnung wurde bereits ausgelost.');$seen[$key]=true;
                 }
+            }
+            if($ko){
+                $expanded=[];foreach(SingleEngine::knockoutGroups($allGames) as $group){$first=$group[0];$pair=array_values($pairs[(int)$first->id]);foreach($group as $g)$expanded[(int)$g->id]=(int)$g->white_id===(int)$first->white_id?$pair:array_reverse($pair);}$pairs=$expanded;$games=$allGames;
             }
             if($double){
                 $expanded=[];foreach($allGames as $i=>$g){$first=$allGames[$i-$i%2];$pair=array_values($pairs[(int)$first->id]);$expanded[(int)$g->id]=$i%2?array_reverse($pair):$pair;}$pairs=$expanded;$games=$allGames;
             }
             foreach($games as $g){$pair=array_values($pairs[(int)$g->id]);self::update('single_games',(object)['id'=>(int)$g->id,'white_id'=>(int)$pair[0],'black_id'=>(int)$pair[1]]);}
             if($oldBye&&$oldBye!==$bye)self::update('individual_byes',(object)['id'=>(int)$oldByes[0]->id,'player_id'=>$bye]);
+            if($ko)self::refreshKnockoutRound($t,$rid,$oldWinners);
         });
+    }
+
+    private static function refreshKnockoutRound(object $t,int $rid,array $oldWinners): void
+    {
+        $tid=(int)$t->id;$all=self::singleGames($tid);$games=array_values(array_filter($all,static fn($g)=>(int)$g->round_id===$rid));
+        $rounds=self::rounds($tid);$rn=(int)$games[0]->round_no;$state=SingleEngine::knockoutState($games,self::koLegs($t));
+        if($rn<count($rounds)){
+            if($state['open']||$state['replays'])throw new \RuntimeException('Die Korrektur würde einen neuen Stichkampf vor einer bereits ausgelosten Runde erfordern.');
+            $new=self::koRoundWinnerSlots($t,$rid,$games);$removed=array_values(array_diff($oldWinners,$new));$added=array_values(array_diff($new,$oldWinners));
+            if(count($removed)!==count($added))throw new \RuntimeException('Korrektur würde die Anzahl der KO-Qualifizierten ändern.');
+            $map=[];$links=[];foreach($oldWinners as $slot=>$pid)if(isset($new[$slot]))$links[$pid]=$new[$slot];
+            foreach($removed as $pid){$next=$pid;$seen=[];while(!in_array($next,$added,true)&&isset($links[$next])&&!isset($seen[$next])){$seen[$next]=true;$next=$links[$next];}
+                if(!in_array($next,$added,true)||in_array($next,$map,true))throw new \RuntimeException('Mehrdeutige Änderung des KO-Baums.');$map[$pid]=$next;}
+            if($map){
+                foreach($all as $g)if((int)$g->round_no>$rn){if(in_array((int)$g->white_id,$added,true)||in_array((int)$g->black_id,$added,true))throw new \RuntimeException('Neue Person ist bereits in einer späteren Runde vorhanden.');}
+                foreach($rounds as $r)if((int)$r->round_no>$rn)foreach(self::individualByes((int)$r->id) as $bye)if(in_array((int)$bye->player_id,$added,true))throw new \RuntimeException('Neue Person hat bereits ein späteres Freilos.');
+                foreach($all as $g)if((int)$g->round_no>$rn&&(isset($map[(int)$g->white_id])||isset($map[(int)$g->black_id])))self::update('single_games',(object)['id'=>(int)$g->id,'white_id'=>$map[(int)$g->white_id]??(int)$g->white_id,'black_id'=>$map[(int)$g->black_id]??(int)$g->black_id]);
+                foreach($rounds as $r)if((int)$r->round_no>$rn)foreach(self::individualByes((int)$r->id) as $bye)if(isset($map[(int)$bye->player_id]))self::update('individual_byes',(object)['id'=>(int)$bye->id,'player_id'=>$map[(int)$bye->player_id]]);
+            }
+            return;
+        }
+        foreach($state['obsolete'] as $id){$db=self::db();$db->setQuery('DELETE FROM '.$db->quoteName('#__tandem_single_games').' WHERE id = '.(int)$id)->execute();}
+        if(!$state['open']&&$state['replays']){
+            $board=max(array_map('intval',array_column($games,'board_no')));
+            foreach($state['replays'] as [$w,$b])self::insert('single_games',(object)['tournament_id'=>$tid,'round_id'=>$rid,'board_no'=>++$board,'white_id'=>$w,'black_id'=>$b]);
+        }
+        self::update('rounds',(object)['id'=>$rid,'status'=>$state['open']||$state['replays']?'open':'completed']);
     }
 
     public static function setSingleResult(int $tid,int $gameId,string $result,string $expected,int $userId,bool $admin=false,bool $historical=false): void
@@ -982,7 +1066,9 @@ final class TandemService
             foreach (self::singleGames($tid) as $g) if ((int)$g->id===$gameId) {$game=$g;break;}
             if (!$game || (string)$game->result!==$expected || ($historical && $expected==='')) throw new \RuntimeException('Partie oder Ergebnisstand ungültig. Bitte neu laden.');
             if (!$historical && (int)$game->round_no!==count(self::rounds($tid))) throw new \RuntimeException('Ältere Ergebnisse sind gesperrt.');
+            $ko=self::isSingleKnockout($t);$oldWinners=$ko?self::koRoundWinnerSlots($t,(int)$game->round_id,array_values(array_filter(self::singleGames($tid),static fn($g)=>(int)$g->round_id===(int)$game->round_id))):[];
             self::update('single_games',(object)['id'=>$gameId,'result'=>$result,'reported_by'=>$userId,'reported_at'=>Factory::getDate()->toSql()]);
+            if($ko){self::refreshKnockoutRound($t,(int)$game->round_id,$oldWinners);return;}
             $open=false;
             foreach (self::singleGames($tid) as $g) if ((int)$g->round_id===(int)$game->round_id && $g->result===null) {$open=true;break;}
             if (!$open) self::update('rounds',(object)['id'=>(int)$game->round_id,'status'=>'completed']);
@@ -1159,6 +1245,7 @@ final class TandemService
         if (self::isSingle($t)) {
             $rounds=self::rounds($tournamentId);
             if (!$rounds || self::singleCanDraw($t) || array_filter($rounds,static fn($r)=>$r->status!=='completed')) throw new \RuntimeException('Nicht alle vorgesehenen Runden sind abgeschlossen.');
+            if(self::isSingleKnockout($t)&&count(self::singleEligibleParticipants($t))!==1)throw new \RuntimeException('KO-Abschluss benötigt genau eine verbleibende Person.');
             foreach (self::singleGames($tournamentId) as $g) if ($g->result===null) throw new \RuntimeException('Nicht alle Partien haben ein Ergebnis.');
             self::update('tournaments',(object)['id'=>$tournamentId,'status'=>'completed','prize_results'=>self::finalizePrizes($t),'modified'=>Factory::getDate()->toSql()]);
             return;

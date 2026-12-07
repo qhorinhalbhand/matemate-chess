@@ -2,6 +2,7 @@
 
 ## 1.0.0-beta15 — 07.12.2026
 
+- Einzel-KO einschließlich Stichkämpfen, einfache/doppelte Einzel-Rundenturniere und Schweizer/KO-Doppelpartien mit Farbwechsel.
 - Tandem-Teilnehmerstatus, Nachmeldungen, Entfernen vor Start; Rundenturniere planen offene Begegnungen neu.
 - Einzel-Paarungskorrekturen im Backend, dynamische Auswahl bei manueller Paarung.
 - Punktbuchungen mit Begründung, 14 Preisprioritäten und fünf Wertungspreise; Frontend ohne Prioritätswerte.
