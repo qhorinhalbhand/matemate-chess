@@ -9,12 +9,52 @@ use Tandem\Component\Tandem\Administrator\Shared\TandemService as S;
 use Tandem\Component\Tandem\Administrator\Shared\RatingEngine as R;
 use Tandem\Component\Tandem\Administrator\Shared\SingleEngine;
 use Tandem\Component\Tandem\Administrator\Shared\SingleRenderer;
+use Tandem\Component\Tandem\Administrator\Shared\PrizeEngine;
 
 class AdminRenderer
 {
     private function url(string $view, int $id=0): string { return Route::_('index.php?option=com_tandem&view='.$view.($id?'&id='.$id:''),false); }
     private function form(string $task,string $view,int $id=0): string { return '<input type="hidden" name="tandem_task" value="'.S::h($task).'"><input type="hidden" name="return_view" value="'.S::h($view).'"><input type="hidden" name="return_id" value="'.$id.'">'.HTMLHelper::_('form.token'); }
     private function field(string $label,string $name,$value,string $type='text',bool $required=false,string $extra=''): string { return '<div class="mb-3"><label class="form-label" for="f_'.$name.'">'.S::h($label).'</label><input class="form-control" id="f_'.$name.'" name="'.$name.'" type="'.$type.'" value="'.S::h($value).'" '.($required?'required ':'').$extra.'></div>'; }
+
+    private function nameMode(int $mode=0,string $prefix='new'): string
+    {
+        $html='<div class="mb-3"><label class="form-label" for="'.$prefix.'_nickname_only">Namensanzeige im Frontend</label><select class="form-select" id="'.$prefix.'_nickname_only" name="nickname_only">';
+        foreach([0=>'Name + Kampfname',1=>'Nur Kampfname',2=>'Nur Name'] as $v=>$label)$html.='<option value="'.$v.'"'.($mode===$v?' selected':'').'>'.$label.'</option>';
+        return $html.'</select></div>';
+    }
+    private function genderField(string $value): string
+    {
+        $html='<div class="mb-3"><label for="f_gender" class="form-label">Geschlecht</label><select id="f_gender" class="form-select" name="gender">';
+        foreach([''=>'Keine Angabe','f'=>'Weiblich','m'=>'Männlich','d'=>'Divers'] as $k=>$label)$html.='<option value="'.$k.'"'.($value===$k?' selected':'').'>'.$label.'</option>';
+        return $html.'</select></div>';
+    }
+    private function prizeFields(?object $t=null): string
+    {
+        $c=$t?json_decode((string)($t->prize_config??''),true):null;
+        $c=is_array($c)?$c:PrizeEngine::DEFAULTS;
+        $html='<fieldset class="mb-3"><legend class="h6">Preise</legend><p class="small">Punktwerte 1–10, keine Doppelvergabe. 0 bedeutet kein Sonderpreis. U = Alter im Turnierjahr kleiner als Grenze; Ü = größer. Ein Preis je Person; höherer Punktwert hat Vorrang. Bei vollständigem Gleichstand gilt die stabile Tabellenreihenfolge; bei festen Teams folgt die Einzelpreisreihenfolge der Teamtabelle.</p>';
+        foreach(PrizeEngine::KEYS as $key){
+            $rank=str_starts_with($key,'rank');$age=$key[0]==='u'||$key[0]==='o';
+            $label=$rank?PrizeEngine::label($key,$c):($key==='female'?'Beste Spielerin':($key[0]==='u'?'U-Gruppe ':'Ü-Gruppe ').substr($key,1));
+            $html.='<div class="row g-1 mb-2 align-items-center"><label class="col-5">'.S::h($label).'</label>';
+            if($age)$html.='<div class="col-3"><input aria-label="Altersgrenze '.S::h($label).'" class="form-control" type="number" min="1" max="120" name="prizes['.$key.'_age]" value="'.((int)($c[$key.'_age']??0)?:'').'" placeholder="Alter"></div>';
+            $html.='<div class="col"><input aria-label="Punktwert '.S::h($label).'" class="form-control" type="number" required min="'.($rank?1:0).'" max="10" name="prizes['.$key.']" value="'.(int)($c[$key]??0).'"></div></div>';
+        }
+        return $html.'</fieldset>';
+    }
+    private function eventControls(object $t): string
+    {
+        $id=(int)$t->id;$user=Factory::getApplication()->getIdentity();$html='';
+        if($t->status!=='completed'&&$user->authorise('core.edit','com_tandem'))$html.='<details class="mb-3"><summary>Preise konfigurieren</summary><form method="post">'.$this->form('change_prizes','tournaments',$id).'<input type="hidden" name="tournament_id" value="'.$id.'">'.$this->prizeFields($t).'<button class="btn btn-primary">Preise speichern</button></form></details>';
+        if($t->status!=='completed'&&$user->authorise('core.delete','com_tandem'))$html.='<form method="post" class="mb-3" onsubmit="return confirm(\'Turnier mit allen Paarungen und Ergebnissen endgültig löschen?\')">'.$this->form('delete_tournament','tournaments').'<input type="hidden" name="tournament_id" value="'.$id.'"><button class="btn btn-danger">Turnier löschen</button></form>';
+        return $html;
+    }
+    private function prizeResults(object $t): string
+    {
+        $names=[];foreach(S::tournamentPlayers((int)$t->id) as $p)$names[(int)$p->player_id]=S::h(trim($p->snapshot_first.' '.$p->snapshot_last));
+        return PrizeEngine::render($t,static fn(int $id)=>$names[$id]??'Unbekannt');
+    }
 
     private function ratingModeField(string $selected = 'auto', string $prefix = 'new'): string
     {
@@ -56,7 +96,7 @@ class AdminRenderer
     private function players(int $editId): string
     {
         $list=S::players(false); $p=$editId?S::player($editId):null;
-        $html='<div class="row g-3"><div class="col-xl-4"><div class="card"><div class="card-header">'.($p?'Spieler bearbeiten':'Neuen Spieler anlegen').'</div><div class="card-body"><form method="post">'.$this->form('save_player','players').'<input type="hidden" name="id" value="'.(int)($p->id??0).'">'.$this->field('Vorname','first_name',$p->first_name??'','text',true).$this->field('Nachname','last_name',$p->last_name??'','text',true).$this->field('Kampfname','nickname',$p->nickname??'').$this->field('DWZ','dwz',$p->dwz??0,'number').$this->field('Tandem-ELO','tandem_elo',R::inputValue((float)($p->tandem_elo??1500)),'number',true,'step="0.01" min="100" max="5000"').'<div class="form-check mb-3"><input class="form-check-input" type="checkbox" name="active" value="1" id="active"'.((!$p||(int)$p->active)?' checked':'').'><label class="form-check-label" for="active">Für neue Turniere verfügbar</label></div><button class="btn btn-primary">Speichern</button></form>';
+        $html='<div class="row g-3"><div class="col-xl-4"><div class="card"><div class="card-header">'.($p?'Spieler bearbeiten':'Neuen Spieler anlegen').'</div><div class="card-body"><form method="post">'.$this->form('save_player','players').'<input type="hidden" name="id" value="'.(int)($p->id??0).'">'.$this->field('Vorname','first_name',$p->first_name??'','text',true).$this->field('Nachname','last_name',$p->last_name??'','text',true).$this->field('Kampfname','nickname',$p->nickname??'').$this->field('Geburtsjahr','birth_year',((int)($p->birth_year??0)?:''),'number',false,'min="1900" max="'.date('Y').'"').$this->genderField((string)($p->gender??'')).$this->field('DWZ','dwz',$p->dwz??0,'number').$this->field('Tandem-ELO','tandem_elo',R::inputValue((float)($p->tandem_elo??1500)),'number',true,'step="0.01" min="100" max="5000"').'<div class="form-check mb-3"><input class="form-check-input" type="checkbox" name="active" value="1" id="active"'.((!$p||(int)$p->active)?' checked':'').'><label class="form-check-label" for="active">Für neue Turniere verfügbar</label></div><button class="btn btn-primary">Speichern</button></form>';
         if ($p) {
             $stats = S::playerRatingStats($p);
             $summary = '<div class="border-top mt-3 pt-3"><h3 class="h6">Tandem-ELO-Statistik</h3><dl class="row mb-0">';
@@ -66,19 +106,26 @@ class AdminRenderer
             $summary .= '</dl></div>';
             $html .= $summary;
         }
-        $html.='</div></div></div><div class="col-xl-8"><div class="card"><div class="card-header">Spielerbestand ('.count($list).')</div><div class="table-responsive"><table class="table table-striped mb-0"><thead><tr><th>Name</th><th>Kampfname</th><th>DWZ</th><th>Tandem-ELO</th><th>Status</th><th></th></tr></thead><tbody>';
-        foreach($list as $x)$html.='<tr><td>'.S::h($x->first_name.' '.$x->last_name).'</td><td>'.S::h($x->nickname).'</td><td>'.(int)$x->dwz.'</td><td>'.R::display((float)$x->tandem_elo).'</td><td>'.((int)$x->active?'Aktiv':'Inaktiv').'</td><td><a class="btn btn-sm btn-primary" href="'.$this->url('players',(int)$x->id).'">Bearbeiten</a><form method="post" class="d-inline" onsubmit="return confirm(\'Spieler löschen?\')">'.$this->form('delete_player','players').'<input type="hidden" name="id" value="'.(int)$x->id.'"><button class="btn btn-sm btn-danger">Löschen</button></form></td></tr>';
-        if(!$list)$html.='<tr><td colspan="6">Noch keine Spieler.</td></tr>';
+        $html.='</div></div></div><div class="col-xl-8"><div class="card"><div class="card-header">Spielerbestand ('.count($list).')</div><div class="table-responsive"><table class="table table-striped mb-0"><thead><tr><th>Name</th><th>Kampfname</th><th>Geburtsjahr</th><th>Geschlecht</th><th>DWZ</th><th>Tandem-ELO</th><th>Status</th><th></th></tr></thead><tbody>';
+        foreach($list as $x)$html.='<tr><td>'.S::h($x->first_name.' '.$x->last_name).'</td><td>'.S::h($x->nickname).'</td><td>'.((int)($x->birth_year??0)?:'–').'</td><td>'.S::h(['f'=>'Weiblich','m'=>'Männlich','d'=>'Divers'][$x->gender??'']??'–').'</td><td>'.(int)$x->dwz.'</td><td>'.R::display((float)$x->tandem_elo).'</td><td>'.((int)$x->active?'Aktiv':'Inaktiv').'</td><td><a class="btn btn-sm btn-primary" href="'.$this->url('players',(int)$x->id).'">Bearbeiten</a><form method="post" class="d-inline" onsubmit="return confirm(\'Spieler löschen?\')">'.$this->form('delete_player','players').'<input type="hidden" name="id" value="'.(int)$x->id.'"><button class="btn btn-sm btn-danger">Löschen</button></form></td></tr>';
+        if(!$list)$html.='<tr><td colspan="8">Noch keine Spieler.</td></tr>';
         return $html.'</tbody></table></div></div></div></div>';
     }
     private function tournaments(int $id): string
     {
         $list=S::tournaments(null,false); $t=$id?S::tournament($id):null;
-        $html='<div class="row g-3"><div class="col-xl-5"><div class="card"><div class="card-header">Neues Turnier</div><div class="card-body"><form method="post">'.$this->form('create_tournament','tournaments').$this->field('Turniername','title','','text',true).$this->field('Datum','event_date',Factory::getDate()->format('Y-m-d'),'date',true).'<div class="mb-3"><label class="form-label">Modus</label><select class="form-select" name="format">';
-        foreach(S::formats() as $key=>$name)$html.='<option value="'.S::h($key).'">'.S::h($name).'</option>';
-        $html.='</select></div><div class="mb-3"><label class="form-label">Disziplin (nur bei Einzelturnieren)</label><select class="form-select" name="discipline">';
-        foreach(SingleEngine::DISCIPLINES as $key=>$name) $html.='<option value="'.$key.'">'.S::h($name).'</option>';
-        $html.='</select><small>Einzelturniere sind in dieser Beta ungewertet; als Setzliste dient die DWZ.</small></div>'.$this->field('Runden (Schweizer System / MonsterDYP)','rounds',5,'number',true,'min="1" max="30"').$this->ratingModeField().'<div class="form-check mb-3"><input class="form-check-input" type="checkbox" name="nickname_only" id="new_nickname_only" value="1"><label class="form-check-label" for="new_nickname_only">Im Frontend nur Kampfnamen anzeigen</label></div><div class="form-check mb-3"><input class="form-check-input" type="checkbox" name="published" id="pub" value="1"><label class="form-check-label" for="pub">Auf Webseite anzeigen</label></div><button class="btn btn-primary">Turnier anlegen</button></form><hr><small>Rundenturniere: Anzahl Runden = Anzahl Teams minus eins. Dafür muss die Teamzahl gerade sein.</small></div></div></div>';
+        $kind=Factory::getApplication()->getInput()->getCmd('kind','tandem')==='single'?'single':'tandem';
+        $html='<div class="row g-3"><div class="col-xl-5"><div class="card"><div class="card-header">Neues Turnier</div><div class="card-body"><p>1. Turnierart wählen</p><div class="btn-group mb-3"><a class="btn '.($kind==='tandem'?'btn-primary':'btn-outline-secondary').'" href="'.Route::_('index.php?option=com_tandem&view=tournaments&kind=tandem',false).'">Tandem</a><a class="btn '.($kind==='single'?'btn-primary':'btn-outline-secondary').'" href="'.Route::_('index.php?option=com_tandem&view=tournaments&kind=single',false).'">Schach (Einzel)</a></div><form method="post">'.$this->form('create_tournament','tournaments').'<input type="hidden" name="tournament_type" value="'.$kind.'">'.$this->field('Turniername','title','','text',true).$this->field('Datum','event_date',Factory::getDate()->format('Y-m-d'),'date',true);
+        if($kind==='single'){
+            $html.='<div class="mb-3"><label class="form-label">2. Disziplin</label><select class="form-select" name="discipline">';
+            foreach(SingleEngine::DISCIPLINES as $key=>$name)$html.='<option value="'.$key.'">'.S::h($name).'</option>';
+            $html.='</select></div><div class="mb-3"><label class="form-label">Turniersystem</label><select class="form-select" name="format"><option value="single_swiss">Schweizer System (Vereinsmodus)</option></select><small>Einzelturniere sind in dieser Beta ungewertet; als Setzliste dient die DWZ.</small></div>';
+        }else{
+            $html.='<div class="mb-3"><label class="form-label">2. Tandem-Modus</label><select class="form-select" name="format">';
+            foreach(S::formats() as $key=>$name)if($key!==S::FORMAT_SINGLE_SWISS)$html.='<option value="'.S::h($key).'">'.S::h($name).'</option>';
+            $html.='</select></div>'.$this->ratingModeField();
+        }
+        $html.=$this->field('Runden (Schweizer System / MonsterDYP)','rounds',5,'number',true,'min="1" max="30"').$this->nameMode().$this->prizeFields().'<div class="form-check mb-3"><input class="form-check-input" type="checkbox" name="published" id="pub" value="1"><label class="form-check-label" for="pub">Auf Webseite anzeigen</label></div><button class="btn btn-primary">Turnier anlegen</button></form></div></div></div>';
         $html.='<div class="col-xl-7"><div class="card"><div class="card-header">Turnierübersicht</div><div class="table-responsive"><table class="table table-striped mb-0"><thead><tr><th>Turnier</th><th>Datum</th><th>Modus</th><th>Status</th><th></th></tr></thead><tbody>';
         foreach($list as $x)$html.='<tr><td>'.S::h($x->title).'</td><td>'.S::h($x->event_date).'</td><td>'.S::h(S::formatLabel($x)).'<br><small>'.S::h(R::modeLabel($x->rating_mode)).'</small></td><td>'.S::h($x->status).((int)$x->archived?' · Archiv':'').'</td><td><a class="btn btn-sm btn-primary" href="'.$this->url('tournaments',(int)$x->id).'">Öffnen</a></td></tr>';
         if(!$list)$html.='<tr><td colspan="5">Noch keine Turniere vorhanden.</td></tr>';
@@ -96,7 +143,7 @@ class AdminRenderer
         $html='<div class="card mt-4"><div class="card-body"><h2>'.S::h($t->title).'</h2><p>'.S::h(S::formatLabel($t)).' · '.S::h($t->status).' · Ungewertet</p>';
         if ($edit) {
             $html.=SingleRenderer::form('toggle_published',$id,$action,true).'<input type="hidden" name="value" value="'.((int)$t->published?0:1).'"><button class="btn btn-secondary">'.((int)$t->published?'Web ausblenden':'Web freigeben').'</button></form>';
-            $html.=SingleRenderer::form('change_nickname_only',$id,$action,true).'<label><input type="checkbox" name="nickname_only" value="1"'.((int)$t->nickname_only?' checked':'').'> Im Frontend nur Kampfnamen anzeigen</label><button class="btn btn-secondary">Speichern</button></form>';
+            $html.=SingleRenderer::form('change_nickname_only',$id,$action,true).$this->nameMode((int)$t->nickname_only,'edit').'<button class="btn btn-secondary">Speichern</button></form>';
             if ($t->status==='completed') $html.=SingleRenderer::form('toggle_archived',$id,$action,true).'<input type="hidden" name="value" value="'.((int)$t->archived?0:1).'"><button class="btn btn-secondary">'.((int)$t->archived?'Aus Archiv holen':'Archivieren').'</button></form>';
             else {
                 $html.=SingleRenderer::form('change_round_count',$id,$action,true).'<label>Geplante Runden <input class="form-control" name="rounds" type="number" min="'.max(1,count(S::rounds($id))).'" max="30" value="'.(int)$t->rounds.'" required></label><button class="btn btn-secondary">Rundenzahl ändern</button></form>';
@@ -107,6 +154,7 @@ class AdminRenderer
                 }
             }
         }
+        $html.=$this->eventControls($t).$this->prizeResults($t);
         $html.='<h3>Teilnehmer ('.count($participants).')</h3><ul>';
         foreach($participants as $p) $html.='<li>'.$name((int)$p->player_id).' · DWZ '.(int)$p->entry_dwz.'</li>';
         return $html.'</ul>'.SingleRenderer::games($t,$name,$action,true,$edit,$correct,$edit,$edit).'</div></div>';
@@ -131,7 +179,8 @@ class AdminRenderer
         $user = Factory::getApplication()->getIdentity();
         $canCorrect = $t->status !== 'completed' && $user->authorise('tandem.correct','com_tandem');
         $canEdit = $user->authorise('core.edit','com_tandem');
-        if ($canEdit) $html .= '<form method="post" class="mb-3">'.$this->form('change_nickname_only','tournaments',$tid).'<input type="hidden" name="tournament_id" value="'.$tid.'"><div class="form-check mb-2"><input class="form-check-input" type="checkbox" name="nickname_only" id="edit_nickname_only" value="1"'.(!empty($t->nickname_only)?' checked':'').'><label class="form-check-label" for="edit_nickname_only">Im Frontend nur Kampfnamen anzeigen</label></div><button class="btn btn-sm btn-primary">Namensanzeige speichern</button></form>';
+        if ($canEdit) $html .= '<form method="post" class="mb-3">'.$this->form('change_nickname_only','tournaments',$tid).'<input type="hidden" name="tournament_id" value="'.$tid.'">'.$this->nameMode((int)$t->nickname_only,'edit').'<button class="btn btn-sm btn-primary">Namensanzeige speichern</button></form>';
+        $html.=$this->eventControls($t).$this->prizeResults($t);
         if (\Tandem\Component\Tandem\Administrator\Shared\TournamentRules::canChangeRatingMode($t->status, count($rounds))) {
             $html .= '<form method="post" class="mb-3">' . $this->form('change_rating_mode', 'tournaments', $tid)
                 . '<input type="hidden" name="tournament_id" value="' . $tid . '">';

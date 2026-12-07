@@ -15,3 +15,6 @@
 @media(max-width:720px){.tandem-match-main .tandem-team-pair{grid-template-columns:minmax(0,1fr);gap:.5rem}.tandem-report{margin:1rem 0 0}}
 
 .tandem-result-buttons{align-items:stretch;gap:.65rem}.tandem-result-buttons .tandem-winner-button{min-width:9rem;min-height:44px}.tandem-result-buttons .tandem-correction{background:transparent;color:#245f9f;border:1px solid #245f9f;min-height:44px}.tandem-result-buttons button:hover{filter:brightness(.90)}.tandem-result-buttons button:focus-visible{outline:2px solid #245f9f;outline-offset:3px}@media(max-width:720px){.tandem-result-buttons{width:100%;margin-left:0}.tandem-result-buttons .tandem-winner-button{flex:1 1 9rem}}
+
+.tandem-round > summary { cursor:pointer; font-weight:700; font-size:1.15rem; padding:.75rem .4rem; }
+.tandem-round > summary:focus-visible { outline:2px solid currentColor; outline-offset:3px; }

@@ -94,6 +94,7 @@ PY;
         public function quoteName($n,$a=null){return '`'.$n.'`'.($a?' AS `'.$a.'`':'');}
         public function quote($v){return "'".str_replace("'","''",$v)."'";}
         public function setQuery($q){$this->query=(string)$q;return $this;}
+        public function execute(){return $this->sql($this->query);}
         public function loadObjectList(){return array_map(fn($x)=>(object)$x,$this->sql($this->query)['rows']);}
         public function loadObject(){return $this->loadObjectList()[0]??null;}
         public function loadResult(){return array_values($this->sql($this->query)['rows'][0]??[])[0]??null;}
@@ -362,6 +363,36 @@ PY;
             S::finalizeTournament($tid);
             if(str_contains($render(),'name="result"'))return false;
             Factory::$rights=['*'];return true;
+        });
+        check('Prize winners are persisted at finalization and stay unchanged after player edits',function()use($db,$renderer){
+            $ids=[];
+            foreach([['PrizeOne',1980,'m'],['PrizeTwo',2014,'f'],['PrizeThree',2016,'f'],['PrizeFour',1950,'d']] as [$name,$year,$gender])$ids[]=S::savePlayer(['first_name'=>$name,'last_name'=>'Test','nickname'=>'Alias'.$name,'birth_year'=>$year,'gender'=>$gender,'dwz'=>1600,'active'=>1]);
+            $tid=S::createTournament(['title'=>'Prize event','tournament_type'=>'single','discipline'=>'rapid','rounds'=>1,'published'=>1,'nickname_only'=>2,'event_date'=>'2026-12-06','prizes'=>['rank1'=>10,'rank2'=>9,'rank3'=>8,'u1'=>7,'u1_age'=>18,'female'=>6]],1);
+            S::addParticipants($tid,$ids);S::nextRound($tid);
+            foreach(S::singleGames($tid) as $g)S::setSingleResult($tid,(int)$g->id,'draw','',1,true);
+            if(str_contains($renderer->render('tournament',$tid),'Preisträger'))return false;
+            S::finalizeTournament($tid);$t=S::tournament($tid);$saved=$t->prize_results;
+            $a=array_column(json_decode($saved,true),'player_id','key');
+            if(count(array_filter($a))!==3||$a['u1']!==null||$a['female']!==null)return false;
+            $p=S::player($ids[1]);S::savePlayer(['first_name'=>$p->first_name,'last_name'=>$p->last_name,'nickname'=>$p->nickname,'birth_year'=>1970,'gender'=>'m','dwz'=>1600,'active'=>1],$ids[1]);
+            try{S::setPrizeConfig($tid,['rank1'=>1,'rank2'=>2,'rank3'=>3]);return false;}catch(RuntimeException $e){}
+            try{S::deleteTournament($tid);return false;}catch(RuntimeException $e){}
+            $html=$renderer->render('tournament',$tid);
+            return S::tournament($tid)->prize_results===$saved&&str_contains($html,'Preisträger')&&str_contains($html,'Nicht vergeben')&&!str_contains($html,'AliasPrize');
+        });
+        check('Unfinished tournament deletion removes its own rounds, games and participants only',function()use($db,$ids){
+            $tid=S::createTournament(['title'=>'Delete me','format'=>'single_swiss','rounds'=>1],1);
+            S::addParticipants($tid,array_slice($ids,0,3));S::nextRound($tid);
+            if(!S::rounds($tid)||!S::singleGames($tid))return false;
+            S::deleteTournament($tid);
+            foreach(['single_games','matches','individual_byes','byes','teams','rounds','tournament_players'] as $table)if((int)$db->sql('SELECT COUNT(*) AS n FROM #__tandem_'.$table.' WHERE tournament_id=?',[$tid])['rows'][0]['n']!==0)return false;
+            return S::tournament($tid)===null&&S::player($ids[0])!==null;
+        });
+        check('Frontend shows two next-round buttons and collapses historical rounds',function()use($ids,$renderer){
+            $tid=S::createTournament(['title'=>'Round buttons','format'=>'single_swiss','rounds'=>3,'published'=>1],1);S::addParticipants($tid,array_slice($ids,0,4));
+            for($i=0;$i<2;$i++){S::nextRound($tid);foreach(S::singleGames($tid) as $g)if($g->result===null)S::setSingleResult($tid,(int)$g->id,'draw','',1,true);}
+            Factory::$rights=['tandem.pair'];$html=$renderer->render('tournament',$tid);Factory::$rights=['*'];
+            return substr_count($html,'Nächste Runde auslosen')===2&&str_contains($html,'<details class="tandem-round"><summary>Runde 1')&&str_contains($html,'<details class="tandem-round" open><summary>Runde 2');
         });
         ComponentHelper::$params=['rating_first_limit'=>100,'rating_second_limit'=>30];
         check('Invalid global thresholds prevent new rated event but not unrated or player stats',function()use($a){try{createEvent('auto');return false;}catch(InvalidArgumentException $e){return S::playerRatingStats(S::player($a))['k']===null&&S::tournament(createEvent('unrated'))->rating_mode==='unrated';}});

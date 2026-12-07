@@ -69,11 +69,18 @@ return new class implements InstallerScriptInterface {
                 'rating_policy' => "VARCHAR(255) NOT NULL DEFAULT ''",
                 'nickname_only' => 'TINYINT(1) NOT NULL DEFAULT 0',
                 'discipline' => "VARCHAR(16) NOT NULL DEFAULT 'tandem'",
+                'prize_config' => 'TEXT DEFAULT NULL',
+                'prize_results' => 'TEXT DEFAULT NULL',
             ] as $name => $definition) {
                 if (!isset($columns[$name])) {
                     $db->setQuery('ALTER TABLE ' . $db->quoteName($table) . ' ADD COLUMN '
                         . $db->quoteName($name) . ' ' . $definition)->execute();
                 }
+            }
+            $table = $db->replacePrefix('#__tandem_players');
+            $columns = $db->getTableColumns($table);
+            foreach (['birth_year'=>'SMALLINT UNSIGNED NOT NULL DEFAULT 0', 'gender'=>"VARCHAR(1) NOT NULL DEFAULT ''"] as $name=>$definition) {
+                if (!isset($columns[$name])) $db->setQuery('ALTER TABLE '.$db->quoteName($table).' ADD COLUMN '.$db->quoteName($name).' '.$definition)->execute();
             }
         }
         return true;

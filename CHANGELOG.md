@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.0-beta13.1 — 07.12.2026
+
+- Geburtsjahr und Geschlecht; konfigurierbare individuelle Platz-, Alters- und Frauenpreise mit eindeutiger Priorität und eingefrorenem Ergebnis.
+- Turnierart zuerst, drei Namensmodi, Löschung nicht abgeschlossener Turniere mit separater ACL-Prüfung.
+- Frontend: zweite Rundenauslosung und aufklappbare Runden.
+- Additive Migration und Preis-/Service-Regressionstests.
+
 ## 1.0.0-beta13 — 06.12.2026
 
 - Neuer sichtbarer Name: Power Chess and Tandem Tournament-Companion. Komponentenschlüssel bleibt `com_tandem`.

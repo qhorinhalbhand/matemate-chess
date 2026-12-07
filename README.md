@@ -1,10 +1,22 @@
 # Power Chess and Tandem Tournament-Companion
 
-**Version:** 1.0.0-beta13
+**Version:** 1.0.0-beta13.1
 **Komponente:** `com_tandem`
 **Mindestversion:** Joomla 6.2.0
 **PHP:** mindestens 8.3
 **Datenbank:** MySQL/MariaDB mit InnoDB und utf8mb4
+
+## Beta 13.1 – Preise und Bedienung
+
+- Spieler: Geburtsjahr (unbekannt = leer) und Geschlecht (weiblich, männlich, divers oder keine Angabe). Keine öffentliche Ausgabe dieser Stammdaten.
+- Turnierart zuerst auswählen: Tandem oder Einzel; nur passende Disziplin-/Modusfelder werden angezeigt.
+- Drei Namensanzeigen pro Turnier: Name + Kampfname, nur Kampfname, nur Name. Das historische Feld `nickname_only` kodiert 0/1/2. Das allgemeine Spielerverzeichnis bleibt unverändert.
+- Preis-Punktwerte 1–10 müssen innerhalb eines Turniers eindeutig sein. Plätze 1–3 standardmäßig 10/9/8; optional drei U-, zwei Ü-Grenzen und beste Spielerin (0 = deaktiviert). U bedeutet strikt kleiner, Ü strikt größer als das Alter im Turnierjahr (Turnierjahr minus Geburtsjahr). Unbekannte Angaben berechtigen nicht zu den entsprechenden Sonderpreisen.
+- Bei der endgültigen Auswertung werden Preise in absteigender Priorität vergeben, jeweils an die beste noch nicht ausgezeichnete qualifizierte Person. Platzpreise beginnen ab der entsprechenden Position in der stabilen individuellen Reihenfolge; bei festen Teams wird die Teamtabelle in einzelne Personen aufgelöst (Partner nach Spieler-ID). Bei vollständigem Gleichstand entscheidet die stabile Tabellenreihenfolge. Die sportliche Tabelle wird nicht geändert. Ein Preis ohne berechtigten Empfänger bleibt unvergeben. Die Gewinner werden beim Abschluss eingefroren; spätere Profiländerungen ändern sie nicht. Altturniere, die vor Beta 13.1 abgeschlossen wurden, werden nicht nachträglich bewertet.
+- Unfertige Turniere können mit `core.delete` samt eigener Paarungen und Ergebnissen gelöscht werden; Spieler und fremde Turniere bleiben erhalten. Abgeschlossene Turniere oder Turniere mit Wertungshistorie sind geschützt.
+- Frontend: zusätzliche nächste Runde am Ende der Paarungsliste; nur die jüngste Runde ist standardmäßig geöffnet.
+- Upgrade erweitert das Schema additiv um `birth_year`, `gender`, `prize_config`, `prize_results`. Vor Installation Datenbank sichern, nicht deinstallieren.
+- Test: `php tests/prizes.php` sowie Service- und Migrationstests.
 
 ## Beta 13 – Einzelspielerturniere (erste Ausbaustufe)
 
@@ -26,7 +38,7 @@ Der Beta-11-Hotfix für die Joomla-Datenbankaufrufe bleibt enthalten.
 
 1. In Joomla als Administrator anmelden.
 2. **System → Installieren → Erweiterungen** öffnen.
-3. `com_tandem-1.0.0-beta13.zip` hochladen.
+3. `com_tandem-1.0.0-beta13.1.zip` hochladen.
 4. Danach unter **Komponenten → Tandem-Turnierverwaltung** die Verwaltung öffnen.
 5. Turnier öffnen und **Web freigeben** anklicken. Ein unveröffentlichtes Turnier bleibt für Gäste unsichtbar.
 6. **Menüs → Main Menu → Neu → Menüeintragstyp → Tandem-Turnierverwaltung → Turnierübersicht** auswählen. Zugriff: Public (Öffentlich), Status: Veröffentlicht. Als Startseite markieren (Stern), falls das Turnierportal die Homepage sein soll. Weitere Menütypen: Einzelnes Turnier, Turnierarchiv, Spielerverzeichnis und Tandem-ELO-Rangliste. Einen bestehenden URL-Menüeintrag auf den neuen Typ umstellen, statt einen zweiten Eintrag anzulegen.

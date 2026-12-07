@@ -25,14 +25,15 @@ final class SingleRenderer
             $html.='<tr><td>'.$r->rank.'</td><td>'.$name((int)$r->player->player_id).'</td><td>'.TandemService::h($r->points).'</td><td>'.number_format($r->buchholz,2,',','.').'</td><td>'.number_format($r->sb,2,',','.').'</td></tr>';
         }
         $html.='</tbody></table></div></section><section class="tandem-section"><h3>Runden und Ergebnisse</h3><p class="small">Vereinsmodus: keine FIDE-zertifizierte Paarung. Freilose und kampflose Partien tragen nicht direkt zu Buchholz oder Sonneborn-Berger bei.</p>';
+        $pairButton='';
         if (!$closed && $canPair) {
             $problem=$rounds?null:TandemService::startProblem($t,count(TandemService::tournamentPlayers($tid)),0);
             if ($problem) $html.='<p>'.TandemService::h($problem).'</p>';
             elseif (!$ready) $html.='<p>Die laufende Runde muss zuerst vollständig gemeldet werden.</p>';
-            elseif ($latest<(int)$t->rounds) $html.=self::form('generate_round',$tid,$action,$admin).'<input type="hidden" name="expected_rounds" value="'.$latest.'"><button class="btn btn-primary">'.($latest?'Nächste Runde auslosen':'Erste Runde auslosen').'</button></form>';
+            elseif ($latest<(int)$t->rounds) $html.=$pairButton=self::form('generate_round',$tid,$action,$admin).'<input type="hidden" name="expected_rounds" value="'.$latest.'"><button class="btn btn-primary">'.($latest?'Nächste Runde auslosen':'Erste Runde auslosen').'</button></form>';
         }
         foreach ($rounds as $round) {
-            $html.='<div class="tandem-round"><h4>Runde '.(int)$round->round_no.'</h4>';
+            $html.=$admin?'<div class="tandem-round"><h4>Runde '.(int)$round->round_no.'</h4>':'<details class="tandem-round"'.((int)$round->round_no===$latest?' open':'').'><summary>Runde '.(int)$round->round_no.'</summary>';
             foreach($games as $g) {
                 if ((int)$g->round_id!==(int)$round->id) continue;
                 $current=(string)$g->result;
@@ -50,8 +51,9 @@ final class SingleRenderer
                 $html.='</article>';
             }
             foreach(TandemService::individualByes((int)$round->id) as $bye) $html.='<div class="tandem-bye">Freilos: '.$name((int)$bye->player_id).' – 1 Punkt</div>';
-            $html.='</div>';
+            $html.=$admin?'</div>':'</details>';
         }
+        if(!$admin&&$rounds)$html.=$pairButton;
         if ($canFinalize&&!$closed&&$latest===(int)$t->rounds&&$ready) $html.=self::form('finalize_tournament',$tid,$action,true).'<button class="btn btn-success" onclick="return confirm(\'Turnier endgültig abschließen?\')">Turnier abschließen</button></form>';
         if ($closed) $html.='<p>Abgeschlossen – Ergebnisse endgültig gesperrt.</p>';
         return $html.'</section>';

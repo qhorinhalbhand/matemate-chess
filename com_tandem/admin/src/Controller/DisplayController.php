@@ -57,6 +57,7 @@ class DisplayController extends BaseController
                     'first_name' => $input->post->getString('first_name'),
                     'last_name' => $input->post->getString('last_name'),
                     'nickname' => $input->post->getString('nickname'),
+                    'birth_year' => $input->post->getInt('birth_year',0), 'gender' => $input->post->getCmd('gender',''),
                     'dwz' => $input->post->getInt('dwz'),
                     'tandem_elo' => $input->post->getFloat('tandem_elo', 1500),
                     'active' => $input->post->getInt('active', 0),
@@ -68,7 +69,7 @@ class DisplayController extends BaseController
             case 'create_tournament':
                 $id = Service::createTournament([
                     'title'=>$input->post->getString('title'), 'event_date'=>$input->post->getString('event_date'),
-                    'format'=>$input->post->getCmd('format'), 'discipline'=>$input->post->getCmd('discipline','classic'), 'rounds'=>$input->post->getInt('rounds',5),
+                    'tournament_type'=>$input->post->getCmd('tournament_type','tandem'), 'prizes'=>(array)$input->post->get('prizes', [], 'array'), 'format'=>$input->post->getCmd('format','swiss_fixed'), 'discipline'=>$input->post->getCmd('discipline','classic'), 'rounds'=>$input->post->getInt('rounds',5),
                     'nickname_only'=>$input->post->getInt('nickname_only',0), 'rating_mode'=>$input->post->getCmd('rating_mode','auto'), 'published'=>$input->post->getInt('published',0),
                 ], $userId);
                 $input->post->set('return_view', 'tournaments');
@@ -97,6 +98,14 @@ class DisplayController extends BaseController
                 break;
             case 'generate_round':
                 Service::nextRound($input->post->getInt('tournament_id'), false, ($expected=$input->post->getInt('expected_rounds',-1))>=0?$expected:null);
+                break;
+            case 'delete_tournament':
+                Service::deleteTournament($input->post->getInt('tournament_id'));
+                $input->post->set('return_view','tournaments');
+                $input->post->set('return_id',0);
+                break;
+            case 'change_prizes':
+                Service::setPrizeConfig($input->post->getInt('tournament_id'),(array)$input->post->get('prizes',[],'array'));
                 break;
             case 'change_nickname_only':
                 Service::setTournamentFlag($input->post->getInt('tournament_id'), 'nickname_only', $input->post->getInt('nickname_only',0));

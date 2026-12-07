@@ -16,6 +16,7 @@ require_once __DIR__ . '/RatingEngine.php';
 require_once __DIR__ . '/TournamentRules.php';
 require_once __DIR__ . '/SingleEngine.php';
 require_once __DIR__ . '/SingleRenderer.php';
+require_once __DIR__ . '/PrizeEngine.php';
 
 final class TandemService
 {
@@ -251,6 +252,10 @@ final class TandemService
         $elo = (float) ($data['tandem_elo'] ?? 1500);
         if ($elo < 100 || $elo > 5000) throw new \RuntimeException('Die Tandem-ELO muss zwischen 100 und 5000 liegen.');
         $active = !empty($data['active']) ? 1 : 0;
+        $year = (int)($data['birth_year'] ?? 0);
+        $gender = (string)($data['gender'] ?? '');
+        if ($year !== 0 && ($year < 1900 || $year > (int)Factory::getDate()->format('Y'))) throw new \InvalidArgumentException('Ungültiges Geburtsjahr.');
+        if (!in_array($gender, ['', 'f', 'm', 'd'], true)) throw new \InvalidArgumentException('Ungültige Geschlechtsangabe.');
         $db = self::db();
         if ($id > 0) {
             $old = self::fetchOne('SELECT * FROM ' . $db->quoteName('#__tandem_players') . ' WHERE id = ' . $id . ' FOR UPDATE');
@@ -268,12 +273,14 @@ final class TandemService
                     'source_type' => 'manual', 'created' => Factory::getDate()->toSql(),
                 ]);
             }
+            if (array_key_exists('birth_year',$data)) $obj->birth_year=$year;
+            if (array_key_exists('gender',$data)) $obj->gender=$gender;
             self::update('players', $obj);
             return $id;
         }
         $obj = (object) [
             'first_name' => $first, 'last_name' => $last, 'nickname' => $nick,
-            'dwz' => $dwz, 'tandem_elo' => $elo, 'active' => $active,
+            'dwz' => $dwz, 'tandem_elo' => $elo, 'active' => $active, 'birth_year'=>$year, 'gender'=>$gender,
             'created' => Factory::getDate()->toSql(), 'modified' => Factory::getDate()->toSql(),
         ];
         return self::insert('players', $obj);
@@ -316,6 +323,13 @@ final class TandemService
         $title = trim(strip_tags((string) ($data['title'] ?? '')));
         if ($title === '') throw new \RuntimeException('Bitte einen Turniernamen angeben.');
         $format = (string) ($data['format'] ?? self::FORMAT_SWISS_FIXED);
+        if (isset($data['tournament_type'])) {
+            if ($data['tournament_type']==='single') $format=self::FORMAT_SINGLE_SWISS;
+            elseif ($data['tournament_type']!=='tandem'||$format===self::FORMAT_SINGLE_SWISS) throw new \InvalidArgumentException('Ungültige Turnierart.');
+        }
+        $nameMode=(int)($data['nickname_only']??0);
+        if (!in_array($nameMode,[0,1,2],true)) throw new \InvalidArgumentException('Ungültige Namensanzeige.');
+        $prizes=PrizeEngine::validate((array)($data['prizes']??PrizeEngine::DEFAULTS));
         if (!isset(self::formats()[$format])) throw new \RuntimeException('Unbekannter Turniermodus.');
         $date = trim((string) ($data['event_date'] ?? ''));
         if (!preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $date, $dateParts) || !checkdate((int) $dateParts[2], (int) $dateParts[3], (int) $dateParts[1])) {
@@ -330,7 +344,7 @@ final class TandemService
             'title' => $title, 'event_date' => $date, 'format' => $format, 'discipline'=>$discipline,
             'rounds' => $rounds, 'k_factor' => 24,
             'published' => !empty($data['published']) ? 1 : 0,
-            'nickname_only' => !empty($data['nickname_only']) ? 1 : 0,
+            'nickname_only' => $nameMode, 'prize_config'=>json_encode($prizes, JSON_THROW_ON_ERROR),
             'archived' => 0, 'status' => 'planned', 'created_by' => $userId,
             'created' => Factory::getDate()->toSql(), 'modified' => Factory::getDate()->toSql(),
         ] + $rating));
@@ -344,7 +358,48 @@ final class TandemService
         if ($field === 'archived' && $value && $t->status !== 'completed') {
             throw new \RuntimeException('Nur abgeschlossene Turniere können archiviert werden.');
         }
-        self::update('tournaments', (object) ['id' => $id, $field => $value ? 1 : 0, 'modified' => Factory::getDate()->toSql()]);
+        if ($field==='nickname_only' && !in_array($value,[0,1,2],true)) throw new \InvalidArgumentException('Ungültige Namensanzeige.');
+        self::update('tournaments', (object) ['id' => $id, $field => $field==='nickname_only' ? $value : ($value ? 1 : 0), 'modified' => Factory::getDate()->toSql()]);
+    }
+
+    public static function setPrizeConfig(int $id,array $config): void
+    {
+        $config=PrizeEngine::validate($config);
+        self::transactional(static function()use($id,$config):void{
+            $t=self::lockTournament($id);
+            if($t->status==='completed')throw new \RuntimeException('Preise abgeschlossener Turniere sind gesperrt.');
+            self::update('tournaments',(object)['id'=>$id,'prize_config'=>json_encode($config,JSON_THROW_ON_ERROR)]);
+        });
+    }
+
+    /** Delete only an unfinished event and its own dependent rows, never player profiles. */
+    public static function deleteTournament(int $id): void
+    {
+        self::transactional(static function()use($id):void{
+            $t=self::lockTournament($id);$db=self::db();
+            if($t->status==='completed')throw new \RuntimeException('Abgeschlossene Turniere können nicht gelöscht werden.');
+            $db->setQuery('SELECT COUNT(*) FROM '.$db->quoteName('#__tandem_rating_history').' WHERE tournament_id = '.$id);
+            if((int)$db->loadResult()>0)throw new \RuntimeException('Turnier besitzt bereits Wertungshistorie.');
+            foreach(['single_games','matches','individual_byes','byes','teams','rounds','tournament_players'] as $table){
+                $db->setQuery('DELETE FROM '.$db->quoteName('#__tandem_'.$table).' WHERE tournament_id = '.$id)->execute();
+            }
+            $db->setQuery('DELETE FROM '.$db->quoteName('#__tandem_tournaments').' WHERE id = '.$id)->execute();
+        });
+    }
+
+    private static function finalizePrizes(object $t): string
+    {
+        $config=json_decode((string)($t->prize_config??''),true);
+        // Existing unfinished tournaments have no saved configuration after an upgrade.
+        // Use the same podium defaults shown in the administration form.
+        if(!is_array($config)||!$config)$config=PrizeEngine::DEFAULTS;
+        $people=[];$seen=[];$id=(int)$t->id;
+        foreach(self::standings($id) as $row){
+            $ids=isset($row->player)?[(int)$row->player->player_id]:array_map(static fn($p)=>(int)$p->id,$row->players??[]);
+            sort($ids,SORT_NUMERIC);
+            foreach($ids as $pid){if(isset($seen[$pid]))continue;$seen[$pid]=true;$p=self::player($pid);if($p)$people[]=$p;}
+        }
+        return json_encode(PrizeEngine::allocate($config,$people,(int)substr($t->event_date,0,4)),JSON_THROW_ON_ERROR);
     }
 
     public static function tournamentPlayers(int $tournamentId): array
@@ -914,7 +969,7 @@ final class TandemService
             $rounds=self::rounds($tournamentId);
             if (count($rounds)!==(int)$t->rounds || array_filter($rounds,static fn($r)=>$r->status!=='completed')) throw new \RuntimeException('Nicht alle vorgesehenen Runden sind abgeschlossen.');
             foreach (self::singleGames($tournamentId) as $g) if ($g->result===null) throw new \RuntimeException('Nicht alle Partien haben ein Ergebnis.');
-            self::update('tournaments',(object)['id'=>$tournamentId,'status'=>'completed','modified'=>Factory::getDate()->toSql()]);
+            self::update('tournaments',(object)['id'=>$tournamentId,'status'=>'completed','prize_results'=>self::finalizePrizes($t),'modified'=>Factory::getDate()->toSql()]);
             return;
         }
         if ($t->rating_mode !== 'unrated') {
@@ -972,7 +1027,7 @@ final class TandemService
                 ]);
             }
         }
-        self::update('tournaments', (object)['id'=>$tournamentId,'status'=>'completed','modified'=>Factory::getDate()->toSql()]);
+        self::update('tournaments', (object)['id'=>$tournamentId,'status'=>'completed','prize_results'=>self::finalizePrizes($t),'modified'=>Factory::getDate()->toSql()]);
     }
 
     private static function fetchTeam(int $id): ?object

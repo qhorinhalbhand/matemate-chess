@@ -131,11 +131,11 @@ final class TournamentRules
         return match ($task) {
             'save_player' => $playerId > 0 ? 'core.edit' : 'core.create',
             'create_tournament' => 'core.create',
-            'delete_player' => 'core.delete',
+            'delete_player', 'delete_tournament' => 'core.delete',
             'correct_result', 'single_correct' => 'tandem.correct',
             'add_participants', 'create_fixed_team', 'delete_team', 'randomize_teams',
             'set_team_name', 'generate_round', 'set_result', 'single_result', 'finalize_tournament',
-            'toggle_published', 'toggle_archived', 'change_nickname_only', 'change_round_count', 'change_rating_mode' => 'core.edit',
+            'toggle_published', 'toggle_archived', 'change_nickname_only', 'change_prizes', 'change_round_count', 'change_rating_mode' => 'core.edit',
             default => throw new \InvalidArgumentException('Unbekannte Aktion.'),
         };
     }
