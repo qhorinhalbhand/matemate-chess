@@ -68,6 +68,7 @@ return new class implements InstallerScriptInterface {
                 'rating_mode' => "VARCHAR(12) NOT NULL DEFAULT 'fixed'",
                 'rating_policy' => "VARCHAR(255) NOT NULL DEFAULT ''",
                 'nickname_only' => 'TINYINT(1) NOT NULL DEFAULT 0',
+                'automatic_pairing' => "VARCHAR(6) NOT NULL DEFAULT ''",
                 'discipline' => "VARCHAR(16) NOT NULL DEFAULT 'tandem'",
                 'prize_config' => 'TEXT DEFAULT NULL',
                 'prize_results' => 'TEXT DEFAULT NULL',
@@ -79,12 +80,12 @@ return new class implements InstallerScriptInterface {
             }
             $table = $db->replacePrefix('#__tandem_tournament_players');
             $columns = $db->getTableColumns($table);
-            foreach (['tournament_active'=>'TINYINT(1) NOT NULL DEFAULT 1','entry_round'=>'TINYINT UNSIGNED NOT NULL DEFAULT 1'] as $name=>$definition) {
+            foreach (['tournament_active'=>'TINYINT(1) NOT NULL DEFAULT 1','entry_round'=>'TINYINT UNSIGNED NOT NULL DEFAULT 1','entry_classic_elo'=>'INT UNSIGNED NOT NULL DEFAULT 0','entry_rapid_elo'=>'INT UNSIGNED NOT NULL DEFAULT 0','entry_blitz_elo'=>'INT UNSIGNED NOT NULL DEFAULT 0','entry_chess960_elo'=>'INT UNSIGNED NOT NULL DEFAULT 0','point_adjustments'=>'TEXT DEFAULT NULL'] as $name=>$definition) {
                 if (!isset($columns[$name])) $db->setQuery('ALTER TABLE '.$db->quoteName($table).' ADD COLUMN '.$db->quoteName($name).' '.$definition)->execute();
             }
             $table = $db->replacePrefix('#__tandem_players');
             $columns = $db->getTableColumns($table);
-            foreach (['birth_year'=>'SMALLINT UNSIGNED NOT NULL DEFAULT 0', 'birth_date'=>'DATE DEFAULT NULL', 'gender'=>"VARCHAR(1) NOT NULL DEFAULT ''"] as $name=>$definition) {
+            foreach (['elo'=>'INT UNSIGNED NOT NULL DEFAULT 0','rapid_elo'=>'INT UNSIGNED NOT NULL DEFAULT 0','blitz_elo'=>'INT UNSIGNED NOT NULL DEFAULT 0','chess960_elo'=>'INT UNSIGNED NOT NULL DEFAULT 0','birth_year'=>'SMALLINT UNSIGNED NOT NULL DEFAULT 0', 'birth_date'=>'DATE DEFAULT NULL', 'gender'=>"VARCHAR(1) NOT NULL DEFAULT ''"] as $name=>$definition) {
                 if (!isset($columns[$name])) $db->setQuery('ALTER TABLE '.$db->quoteName($table).' ADD COLUMN '.$db->quoteName($name).' '.$definition)->execute();
             }
         }

@@ -1,10 +1,27 @@
 # Power Chess and Tandem Tournament-Companion
 
-**Version:** 1.0.0-beta14
+**Version:** 1.0.0-beta15
 **Komponente:** `com_tandem`
 **Mindestversion:** Joomla 6.2.0
 **PHP:** mindestens 8.3
 **Datenbank:** MySQL/MariaDB mit InnoDB und utf8mb4
+
+## Beta 15 – Turnierleitung und Wertungspreise
+
+- Backend: Teilnehmer vor Runde 1 entfernen (ein vorhandenes festes Team wird aufgelöst; Spielerprofil bleibt). Nachmeldungen und Pausen vor/zwischen Runden auch in Tandem. Bei festen Teams werden beide Partner gemeinsam pausiert oder reaktiviert; neu gemeldete Personen müssen zu vollständigen Teams zugeordnet werden. Bereits gezogene Zufallsteams bleiben vor Runde 1 geschützt; zum Ergänzen die vorhandenen Teams entfernen. Nach Runde 1 können Nachmeldungen als neue feste Teams ergänzt werden, auch im Zufallsmodus. Fehlende Runden bringen keine Punkte. Bei Rundenturnieren werden nur noch nicht gespielte Begegnungen aktiver Teams neu eingeplant. Rundenanzahl kann sich dadurch ändern; spielfreie Teams erhalten keinen Punkt. Keine Neuberechnung abgeschlossener Paarungen.
+- Einzelturniere: mit `tandem.correct` im Backend die Zuordnung aller bisherigen Personen einer Runde zu den Brettern (auch Freilos, falls vorhanden) korrigieren. Ergebnisse bleiben an Brett und Farbe; spätere Runden unverändert. Mehrfachzuordnung und veraltete Formulare werden abgewiesen. Manuelle Paarung: belegte Personen werden in den anderen Auswahlfeldern ausgeblendet und beim Löschen einer Auswahl wieder freigegeben.
+- Punktbuchungen während des laufenden Turniers (Backend, `core.edit`), optional öffentliche Begründung; Korrekturbuchungen fließen in Punkte und Feinwertung ein, nicht in Elo-Berechnungen. Bei festen Teams werden persönliche Korrekturen zur Teamwertung addiert. Einzelne Buchungen bleiben mit Zeit und Benutzer-ID erhalten. Keine Änderung nach Turnierabschluss.
+- Preise: 1–14 eindeutige Prioritätswerte, fünf optionale Wertungspreise mit inklusiver Obergrenze. Maßgeblich ist die Anmeldewertung: Tandem-ELO, Rapid-ELO, Blitz-ELO, Chess960-ELO oder bei Klassik DWZ bzw. ELO (wählbar). Wertungszahl 0 bedeutet unbekannt, also keine Berechtigung für Wertungspreise. Neue Einzelwertungszahlen manuell im Spielerprofil pflegen; alte Anmeldungen haben für neue Wertungsfelder zunächst 0. Alte DWZ/Tandem-ELO bleiben erhalten. Preisprioritäten öffentlich verborgen; sortiert weiterhin nach Priorität. Preisformular unter der Teilnehmeraufnahme. Bestehende gespeicherte Preise bleiben erhalten.
+- Additive Migration: vier neue Stammdatenfelder, vier zugehörige Anmeldewertungen und `point_adjustments`. Keine automatische Berechnung externer Einzelwertungszahlen. Einzel-KO, Einzel-Rundenturnier, Doppelrunden und externe Importe sind noch nicht implementiert. Serien siehe `docs/superpowers/specs/2026-12-07-beta16-series.md`.
+
+## Beta 14.1 – Bedienung, Darstellungsmodus und Paarungsbindung
+
+- Spielerverwaltung im Backend: Liste über die volle Breite, kompakte Zeilen, Name und Kampfname in einer Spalte; in der Liste steht der Jahrgang, das vollständige Datum bleibt im aufklappbaren Bearbeitungsformular. Beim Bearbeiten ist das Formular automatisch geöffnet. Kleine Bildschirme dürfen weiterhin horizontal scrollen, damit keine Daten verborgen werden.
+- Neue Turniere: Tandem standardmäßig nur Kampfname, Einzelturniere nur Name. Jede der drei Anzeigeoptionen bleibt wählbar; bestehende Turniere behalten ihre Einstellung.
+- Teilnehmerauswahl und Teilnehmerliste im Backend zeigen Jahrgang und Geschlecht; diese Stammdaten bleiben aus der öffentlichen Ausgabe ausgeschlossen.
+- Backend-Karten, Tabellen und Freilose übernehmen die Text- und Hintergrundfarben des Administratortemplates. Ergebnisbuttons behalten die Joomla-Farben. Optionale Browserprüfung der Komponenten-CSS mit `python3 tests/admin-theme.py` (Playwright und Chromium, kein echter Joomla-Integrationstest).
+- Einzel-Schweizer: Die erste erfolgreich gespeicherte automatische Auslosung legt Schweizer oder Zufall für das Turnier fest. Der andere automatische Modus ist danach sowohl in der Oberfläche als auch serverseitig gesperrt. Manuelle Paarungen bleiben bei jeder auslosbaren Runde möglich und ändern die Festlegung nicht. Die bisherigen Prüfungen für Teilnehmer, Gegnerwiederholungen, Freilose, Rundenstand und Rechte gelten weiter. Ein zuerst manuell gepaartes Turnier bleibt bis zur ersten automatischen Auslosung ungebunden. Die manuelle Maske ist oben separat zugänglich; im Frontend verlinkt auch der untere Auslosungsbereich dorthin.
+- Additive Migration: `automatic_pairing` in `#__tandem_tournaments`, zunächst leer. Bei bereits vor 14.1 ausgelosten Runden ist der automatische Modus nicht zuverlässig rekonstruierbar, daher legt die erste automatische Auslosung nach dem Update den Modus fest. Bereits gespeicherte Ergebnisse und Paarungen bleiben erhalten. Vor dem Update Datenbank sichern.
 
 ## Beta 14 – Schweizer Einzelturniere
 
@@ -54,7 +71,7 @@ Der Beta-11-Hotfix für die Joomla-Datenbankaufrufe bleibt enthalten.
 
 1. In Joomla als Administrator anmelden.
 2. **System → Installieren → Erweiterungen** öffnen.
-3. `com_tandem-1.0.0-beta14.zip` hochladen.
+3. `com_tandem-1.0.0-beta15.zip` hochladen.
 4. Danach unter **Komponenten → Tandem-Turnierverwaltung** die Verwaltung öffnen.
 5. Turnier öffnen und **Web freigeben** anklicken. Ein unveröffentlichtes Turnier bleibt für Gäste unsichtbar.
 6. **Menüs → Main Menu → Neu → Menüeintragstyp → Tandem-Turnierverwaltung → Turnierübersicht** auswählen. Zugriff: Public (Öffentlich), Status: Veröffentlicht. Als Startseite markieren (Stern), falls das Turnierportal die Homepage sein soll. Weitere Menütypen: Einzelnes Turnier, Turnierarchiv, Spielerverzeichnis und Tandem-ELO-Rangliste. Einen bestehenden URL-Menüeintrag auf den neuen Typ umstellen, statt einen zweiten Eintrag anzulegen.

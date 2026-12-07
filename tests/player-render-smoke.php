@@ -28,6 +28,7 @@ namespace {
         'integer Elo in edit field'=>str_contains($html,'value="2200"'),
         'nickname escaped'=>str_contains($html,'&lt;script&gt;') && !str_contains($html,'<script>'),
         'player experience statistics'=>str_contains($html,'Gewertete Begegnungen') && str_contains($html,'Etabliert') && str_contains($html,'2400'),
+        'player list uses full width and collapsible form'=>str_contains($html,'tandem-player-fields') && str_contains($html,'tandem-player-list') && str_contains($html,'<details class="tandem-player-editor" open>') && str_contains($renderer->render('players'),'<details class="tandem-player-editor">'),
         'primary actions use solid buttons'=>!str_contains($html,'btn-outline-primary') && str_contains($html,'btn-primary'),
     ];
     foreach($checks as $name=>$ok) echo ($ok?'PASS: ':'FAIL: ').$name."\n";

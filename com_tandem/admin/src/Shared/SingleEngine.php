@@ -23,7 +23,7 @@ final class SingleEngine
         $stats=[];
         foreach ($participants as $p) {
             $id=(int)$p->player_id;
-            $stats[$id]=(object)['player'=>$p,'points'=>(float)($byes[$id]??0),'buchholz'=>0.0,'sb'=>0.0,'played'=>0,'wins'=>0,'rating'=>(float)$p->entry_dwz];
+            $stats[$id]=(object)['player'=>$p,'points'=>(float)($byes[$id]??0)+(float)array_sum(array_column(json_decode((string)($p->point_adjustments??''),true)?:[],'points')),'buchholz'=>0.0,'sb'=>0.0,'played'=>0,'wins'=>0,'rating'=>(float)$p->entry_dwz];
         }
         foreach ($games as $g) {
             if ($g->result===null) continue;

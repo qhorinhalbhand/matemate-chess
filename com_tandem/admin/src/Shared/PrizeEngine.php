@@ -6,7 +6,7 @@ namespace Tandem\Component\Tandem\Administrator\Shared;
 final class PrizeEngine
 {
     public const DEFAULTS = ['rank1'=>10,'rank2'=>9,'rank3'=>8];
-    public const KEYS = ['rank1','rank2','rank3','u1','u2','u3','o1','o2','female'];
+    public const KEYS = ['rank1','rank2','rank3','u1','u2','u3','o1','o2','female','rating1','rating2','rating3','rating4','rating5'];
     /** Legacy U-age thresholds are converted using the event year, never the current year. */
     public static function validate(array $input, ?string $eventDate = null): array
     {
@@ -19,9 +19,13 @@ final class PrizeEngine
             if(!is_scalar($raw)||!preg_match('/^\d{1,2}$/D',(string)$raw)) throw new \InvalidArgumentException('Ungültiger Preis-Punktwert.');
             $value=(int)$raw;
             if(!$required && $value===0) continue;
-            if($value<1||$value>10||isset($used[$value])) throw new \InvalidArgumentException('Preis-Punktwerte müssen eindeutig sein und zwischen 1 und 10 liegen.');
+            if($value<1||$value>14||isset($used[$value])) throw new \InvalidArgumentException('Preis-Punktwerte müssen eindeutig sein und zwischen 1 und 14 liegen.');
             $used[$value]=true; $out[$key]=$value;
-            if($key[0]==='u'){
+            if(str_starts_with($key,'rating')){
+                $limit=$input[$key.'_limit']??0;
+                if(!is_scalar($limit)||!preg_match('/^\d{1,4}$/D',(string)$limit)||(int)$limit<1||(int)$limit>5000)throw new \InvalidArgumentException('Ungültige Wertungsgrenze.');
+                $out[$key.'_limit']=(int)$limit;
+            } elseif($key[0]==='u'){
                 if (!isset($input[$key.'_year']) && isset($input[$key.'_age'])) {
                     $age=self::ageLimit($input[$key.'_age']);
                     if ($eventDate===null) { $out[$key.'_age']=$age; $group='u-age'.$age; }
@@ -39,6 +43,9 @@ final class PrizeEngine
                 $groups[$group]=true;$out[$key.'_age']=$age;
             }
         }
+        $source=(string)($input['rating_source']??'dwz');
+        if(!in_array($source,['dwz','elo'],true))throw new \InvalidArgumentException('Ungültige Wertungsquelle.');
+        if(array_filter(array_keys($out),static fn($k)=>str_starts_with($k,'rating'))) $out['rating_source']=$source;
         return $out;
     }
     private static function ageLimit($age): int
@@ -49,6 +56,7 @@ final class PrizeEngine
     public static function label(string $key,array $config): string
     {
         if(str_starts_with($key,'rank')) return substr($key,4).'. Platz';
+        if(str_starts_with($key,'rating'))return 'Wertungspreis bis '.(int)$config[$key.'_limit'];
         if($key==='female') return 'Beste Spielerin';
         if($key[0]==='u')return 'Beste Person U-Jahrgang ab '.(int)($config[$key.'_year']??0);
         return 'Beste Person Ü'.(int)($config[$key.'_age']??0);
@@ -70,6 +78,7 @@ final class PrizeEngine
                 $id=(int)$p->id;if(isset($awarded[$id]))continue;
                 $birth=(int)($p->birth_year??0);
                 $birthDate=(string)($p->birth_date??'');
+                if(str_starts_with($key,'rating')&&((float)($p->prize_rating??0)<=0||(float)$p->prize_rating>$config[$key.'_limit']))continue;
                 if($key==='female'&&($p->gender??'')!=='f')continue;
                 if($key[0]==='u'){
                     if($birth<1900||$birth>$year||($birthDate!==''&&$birthDate>$eventDate))continue;
@@ -90,13 +99,14 @@ final class PrizeEngine
         }
         return $out;
     }
-    public static function render(object $t,callable $name): string
+    public static function render(object $t,callable $name,bool $showValue=true): string
     {
         if($t->status!=='completed')return '';
         $rows=json_decode((string)($t->prize_results??''),true);
         if(!is_array($rows)||!$rows)return '';
-        $html='<section class="tandem-section"><h3>Preisträger</h3><div class="tandem-table-wrap"><table class="tandem-table table"><thead><tr><th>Preis</th><th>Preis-Punktwert</th><th>Preisträger</th></tr></thead><tbody>';
-        foreach($rows as $r)$html.='<tr><td>'.TandemService::h($r['label']).'</td><td>'.(int)$r['value'].'</td><td>'.($r['player_id']===null?'Nicht vergeben':$name((int)$r['player_id'])).'</td></tr>';
+        usort($rows,static fn($a,$b)=>(int)$b['value']<=>(int)$a['value']);
+        $html='<section class="tandem-section"><h3>Preisträger</h3><div class="tandem-table-wrap"><table class="tandem-table table"><thead><tr><th>Preis</th>'.($showValue?'<th>Preis-Punktwert</th>':'').'<th>Preisträger/-in</th></tr></thead><tbody>';
+        foreach($rows as $r)$html.='<tr><td>'.TandemService::h($r['label']).'</td>'.($showValue?'<td>'.(int)$r['value'].'</td>':'').'<td>'.($r['player_id']===null?'Nicht vergeben':$name((int)$r['player_id'])).'</td></tr>';
         return $html.'</tbody></table></div></section>';
     }
 }

@@ -15,7 +15,7 @@ namespace Joomla\CMS\Component {
     }
 }
 namespace Joomla\CMS {
-    class TestInput {public $post; public function __construct(private array $values=[],?array $post=null){if($post!==null)$this->post=new self($post);}public function getInt($k,$d=0){return (int)($this->values[$k]??$d);}public function getCmd($k,$d=''){return (string)($this->values[$k]??$d);}public function get($k,$d=null,$filter=null){return $this->values[$k]??$d;}public function getMethod(){return Factory::$post?'POST':'GET';}}
+    class TestInput {public $post; public function __construct(private array $values=[],?array $post=null){if($post!==null)$this->post=new self($post);}public function getInt($k,$d=0){return (int)($this->values[$k]??$d);}public function getFloat($k,$d=0){return (float)($this->values[$k]??$d);}public function getString($k,$d=''){return (string)($this->values[$k]??$d);}public function getCmd($k,$d=''){return (string)($this->values[$k]??$d);}public function get($k,$d=null,$filter=null){return $this->values[$k]??$d;}public function getMethod(){return Factory::$post?'POST':'GET';}}
     class Factory {
         public static $db; public static array $styles = [];
         public static function getContainer(){return new class {public function get($id){return Factory::$db;}};}
@@ -456,7 +456,103 @@ PY;
                 S::setSingleResult($tid,(int)$g[0]->id,'draw','',1,true);S::finalizeTournament($tid);return $post(1,1)==='error'&&(int)S::player($a)->active===1;
             }finally{Factory::$rights=['*'];}
         });
+        check('Beta14.1 first automatic method locks, manual stays available on later rounds',function()use($ids,$renderer){
+            foreach(['swiss'=>'random','random'=>'swiss'] as $mode=>$other){
+                $tid=S::createTournament(['title'=>'Locked '.$mode,'format'=>'single_swiss','rounds'=>3,'published'=>1],1);
+                S::addParticipants($tid,array_slice($ids,0,4));
+                S::nextRound($tid,false,0,$mode);$games=S::singleGames($tid);
+                foreach($games as $g)S::setSingleResult($tid,(int)$g->id,'draw','',1,true);
+                if((S::tournament($tid)->automatic_pairing??'')!==$mode)return false;
+                $front=$renderer->render('tournament',$tid);$admin=(new \Tandem\Component\Tandem\Administrator\Service\AdminRenderer())->render('tournaments',$tid);
+                foreach([$front,$admin] as $html)if(!str_contains($html,'name="manual_pairs[0][0]"')||str_contains($html,'<option value="'.$other.'">'))return false;
+                try{S::nextRound($tid,false,1,$other);return false;}catch(RuntimeException $e){}
+                if(count(S::rounds($tid))!==1)return false;
+                $a=(int)$games[0]->white_id;$b=(int)$games[0]->black_id;$c=(int)$games[1]->white_id;$d=(int)$games[1]->black_id;
+                S::nextRound($tid,false,1,'manual',[[$a,$c],[$b,$d]]);
+                foreach(S::singleGames($tid) as $g)if($g->result===null)S::setSingleResult($tid,(int)$g->id,'draw','',1,true);
+                if(S::tournament($tid)->automatic_pairing!==$mode)return false;
+                S::nextRound($tid,false,2,$mode);
+                if(count(S::rounds($tid))!==3)return false;
+            }
+            return true;
+        });
+        check('Beta14.1 manual-first and failed draws do not select an automatic method',function()use($ids){
+            $tid=S::createTournament(['title'=>'Manual first','format'=>'single_swiss','rounds'=>3],1);
+            [$a,$b,$c,$d]=array_slice($ids,0,4);S::addParticipants($tid,[$a,$b,$c,$d]);
+            S::nextRound($tid,false,0,'manual',[[$a,$b],[$c,$d]]);
+            if((S::tournament($tid)->automatic_pairing??null)!=='')return false;
+            try{S::nextRound($tid,false,1,'random');return false;}catch(RuntimeException $e){}
+            if(S::tournament($tid)->automatic_pairing!=='')return false;
+            foreach(S::singleGames($tid) as $g)S::setSingleResult($tid,(int)$g->id,'draw','',1,true);
+            S::nextRound($tid,false,1,'random');return S::tournament($tid)->automatic_pairing==='random';
+        });
+        check('Beta14.1 defaults differ by tournament type and explicit name mode wins',function(){
+            $t=S::createTournament(['title'=>'Name defaults tandem'],1);$s=S::createTournament(['title'=>'Name defaults single','format'=>'single_swiss'],1);$e=S::createTournament(['title'=>'Explicit names','format'=>'single_swiss','nickname_only'=>0],1);
+            $admin=new \Tandem\Component\Tandem\Administrator\Service\AdminRenderer();Factory::$request=['kind'=>'single'];$single=$admin->render('tournaments');Factory::$request=['kind'=>'tandem'];$tandem=$admin->render('tournaments');Factory::$request=[];
+            return (int)S::tournament($t)->nickname_only===1&&(int)S::tournament($s)->nickname_only===2&&(int)S::tournament($e)->nickname_only===0&&str_contains($single,'<option value="2" selected>Nur Name')&&str_contains($tandem,'<option value="1" selected>Nur Kampfname');
+        });
+        check('Beta14.1 participant selection shows private birth year and gender only in administration',function()use($renderer){
+            $pid=S::savePlayer(['first_name'=>'PrivateMeta','last_name'=>'Example','birth_date'=>'2014-04-03','gender'=>'f','active'=>1]);
+            $admin=new \Tandem\Component\Tandem\Administrator\Service\AdminRenderer();
+            foreach(['single_swiss','monster_dyp'] as $format){
+                $tid=S::createTournament(['title'=>'Metadata','format'=>$format,'published'=>1],1);
+                $html=$admin->render('tournaments',$tid);if(!str_contains($html,'PrivateMeta Example')||!str_contains($html,'Jg. 2014 · weiblich'))return false;
+                S::addParticipants($tid,[$pid]);$html=$admin->render('tournaments',$tid);$front=$renderer->render('tournament',$tid);
+                if(!str_contains($html,'Jg. 2014 · weiblich')||str_contains($front,'Jg. 2014')||str_contains($front,'2014-04-03')||str_contains($front,'weiblich'))return false;
+            }
+            return true;
+        });
         ComponentHelper::$params=['rating_first_limit'=>100,'rating_second_limit'=>30];
+        check('Beta15 DYP pause, late entry and pre-start removal',function()use($ids){
+            $tid=S::createTournament(['title'=>'DYP changes','format'=>'monster_dyp','rounds'=>2,'rating_mode'=>'unrated'],1);
+            S::addParticipants($tid,array_slice($ids,0,6)); S::removeParticipant($tid,$ids[5]);
+            S::nextRound($tid); foreach(S::matches($tid) as $m) S::setMatchResult((int)$m->id,(int)$m->team1_id,1,true,$tid);
+            S::setParticipantActive($tid,$ids[0],false,1); S::addParticipants($tid,[$ids[5]],1); S::nextRound($tid);
+            foreach(S::matches($tid) as $m) if((int)$m->round_no===2 && in_array($ids[0],[(int)$m->t1p1,(int)$m->t1p2,(int)$m->t2p1,(int)$m->t2p2],true))return false;
+            return true;
+        });
+        check('Beta15 score adjustment and round correction',function()use($ids){
+            $tid=S::createTournament(['title'=>'Correction','format'=>'single_swiss','rounds'=>1],1);
+            [$a,$b,$c,$d]=array_slice($ids,0,4); S::addParticipants($tid,[$a,$b,$c,$d]); S::nextRound($tid,false,0,'manual',[[$a,$b],[$c,$d]]);
+            $games=S::singleGames($tid);$r=S::rounds($tid)[0];
+            S::correctSinglePairings($tid,(int)$r->id,[(int)$games[0]->id=>[$a,$c],(int)$games[1]->id=>[$b,$d]],0,S::pairingRevision($games,0));
+            S::addPointAdjustment($tid,$a,0.5,'Test',1); $s=S::tournamentStandingForPlayer($tid,$a);
+            return (float)$s->points===0.5 && (int)S::singleGames($tid)[0]->black_id===$c;
+        });
+        check('Beta15 fixed tandem Swiss pauses both partners and admits new complete teams',function()use($ids){
+            $tid=S::createTournament(['title'=>'Fixed change','format'=>'swiss_fixed','rounds'=>2,'rating_mode'=>'unrated'],1);
+            [$a,$b,$c,$d,$e,$f,$g,$h]=array_slice(array_map('intval',array_column(S::players(true),'id')),0,8);S::addParticipants($tid,[$a,$b,$c,$d,$e,$f]);
+            S::createFixedTeam($tid,$a,$b);S::createFixedTeam($tid,$c,$d);S::createFixedTeam($tid,$e,$f);
+            S::nextRound($tid);foreach(S::matches($tid) as $m)S::setMatchResult((int)$m->id,(int)$m->team1_id,1,true,$tid);
+            S::setParticipantActive($tid,$a,false,1);S::addParticipants($tid,[$g,$h],1);S::createFixedTeam($tid,$g,$h);
+            $active=array_map('intval',array_column(S::activeParticipants($tid),'player_id'));
+            if(in_array($a,$active,true)||in_array($b,$active,true)||count(S::activeTeams($tid))!==3)return false;
+            S::nextRound($tid);return count(S::rounds($tid))===2;
+        });
+        check('Beta15 round robin preserves existing games, supports pause and reactivation without repeats',function()use($ids){
+            $tid=S::createTournament(['title'=>'RR change','format'=>'rr_fixed','rounds'=>3,'rating_mode'=>'unrated'],1);
+            [$a,$b,$c,$d,$e,$f,$g,$h]=array_slice(array_map('intval',array_column(S::players(true),'id')),0,8);S::addParticipants($tid,[$a,$b,$c,$d,$e,$f,$g,$h]);
+            $teams=[];foreach([[$a,$b],[$c,$d],[$e,$f],[$g,$h]] as [$x,$y])$teams[]=S::createFixedTeam($tid,$x,$y);
+            S::nextRound($tid);foreach(S::matches($tid) as $m)S::setMatchResult((int)$m->id,(int)$m->team1_id,1,true,$tid);
+            S::setParticipantActive($tid,$a,false,1);S::nextRound($tid);foreach(S::matches($tid) as $m)if((int)$m->round_no===2){if(in_array($teams[0],[(int)$m->team1_id,(int)$m->team2_id],true))return false;S::setMatchResult((int)$m->id,(int)$m->team1_id,1,true,$tid);}
+            S::setParticipantActive($tid,$a,true,2);while(count(S::rounds($tid))<(int)S::tournament($tid)->rounds){$rid=S::nextRound($tid);foreach(S::matches($tid,$rid) as $m)S::setMatchResult((int)$m->id,(int)$m->team1_id,1,true,$tid);}
+            $keys=[];foreach(S::matches($tid) as $m){$p=[(int)$m->team1_id,(int)$m->team2_id];sort($p);$keys[]=implode(':',$p);}return count($keys)===6&&count(array_unique($keys))===6;
+        });
+        check('Beta15 rating prize uses registration Rapid ELO and hides priority in public view',function()use($renderer){
+            $a=S::savePlayer(['first_name'=>'RatedA','last_name'=>'Test','active'=>1,'dwz'=>2200,'rapid_elo'=>1500]);
+            $b=S::savePlayer(['first_name'=>'RatedB','last_name'=>'Test','active'=>1,'dwz'=>1000,'rapid_elo'=>1800]);
+            $tid=S::createTournament(['title'=>'Rapid prize','format'=>'single_swiss','discipline'=>'rapid','rounds'=>1,'published'=>1,'prizes'=>['rating1'=>14,'rating1_limit'=>1600]],1);
+            S::addParticipants($tid,[$a,$b]); S::savePlayer(['first_name'=>'RatedA','last_name'=>'Test','active'=>1,'dwz'=>2200,'rapid_elo'=>2000],$a);
+            S::nextRound($tid,false,0,'manual',[[$a,$b]]);$g=S::singleGames($tid)[0];S::setSingleResult($tid,(int)$g->id,'black','',1,true);S::finalizeTournament($tid);
+            $awards=json_decode(S::tournament($tid)->prize_results,true);$html=$renderer->render('tournament',$tid);
+            return $awards[0]['player_id']===$a&&str_contains($html,'Wertungspreis bis 1600 Rapid-ELO')&&!str_contains($html,'Preis-Punktwert');
+        });
+        check('Beta15 point booking is permission protected and public reason escaped',function()use($ids,$adminController,$renderer){
+            [$a,$b]=array_slice($ids,0,2);$tid=S::createTournament(['title'=>'Points','format'=>'single_swiss','rounds'=>1,'published'=>1],1);S::addParticipants($tid,[$a,$b]);S::nextRound($tid);
+            $post=function()use($adminController,$tid,$a){Factory::$messages=[];Factory::$post=['tandem_task'=>'add_point_adjustment','return_view'=>'tournaments','return_id'=>$tid,'tournament_id'=>$tid,'player_id'=>$a,'points'=>-0.5,'reason'=>'Test & Prüfung'];$adminController->display();Factory::$post=[];return end(Factory::$messages)[1]??'';};
+            Factory::$rights=['core.manage'];if($post()!=='error')return false;Factory::$rights=['*'];if($post()!=='message')return false;
+            return str_contains($renderer->render('tournament',$tid),'Test &amp; Prüfung')&&(float)S::tournamentStandingForPlayer($tid,$a)->points===-0.5;
+        });
         check('Invalid global thresholds prevent new rated event but not unrated or player stats',function()use($a){try{createEvent('auto');return false;}catch(InvalidArgumentException $e){return S::playerRatingStats(S::player($a))['k']===null&&S::tournament(createEvent('unrated'))->rating_mode==='unrated';}});
     } catch(Throwable $e){++$failed;echo 'FAIL: fixture/service setup: '.$e->getMessage()."\n";}
     exit($failed?1:0);

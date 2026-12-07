@@ -38,7 +38,7 @@ class SiteRenderer
     {
         if ($this->nameOnly) return $this->playerAnchor($id, trim($first.' '.$last));
         $nickname = $this->eventAliases[$id] ?? trim($nickname);
-        if ($this->nicknameOnly) return S::h($nickname !== '' ? $nickname : 'Spieler #' . $id);
+        if ($this->nicknameOnly) return S::h($nickname !== '' ? $nickname : 'Spieler/-in #' . $id);
         return $this->playerAnchor($id, trim($first.' '.$last).($nickname !== '' ? ' ('.$nickname.')' : ''));
     }
 
@@ -128,9 +128,9 @@ class SiteRenderer
                 $p=$this->participantIndex[$pid]??null;
                 return $p?$this->eventPlayer($pid,$p->snapshot_first,$p->snapshot_last,$p->snapshot_nickname):'Unbekannt';
             };
-        $prizes=\Tandem\Component\Tandem\Administrator\Shared\PrizeEngine::render($t,$name);
+        $prizes=\Tandem\Component\Tandem\Administrator\Shared\PrizeEngine::render($t,$name,false);
         if (S::isSingle($t)) {
-            $html='<div class="tandem-back"><a href="'.$this->url('tournaments').'">Zur Turnierübersicht</a></div><section class="tandem-title"><h2>'.S::h($t->title).'</h2><p>'.S::h(S::formatLabel($t)).' · '.S::h($t->event_date).' · Ungewertet</p></section><h3>Teilnehmer ('.count($participants).')</h3><div class="tandem-table-wrap"><table class="tandem-table"><thead><tr><th>Spieler</th><th>DWZ bei Anmeldung</th></tr></thead><tbody>';
+            $html='<div class="tandem-back"><a href="'.$this->url('tournaments').'">Zur Turnierübersicht</a></div><section class="tandem-title"><h2>'.S::h($t->title).'</h2><p>'.S::h(S::formatLabel($t)).' · '.S::h($t->event_date).' · Ungewertet</p></section><h3>Teilnehmer ('.count($participants).')</h3><div class="tandem-table-wrap"><table class="tandem-table"><thead><tr><th>Spieler/-in</th><th>DWZ bei Anmeldung</th></tr></thead><tbody>';
             foreach($participants as $p) $html.='<tr><td>'.$name((int)$p->player_id).(!(int)$p->tournament_active?' <small>(pausiert)</small>':'').((int)$p->entry_round>1?' <small>(ab Runde '.(int)$p->entry_round.')</small>':'').'</td><td>'.((int)$p->entry_dwz?:'–').'</td></tr>';
             $allowed=(bool)$t->published&&!(int)$t->archived&&!$user->guest;
             return $html.'</tbody></table></div>'.$prizes.SingleRenderer::games($t,$name,Route::_('index.php?option=com_tandem&view=tournament&id='.$id,false),false,$allowed&&$user->authorise('tandem.report','com_tandem'),$allowed&&$user->authorise('tandem.correct','com_tandem'),$allowed&&$user->authorise('tandem.pair','com_tandem'),false);
@@ -143,9 +143,9 @@ class SiteRenderer
         $backTarget = $this->url((int) $t->archived ? 'archive' : 'tournaments');
         $html = '<div class="tandem-back"><a href="' . $backTarget . '">← Zur Turnierübersicht</a></div><section class="tandem-title"><div class="tandem-kicker">' . S::h(date('d.m.Y', strtotime($t->event_date))) . ' · ' . S::h(S::formatLabel($t)) . ' · ' . S::h(R::modeLabel($t->rating_mode)) . '</div><h2>' . S::h($t->title) . '</h2><p>' . ((int) $t->archived ? 'Archiviertes Turnier' : S::h(match ($t->status) { 'completed' => 'Abgeschlossen', 'planned' => 'Geplant', default => 'Laufend' })) . '</p></section>';
 
-        $html .= '<section class="tandem-section"><h3>Teilnehmer (' . count($participants) . ')</h3><div class="tandem-table-wrap"><table class="tandem-table"><thead><tr><th>Spieler</th><th>Tandem-ELO bei Anmeldung</th></tr></thead><tbody>';
+        $html .= '<section class="tandem-section"><h3>Teilnehmer (' . count($participants) . ')</h3><div class="tandem-table-wrap"><table class="tandem-table"><thead><tr><th>Spieler/-in</th><th>Tandem-ELO bei Anmeldung</th></tr></thead><tbody>';
         foreach ($participants as $p) {
-            $html .= '<tr><td>' . $this->eventPlayer((int)$p->player_id, $p->snapshot_first, $p->snapshot_last, $p->snapshot_nickname) . '</td><td>' . R::display((float) $p->entry_elo) . '</td></tr>';
+            $html .= '<tr><td>' . $this->eventPlayer((int)$p->player_id, $p->snapshot_first, $p->snapshot_last, $p->snapshot_nickname) . (!(int)$p->tournament_active?' <small>(pausiert)</small>':'').((int)$p->entry_round>1?' <small>(ab Runde '.(int)$p->entry_round.')</small>':'').' </td><td>' . R::display((float) $p->entry_elo) . '</td></tr>';
         }
         if (!$participants) $html .= '<tr><td colspan="2">Noch keine Teilnehmer eingetragen.</td></tr>';
         $html .= '</tbody></table></div></section>';
@@ -156,7 +156,7 @@ class SiteRenderer
         $pairButton='';
         if ($canPair) {
             $html .= '<section class="tandem-section"><h3>Turnierleitung</h3>';
-            $startProblem = !$rounds ? S::startProblem($t,count($participants),count(S::fixedTeams($id))) : null;
+            $startProblem = !$rounds ? S::startProblem($t,count(S::activeParticipants($id)),count(S::activeTeams($id))) : null;
             if ($startProblem !== null) $html .= '<p>'.S::h($startProblem).'</p>';
             elseif ($open) $html .= '<p>Die laufende Runde muss zuerst vollständig gemeldet werden.</p>';
             elseif ($latest >= (int) $t->rounds && !(!$rounds && S::isRoundRobin($t))) $html .= '<p>Alle vorgesehenen Runden wurden ausgelost. Der Turnierabschluss erfolgt im Backend.</p>';
@@ -165,7 +165,7 @@ class SiteRenderer
         }
 
         $html .= $prizes;
-        $html .= '<section class="tandem-section"><h3>Tabelle</h3><div class="tandem-table-wrap"><table class="tandem-table"><thead><tr><th>Platz</th><th>' . ($isDyp ? 'Spieler' : 'Team') . '</th><th>Punkte</th><th>Buchholz</th><th>Sonneborn-Berger</th></tr></thead><tbody>';
+        $html .= '<section class="tandem-section"><h3>Tabelle</h3><div class="tandem-table-wrap"><table class="tandem-table"><thead><tr><th>Platz</th><th>' . ($isDyp ? 'Spieler/-in' : 'Team') . '</th><th>Punkte</th><th>Buchholz</th><th>Sonneborn-Berger</th></tr></thead><tbody>';
         foreach ($standings as $row) {
             if ($isDyp) {
                 $p = $row->player;
@@ -177,7 +177,8 @@ class SiteRenderer
                 }
                 $label = (!$this->nicknameOnly && !$this->nameOnly && $row->team_name ? '<span class="tandem-team-name">' . S::h($row->team_name) . ' · </span>' : '') . implode(' + ', $names);
             }
-            $html .= '<tr><td>' . (int) $row->rank . '</td><td>' . $label . '</td><td>' . S::h($row->points) . '</td><td>' . number_format((float) $row->buchholz, 2, ',', '.') . '</td><td>' . number_format((float) $row->sb, 2, ',', '.') . '</td></tr>';
+            $adjust=[];foreach($isDyp?[(int)$row->player->player_id]:array_map(static fn($p)=>(int)$p->id,$row->players) as $pid){$p=$this->participantIndex[$pid]??null;if($p&&S::adjustmentList($p))$adjust[]=$name($pid).': '.S::h(S::adjustmentText($p));}
+            $html .= '<tr><td>' . (int) $row->rank . '</td><td>' . $label . '</td><td>' . S::h($row->points) . ($adjust?'<br><small>Punktkorrektur: '.implode('; ',$adjust).'</small>':'').' </td><td>' . number_format((float) $row->buchholz, 2, ',', '.') . '</td><td>' . number_format((float) $row->sb, 2, ',', '.') . '</td></tr>';
         }
         if (!$standings) {
             $html .= '<tr><td colspan="5">Die Tabelle wird angezeigt, sobald die ersten Ergebnisse vorliegen.</td></tr>';
@@ -241,7 +242,7 @@ class SiteRenderer
     {
         $players = S::players();
         if ($ranking) usort($players, static fn($a, $b) => (float) $b->tandem_elo <=> (float) $a->tandem_elo ?: strcasecmp($a->last_name, $b->last_name) ?: strcasecmp($a->first_name, $b->first_name) ?: (int) $a->id <=> (int) $b->id);
-        $html = '<section class="tandem-section"><h2>' . ($ranking ? 'Tandem-ELO-Rangliste' : 'Spielerverzeichnis') . '</h2><p>' . count($players) . ' Spieler · Profil durch Klick auf den Namen öffnen.</p><div class="tandem-table-wrap"><table class="tandem-table"><thead><tr>' . ($ranking ? '<th>Platz</th>' : '') . '<th>Spieler</th><th>Kampfname</th><th>DWZ</th><th>Tandem-ELO</th><th>Status</th></tr></thead><tbody>';
+        $html = '<section class="tandem-section"><h2>' . ($ranking ? 'Tandem-ELO-Rangliste' : 'Spielerverzeichnis') . '</h2><p>' . count($players) . ' Spieler · Profil durch Klick auf den Namen öffnen.</p><div class="tandem-table-wrap"><table class="tandem-table"><thead><tr>' . ($ranking ? '<th>Platz</th>' : '') . '<th>Spieler/-in</th><th>Kampfname</th><th>DWZ</th><th>Tandem-ELO</th><th>Status</th></tr></thead><tbody>';
         $rank = 0; $previous = null;
         foreach ($players as $i => $p) {
             $elo = (float) $p->tandem_elo;
@@ -257,7 +258,7 @@ class SiteRenderer
     {
         $p = S::player($id);
         if (!$p) {
-            return '<div class="tandem-empty">Spieler nicht gefunden.</div>';
+            return '<div class="tandem-empty">Spieler/-in nicht gefunden.</div>';
         }
         $history = S::playerTournamentHistory($id, true);
         $rating = S::ratingHistory($id);
@@ -301,7 +302,7 @@ class SiteRenderer
             $html .= '<tr><td><a href="' . $this->url('tournament', '&id=' . (int) $h->tournament_id) . '">' . S::h($h->title) . '</a></td><td>' . S::h(date('d.m.Y', strtotime($h->event_date))) . '</td><td>' . ($h->rank ? (int) $h->rank . '. Platz' : '–') . '</td><td>' . S::h($delta) . '</td><td>' . ($partnerLabels ? implode(', ', $partnerLabels) : '–') . '</td><td>' . ((int) $h->archived ? 'Archiviert' : 'Aktuell') . '</td></tr>';
         }
         if (!$history) {
-            $html .= '<tr><td colspan="6">Für diesen Spieler liegen noch keine veröffentlichten Turnierteilnahmen vor.</td></tr>';
+            $html .= '<tr><td colspan="6">Für diese Person liegen noch keine veröffentlichten Turnierteilnahmen vor.</td></tr>';
         }
         $html .= '</tbody></table></div><p class="tandem-footnote">Archivierte, veröffentlichte Turniere bleiben hier dauerhaft sichtbar. Nicht veröffentlichte Turniere bleiben privat.</p></section>';
 
