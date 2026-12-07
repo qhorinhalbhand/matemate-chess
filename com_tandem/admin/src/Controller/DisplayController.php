@@ -57,7 +57,7 @@ class DisplayController extends BaseController
                     'first_name' => $input->post->getString('first_name'),
                     'last_name' => $input->post->getString('last_name'),
                     'nickname' => $input->post->getString('nickname'),
-                    'birth_year' => $input->post->getInt('birth_year',0), 'gender' => $input->post->getCmd('gender',''),
+                    'birth_year' => $input->post->getInt('birth_year',0), 'birth_date' => $input->post->getString('birth_date',''), 'gender' => $input->post->getCmd('gender',''),
                     'dwz' => $input->post->getInt('dwz'),
                     'tandem_elo' => $input->post->getFloat('tandem_elo', 1500),
                     'active' => $input->post->getInt('active', 0),

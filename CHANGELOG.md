@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.0-beta13.2 — 07.12.2026
+
+- U-Preise mit Jahrgangsgrenze und auswählbarer Richtung, Altgrenzen kompatibel.
+- Ü-Preise ab vollendetem Mindestalter am Turniertag, optionale private Geburtsdaten, additive Migration.
+- Regressionstests für Geburtstagsgrenzen, Altbestände und öffentliche Darstellung.
+
 ## 1.0.0-beta13.1 — 07.12.2026
 
 - Geburtsjahr und Geschlecht; konfigurierbare individuelle Platz-, Alters- und Frauenpreise mit eindeutiger Priorität und eingefrorenem Ergebnis.

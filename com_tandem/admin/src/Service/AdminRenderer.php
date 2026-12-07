@@ -32,13 +32,18 @@ class AdminRenderer
     private function prizeFields(?object $t=null): string
     {
         $c=$t?json_decode((string)($t->prize_config??''),true):null;
-        $c=is_array($c)?$c:PrizeEngine::DEFAULTS;
-        $html='<fieldset class="mb-3"><legend class="h6">Preise</legend><p class="small">Punktwerte 1–10, keine Doppelvergabe. 0 bedeutet kein Sonderpreis. U = Alter im Turnierjahr kleiner als Grenze; Ü = größer. Ein Preis je Person; höherer Punktwert hat Vorrang. Bei vollständigem Gleichstand gilt die stabile Tabellenreihenfolge; bei festen Teams folgt die Einzelpreisreihenfolge der Teamtabelle.</p>';
+        $c=PrizeEngine::validate(is_array($c)?$c:PrizeEngine::DEFAULTS,$t?(string)$t->event_date:null);
+        $html='<fieldset class="mb-3"><legend class="h6">Preise</legend><p class="small">Punktwerte 1–10, keine Doppelvergabe. 0 bedeutet kein Sonderpreis. U = Geburtsjahr einschließlich der gewählten Grenze; Ü = vollendetes Alter am Turniertag (einschließlich Geburtstag). Ein Preis je Person; höherer Punktwert hat Vorrang. Bei vollständigem Gleichstand gilt die stabile Tabellenreihenfolge; bei festen Teams folgt die Einzelpreisreihenfolge der Teamtabelle.</p>';
+        $html.='<label class="form-label">U-Jahrgänge: Richtung</label><select class="form-select mb-2" name="prizes[u_direction]">';
+        foreach(['before'=>'Geboren im angegebenen Jahr oder früher (bis)','after'=>'Geboren im angegebenen Jahr oder später (ab, Jugendwertung)'] as $v=>$label)$html.='<option value="'.$v.'"'.(($c['u_direction']??'before')===$v?' selected':'').'>'.$label.'</option>';
+        $html.='</select>';
         foreach(PrizeEngine::KEYS as $key){
             $rank=str_starts_with($key,'rank');$age=$key[0]==='u'||$key[0]==='o';
             $label=$rank?PrizeEngine::label($key,$c):($key==='female'?'Beste Spielerin':($key[0]==='u'?'U-Gruppe ':'Ü-Gruppe ').substr($key,1));
             $html.='<div class="row g-1 mb-2 align-items-center"><label class="col-5">'.S::h($label).'</label>';
-            if($age)$html.='<div class="col-3"><input aria-label="Altersgrenze '.S::h($label).'" class="form-control" type="number" min="1" max="120" name="prizes['.$key.'_age]" value="'.((int)($c[$key.'_age']??0)?:'').'" placeholder="Alter"></div>';
+            if($age){$u=$key[0]==='u';$suffix=$u?'_year':'_age';$fieldLabel=$u?'Jahrgang':'Alter';
+                $html.='<div class="col-3"><input aria-label="'.$fieldLabel.' '.S::h($label).'" class="form-control" type="number" min="'.($u?1900:1).'" max="'.($u?9999:120).'" name="prizes['.$key.$suffix.']" value="'.((int)($c[$key.$suffix]??0)?:'').'" placeholder="'.$fieldLabel.'"></div>';
+            }
             $html.='<div class="col"><input aria-label="Punktwert '.S::h($label).'" class="form-control" type="number" required min="'.($rank?1:0).'" max="10" name="prizes['.$key.']" value="'.(int)($c[$key]??0).'"></div></div>';
         }
         return $html.'</fieldset>';
@@ -96,7 +101,7 @@ class AdminRenderer
     private function players(int $editId): string
     {
         $list=S::players(false); $p=$editId?S::player($editId):null;
-        $html='<div class="row g-3"><div class="col-xl-4"><div class="card"><div class="card-header">'.($p?'Spieler bearbeiten':'Neuen Spieler anlegen').'</div><div class="card-body"><form method="post">'.$this->form('save_player','players').'<input type="hidden" name="id" value="'.(int)($p->id??0).'">'.$this->field('Vorname','first_name',$p->first_name??'','text',true).$this->field('Nachname','last_name',$p->last_name??'','text',true).$this->field('Kampfname','nickname',$p->nickname??'').$this->field('Geburtsjahr','birth_year',((int)($p->birth_year??0)?:''),'number',false,'min="1900" max="'.date('Y').'"').$this->genderField((string)($p->gender??'')).$this->field('DWZ','dwz',$p->dwz??0,'number').$this->field('Tandem-ELO','tandem_elo',R::inputValue((float)($p->tandem_elo??1500)),'number',true,'step="0.01" min="100" max="5000"').'<div class="form-check mb-3"><input class="form-check-input" type="checkbox" name="active" value="1" id="active"'.((!$p||(int)$p->active)?' checked':'').'><label class="form-check-label" for="active">Für neue Turniere verfügbar</label></div><button class="btn btn-primary">Speichern</button></form>';
+        $html='<div class="row g-3"><div class="col-xl-4"><div class="card"><div class="card-header">'.($p?'Spieler bearbeiten':'Neuen Spieler anlegen').'</div><div class="card-body"><form method="post">'.$this->form('save_player','players').'<input type="hidden" name="id" value="'.(int)($p->id??0).'">'.$this->field('Vorname','first_name',$p->first_name??'','text',true).$this->field('Nachname','last_name',$p->last_name??'','text',true).$this->field('Kampfname','nickname',$p->nickname??'').$this->field('Geburtsdatum (optional)','birth_date',$p->birth_date??'','date',false,'min="1900-01-01" max="'.date('Y-m-d').'"').$this->field('Geburtsjahr (falls Datum unbekannt)','birth_year',((int)($p->birth_year??0)?:''),'number',false,'min="1900" max="'.date('Y').'"').$this->genderField((string)($p->gender??'')).$this->field('DWZ','dwz',$p->dwz??0,'number').$this->field('Tandem-ELO','tandem_elo',R::inputValue((float)($p->tandem_elo??1500)),'number',true,'step="0.01" min="100" max="5000"').'<div class="form-check mb-3"><input class="form-check-input" type="checkbox" name="active" value="1" id="active"'.((!$p||(int)$p->active)?' checked':'').'><label class="form-check-label" for="active">Für neue Turniere verfügbar</label></div><button class="btn btn-primary">Speichern</button></form>';
         if ($p) {
             $stats = S::playerRatingStats($p);
             $summary = '<div class="border-top mt-3 pt-3"><h3 class="h6">Tandem-ELO-Statistik</h3><dl class="row mb-0">';
@@ -106,8 +111,8 @@ class AdminRenderer
             $summary .= '</dl></div>';
             $html .= $summary;
         }
-        $html.='</div></div></div><div class="col-xl-8"><div class="card"><div class="card-header">Spielerbestand ('.count($list).')</div><div class="table-responsive"><table class="table table-striped mb-0"><thead><tr><th>Name</th><th>Kampfname</th><th>Geburtsjahr</th><th>Geschlecht</th><th>DWZ</th><th>Tandem-ELO</th><th>Status</th><th></th></tr></thead><tbody>';
-        foreach($list as $x)$html.='<tr><td>'.S::h($x->first_name.' '.$x->last_name).'</td><td>'.S::h($x->nickname).'</td><td>'.((int)($x->birth_year??0)?:'–').'</td><td>'.S::h(['f'=>'Weiblich','m'=>'Männlich','d'=>'Divers'][$x->gender??'']??'–').'</td><td>'.(int)$x->dwz.'</td><td>'.R::display((float)$x->tandem_elo).'</td><td>'.((int)$x->active?'Aktiv':'Inaktiv').'</td><td><a class="btn btn-sm btn-primary" href="'.$this->url('players',(int)$x->id).'">Bearbeiten</a><form method="post" class="d-inline" onsubmit="return confirm(\'Spieler löschen?\')">'.$this->form('delete_player','players').'<input type="hidden" name="id" value="'.(int)$x->id.'"><button class="btn btn-sm btn-danger">Löschen</button></form></td></tr>';
+        $html.='</div></div></div><div class="col-xl-8"><div class="card"><div class="card-header">Spielerbestand ('.count($list).')</div><div class="table-responsive"><table class="table table-striped mb-0"><thead><tr><th>Name</th><th>Kampfname</th><th>Geburtsdatum / Jahr</th><th>Geschlecht</th><th>DWZ</th><th>Tandem-ELO</th><th>Status</th><th></th></tr></thead><tbody>';
+        foreach($list as $x)$html.='<tr><td>'.S::h($x->first_name.' '.$x->last_name).'</td><td>'.S::h($x->nickname).'</td><td>'.S::h(!empty($x->birth_date)?$x->birth_date:((int)($x->birth_year??0)?:'–')).'</td><td>'.S::h(['f'=>'Weiblich','m'=>'Männlich','d'=>'Divers'][$x->gender??'']??'–').'</td><td>'.(int)$x->dwz.'</td><td>'.R::display((float)$x->tandem_elo).'</td><td>'.((int)$x->active?'Aktiv':'Inaktiv').'</td><td><a class="btn btn-sm btn-primary" href="'.$this->url('players',(int)$x->id).'">Bearbeiten</a><form method="post" class="d-inline" onsubmit="return confirm(\'Spieler löschen?\')">'.$this->form('delete_player','players').'<input type="hidden" name="id" value="'.(int)$x->id.'"><button class="btn btn-sm btn-danger">Löschen</button></form></td></tr>';
         if(!$list)$html.='<tr><td colspan="8">Noch keine Spieler.</td></tr>';
         return $html.'</tbody></table></div></div></div></div>';
     }

@@ -364,6 +364,17 @@ PY;
             if(str_contains($render(),'name="result"'))return false;
             Factory::$rights=['*'];return true;
         });
+        check('Birth date is validated, derives year, can be cleared, and is not public',function()use($renderer){
+            $data=['first_name'=>'Birthday','last_name'=>'Test','active'=>1,'birth_date'=>'1966-12-07'];
+            $id=S::savePlayer($data);$p=S::player($id);
+            if($p->birth_date!=='1966-12-07'||(int)$p->birth_year!==1966)return false;
+            foreach(['players','ranking','player'] as $view){$html=$renderer->render($view,$id);if(str_contains($html,'1966-12-07')||str_contains($html,'1966'))return false;}
+            $tid=S::createTournament(['title'=>'Private birth data','format'=>'single_swiss','discipline'=>'rapid','rounds'=>1,'published'=>1,'event_date'=>'2026-12-07'],1);
+            S::addParticipants($tid,[$id]);$html=$renderer->render('tournament',$tid);if(str_contains($html,'1966'))return false;
+            try{S::savePlayer(array_replace($data,['birth_date'=>'1966-02-30']),$id);return false;}catch(InvalidArgumentException $e){}
+            S::savePlayer(array_replace($data,['birth_date'=>'','birth_year'=>1966]),$id);$p=S::player($id);
+            return $p->birth_date===null&&(int)$p->birth_year===1966;
+        });
         check('Prize winners are persisted at finalization and stay unchanged after player edits',function()use($db,$renderer){
             $ids=[];
             foreach([['PrizeOne',1980,'m'],['PrizeTwo',2014,'f'],['PrizeThree',2016,'f'],['PrizeFour',1950,'d']] as [$name,$year,$gender])$ids[]=S::savePlayer(['first_name'=>$name,'last_name'=>'Test','nickname'=>'Alias'.$name,'birth_year'=>$year,'gender'=>$gender,'dwz'=>1600,'active'=>1]);

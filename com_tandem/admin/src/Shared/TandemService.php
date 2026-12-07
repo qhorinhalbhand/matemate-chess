@@ -254,7 +254,16 @@ final class TandemService
         $active = !empty($data['active']) ? 1 : 0;
         $year = (int)($data['birth_year'] ?? 0);
         $gender = (string)($data['gender'] ?? '');
-        if ($year !== 0 && ($year < 1900 || $year > (int)Factory::getDate()->format('Y'))) throw new \InvalidArgumentException('Ungültiges Geburtsjahr.');
+        $birthDate = trim((string)($data['birth_date'] ?? ''));
+        $today = Factory::getDate()->format('Y-m-d');
+        if ($birthDate !== '') {
+            if (!preg_match('/^(\d{4})-(\d{2})-(\d{2})$/D', $birthDate, $parts)
+                || (int)$parts[1]<1900 || !checkdate((int)$parts[2], (int)$parts[3], (int)$parts[1]) || $birthDate>$today) {
+                throw new \InvalidArgumentException('Ungültiges Geburtsdatum.');
+            }
+            $year=(int)$parts[1];
+        }
+        if ($year !== 0 && ($year < 1900 || $year > (int)substr($today,0,4))) throw new \InvalidArgumentException('Ungültiges Geburtsjahr.');
         if (!in_array($gender, ['', 'f', 'm', 'd'], true)) throw new \InvalidArgumentException('Ungültige Geschlechtsangabe.');
         $db = self::db();
         if ($id > 0) {
@@ -273,14 +282,20 @@ final class TandemService
                     'source_type' => 'manual', 'created' => Factory::getDate()->toSql(),
                 ]);
             }
-            if (array_key_exists('birth_year',$data)) $obj->birth_year=$year;
+            if (array_key_exists('birth_date',$data)) {
+                $obj->birth_date=$birthDate!==''?$birthDate:null;
+                $obj->birth_year=$birthDate!==''||array_key_exists('birth_year',$data)?$year:(int)$old->birth_year;
+            } elseif (array_key_exists('birth_year',$data)) {
+                $obj->birth_year=$year;
+                if ($year!==(int)$old->birth_year) $obj->birth_date=null;
+            }
             if (array_key_exists('gender',$data)) $obj->gender=$gender;
-            self::update('players', $obj);
+            $db->updateObject('#__tandem_players', $obj, 'id', true);
             return $id;
         }
         $obj = (object) [
             'first_name' => $first, 'last_name' => $last, 'nickname' => $nick,
-            'dwz' => $dwz, 'tandem_elo' => $elo, 'active' => $active, 'birth_year'=>$year, 'gender'=>$gender,
+            'dwz' => $dwz, 'tandem_elo' => $elo, 'active' => $active, 'birth_year'=>$year, 'birth_date'=>$birthDate!==''?$birthDate:null, 'gender'=>$gender,
             'created' => Factory::getDate()->toSql(), 'modified' => Factory::getDate()->toSql(),
         ];
         return self::insert('players', $obj);
@@ -329,12 +344,12 @@ final class TandemService
         }
         $nameMode=(int)($data['nickname_only']??0);
         if (!in_array($nameMode,[0,1,2],true)) throw new \InvalidArgumentException('Ungültige Namensanzeige.');
-        $prizes=PrizeEngine::validate((array)($data['prizes']??PrizeEngine::DEFAULTS));
         if (!isset(self::formats()[$format])) throw new \RuntimeException('Unbekannter Turniermodus.');
         $date = trim((string) ($data['event_date'] ?? ''));
         if (!preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $date, $dateParts) || !checkdate((int) $dateParts[2], (int) $dateParts[3], (int) $dateParts[1])) {
             $date = Factory::getDate()->format('Y-m-d');
         }
+        $prizes=PrizeEngine::validate((array)($data['prizes']??PrizeEngine::DEFAULTS),$date);
         $rounds = max(1, min(30, (int) ($data['rounds'] ?? 5)));
         $single = $format === self::FORMAT_SINGLE_SWISS;
         $discipline = $single ? (string)($data['discipline']??'classic') : 'tandem';
@@ -364,10 +379,10 @@ final class TandemService
 
     public static function setPrizeConfig(int $id,array $config): void
     {
-        $config=PrizeEngine::validate($config);
         self::transactional(static function()use($id,$config):void{
             $t=self::lockTournament($id);
             if($t->status==='completed')throw new \RuntimeException('Preise abgeschlossener Turniere sind gesperrt.');
+            $config=PrizeEngine::validate($config,(string)$t->event_date);
             self::update('tournaments',(object)['id'=>$id,'prize_config'=>json_encode($config,JSON_THROW_ON_ERROR)]);
         });
     }
@@ -399,7 +414,7 @@ final class TandemService
             sort($ids,SORT_NUMERIC);
             foreach($ids as $pid){if(isset($seen[$pid]))continue;$seen[$pid]=true;$p=self::player($pid);if($p)$people[]=$p;}
         }
-        return json_encode(PrizeEngine::allocate($config,$people,(int)substr($t->event_date,0,4)),JSON_THROW_ON_ERROR);
+        return json_encode(PrizeEngine::allocate($config,$people,(string)$t->event_date),JSON_THROW_ON_ERROR);
     }
 
     public static function tournamentPlayers(int $tournamentId): array

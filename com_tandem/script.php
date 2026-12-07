@@ -79,7 +79,7 @@ return new class implements InstallerScriptInterface {
             }
             $table = $db->replacePrefix('#__tandem_players');
             $columns = $db->getTableColumns($table);
-            foreach (['birth_year'=>'SMALLINT UNSIGNED NOT NULL DEFAULT 0', 'gender'=>"VARCHAR(1) NOT NULL DEFAULT ''"] as $name=>$definition) {
+            foreach (['birth_year'=>'SMALLINT UNSIGNED NOT NULL DEFAULT 0', 'birth_date'=>'DATE DEFAULT NULL', 'gender'=>"VARCHAR(1) NOT NULL DEFAULT ''"] as $name=>$definition) {
                 if (!isset($columns[$name])) $db->setQuery('ALTER TABLE '.$db->quoteName($table).' ADD COLUMN '.$db->quoteName($name).' '.$definition)->execute();
             }
         }

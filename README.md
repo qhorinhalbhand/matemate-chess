@@ -1,12 +1,19 @@
 # Power Chess and Tandem Tournament-Companion
 
-**Version:** 1.0.0-beta13.1
+**Version:** 1.0.0-beta13.2
 **Komponente:** `com_tandem`
 **Mindestversion:** Joomla 6.2.0
 **PHP:** mindestens 8.3
 **Datenbank:** MySQL/MariaDB mit InnoDB und utf8mb4
 
-## Beta 13.1 – Preise und Bedienung
+## Beta 13.2 – Jahrgangsgrenzen und Geburtsdatum
+
+- Geburtsdatum optional im Backend; wenn bekannt, leitet es das Geburtsjahr ab. Bestehende Geburtsjahre bleiben unverändert, unbekannte Tage werden nicht erfunden. Keine öffentliche Ausgabe von Geburtsjahr oder Geburtsdatum.
+- U-Preise: vierstelliger Jahrgang, einschließlich der Grenze. Pro Turnier kann die Richtung gewählt werden: bis einschließlich (früher geboren, Standard entsprechend Anforderung) oder ab einschließlich (später geboren, übliche Jugendwertung). Alte U-Altersgrenzen werden beim Lesen anhand des Turnierjahrs in die gleichwertige Ab-Jahrgangsgrenze umgerechnet (z. B. U12 in 2026 → ab 2015). Bereits eingefrorene Preisträger bleiben unverändert.
+- Ü-Preise: vollendetes Mindestalter am eingetragenen Turniertag, einschließlich Geburtstag. Bei nur bekanntem Geburtsjahr wird der Preis nur vergeben, wenn das Alter sicher erreicht ist. Für 29. Februar gilt in Nichtschaltjahren der 1. März als Altersgrenze.
+- Additive Migration: `birth_date DATE DEFAULT NULL`. Vor dem Update Datenbank sichern, ohne Deinstallation aktualisieren.
+
+## Beta 13.1 – Preise und Bedienung (historisch)
 
 - Spieler: Geburtsjahr (unbekannt = leer) und Geschlecht (weiblich, männlich, divers oder keine Angabe). Keine öffentliche Ausgabe dieser Stammdaten.
 - Turnierart zuerst auswählen: Tandem oder Einzel; nur passende Disziplin-/Modusfelder werden angezeigt.
@@ -38,7 +45,7 @@ Der Beta-11-Hotfix für die Joomla-Datenbankaufrufe bleibt enthalten.
 
 1. In Joomla als Administrator anmelden.
 2. **System → Installieren → Erweiterungen** öffnen.
-3. `com_tandem-1.0.0-beta13.1.zip` hochladen.
+3. `com_tandem-1.0.0-beta13.2.zip` hochladen.
 4. Danach unter **Komponenten → Tandem-Turnierverwaltung** die Verwaltung öffnen.
 5. Turnier öffnen und **Web freigeben** anklicken. Ein unveröffentlichtes Turnier bleibt für Gäste unsichtbar.
 6. **Menüs → Main Menu → Neu → Menüeintragstyp → Tandem-Turnierverwaltung → Turnierübersicht** auswählen. Zugriff: Public (Öffentlich), Status: Veröffentlicht. Als Startseite markieren (Stern), falls das Turnierportal die Homepage sein soll. Weitere Menütypen: Einzelnes Turnier, Turnierarchiv, Spielerverzeichnis und Tandem-ELO-Rangliste. Einen bestehenden URL-Menüeintrag auf den neuen Typ umstellen, statt einen zweiten Eintrag anzulegen.
