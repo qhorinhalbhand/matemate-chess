@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.0.0-beta15 — 07.12.2026
+
+- Einzel-KO einschließlich Stichkämpfen, einfache/doppelte Einzel-Rundenturniere und Schweizer/KO-Doppelpartien mit Farbwechsel.
+- Tandem-Teilnehmerstatus, Nachmeldungen, Entfernen vor Start; Rundenturniere planen offene Begegnungen neu.
+- Einzel-Paarungskorrekturen im Backend, dynamische Auswahl bei manueller Paarung.
+- Punktbuchungen mit Begründung, 14 Preisprioritäten und fünf Wertungspreise; Frontend ohne Prioritätswerte.
+- Additive Migration, geschlechtergerechte Singularbeschriftungen und Regressionstests.
+
+## 1.0.0-beta14.1 — 07.12.2026
+
+- Kompakte Spielerliste und aufklappbares Formular; Backend-Teilnehmerlisten mit Jahrgang und Geschlecht.
+- Standard-Namensanzeige nach Turnierart; vorhandene Einstellungen bleiben erhalten.
+- Admin-CSS übernimmt die Templatefarben in Light- und Darkmode.
+- Erster erfolgreicher automatischer Paarungsmodus wird gespeichert; manuell bleibt zulässig. Additive Migration, Service- und Browserregressionstests.
+
 ## 1.0.0-beta14 — 07.12.2026
 
 - Einzel-Schweizer: automatische, zufällige und manuelle Paarungen je Runde, stärkere Farb- und Punktgruppenpräferenzen.

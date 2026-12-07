@@ -39,4 +39,8 @@ test('Year-only Ü60 qualifies at year end; leap day birthday is March 1 in nonl
     $e=array_column(P::allocate($c,[person(2,1964,'m','1964-02-29')],'2025-03-01'),'player_id','key');
     return $a['o1']===1&&$b['o1']===2&&$d['o1']===null&&$e['o1']===2;
 });
+test('Beta15 rating prize accepts 14 and excludes unrated or over-limit players',function(){
+    $people=[(object)['id'=>1,'prize_rating'=>0],(object)['id'=>2,'prize_rating'=>1601],(object)['id'=>3,'prize_rating'=>1600],(object)['id'=>4,'prize_rating'=>1400]];
+    $a=array_column(P::allocate(['rating1'=>14,'rating1_limit'=>1600],$people,2026),'player_id','key');return $a['rating1']===3;
+});
 exit($failed?1:0);

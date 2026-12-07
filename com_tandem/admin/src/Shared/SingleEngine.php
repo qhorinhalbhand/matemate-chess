@@ -23,7 +23,7 @@ final class SingleEngine
         $stats=[];
         foreach ($participants as $p) {
             $id=(int)$p->player_id;
-            $stats[$id]=(object)['player'=>$p,'points'=>(float)($byes[$id]??0),'buchholz'=>0.0,'sb'=>0.0,'played'=>0,'wins'=>0,'rating'=>(float)$p->entry_dwz];
+            $stats[$id]=(object)['player'=>$p,'points'=>(float)($byes[$id]??0)+(float)array_sum(array_column(json_decode((string)($p->point_adjustments??''),true)?:[],'points')),'buchholz'=>0.0,'sb'=>0.0,'played'=>0,'wins'=>0,'rating'=>(float)$p->entry_dwz];
         }
         foreach ($games as $g) {
             if ($g->result===null) continue;
@@ -51,6 +51,58 @@ final class SingleEngine
             $row->rank=$rank; $prev=$key;
         }
         return $list;
+    }
+
+    public static function knockoutGroups(array $games): array
+    {
+        $groups=[];foreach($games as $g)$groups[PairingEngine::pairKey((int)$g->white_id,(int)$g->black_id)][]=$g;
+        return array_values($groups);
+    }
+
+    /** Regulation games are summed; further games are individual sudden-death tiebreaks. */
+    public static function knockoutState(array $games,int $legs): array
+    {
+        $out=['winners'=>[],'slots'=>[],'replays'=>[],'open'=>false,'obsolete'=>[]];
+        foreach(self::knockoutGroups($games) as $group){
+            $a=(int)$group[0]->white_id;$b=(int)$group[0]->black_id;$score=[$a=>0.0,$b=>0.0];$winner=0;$decided=false;
+            if(count($group)<$legs)throw new \RuntimeException('Unvollständige KO-Begegnung.');
+            foreach(array_slice($group,0,$legs) as $g){if($g->result===null){$out['open']=true;continue 2;}[$w,$s]=self::scores($g->result);$score[(int)$g->white_id]+=$w;$score[(int)$g->black_id]+=$s;}
+            if($score[$a]!==$score[$b]){$winner=$score[$a]>$score[$b]?$a:$b;$decided=true;}
+            elseif($score[$a]===0.0)$decided=true;
+            foreach(array_slice($group,$legs) as $g){
+                if($decided){if($g->result===null)$out['obsolete'][]=(int)$g->id;continue;}
+                if($g->result===null){$out['open']=true;continue 2;}
+                [$w,$s]=self::scores($g->result);
+                if($g->result!=='draw'){$winner=$w>$s?(int)$g->white_id:($s>$w?(int)$g->black_id:0);$decided=true;}
+            }
+            if($winner){$out['winners'][]=$winner;$out['slots']['game:'.(int)$group[0]->id]=$winner;}
+            if(!$decided){$last=end($group);$out['replays'][]=[(int)$last->black_id,(int)$last->white_id];}
+        }
+        return $out;
+    }
+
+    /** Berger-style schedule. A zero slot is a rest, never a point. */
+    public static function remainingRoundRobin(array $ids,array $games,bool $double): array
+    {
+        $ids=array_values(array_unique(array_map('intval',$ids)));sort($ids,SORT_NUMERIC);
+        if(count($ids)<2)return [];
+        if(count($ids)%2)$ids[]=0;
+        $history=[];
+        foreach($games as $g){$w=(int)$g->white_id;$b=(int)$g->black_id;$history[$double?$w.':'.$b:PairingEngine::pairKey($w,$b)]=true;}
+        $first=[];
+        foreach(PairingEngine::roundRobin($ids) as $r=>$pairs){
+            $round=[];
+            foreach($pairs as $i=>[$w,$b]){if(!$w||!$b)continue;if($i===0&&$r%2)[$w,$b]=[$b,$w];$round[]=[$w,$b];}
+            $first[]=$round;
+        }
+        $schedule=$first;
+        if($double)foreach($first as $round)$schedule[]=array_map(static fn($p)=>array_reverse($p),$round);
+        $remaining=[];
+        foreach($schedule as $round){
+            $open=array_values(array_filter($round,static fn($p)=>!isset($history[$double?$p[0].':'.$p[1]:PairingEngine::pairKey(...$p)])));
+            if($open)$remaining[]=$open;
+        }
+        return $remaining;
     }
 
     /** Club Swiss draw with bounded search, score-group preferences and color costs.

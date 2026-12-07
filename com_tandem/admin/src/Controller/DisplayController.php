@@ -58,6 +58,10 @@ class DisplayController extends BaseController
                     'last_name' => $input->post->getString('last_name'),
                     'nickname' => $input->post->getString('nickname'),
                     'birth_year' => $input->post->getInt('birth_year',0), 'birth_date' => $input->post->getString('birth_date',''), 'gender' => $input->post->getCmd('gender',''),
+                    'elo'=>$input->post->getInt('elo',0),
+                    'rapid_elo'=>$input->post->getInt('rapid_elo',0),
+                    'blitz_elo'=>$input->post->getInt('blitz_elo',0),
+                    'chess960_elo'=>$input->post->getInt('chess960_elo',0),
                     'dwz' => $input->post->getInt('dwz'),
                     'tandem_elo' => $input->post->getFloat('tandem_elo', 1500),
                     'active' => $input->post->getInt('active', 0),
@@ -70,7 +74,7 @@ class DisplayController extends BaseController
                 $id = Service::createTournament([
                     'title'=>$input->post->getString('title'), 'event_date'=>$input->post->getString('event_date'),
                     'tournament_type'=>$input->post->getCmd('tournament_type','tandem'), 'prizes'=>(array)$input->post->get('prizes', [], 'array'), 'format'=>$input->post->getCmd('format','swiss_fixed'), 'discipline'=>$input->post->getCmd('discipline','classic'), 'rounds'=>$input->post->getInt('rounds',5),
-                    'nickname_only'=>$input->post->getInt('nickname_only',0), 'rating_mode'=>$input->post->getCmd('rating_mode','auto'), 'published'=>$input->post->getInt('published',0),
+                    'nickname_only'=>$input->post->getInt('nickname_only',$input->post->getCmd('tournament_type','tandem')==='single'?2:1), 'rating_mode'=>$input->post->getCmd('rating_mode','auto'), 'published'=>$input->post->getInt('published',0),
                 ], $userId);
                 $input->post->set('return_view', 'tournaments');
                 $input->post->set('return_id', $id);
@@ -78,6 +82,12 @@ class DisplayController extends BaseController
             case 'add_participants':
                 Service::addParticipants($input->post->getInt('tournament_id'), (array)$input->post->get('player_ids', [], 'array'), ($expected=$input->post->getInt('expected_rounds',-1))>=0?$expected:null);
                 break;
+            case 'remove_participant':
+                Service::removeParticipant($input->post->getInt('tournament_id'),$input->post->getInt('player_id'));break;
+            case 'add_point_adjustment':
+                Service::addPointAdjustment($input->post->getInt('tournament_id'),$input->post->getInt('player_id'),$input->post->getFloat('points'),$input->post->getString('reason'),$userId);break;
+            case 'correct_single_pairings':
+                Service::correctSinglePairings($input->post->getInt('tournament_id'),$input->post->getInt('round_id'),(array)$input->post->get('correct_pairs',[],'array'),$input->post->getInt('correct_bye'),$input->post->getString('revision'));break;
             case 'set_participant_active':
                 $active=$input->post->getInt('active',-1);
                 if(!in_array($active,[0,1],true))throw new \RuntimeException('Ungültiger Teilnehmerstatus.');
