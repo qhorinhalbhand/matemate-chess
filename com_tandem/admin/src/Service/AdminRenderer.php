@@ -128,10 +128,10 @@ class AdminRenderer
         if($kind==='single'){
             $html.='<div class="mb-3"><label class="form-label">2. Disziplin</label><select class="form-select" name="discipline">';
             foreach(SingleEngine::DISCIPLINES as $key=>$name)$html.='<option value="'.$key.'">'.S::h($name).'</option>';
-            $html.='</select></div><div class="mb-3"><label class="form-label">Turniersystem</label><select class="form-select" name="format"><option value="single_swiss">Schweizer System (Vereinsmodus)</option></select><small>Einzelturniere sind in dieser Beta ungewertet; als Setzliste dient die DWZ.</small></div>';
+            $html.='</select></div><div class="mb-3"><label class="form-label">Turniersystem</label><select class="form-select" name="format"><option value="single_swiss">Schweizer System (Vereinsmodus)</option><option value="single_rr">Rundenturnier</option><option value="single_rr_double">Doppelrundenturnier (Farbwechsel)</option></select><small>Einzelturniere sind in dieser Beta ungewertet; als Setzliste dient die DWZ.</small></div>';
         }else{
             $html.='<div class="mb-3"><label class="form-label">2. Tandem-Modus</label><select class="form-select" name="format">';
-            foreach(S::formats() as $key=>$name)if($key!==S::FORMAT_SINGLE_SWISS)$html.='<option value="'.S::h($key).'">'.S::h($name).'</option>';
+            foreach(S::formats() as $key=>$name)if(!S::isSingle((object)['format'=>$key]))$html.='<option value="'.S::h($key).'">'.S::h($name).'</option>';
             $html.='</select></div>'.$this->ratingModeField();
         }
         $html.=$this->field('Runden (Schweizer System / MonsterDYP)','rounds',5,'number',true,'min="1" max="30"').$this->nameMode($kind==='tandem'?1:2).$this->prizeFields().'<div class="form-check mb-3"><input class="form-check-input" type="checkbox" name="published" id="pub" value="1"><label class="form-check-label" for="pub">Auf Webseite anzeigen</label></div><button class="btn btn-primary">Turnier anlegen</button></form></div></div></div>';
@@ -172,7 +172,7 @@ class AdminRenderer
             $html.=SingleRenderer::form('change_nickname_only',$id,$action,true).$this->nameMode((int)$t->nickname_only,'edit').'<button class="btn btn-secondary">Speichern</button></form>';
             if ($t->status==='completed') $html.=SingleRenderer::form('toggle_archived',$id,$action,true).'<input type="hidden" name="value" value="'.((int)$t->archived?0:1).'"><button class="btn btn-secondary">'.((int)$t->archived?'Aus Archiv holen':'Archivieren').'</button></form>';
             else {
-                $html.=SingleRenderer::form('change_round_count',$id,$action,true).'<label>Geplante Runden <input class="form-control" name="rounds" type="number" min="'.max(1,count(S::rounds($id))).'" max="30" value="'.(int)$t->rounds.'" required></label><button class="btn btn-secondary">Rundenzahl ändern</button></form>';
+                if(!S::isSingleRoundRobin($t))$html.=SingleRenderer::form('change_round_count',$id,$action,true).'<label>Geplante Runden <input class="form-control" name="rounds" type="number" min="'.max(1,count(S::rounds($id))).'" max="30" value="'.(int)$t->rounds.'" required></label><button class="btn btn-secondary">Rundenzahl ändern</button></form>';
                 if ($canChange) {
                     $html.=SingleRenderer::form('add_participants',$id,$action,true).'<input type="hidden" name="expected_rounds" value="'.count($rounds).'"><label>Teilnehmer aus dem Spielerbestand</label><select class="form-select" name="player_ids[]" multiple size="7">';
                     foreach($roster as $p) if((int)$p->active && !isset($names[(int)$p->id])) $html.='<option value="'.(int)$p->id.'">'.S::h($p->first_name.' '.$p->last_name.' · '.$this->participantMeta($p).' · DWZ '.$p->dwz).'</option>';

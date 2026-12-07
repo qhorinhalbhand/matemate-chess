@@ -26,6 +26,7 @@ final class SingleRenderer
         $auto=self::form('generate_round',$tid,$action,$admin).$hidden
             .'<label>Automatischer Paarungsmodus <select class="form-select form-select-sm" name="pairing_mode">'.$modeOptions.'</select></label>'
             .'<button class="btn btn-primary" type="submit">'.($latest?'Nächste Runde auslosen':'Erste Runde auslosen').'</button></form>';
+        if(TandemService::isSingleRoundRobin($t))return [$auto,'<p>Spielfreie Teilnehmer erhalten keinen Punkt. Noch offene Begegnungen werden nach Teilnehmeränderungen neu geplant.</p>'];
         $hint=count($modes)===1?'Automatischer Modus festgelegt. Manuelle Paarungen bleiben möglich.':($latest?'Für frühere Runden wurde noch kein automatischer Modus gespeichert. Die nächste automatische Auslosung legt ihn fest.':'Die erste automatische Auslosung legt den Modus für das gesamte Turnier fest.');
         $options='<option value="">Spieler/-in auswählen</option>';
         foreach($participants as $p){$id=(int)$p->player_id;$options.='<option value="'.$id.'">'.TandemService::h(html_entity_decode(strip_tags($name($id)),ENT_QUOTES|ENT_HTML5,'UTF-8')).'</option>';}
@@ -72,7 +73,7 @@ final class SingleRenderer
             $problem=count($active)<2?'Mindestens zwei aktive Teilnehmer werden benötigt.':($rounds?null:TandemService::startProblem($t,count($active),0));
             if ($problem) $html.='<p>'.TandemService::h($problem).'</p>';
             elseif (!$ready) $html.='<p>Die laufende Runde muss zuerst vollständig gemeldet werden.</p>';
-            elseif ($latest<(int)$t->rounds) {[$pairButton,$manual]=self::drawControls($tid,$latest,$action,$admin,$active,$name,$t);$html.=$pairButton.$manual;}
+            elseif (TandemService::singleCanDraw($t)) {[$pairButton,$manual]=self::drawControls($tid,$latest,$action,$admin,$active,$name,$t);$html.=$pairButton.$manual;}
         }
         foreach ($rounds as $round) {
             $html.=$admin?'<div class="tandem-round"><h4>Runde '.(int)$round->round_no.'</h4>':'<details class="tandem-round"'.((int)$round->round_no===$latest?' open':'').'><summary>Runde '.(int)$round->round_no.'</summary>';
@@ -96,8 +97,8 @@ final class SingleRenderer
             foreach(TandemService::individualByes((int)$round->id) as $bye) $html.='<div class="tandem-bye">Freilos: '.$name((int)$bye->player_id).' – 1 Punkt</div>';
             $html.=$admin?'</div>':'</details>';
         }
-        if(!$admin&&$rounds&&$pairButton!=='')$html.=$pairButton.'<a class="btn btn-outline-secondary" href="#tandem-manual-'.$tid.'">Zur manuellen Paarung</a>';
-        if ($canFinalize&&!$closed&&$latest===(int)$t->rounds&&$ready) $html.=self::form('finalize_tournament',$tid,$action,true).'<button class="btn btn-success" onclick="return confirm(\'Turnier endgültig abschließen?\')">Turnier abschließen</button></form>';
+        if(!$admin&&$rounds&&$pairButton!=='')$html.=$pairButton.(TandemService::isSingleRoundRobin($t)?'':'<a class="btn btn-outline-secondary" href="#tandem-manual-'.$tid.'">Zur manuellen Paarung</a>');
+        if ($canFinalize&&!$closed&&$latest>0&&!TandemService::singleCanDraw($t)&&$ready) $html.=self::form('finalize_tournament',$tid,$action,true).'<button class="btn btn-success" onclick="return confirm(\'Turnier endgültig abschließen?\')">Turnier abschließen</button></form>';
         if ($closed) $html.='<p>Abgeschlossen – Ergebnisse endgültig gesperrt.</p>';
         return $html.'</section>';
     }

@@ -53,6 +53,30 @@ final class SingleEngine
         return $list;
     }
 
+    /** Berger-style schedule. A zero slot is a rest, never a point. */
+    public static function remainingRoundRobin(array $ids,array $games,bool $double): array
+    {
+        $ids=array_values(array_unique(array_map('intval',$ids)));sort($ids,SORT_NUMERIC);
+        if(count($ids)<2)return [];
+        if(count($ids)%2)$ids[]=0;
+        $history=[];
+        foreach($games as $g){$w=(int)$g->white_id;$b=(int)$g->black_id;$history[$double?$w.':'.$b:PairingEngine::pairKey($w,$b)]=true;}
+        $first=[];
+        foreach(PairingEngine::roundRobin($ids) as $r=>$pairs){
+            $round=[];
+            foreach($pairs as $i=>[$w,$b]){if(!$w||!$b)continue;if($i===0&&$r%2)[$w,$b]=[$b,$w];$round[]=[$w,$b];}
+            $first[]=$round;
+        }
+        $schedule=$first;
+        if($double)foreach($first as $round)$schedule[]=array_map(static fn($p)=>array_reverse($p),$round);
+        $remaining=[];
+        foreach($schedule as $round){
+            $open=array_values(array_filter($round,static fn($p)=>!isset($history[$double?$p[0].':'.$p[1]:PairingEngine::pairKey(...$p)])));
+            if($open)$remaining[]=$open;
+        }
+        return $remaining;
+    }
+
     /** Club Swiss draw with bounded search, score-group preferences and color costs.
      * Random mode ignores score/rating for opponents, but keeps bye fairness and no repeats.
      * Manual mode preserves explicit colors and board order; every active player appears exactly once.

@@ -553,6 +553,35 @@ PY;
             Factory::$rights=['core.manage'];if($post()!=='error')return false;Factory::$rights=['*'];if($post()!=='message')return false;
             return str_contains($renderer->render('tournament',$tid),'Test &amp; Prüfung')&&(float)S::tournamentStandingForPlayer($tid,$a)->points===-0.5;
         });
+        check('Individual round robin and double round robin finish every pairing without scoring idle rounds',function()use($ids,$renderer){
+            foreach(['single_rr'=>1,'single_rr_double'=>2] as $format=>$legs){
+                $tid=S::createTournament(['title'=>'Individual RR','tournament_type'=>'single','format'=>$format,'rounds'=>1,'published'=>1],1);
+                if(S::tournament($tid)->format!==$format)return false;
+                S::addParticipants($tid,array_slice($ids,0,5));
+                $seen=[];
+                for($i=0;$i<5*$legs;$i++){
+                    S::nextRound($tid);$roundNo=$i+1;$used=[];
+                    foreach(S::singleGames($tid) as $g)if((int)$g->round_no===$roundNo){
+                        $w=(int)$g->white_id;$b=(int)$g->black_id;if(isset($used[$w])||isset($used[$b]))return false;$used[$w]=$used[$b]=1;
+                        $key=$w.':'.$b;$rev=$b.':'.$w;if(isset($seen[$key])||($legs===1&&isset($seen[$rev])))return false;$seen[$key]=1;
+                        S::setSingleResult($tid,(int)$g->id,'draw','',1,true);
+                    }
+                    if(count($used)!==4)return false;
+                }
+                if(count($seen)!==10*$legs||array_sum(array_column(S::standings($tid),'points'))!==10.0*$legs)return false;
+                if($legs===2)foreach(array_keys($seen) as $key){[$w,$b]=explode(':',$key);if(!isset($seen[$b.':'.$w]))return false;}
+                try{S::nextRound($tid);return false;}catch(RuntimeException $e){}
+                S::finalizeTournament($tid);if(S::tournament($tid)->status!=='completed')return false;
+            }return true;
+        });
+        check('Individual round robin late entry and pause preserve existing opponents and allow finalization',function()use($ids){
+            $tid=S::createTournament(['title'=>'Changing RR','format'=>'single_rr'],1);[$a,$b,$c,$d,$e]=array_slice($ids,0,5);S::addParticipants($tid,[$a,$b,$c,$d]);
+            S::nextRound($tid);foreach(S::singleGames($tid) as $g)S::setSingleResult($tid,(int)$g->id,'white','',1,true);
+            S::setParticipantActive($tid,$a,false,1);S::addParticipants($tid,[$e],1);S::nextRound($tid);
+            foreach(S::singleGames($tid) as $g)if($g->result===null){if(in_array($a,[(int)$g->white_id,(int)$g->black_id],true))return false;S::setSingleResult($tid,(int)$g->id,'draw','',1,true);}
+            S::setParticipantActive($tid,$a,true,2);for($guard=0;S::singleCanDraw(S::tournament($tid))&&$guard<15;$guard++){S::nextRound($tid);foreach(S::singleGames($tid) as $g)if($g->result===null)S::setSingleResult($tid,(int)$g->id,'draw','',1,true);}
+            S::finalizeTournament($tid);return count(S::singleGames($tid))===10;
+        });
         check('Invalid global thresholds prevent new rated event but not unrated or player stats',function()use($a){try{createEvent('auto');return false;}catch(InvalidArgumentException $e){return S::playerRatingStats(S::player($a))['k']===null&&S::tournament(createEvent('unrated'))->rating_mode==='unrated';}});
     } catch(Throwable $e){++$failed;echo 'FAIL: fixture/service setup: '.$e->getMessage()."\n";}
     exit($failed?1:0);

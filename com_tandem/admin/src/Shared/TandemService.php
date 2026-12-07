@@ -26,6 +26,8 @@ final class TandemService
     public const FORMAT_RR_RANDOM = 'rr_random';
     public const FORMAT_MONSTER_DYP = 'monster_dyp';
     public const FORMAT_SINGLE_SWISS = 'single_swiss';
+    public const FORMAT_SINGLE_RR = 'single_rr';
+    public const FORMAT_SINGLE_RR_DOUBLE = 'single_rr_double';
 
     public static function db(): DatabaseInterface
     {
@@ -191,12 +193,19 @@ final class TandemService
             self::FORMAT_RR_RANDOM => 'Rundenturnier – zufällige Teams',
             self::FORMAT_MONSTER_DYP => 'MonsterDYP – wechselnde Teams',
             self::FORMAT_SINGLE_SWISS => 'Einzel – Schweizer System (Vereinsmodus)',
+            self::FORMAT_SINGLE_RR => 'Einzel – Rundenturnier',
+            self::FORMAT_SINGLE_RR_DOUBLE => 'Einzel – Doppelrundenturnier',
         ];
     }
 
     public static function isSingle(object $tournament): bool
     {
-        return $tournament->format === self::FORMAT_SINGLE_SWISS;
+        return in_array($tournament->format,[self::FORMAT_SINGLE_SWISS,self::FORMAT_SINGLE_RR,self::FORMAT_SINGLE_RR_DOUBLE],true);
+    }
+
+    public static function isSingleRoundRobin(object $t): bool
+    {
+        return in_array($t->format,[self::FORMAT_SINGLE_RR,self::FORMAT_SINGLE_RR_DOUBLE],true);
     }
 
     public static function formatLabel(object $t): string
@@ -341,10 +350,12 @@ final class TandemService
         if ($title === '') throw new \RuntimeException('Bitte einen Turniernamen angeben.');
         $format = (string) ($data['format'] ?? self::FORMAT_SWISS_FIXED);
         if (isset($data['tournament_type'])) {
-            if ($data['tournament_type']==='single') $format=self::FORMAT_SINGLE_SWISS;
-            elseif ($data['tournament_type']!=='tandem'||$format===self::FORMAT_SINGLE_SWISS) throw new \InvalidArgumentException('Ungültige Turnierart.');
+            if ($data['tournament_type']==='single') {
+                if(!isset($data['format']))$format=self::FORMAT_SINGLE_SWISS;
+                if(!self::isSingle((object)['format'=>$format]))throw new \InvalidArgumentException('Ungültiger Einzelturniermodus.');
+            } elseif ($data['tournament_type']!=='tandem'||self::isSingle((object)['format'=>$format])) throw new \InvalidArgumentException('Ungültige Turnierart.');
         }
-        $nameMode=(int)($data['nickname_only']??($format===self::FORMAT_SINGLE_SWISS?2:1));
+        $nameMode=(int)($data['nickname_only']??(self::isSingle((object)['format'=>$format])?2:1));
         if (!in_array($nameMode,[0,1,2],true)) throw new \InvalidArgumentException('Ungültige Namensanzeige.');
         if (!isset(self::formats()[$format])) throw new \RuntimeException('Unbekannter Turniermodus.');
         $date = trim((string) ($data['event_date'] ?? ''));
@@ -353,7 +364,7 @@ final class TandemService
         }
         $prizes=PrizeEngine::validate((array)($data['prizes']??PrizeEngine::DEFAULTS),$date);
         $rounds = max(1, min(30, (int) ($data['rounds'] ?? 5)));
-        $single = $format === self::FORMAT_SINGLE_SWISS;
+        $single = self::isSingle((object)['format'=>$format]);
         $discipline = $single ? (string)($data['discipline']??'classic') : 'tandem';
         if ($single && !isset(SingleEngine::DISCIPLINES[$discipline])) throw new \RuntimeException('Unbekannte Schachdisziplin.');
         $rating = self::ratingModeData($single ? 'unrated' : (string) ($data['rating_mode'] ?? 'auto'));
@@ -475,7 +486,7 @@ final class TandemService
     /** Participant state is local to the event, never the global player flag. */
     public static function participantWindow(object $t,array $rounds): bool
     {
-        return $t->status!=='completed'&&!(int)$t->archived&&(self::isRoundRobin($t)||count($rounds)<(int)$t->rounds)&&(!$rounds||end($rounds)->status==='completed');
+        return $t->status!=='completed'&&!(int)$t->archived&&(self::isRoundRobin($t)||self::isSingleRoundRobin($t)||count($rounds)<(int)$t->rounds)&&(!$rounds||end($rounds)->status==='completed');
     }
     private static function assertParticipantWindow(object $t,array $rounds): void
     {
@@ -667,7 +678,7 @@ final class TandemService
     {
         self::transactional(static function () use ($tournamentId, $newCount): void {
             $t = self::lockTournament($tournamentId);
-            if (!TournamentRules::canChangeRoundCount($newCount, count(self::rounds($tournamentId)), $t->status === 'completed', self::isRoundRobin($t))) {
+            if (!TournamentRules::canChangeRoundCount($newCount, count(self::rounds($tournamentId)), $t->status === 'completed', self::isRoundRobin($t)||self::isSingleRoundRobin($t))) {
                 throw new \RuntimeException('Die Rundenzahl kann nur bei offenen Schweizer oder MonsterDYP-Turnieren geändert werden, zwischen der bereits erzeugten Rundenzahl (mindestens 1) und 30.');
             }
             self::update('tournaments', (object)['id'=>$tournamentId,'rounds'=>$newCount,'modified'=>Factory::getDate()->toSql()]);
@@ -679,6 +690,7 @@ final class TandemService
     {
         if (self::isSingle($t)) {
             if ($players < 2) return 'Mindestens zwei Teilnehmer werden benötigt.';
+            if(self::isSingleRoundRobin($t))return null;
             $max = TournamentRules::maxRematchFreeRounds($players,false);
             return (int)$t->rounds > $max ? 'Zu wenige Spieler für die geplanten Runden (höchstens '.$max.').' : null;
         }
@@ -865,8 +877,19 @@ final class TandemService
 
     /** The first successfully committed automatic draw selects the tournament's method.
      * Manual draws never select or change it. Legacy rounds did not record a method. */
+    public static function singleCanDraw(object $t): bool
+    {
+        if(!self::isSingleRoundRobin($t))return count(self::rounds((int)$t->id))<(int)$t->rounds;
+        return (bool)self::singleRoundRobinRemaining($t);
+    }
+    private static function singleRoundRobinRemaining(object $t): array
+    {
+        return SingleEngine::remainingRoundRobin(array_column(self::activeParticipants((int)$t->id),'player_id'),self::singleGames((int)$t->id),$t->format===self::FORMAT_SINGLE_RR_DOUBLE);
+    }
+
     public static function automaticPairingModes(object $t): array
     {
+        if(self::isSingleRoundRobin($t))return ['swiss'=>'Rundenturnier (automatisch)'];
         $locked=(string)($t->automatic_pairing??'');
         $modes=['swiss'=>'Schweizer System','random'=>'Zufall (ohne Wiederholungen)'];
         if ($locked==='') return $modes;
@@ -883,19 +906,23 @@ final class TandemService
         }
         if ($rounds && end($rounds)->status!=='completed') throw new \RuntimeException('Die vorherige Runde ist noch offen.');
         $n=count($rounds)+1;
-        if ($n>(int)$t->rounds) throw new \RuntimeException('Die Rundenzahl ist erreicht.');
+        if (!self::singleCanDraw($t)) throw new \RuntimeException('Alle vorgesehenen Paarungen sind ausgelost.');
         $participants=self::tournamentPlayers($tid);
         $active=array_filter($participants,static fn($p)=>(int)$p->tournament_active===1);
         if (!$rounds && ($error=self::startProblem($t,count($active),0))!==null) throw new \RuntimeException($error);
         $games=self::singleGames($tid); $byes=self::individualByeCounts($tid);
-        $draw=SingleEngine::draw(SingleEngine::standings($participants,$games,$byes),$games,$byes,$n,$mode,$manual,$manualBye);
+        if(self::isSingleRoundRobin($t)){
+            if($mode!=='swiss'||$manual||$manualBye)throw new \RuntimeException('Rundenturniere werden automatisch geplant; Korrekturen sind im Backend möglich.');
+            $remaining=self::singleRoundRobinRemaining($t);$draw=['pairs'=>$remaining[0],'bye'=>0];
+        }else $draw=SingleEngine::draw(SingleEngine::standings($participants,$games,$byes),$games,$byes,$n,$mode,$manual,$manualBye);
         $rid=self::insert('rounds',(object)['tournament_id'=>$tid,'round_no'=>$n,'status'=>'open','created'=>Factory::getDate()->toSql()]);
         foreach ($draw['pairs'] as $i=>[$white,$black]) {
             self::insert('single_games',(object)['tournament_id'=>$tid,'round_id'=>$rid,'board_no'=>$i+1,'white_id'=>$white,'black_id'=>$black]);
         }
         if ($draw['bye']) self::insert('individual_byes',(object)['tournament_id'=>$tid,'round_id'=>$rid,'player_id'=>$draw['bye']]);
         $update=(object)['id'=>$tid,'status'=>'active','modified'=>Factory::getDate()->toSql()];
-        if ($mode!=='manual' && (string)($t->automatic_pairing??'')==='') $update->automatic_pairing=$mode;
+        if(self::isSingleRoundRobin($t))$update->rounds=$n+count($remaining)-1;
+        elseif ($mode!=='manual' && (string)($t->automatic_pairing??'')==='') $update->automatic_pairing=$mode;
         self::update('tournaments',$update);
         return $rid;
     }
@@ -912,6 +939,14 @@ final class TandemService
             $before=$oldBye?[$oldBye]:[];$after=$bye?[$bye]:[];
             foreach($games as $g){$before[]=(int)$g->white_id;$before[]=(int)$g->black_id;$pair=$pairs[(int)$g->id]??null;if(!is_array($pair)||count($pair)!==2)throw new \RuntimeException('Ungültige Brettzuordnung.');foreach($pair as $pid){if(!is_scalar($pid)||!ctype_digit((string)$pid))throw new \RuntimeException('Ungültige Personenzuordnung.');$after[]=(int)$pid;}}
             sort($before);sort($after);if($before!==$after||count(array_unique($after))!==count($after))throw new \RuntimeException('Alle bisherigen Personen genau einmal einsetzen.');
+            if(self::isSingleRoundRobin($t)){
+                $seen=[];$double=$t->format===self::FORMAT_SINGLE_RR_DOUBLE;
+                foreach(self::singleGames($tid) as $g){
+                    [$w,$b]=(int)$g->round_id===$rid?array_map('intval',array_values($pairs[(int)$g->id])):[(int)$g->white_id,(int)$g->black_id];
+                    $key=$double?$w.':'.$b:PairingEngine::pairKey($w,$b);
+                    if(isset($seen[$key]))throw new \RuntimeException('Diese Begegnung wurde bereits ausgelost.');$seen[$key]=true;
+                }
+            }
             foreach($games as $g){$pair=array_values($pairs[(int)$g->id]);self::update('single_games',(object)['id'=>(int)$g->id,'white_id'=>(int)$pair[0],'black_id'=>(int)$pair[1]]);}
             if($oldBye&&$oldBye!==$bye)self::update('individual_byes',(object)['id'=>(int)$oldByes[0]->id,'player_id'=>$bye]);
         });
@@ -1103,7 +1138,7 @@ final class TandemService
         $db = self::db();
         if (self::isSingle($t)) {
             $rounds=self::rounds($tournamentId);
-            if (count($rounds)!==(int)$t->rounds || array_filter($rounds,static fn($r)=>$r->status!=='completed')) throw new \RuntimeException('Nicht alle vorgesehenen Runden sind abgeschlossen.');
+            if (!$rounds || self::singleCanDraw($t) || array_filter($rounds,static fn($r)=>$r->status!=='completed')) throw new \RuntimeException('Nicht alle vorgesehenen Runden sind abgeschlossen.');
             foreach (self::singleGames($tournamentId) as $g) if ($g->result===null) throw new \RuntimeException('Nicht alle Partien haben ein Ergebnis.');
             self::update('tournaments',(object)['id'=>$tournamentId,'status'=>'completed','prize_results'=>self::finalizePrizes($t),'modified'=>Factory::getDate()->toSql()]);
             return;
