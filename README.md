@@ -1,6 +1,6 @@
 # Power Chess and Tandem Tournament-Companion
 
-**Version:** 1.0.0-beta15.1
+**Version:** 1.0.0-beta15.2
 **Komponente:** `com_tandem`
 **Mindestversion:** Joomla 6.2.0
 **PHP:** mindestens 8.3
