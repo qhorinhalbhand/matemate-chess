@@ -45,7 +45,9 @@ final class RoleSetup
                 $created[]=$name;
             }
             if($created)foreach($assets as $name=>$asset){
-                if(!$db->updateObject('#__assets',(object)['id'=>(int)$asset->id,'rules'=>json_encode($rules[$name],JSON_THROW_ON_ERROR)],'id'))throw new \RuntimeException('Berechtigungen konnten nicht gespeichert werden.');
+                // Joomla's DatabaseDriver::updateObject takes the object by reference.
+                $row=(object)['id'=>(int)$asset->id,'rules'=>json_encode($rules[$name],JSON_THROW_ON_ERROR)];
+                if(!$db->updateObject('#__assets',$row,'id'))throw new \RuntimeException('Berechtigungen konnten nicht gespeichert werden.');
             }
             $db->transactionCommit();
             return ['created'=>$created,'existing'=>$existing];

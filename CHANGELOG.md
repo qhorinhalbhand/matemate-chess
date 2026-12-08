@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.0-beta15.2 — 08.12.2026
+
+- Fix: Joomla-Datenbankobjekt bei der Gruppeneinrichtung als Variable per Referenz übergeben. Regressionstest mit Referenzparameter und Rollback-/Wiederholungstest. Keine Schemaänderung.
+
 ## 1.0.0-beta15.1 — 08.12.2026
 
 - Versionsanzeige und aufklappbarer Entwicklungsplan.
