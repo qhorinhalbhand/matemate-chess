@@ -22,6 +22,7 @@ namespace {
     $q=$router->preprocess(['option'=>'com_tandem','view'=>'ranking']);$checks['ranking menu selected']=$q['Itemid']===4;
     $q=$router->preprocess(['option'=>'com_tandem','view'=>'player','id'=>3]);$checks['player falls back to tournament list menu']=$q['Itemid']===1;
     $segments=$router->build($q);$checks['player route roundtrip']=$router->parse($segments)===['view'=>'player','id'=>3]&&$segments===[];
+    foreach([0,8] as $id){$q=$router->preprocess(['option'=>'com_tandem','view'=>'manage','id'=>$id]);$segments=$router->build($q);$checks['protected management route '.$id]=$router->parse($segments)===(['view'=>'manage']+($id?['id'=>$id]:[]))&&$segments===[];}
     $segments=['nonsense'];$checks['unknown route not silently consumed']=$router->parse($segments)===[]&&$segments===['nonsense'];
     $manifest=file_get_contents(__DIR__.'/../com_tandem/tandem.xml');
     $checks['manifest installs menu layout directory']=str_contains($manifest,'<folder>tmpl</folder>');

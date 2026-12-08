@@ -17,6 +17,10 @@ require_once __DIR__ . '/TournamentRules.php';
 require_once __DIR__ . '/SingleEngine.php';
 require_once __DIR__ . '/SingleRenderer.php';
 require_once __DIR__ . '/PrizeEngine.php';
+require_once __DIR__ . '/TournamentActions.php';
+require_once __DIR__ . '/ReleaseInfo.php';
+require_once __DIR__ . '/RoleSetup.php';
+require_once __DIR__ . '/PlayerStatsRenderer.php';
 
 final class TandemService
 {
@@ -173,6 +177,34 @@ final class TandemService
             $stats['status'] = 'Wertungsregeln prüfen';
         }
         return $stats;
+    }
+
+    /** Played games only, in completed events; walkovers, byes and bonus points are excluded. */
+    public static function playerGameStats(int $playerId, bool $publishedOnly = true): array
+    {
+        $db=self::db();
+        $out=array_fill_keys(['tandem','classic','rapid','blitz','960'],['events'=>0,'played'=>0,'wins'=>0,'draws'=>0,'losses'=>0]);
+        $completed=static function($q)use($db,$publishedOnly){
+            $q->where('t.status = '.$db->quote('completed'));
+            if($publishedOnly)$q->where('t.published = 1');
+            return $q;
+        };
+        $q=$db->getQuery(true)->select('t.discipline, COUNT(*) AS events')->from($db->quoteName('#__tandem_tournament_players','tp'))
+            ->join('INNER',$db->quoteName('#__tandem_tournaments','t').' ON t.id = tp.tournament_id')->where('tp.player_id = '.$playerId)->group('t.discipline');
+        foreach(self::fetchAll($completed($q)) as $row)if(isset($out[$row->discipline]))$out[$row->discipline]['events']=(int)$row->events;
+        $q=$db->getQuery(true)->select('t.discipline, COUNT(*) AS played, SUM(CASE WHEN (g.white_id = '.$playerId.' AND g.result = '.$db->quote('white').') OR (g.black_id = '.$playerId.' AND g.result = '.$db->quote('black').') THEN 1 ELSE 0 END) AS wins, SUM(CASE WHEN g.result = '.$db->quote('draw').' THEN 1 ELSE 0 END) AS draws')
+            ->from($db->quoteName('#__tandem_single_games','g'))->join('INNER',$db->quoteName('#__tandem_tournaments','t').' ON t.id = g.tournament_id')
+            ->where('(g.white_id = '.$playerId.' OR g.black_id = '.$playerId.')')->where('g.result IN ('.$db->quote('white').','.$db->quote('black').','.$db->quote('draw').')')->group('t.discipline');
+        foreach(self::fetchAll($completed($q)) as $row)if(isset(SingleEngine::DISCIPLINES[$row->discipline])){
+            $played=(int)$row->played;$wins=(int)$row->wins;$draws=(int)$row->draws;
+            $out[$row->discipline]=['events'=>$out[$row->discipline]['events'],'played'=>$played,'wins'=>$wins,'draws'=>$draws,'losses'=>$played-$wins-$draws];
+        }
+        $q=$db->getQuery(true)->select('COUNT(*) AS played, COALESCE(SUM(CASE WHEN m.winner_team_id = tm.id THEN 1 ELSE 0 END),0) AS wins')
+            ->from($db->quoteName('#__tandem_matches','m'))->join('INNER',$db->quoteName('#__tandem_teams','tm').' ON (tm.id = m.team1_id OR tm.id = m.team2_id) AND tm.tournament_id = m.tournament_id')
+            ->join('INNER',$db->quoteName('#__tandem_tournaments','t').' ON t.id = m.tournament_id')->where('(tm.player1_id = '.$playerId.' OR tm.player2_id = '.$playerId.')')->where('m.winner_team_id IN (m.team1_id, m.team2_id)');
+        $row=self::fetchOne($completed($q));$played=(int)($row->played??0);$wins=(int)($row->wins??0);
+        $out['tandem']=['events'=>$out['tandem']['events'],'played'=>$played,'wins'=>$wins,'draws'=>0,'losses'=>$played-$wins];
+        return $out;
     }
 
     public static function h($value): string
@@ -1479,7 +1511,7 @@ final class TandemService
     public static function playerTournamentHistory(int $playerId, bool $publishedOnly = true): array
     {
         $db=self::db();
-        $q=$db->getQuery(true)->select('tp.*, t.title, t.event_date, t.archived, t.published, t.format, t.status, t.rating_mode, t.nickname_only')
+        $q=$db->getQuery(true)->select('tp.*, t.title, t.event_date, t.archived, t.published, t.format, t.discipline, t.status, t.rating_mode, t.nickname_only')
             ->from($db->quoteName('#__tandem_tournament_players','tp'))
             ->join('INNER',$db->quoteName('#__tandem_tournaments','t').' ON t.id = tp.tournament_id')
             ->where('tp.player_id = '.(int)$playerId)->order('t.event_date DESC, t.id DESC');

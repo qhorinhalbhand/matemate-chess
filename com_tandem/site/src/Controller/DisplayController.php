@@ -8,6 +8,8 @@ use Joomla\CMS\MVC\Controller\BaseController;
 use Joomla\CMS\Router\Route;
 use Joomla\CMS\Session\Session;
 use Tandem\Component\Tandem\Administrator\Shared\TandemService as Service;
+use Tandem\Component\Tandem\Administrator\Shared\TournamentRules as Rules;
+use Tandem\Component\Tandem\Administrator\Shared\TournamentActions;
 
 class DisplayController extends BaseController
 {
@@ -20,6 +22,18 @@ class DisplayController extends BaseController
             try {
                 if (!Session::checkToken('post')) throw new \RuntimeException('Ungültiges Sicherheitstoken.');
                 $user = $app->getIdentity();
+                // Protected management forms use the same event action dispatcher as the backend.
+                if ($input->post->getCmd('return_view','') === 'tournaments') {
+                    if (!Rules::canFrontendTask($user,$task)) throw new \RuntimeException('Für diese Aktion fehlt die erforderliche Berechtigung.');
+                    $tid=$input->post->getInt('return_id');
+                    $postedTid=$input->post->getInt('tournament_id',$tid);
+                    if ($tid<1 || $tid!==$postedTid || !Service::tournament($tid)) throw new \RuntimeException('Ungültiges Turnier.');
+                    if (in_array($task,['delete_team','set_team_name'],true) && !in_array($input->post->getInt('team_id'),array_map('intval',array_column(Service::fixedTeams($tid),'id')),true)) throw new \RuntimeException('Team gehört nicht zum Turnier.');
+                    TournamentActions::execute($task,$input);
+                    $app->enqueueMessage('Änderung gespeichert.','message');
+                    $app->redirect(Route::_('index.php?option=com_tandem&view=manage&id='.$tid,false));
+                    return $this;
+                }
                 $permission = match ($task) {
                     'submit_result', 'single_result' => 'tandem.report',
                     'correct_result', 'single_correct' => 'tandem.correct',
@@ -53,6 +67,10 @@ class DisplayController extends BaseController
                 }
             } catch (\Throwable $e) {
                 $app->enqueueMessage($e->getMessage(), 'error');
+            }
+            if ($input->post->getCmd('return_view','') === 'tournaments') {
+                $app->redirect(Route::_('index.php?option=com_tandem&view=manage&id='.$input->post->getInt('return_id'),false));
+                return $this;
             }
             $tid = $input->post->getInt('tournament_id');
             $app->redirect(Route::_('index.php?option=com_tandem&view=tournament&id=' . $tid, false));

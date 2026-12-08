@@ -138,10 +138,10 @@ PY;
         check('Legacy fixed K remains effective; bye-only players get no rating history or experience',function()use($legacy,$new){S::finalizeTournament($legacy);return (float)S::player($new[0])->tandem_elo===1506.0&&(float)S::player($new[2])->tandem_elo===1494.0&&(float)S::player($new[4])->tandem_elo===1500.0&&S::ratedMatchStats($new[4])['played']===0;});
         check('Completed event rejects later result correction',function()use($legacy){$m=S::matches($legacy)[0];try{S::setMatchResult((int)$m->id,(int)$m->team2_id,1,true);return false;}catch(RuntimeException $e){return S::matches($legacy)[0]->winner_team_id===$m->winner_team_id;}});
         check('Admin creation form offers both rating modes with auto selected, no manual K input',function(){$html=(new \Tandem\Component\Tandem\Administrator\Service\AdminRenderer())->render('tournaments');return str_contains($html,'name="rating_mode" id="new_rating_auto" value="auto" checked')&&str_contains($html,'name="rating_mode" id="new_rating_unrated"')&&!str_contains($html,'name="k_factor"');});
-        check('Public player profile renders actual new rating statistics',function()use($a){$html=(new \Tandem\Component\Tandem\Site\Service\SiteRenderer())->render('player',$a);return str_contains($html,'Gewertete Begegnungen</span><strong>31')&&str_contains($html,'Höchste Tandem-ELO</span><strong>2408')&&str_contains($html,'Aktueller K-Faktor</span><strong>50')&&str_contains($html,'Etabliert');});
+        check('Public player profile renders actual new rating statistics',function()use($a){$html=(new \Tandem\Component\Tandem\Site\Service\SiteRenderer())->render('player',$a);return str_contains($html,'Gewertete Begegnungen (Tandem)</span><strong>31')&&str_contains($html,'Höchste Tandem-ELO</span><strong>2408')&&str_contains($html,'Aktueller K-Faktor</span><strong>50')&&str_contains($html,'Etabliert');});
         S::setTournamentFlag($u,'published',1);
         check('Public tournament list distinguishes unrated events',fn()=>str_contains((new \Tandem\Component\Tandem\Site\Service\SiteRenderer())->render('tournaments'),'Ungewertet'));
-        check('Published unrated event appears as unrated in player history',fn()=>str_contains((new \Tandem\Component\Tandem\Site\Service\SiteRenderer())->render('player',$a),'<td>Ungewertet</td>'));
+        check('Published unrated event appears as unrated in player history',fn()=>str_contains((new \Tandem\Component\Tandem\Site\Service\SiteRenderer())->render('player',$a),'<td>Tandem: ungewertet</td>'));
         $reported=createEvent('unrated',1);S::addParticipants($reported,[$a,$b,$c,$d]);seedMatches($reported,[$a,$b],[$c,$d],[true]);
         $m=S::matches($reported)[0];$db->sql('UPDATE #__tandem_matches SET winner_team_id=NULL WHERE id=?',[$m->id]);S::setTournamentFlag($reported,'published',1);
         check('Result reporting still works and duplicate frontend reports are rejected',function()use($m,$reported){S::setMatchResult((int)$m->id,(int)$m->team2_id,1);try{S::setMatchResult((int)$m->id,(int)$m->team1_id,1);return false;}catch(RuntimeException $e){$x=S::matches($reported)[0];return (int)$x->winner_team_id===(int)$m->team2_id&&$x->deciding_board===null;}});
@@ -632,6 +632,31 @@ PY;
             S::nextRound($tid,false,1,'manual',[[$a,$c]],$d);$all=S::singleGames($tid);$g=end($all);S::setSingleResult($tid,(int)$g->id,'black','',1,true);
             S::nextRound($tid,false,2,'manual',[[$c,$d]]);$all=S::singleGames($tid);$g=end($all);S::setSingleResult($tid,(int)$g->id,'white','',1,true);
             S::finalizeTournament($tid);return (int)S::standings($tid)[0]->player->player_id===$c;
+        });
+        check('Role-specific frontend management is guarded and supports existing tournament actions',function()use($ids,$controller,$renderer,$adminController){
+            $tid=S::createTournament(['title'=>'Role management','format'=>'single_swiss','rounds'=>1,'published'=>0],1);[$a,$b]=array_slice($ids,0,2);
+            $post=function($task,$extra=[])use($controller,$tid){Factory::$messages=[];Factory::$post=['tandem_task'=>$task,'return_view'=>'tournaments','return_id'=>$tid,'tournament_id'=>$tid]+$extra;$controller->display();Factory::$post=[];return end(Factory::$messages)[1]??'';};
+            Factory::$guest=false;Factory::$rights=['tandem.report'];if($post('add_participants',['player_ids'=>[$a,$b]])!=='error')return false;
+            try{$renderer->render('manage',$tid);return false;}catch(RuntimeException $e){if($e->getCode()!==403)return false;}
+            Factory::$rights=['tandem.run'];if(!str_contains($renderer->render('manage',$tid),'value="add_participants"'))return false;
+            if($post('save_player',['id'=>$a])!=='error'||$post('create_tournament')!=='error'||$post('delete_tournament')!=='error')return false;
+            \Joomla\CMS\Session\Session::$valid=false;try{if($post('add_participants',['player_ids'=>[$a,$b]])!=='error')return false;}finally{\Joomla\CMS\Session\Session::$valid=true;}
+            if($post('add_participants',['player_ids'=>[$a,$b],'expected_rounds'=>0])!=='message'||count(S::tournamentPlayers($tid))!==2)return false;
+            if($post('generate_round',['expected_rounds'=>0])!=='message')return false;
+            $g=S::singleGames($tid)[0];if($post('single_result',['game_id'=>(int)$g->id,'result'=>'white'])!=='message')return false;
+            if($post('finalize_tournament')!=='message'||S::tournament($tid)->status!=='completed')return false;
+            try{$adminController->display();return false;}catch(RuntimeException $e){if($e->getCode()!==403)return false;}
+            Factory::$rights=['core.manage','tandem.organize'];Factory::$request=['view'=>'players'];try{$adminController->display();return false;}catch(RuntimeException $e){if($e->getCode()!==403)return false;}finally{Factory::$request=[];Factory::$rights=['*'];}
+            return true;
+        });
+        check('Player discipline stats count real results, not byes or forfeits; private events excluded publicly',function()use($renderer){
+            $a=S::savePlayer(['first_name'=>'Stats','last_name'=>'Alpha','active'=>1,'tandem_elo'=>1500]);$b=S::savePlayer(['first_name'=>'Stats','last_name'=>'Beta','active'=>1,'tandem_elo'=>1500]);
+            foreach([['classic',1,'white'],['rapid',1,'draw'],['blitz',1,'white_forfeit'],['960',1,'black'],['rapid',0,'white']] as [$discipline,$public,$result]){
+                $tid=S::createTournament(['title'=>'Stats '.$discipline,'format'=>'single_swiss','discipline'=>$discipline,'rounds'=>1,'published'=>$public],1);
+                S::addParticipants($tid,[$a,$b]);S::nextRound($tid,false,0,'manual',[[$a,$b]]);$g=S::singleGames($tid)[0];S::setSingleResult($tid,(int)$g->id,$result,'',1,true);S::finalizeTournament($tid);
+            }
+            $s=S::playerGameStats($a,true);$all=S::playerGameStats($a,false);$html=$renderer->render('player',$a);
+            return $s['classic']['wins']===1&&$s['rapid']['draws']===1&&$s['blitz']['played']===0&&$s['960']['losses']===1&&$all['rapid']['wins']===1&&$s['rapid']['wins']===0&&str_contains($html,'Chess960-ELO')&&str_contains($html,'Partienstatistik')&&str_contains($html,'Keine interne Wertung')&&str_contains($html,'Tandem-ELO-Verlauf')===false;
         });
         check('Invalid global thresholds prevent new rated event but not unrated or player stats',function()use($a){try{createEvent('auto');return false;}catch(InvalidArgumentException $e){return S::playerRatingStats(S::player($a))['k']===null&&S::tournament(createEvent('unrated'))->rating_mode==='unrated';}});
     } catch(Throwable $e){++$failed;echo 'FAIL: fixture/service setup: '.$e->getMessage()."\n";}

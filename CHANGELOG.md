@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.0-beta15.1 — 08.12.2026
+
+- Versionsanzeige und aufklappbarer Entwicklungsplan.
+- Rollenbasierte Turnierverwaltung, sichere Superuser-Gruppeneinrichtung, geschützte Frontend-Verwaltung und eigener Menüeintrag.
+- Disziplinbezogene Partienstatistik und eindeutige Trennung von interner Tandem-ELO und gepflegten Einzelwertungszahlen.
+- Keine neue Datenbankschema-Änderung; Serienwertung und lokale Chess960-ELO bleiben Beta 16 bzw. 18.
+
 ## 1.0.0-beta15 — 07.12.2026
 
 - Einzel-KO einschließlich Stichkämpfen, einfache/doppelte Einzel-Rundenturniere und Schweizer/KO-Doppelpartien mit Farbwechsel.

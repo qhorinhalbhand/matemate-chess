@@ -1,10 +1,19 @@
 # Power Chess and Tandem Tournament-Companion
 
-**Version:** 1.0.0-beta15
+**Version:** 1.0.0-beta15.1
 **Komponente:** `com_tandem`
 **Mindestversion:** Joomla 6.2.0
 **PHP:** mindestens 8.3
 **Datenbank:** MySQL/MariaDB mit InnoDB und utf8mb4
+
+## Beta 15.1 – Bedienung, Rollen und Statistiken
+
+- Installierte Paketversion im Backend und Frontend; aufklappbarer Entwicklungsplan im Dashboard. Keine Netzabfrage, kein automatisches Update.
+- Im Backend als Superuser: Übersicht → Benutzergruppen einrichten. Erzeugt die drei Gruppen unter Registered mit minimalen Komponentenrechten; für Spielleiter und Jugendwart wird global nur Administrator-Anmeldung ergänzt. Bereits vorhandene gleichnamige Gruppen und deren Rechte bleiben unverändert; Benutzer müssen anschließend in der Joomla-Benutzerverwaltung zugeordnet werden. Bei einem abweichenden ACL-Setup die effektiven Berechtigungen prüfen; bestehende Rechte aus anderen Gruppen bleiben gültig. Falls das Backend-Menü durch Zugriffsebenen ausgeblendet wird, `administrator/index.php?option=com_tandem` direkt aufrufen oder Zugriffsebenen in Joomla gezielt konfigurieren.
+- Spielleiter: Turniere anlegen und verwalten, Spieler anlegen/bearbeiten (nicht löschen), Frontend-Leitung. Jugendwart: Turniere anlegen und verwalten, Frontend-Leitung; keine Bearbeitung von Spieler-Stammdaten. Turnierleiter: ausschließlich geschützte Frontend-Verwaltung bestehender Turniere. Berechtigungen `tandem.organize` und `tandem.run` sind in den Komponentenoptionen konfigurierbar; bestehende `core.*`- und `tandem.*`-Rechte bleiben wirksam. Kein Zugriff auf globale Joomla-Administration allein durch die neuen Komponentenrechte.
+- Frontend: Link Turnierleitung (nur bei passender ACL); optional eigener Menüeintrag „Turnierleitung (geschützt)“. Die Verwaltung zeigt auch unveröffentlichte Turniere sowie die benötigten realen Spielernamen und Teilnehmer-Metadaten an. Keine Turnier-/Spielerstammdatenlöschung und keine Turnier-Neuanlage im Frontend. Turnierbetrieb inklusive Teilnehmer, Teams, Paarungen, Ergebnissen, Punkt-/Paarungskorrekturen und Abschluss. Alle drei Rollen können grundsätzlich sämtliche bestehenden Turniere leiten; derzeit keine individuelle Turnierzuordnung. Eine öffentliche Ergebnismeldung mit bisherigen Einzelrechten bleibt unverändert.
+- Spielerstatistik: Turnieranzahl, tatsächlich gespielte Partien/Teambegegnungen, Siege/Remis/Niederlagen und Punkteausbeute separat für Tandem, Klassik, Rapid, Blitz und Chess960. Nur abgeschlossene Turniere; öffentlich nur veröffentlichte Veranstaltungen. Die bisherige Tandem-ELO-Gesamtstatistik enthält weiterhin aggregierte Daten auch unveröffentlichter gewerteter Turniere. Turnierhistorie mit Disziplin, Platz und Punkten, klar bezeichnete Tandem-ELO-Änderungen. Freilose, kampflose Ergebnisse und manuelle Punkte zählen nicht als gespielte Partien. Klassik-ELO, Rapid-ELO, Blitz-ELO und DWZ bleiben reine externe/manuelle Stammdaten; Chess960-ELO wird bis Beta 18 nur gepflegt. Keine neue interne Elo-Berechnung in Beta 15.1.
+- Turnierserien und ihre Rollenfreigaben folgen in Beta 16. Keine Schemaänderung; Joomla-Datenbank vor dem Update und der Gruppeneinrichtung sichern. ACL-Einrichtung wurde mit Test-Doubles, nicht auf einem echten Joomla-System getestet.
 
 ## Beta 15 – Turnierformate, Turnierleitung und Wertungspreise
 
