@@ -140,6 +140,39 @@ final class TournamentRules
         };
     }
 
+    /** Additional roles do not inherit generic Joomla player-write permissions. */
+    public static function canAdminTask(object $user, string $task, int $playerId = 0): bool
+    {
+        if (($user->guest ?? false) || !$user->authorise('core.manage', 'com_tandem')) return false;
+        $permission = self::permissionForTask($task, $playerId);
+        if ($user->authorise($permission, 'com_tandem')) return true;
+        if (in_array($task, ['save_player','delete_player','delete_tournament'], true)) return false;
+        return $user->authorise('tandem.organize', 'com_tandem')
+            && in_array($permission, ['core.create','core.edit','tandem.correct'], true);
+    }
+
+    public static function canManagePlayers(object $user): bool
+    {
+        return !($user->guest ?? false) && $user->authorise('core.manage','com_tandem')
+            && ($user->authorise('core.create','com_tandem') || $user->authorise('core.edit','com_tandem') || $user->authorise('core.delete','com_tandem'));
+    }
+
+    public static function canFrontendManage(object $user): bool
+    {
+        return !($user->guest ?? false) && ($user->authorise('tandem.run','com_tandem') || $user->authorise('tandem.organize','com_tandem'));
+    }
+
+    public static function canFrontendTask(object $user, string $task): bool
+    {
+        return self::canFrontendManage($user) && in_array($task, [
+            'add_participants','set_participant_active','remove_participant','add_point_adjustment',
+            'create_fixed_team','delete_team','randomize_teams','set_team_name','generate_round',
+            'set_result','single_result','correct_result','single_correct','correct_single_pairings',
+            'finalize_tournament','change_prizes','change_nickname_only','change_round_count','change_rating_mode',
+            'toggle_published','toggle_archived',
+        ], true);
+    }
+
     public static function canChangeRatingMode(string $status, int $generated): bool
     {
         return $status === 'planned' && $generated === 0;

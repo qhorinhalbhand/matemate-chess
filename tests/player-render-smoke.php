@@ -13,6 +13,7 @@ namespace Tandem\Component\Tandem\Administrator\Shared {
     class TandemService {
         public static function h($x){return htmlspecialchars((string)$x, ENT_QUOTES, 'UTF-8');}
         public static function players($active=false){return [(object)['id'=>1,'first_name'=>'Test','last_name'=>'Spieler','nickname'=>'<script>','dwz'=>1842,'tandem_elo'=>'2200.00','active'=>1]];}
+        public static function playerGameStats($id,$public){return array_fill_keys(['tandem','classic','rapid','blitz','960'],['events'=>0,'played'=>0,'wins'=>0,'draws'=>0,'losses'=>0]);}
         public static function playerRatingStats($p){return ['peak'=>2400,'played'=>31,'wins'=>20,'losses'=>11,'k'=>24,'status'=>'Etabliert'];}
         public static function player($id){return self::players()[0];}
     }

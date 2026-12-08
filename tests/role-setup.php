@@ -1,0 +1,25 @@
+<?php
+/** Provisioning regression test with a Joomla table/DB test double. */
+namespace Joomla\CMS\Access { class Access { public static bool $danger=false; public static function checkGroup($group,$action,$asset=null){return self::$danger&&$action==='core.admin';} } }
+namespace Joomla\CMS\Table { class Usergroup {public $id;private array $row;public function __construct(private $db){} public function bind($row){$this->row=$row;return true;} public function check(){return true;} public function store(){ $this->id=$this->db->newGroup($this->row);return true;} } }
+namespace {
+    define('_JEXEC',1);
+    require __DIR__.'/../com_tandem/admin/src/Shared/RoleSetup.php';
+    use Tandem\Component\Tandem\Administrator\Shared\RoleSetup as R;
+    final class DB {
+        public array $groups=[2=>['id'=>2,'title'=>'Registered','parent_id'=>1,'lft'=>2,'rgt'=>3],8=>['id'=>8,'title'=>'Jugendwart','parent_id'=>2,'lft'=>4,'rgt'=>5]];
+        public array $assets=['root.1'=>['id'=>1,'rules'=>'{"core.login.site":{"2":1},"core.admin":{"9":1}}'],'com_tandem'=>['id'=>77,'rules'=>'{"tandem.report":{"2":1}}']];
+        private string $q=''; private int $next=20;public function transactionStart(){} public function transactionCommit(){} public function transactionRollback(){}
+        public function setQuery($q){$this->q=$q;return $this;} public function quote($v){return "'".str_replace("'","''",$v)."'";}
+        public function loadObject(){if(str_contains($this->q,'#__assets')){preg_match("/name = '([^']+)'/",$this->q,$m);return (object)$this->assets[$m[1]];}if(preg_match('/WHERE id = (\d+)/',$this->q,$m))return isset($this->groups[(int)$m[1]])?(object)$this->groups[(int)$m[1]]:null;if(preg_match("/title = '([^']+)'/",$this->q,$m)){foreach($this->groups as $g)if($g['title']===$m[1])return (object)$g;}return null;}
+        public function updateObject($table,$row,$key){foreach($this->assets as &$a)if($a['id']===$row->id)$a['rules']=$row->rules;return true;}
+        public function newGroup($data){$id=$this->next++;$this->groups[$id]=$data+['id'=>$id,'lft'=>$id*2,'rgt'=>$id*2+1];return $id;}
+    }
+    function user($allow){return new class($allow){public bool $guest=false;function __construct(private bool $allow){}function authorise($a,$c){return $this->allow&&$a==='core.admin'&&$c==='root.1';}};}
+    $db=new DB();$failed=0;function check($name,$fn){global $failed;try{if(!$fn())throw new RuntimeException('unexpected result');echo "PASS: $name\n";}catch(Throwable $e){++$failed;echo "FAIL: $name: {$e->getMessage()}\n";}}
+    check('Non-superuser denied before any change',function()use($db){try{R::provision(user(false),$db);return false;}catch(RuntimeException $e){return count($db->groups)===2;}});
+    check('Existing same-name groups never get new grants; new groups have minimal permissions',function()use($db){$out=R::provision(user(true),$db);$root=json_decode($db->assets['root.1']['rules'],true);$rules=json_decode($db->assets['com_tandem']['rules'],true);return count($db->groups)===4&&isset($root['core.login.admin'][20])&&!isset($root['core.login.admin'][21])&&isset($rules['core.edit'][20])&&!isset($rules['core.edit'][21])&&!isset($rules['core.manage'][21])&&isset($rules['tandem.run'][21])&&!isset($rules['tandem.run'][8])&&$rules['tandem.report'][2]===1&&$root['core.admin'][9]===1;});
+    check('Repeated provisioning preserves custom existing groups and permissions',function()use($db){$before=$db->assets;R::provision(user(true),$db);return count($db->groups)===4&&$before===$db->assets;});
+    check('Dangerous Registered inheritance blocks automatic setup',function(){\Joomla\CMS\Access\Access::$danger=true;$db=new DB();try{R::provision(user(true),$db);return false;}catch(RuntimeException $e){return count($db->groups)===2;}finally{\Joomla\CMS\Access\Access::$danger=false;}});
+    exit($failed?1:0);
+}

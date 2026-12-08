@@ -9,5 +9,7 @@
     <action name="tandem.report" title="COM_TANDEM_ACTION_REPORT" description="COM_TANDEM_ACTION_REPORT_DESC" />
     <action name="tandem.pair" title="COM_TANDEM_ACTION_PAIR" description="COM_TANDEM_ACTION_PAIR_DESC" />
     <action name="tandem.correct" title="COM_TANDEM_ACTION_CORRECT" description="COM_TANDEM_ACTION_CORRECT_DESC" />
+    <action name="tandem.organize" title="COM_TANDEM_ACTION_ORGANIZE" description="COM_TANDEM_ACTION_ORGANIZE_DESC" />
+    <action name="tandem.run" title="COM_TANDEM_ACTION_RUN" description="COM_TANDEM_ACTION_RUN_DESC" />
   </section>
 </access>

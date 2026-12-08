@@ -10,10 +10,31 @@ use Tandem\Component\Tandem\Administrator\Shared\RatingEngine as R;
 use Tandem\Component\Tandem\Administrator\Shared\SingleEngine;
 use Tandem\Component\Tandem\Administrator\Shared\SingleRenderer;
 use Tandem\Component\Tandem\Administrator\Shared\PrizeEngine;
+use Tandem\Component\Tandem\Administrator\Shared\TournamentRules as Rules;
+use Tandem\Component\Tandem\Administrator\Shared\ReleaseInfo;
+use Tandem\Component\Tandem\Administrator\Shared\PlayerStatsRenderer;
+require_once __DIR__.'/../Shared/PlayerStatsRenderer.php';
+require_once __DIR__.'/../Shared/TournamentRules.php';
+require_once __DIR__.'/../Shared/ReleaseInfo.php';
 
 class AdminRenderer
 {
-    private function url(string $view, int $id=0): string { return Route::_('index.php?option=com_tandem&view='.$view.($id?'&id='.$id:''),false); }
+    private bool $frontend = false;
+    private function canEdit(): bool { $u=Factory::getApplication()->getIdentity(); return $this->frontend ? Rules::canFrontendManage($u) : ($u->authorise('core.edit','com_tandem') || $u->authorise('tandem.organize','com_tandem')); }
+    private function canCorrect(): bool { $u=Factory::getApplication()->getIdentity(); return $this->frontend ? Rules::canFrontendManage($u) : ($u->authorise('tandem.correct','com_tandem') || $u->authorise('tandem.organize','com_tandem')); }
+    public function renderManagement(int $id): string
+    {
+        if (!Rules::canFrontendManage(Factory::getApplication()->getIdentity())) throw new \RuntimeException('Keine Berechtigung zur Turnierleitung.',403);
+        $this->frontend=true;
+        if ($id) {
+            $t=S::tournament($id);
+            return '<div class="tandem-admin"><p><a href="'.S::h($this->url('tournaments')).'">← Turnierverwaltung</a> · <a href="'.S::h(Route::_('index.php?option=com_tandem&view=tournament&id='.$id,false)).'">Öffentliche Ansicht</a></p>'.($t?$this->tournamentDetail($t):'<p>Turnier nicht gefunden.</p>').'</div>';
+        }
+        $html='<h2>Turnierverwaltung</h2><p>Auch nicht veröffentlichte Turniere sind hier sichtbar.</p><ul>';
+        foreach(S::tournaments(null,false) as $t) $html.='<li><a href="'.S::h($this->url('tournaments',(int)$t->id)).'">'.S::h($t->title).'</a> · '.S::h($t->event_date).' · '.S::h($t->status).'</li>';
+        return $html.'</ul>';
+    }
+    private function url(string $view, int $id=0): string { if($this->frontend)$view='manage'; return Route::_('index.php?option=com_tandem&view='.$view.($id?'&id='.$id:''),false); }
     private function form(string $task,string $view,int $id=0): string { return '<input type="hidden" name="tandem_task" value="'.S::h($task).'"><input type="hidden" name="return_view" value="'.S::h($view).'"><input type="hidden" name="return_id" value="'.$id.'">'.HTMLHelper::_('form.token'); }
     private function field(string $label,string $name,$value,string $type='text',bool $required=false,string $extra=''): string { return '<div class="mb-3"><label class="form-label" for="f_'.$name.'">'.S::h($label).'</label><input class="form-control" id="f_'.$name.'" name="'.$name.'" type="'.$type.'" value="'.S::h($value).'" '.($required?'required ':'').$extra.'></div>'; }
 
@@ -50,13 +71,13 @@ class AdminRenderer
     private function eventControls(object $t): string
     {
         $id=(int)$t->id;$user=Factory::getApplication()->getIdentity();$html='';
-        if($t->status!=='completed'&&$user->authorise('core.delete','com_tandem'))$html.='<form method="post" class="mb-3" onsubmit="return confirm(\'Turnier mit allen Paarungen und Ergebnissen endgültig löschen?\')">'.$this->form('delete_tournament','tournaments').'<input type="hidden" name="tournament_id" value="'.$id.'"><button class="btn btn-danger">Turnier löschen</button></form>';
+        if(!$this->frontend&&$t->status!=='completed'&&$user->authorise('core.delete','com_tandem'))$html.='<form method="post" class="mb-3" onsubmit="return confirm(\'Turnier mit allen Paarungen und Ergebnissen endgültig löschen?\')">'.$this->form('delete_tournament','tournaments').'<input type="hidden" name="tournament_id" value="'.$id.'"><button class="btn btn-danger">Turnier löschen</button></form>';
         return $html;
     }
     private function prizeControls(object $t): string
     {
         $id=(int)$t->id;$user=Factory::getApplication()->getIdentity();$html='';
-        if($t->status!=='completed'&&$user->authorise('core.edit','com_tandem'))$html.='<details class="mb-3"><summary>Preise konfigurieren</summary><form method="post">'.$this->form('change_prizes','tournaments',$id).'<input type="hidden" name="tournament_id" value="'.$id.'">'.$this->prizeFields($t).'<button class="btn btn-primary">Preise speichern</button></form></details>';
+        if($t->status!=='completed'&&$this->canEdit())$html.='<details class="mb-3"><summary>Preise konfigurieren</summary><form method="post">'.$this->form('change_prizes','tournaments',$id).'<input type="hidden" name="tournament_id" value="'.$id.'">'.$this->prizeFields($t).'<button class="btn btn-primary">Preise speichern</button></form></details>';
         return $html;
     }
     private function prizeResults(object $t): string
@@ -89,18 +110,21 @@ class AdminRenderer
     public function render(string $view,int $id=0): string
     {
         Factory::getApplication()->getDocument()->addStyleSheet(Uri::root(true) . '/media/com_tandem/css/site.css');
+        $this->frontend=false;
         $body=match($view){'players'=>$this->players($id),'tournaments'=>$this->tournaments($id),default=>$this->dashboard()};
         $options = '';
         if (Factory::getApplication()->getIdentity()->authorise('core.admin', 'com_tandem')) {
             $options = '<a class="btn btn-outline-secondary" href="'.Route::_('index.php?option=com_config&view=component&component=com_tandem', false).'">Optionen / Berechtigungen</a>';
         }
-        return '<div class="container-fluid tandem-admin"><div class="d-flex justify-content-between flex-wrap align-items-center mb-3"><div><h1 class="h2 mb-1">Power Chess and Tandem Tournament-Companion</h1><p class="text-muted mb-0">Spieler, Turniere, Paarungen und Wertungen</p></div><div class="btn-group flex-wrap"><a class="btn btn-primary" href="'.$this->url('dashboard').'">Übersicht</a><a class="btn btn-primary" href="'.$this->url('players').'">Spieler</a><a class="btn btn-primary" href="'.$this->url('tournaments').'">Turniere</a>'.$options.'</div></div>'.$body.'</div>';
+        return '<div class="container-fluid tandem-admin"><div class="d-flex justify-content-between flex-wrap align-items-center mb-3"><div><h1 class="h2 mb-1">Power Chess and Tandem Tournament-Companion</h1><p class="text-muted mb-0">Spieler, Turniere, Paarungen und Wertungen · '.ReleaseInfo::VERSION.'</p></div><div class="btn-group flex-wrap"><a class="btn btn-primary" href="'.$this->url('dashboard').'">Übersicht</a>'.(Rules::canManagePlayers(Factory::getApplication()->getIdentity())?'<a class="btn btn-primary" href="'.$this->url('players').'">Spieler</a>':'').'<a class="btn btn-primary" href="'.$this->url('tournaments').'">Turniere</a>'.$options.'</div></div>'.$body.'</div>';
     }
     private function dashboard(): string
     {
         $c=S::dashboardCounts(); $html='<div class="row g-3">';
-        foreach([['Spieler',$c['players'],'players'],['Turniere',$c['tournaments'],'tournaments'],['Aktuelle Turniere',$c['current'],'tournaments']] as [$label,$n,$v]) $html.='<div class="col-md-4"><div class="card"><div class="card-body"><div class="text-muted">'.$label.'</div><div class="display-6">'.(int)$n.'</div><a href="'.$this->url($v).'">Verwalten</a></div></div></div>';
-        return $html.'</div><div class="alert alert-info mt-3"><b>Wertungen:</b> Die DWZ wird manuell gepflegt. Die Tandem-ELO kann manuell geändert und nach abgeschlossenen gewerteten Tandemturnieren automatisch neu berechnet werden. Jede Änderung wird historisiert.</div>';
+        foreach([['Spieler',$c['players'],'players'],['Turniere',$c['tournaments'],'tournaments'],['Aktuelle Turniere',$c['current'],'tournaments']] as [$label,$n,$v]) $html.='<div class="col-md-4"><div class="card"><div class="card-body"><div class="text-muted">'.$label.'</div><div class="display-6">'.(int)$n.'</div>'.(($v!=='players'||Rules::canManagePlayers(Factory::getApplication()->getIdentity()))?'<a href="'.$this->url($v).'">Verwalten</a>':''). '</div></div></div>';
+        $setup='';
+        if(Factory::getApplication()->getIdentity()->authorise('core.admin','root.1'))$setup='<section class="tandem-section mt-3"><h3>Benutzergruppen</h3><p>Spielleiter, Jugendwart und Turnierleiter als neue Joomla-Gruppen unter Registered einrichten. Bestehende gleichnamige Gruppen werden niemals verändert; Benutzer werden nicht automatisch zugeordnet.</p><form method="post">'.$this->form('setup_roles','dashboard').'<button class="btn btn-secondary" onclick="return confirm(\'Neue Benutzergruppen und zugehörige Berechtigungen einrichten?\')">Benutzergruppen einrichten</button></form></section>';
+        return $html.'</div>'.ReleaseInfo::render().$setup.'<div class="alert alert-info mt-3"><b>Wertungen:</b> DWZ, Klassik-, Rapid- und Blitz-ELO werden nur gepflegt, nicht berechnet. Chess960-ELO wird bis Beta 18 nur gepflegt. Die Tandem-ELO kann manuell geändert und nach abgeschlossenen gewerteten Tandemturnieren automatisch neu berechnet werden. Jede Änderung wird historisiert.</div>';
     }
     private function players(int $editId): string
     {
@@ -109,14 +133,14 @@ class AdminRenderer
         if ($p) {
             $stats = S::playerRatingStats($p);
             $summary = '<div class="border-top mt-3 pt-3"><h3 class="h6">Tandem-ELO-Statistik</h3><dl class="row mb-0">';
-            foreach (['Höchste Tandem-ELO'=>R::display($stats['peak']), 'Gewertete Begegnungen'=>$stats['played'], 'Siege'=>$stats['wins'], 'Niederlagen'=>$stats['losses'], 'Aktueller K-Faktor'=>$stats['k'] ?? '–', 'Wertungsstatus'=>$stats['status']] as $label=>$value) {
+            foreach (['Höchste Tandem-ELO'=>R::display($stats['peak']), 'Gewertete Begegnungen (Tandem)'=>$stats['played'], 'Siege (gewertet, Tandem)'=>$stats['wins'], 'Niederlagen (gewertet, Tandem)'=>$stats['losses'], 'Aktueller K-Faktor'=>$stats['k'] ?? '–', 'Wertungsstatus'=>$stats['status']] as $label=>$value) {
                 $summary .= '<dt class="col-8">' . S::h($label) . '</dt><dd class="col-4">' . S::h($value) . '</dd>';
             }
             $summary .= '</dl></div>';
-            $html .= $summary;
+            $html .= $summary . PlayerStatsRenderer::render(S::playerGameStats((int)$p->id,false),false);
         }
         $html.='</div></details><div class="card tandem-player-list"><div class="card-header">Spielerbestand ('.count($list).')</div><div class="table-responsive"><table class="table table-sm table-striped mb-0"><thead><tr><th>Name / Kampfname</th><th>Jahrgang</th><th>Geschlecht</th><th>DWZ</th><th>Tandem-ELO</th><th>Status</th><th>Aktionen</th></tr></thead><tbody>';
-        foreach($list as $x)$html.='<tr><td>'.S::h($x->first_name.' '.$x->last_name).($x->nickname!==''?' <small>('.S::h($x->nickname).')</small>':'').'</td><td>'.S::h((int)($x->birth_year??0)?:'–').'</td><td>'.S::h(['f'=>'Weiblich','m'=>'Männlich','d'=>'Divers'][$x->gender??'']??'–').'</td><td>'.(int)$x->dwz.'</td><td>'.R::display((float)$x->tandem_elo).'</td><td>'.((int)$x->active?'Aktiv':'Inaktiv').'</td><td><a class="btn btn-sm btn-primary" href="'.$this->url('players',(int)$x->id).'">Bearbeiten</a><form method="post" class="d-inline" onsubmit="return confirm(\'Spieler/-in löschen?\')">'.$this->form('delete_player','players').'<input type="hidden" name="id" value="'.(int)$x->id.'"><button class="btn btn-sm btn-danger">Löschen</button></form></td></tr>';
+        foreach($list as $x)$html.='<tr><td>'.S::h($x->first_name.' '.$x->last_name).($x->nickname!==''?' <small>('.S::h($x->nickname).')</small>':'').'</td><td>'.S::h((int)($x->birth_year??0)?:'–').'</td><td>'.S::h(['f'=>'Weiblich','m'=>'Männlich','d'=>'Divers'][$x->gender??'']??'–').'</td><td>'.(int)$x->dwz.'</td><td>'.R::display((float)$x->tandem_elo).'</td><td>'.((int)$x->active?'Aktiv':'Inaktiv').'</td><td><a class="btn btn-sm btn-primary" href="'.$this->url('players',(int)$x->id).'">Bearbeiten</a>'.(Factory::getApplication()->getIdentity()->authorise('core.delete','com_tandem')?'<form method="post" class="d-inline" onsubmit="return confirm(\'Spieler/-in löschen?\')">'.$this->form('delete_player','players').'<input type="hidden" name="id" value="'.(int)$x->id.'"><button class="btn btn-sm btn-danger">Löschen</button></form>':'').'</td></tr>';
         if(!$list)$html.='<tr><td colspan="7">Noch keine Spieler.</td></tr>';
         return $html.'</tbody></table></div></div>';
     }
@@ -162,7 +186,7 @@ class AdminRenderer
     {
         $id=(int)$t->id; $participants=S::tournamentPlayers($id); $user=Factory::getApplication()->getIdentity();
         $rounds=S::rounds($id);$canChange=S::participantWindow($t,$rounds);
-        $edit=$user->authorise('core.edit','com_tandem'); $correct=$user->authorise('tandem.correct','com_tandem');
+        $edit=$this->canEdit(); $correct=$this->canCorrect();
         $action=$this->url('tournaments',$id); $names=[]; $roster=[]; foreach(S::players(false) as $p)$roster[(int)$p->id]=$p;
         foreach($participants as $p) $names[(int)$p->player_id]=S::h(trim($p->snapshot_first.' '.$p->snapshot_last));
         $name=static fn(int $pid)=>$names[$pid]??'Unbekannt';
@@ -209,8 +233,8 @@ class AdminRenderer
         $html = '<div class="card mt-4"><div class="card-header d-flex justify-content-between flex-wrap"><strong>' . S::h($t->title) . ' · ' . S::h($t->event_date) . '</strong><div class="d-flex gap-2"><form method="post">' . $this->form('toggle_published', 'tournaments', $tid) . '<input type="hidden" name="tournament_id" value="' . $tid . '"><input type="hidden" name="value" value="' . ((int) $t->published ? 0 : 1) . '"><button class="btn btn-sm btn-outline-secondary">' . ((int) $t->published ? 'Web ausblenden' : 'Web freigeben') . '</button></form>' . $archiveControl . '</div></div><div class="card-body"><div class="row g-4"><div class="col-xl-5"><h3 class="h5">Teilnehmer</h3>';
         $html .= '<div class="alert alert-info py-2"><strong>Wertung:</strong> ' . S::h($this->ratingSummary($t)) . '</div>';
         $user = Factory::getApplication()->getIdentity();
-        $canCorrect = $t->status !== 'completed' && $user->authorise('tandem.correct','com_tandem');
-        $canEdit = $user->authorise('core.edit','com_tandem');
+        $canCorrect = $t->status !== 'completed' && $this->canCorrect();
+        $canEdit = $this->canEdit();
         if ($canEdit) $html .= '<form method="post" class="mb-3">'.$this->form('change_nickname_only','tournaments',$tid).'<input type="hidden" name="tournament_id" value="'.$tid.'">'.$this->nameMode((int)$t->nickname_only,'edit').'<button class="btn btn-sm btn-primary">Namensanzeige speichern</button></form>';
         $html.=$this->eventControls($t).$this->prizeResults($t);
         if (\Tandem\Component\Tandem\Administrator\Shared\TournamentRules::canChangeRatingMode($t->status, count($rounds))) {
