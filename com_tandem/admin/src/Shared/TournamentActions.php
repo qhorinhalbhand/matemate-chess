@@ -31,6 +31,7 @@ final class TournamentActions
                     'elo'=>$input->post->getInt('elo',0),
                     'rapid_elo'=>$input->post->getInt('rapid_elo',0),
                     'blitz_elo'=>$input->post->getInt('blitz_elo',0),
+                    'estimate_960'=>(bool)$input->post->getInt('estimate_960',0),
                     'reset_chess960'=>(bool)$input->post->getInt('reset_chess960',0),
                     'dwz' => $input->post->getInt('dwz'),
                     'reset_tandem'=>(bool)$input->post->getInt('reset_tandem',0),
@@ -43,6 +44,7 @@ final class TournamentActions
             case 'create_tournament':
                 $id = Service::createTournament([
                     'pairing_source'=>$input->post->getCmd('pairing_source','dwz'),
+                    'event_time'=>$input->post->getString('event_time',''), 'time_control'=>$input->post->getString('time_control',''),
                     'title'=>$input->post->getString('title'), 'event_date'=>$input->post->getString('event_date'),
                     'tournament_type'=>$input->post->getCmd('tournament_type','tandem'), 'prizes'=>(array)$input->post->get('prizes', [], 'array'), 'format'=>$input->post->getCmd('format','swiss_fixed'), 'discipline'=>$input->post->getCmd('discipline','classic'), 'rounds'=>$input->post->getInt('rounds',5),
                     'nickname_only'=>$input->post->getInt('nickname_only',$input->post->getCmd('tournament_type','tandem')==='single'?2:1), 'rating_mode'=>$input->post->getCmd('rating_mode','auto'), 'published'=>$input->post->getInt('published',0),
@@ -92,6 +94,10 @@ final class TournamentActions
                 Service::deleteTournament($input->post->getInt('tournament_id'));
                 $input->post->set('return_view','tournaments');
                 $input->post->set('return_id',0);
+                break;
+            case 'change_event_details':
+                Service::setEventDetails($input->post->getInt('tournament_id'), $input->post->getString('event_date'),
+                    $input->post->getString('event_time',''), $input->post->getString('time_control',''));
                 break;
             case 'change_prizes':
                 Service::setPrizeConfig($input->post->getInt('tournament_id'),(array)$input->post->get('prizes',[],'array'));

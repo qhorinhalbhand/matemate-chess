@@ -135,7 +135,7 @@ final class TournamentRules
             'correct_result', 'single_correct', 'correct_single_pairings' => 'tandem.correct',
             'add_participants', 'set_participant_active', 'remove_participant', 'add_point_adjustment', 'create_fixed_team', 'delete_team', 'randomize_teams',
             'set_team_name', 'generate_round', 'set_result', 'single_result', 'finalize_tournament',
-            'toggle_published', 'toggle_archived', 'change_nickname_only', 'change_prizes', 'change_round_count', 'change_rating_mode' => 'core.edit',
+            'toggle_published', 'toggle_archived', 'change_nickname_only', 'change_prizes', 'change_event_details', 'change_round_count', 'change_rating_mode' => 'core.edit',
             default => throw new \InvalidArgumentException('Unbekannte Aktion.'),
         };
     }

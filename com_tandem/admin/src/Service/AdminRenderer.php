@@ -2,8 +2,12 @@
 namespace Tandem\Component\Tandem\Administrator\Service;
 \defined('_JEXEC') or die;
 use Joomla\CMS\Factory;
+use Tandem\Component\Tandem\Administrator\Shared\Branding;
+use Tandem\Component\Tandem\Administrator\Shared\CatalogPanel;
+require_once __DIR__.'/../Shared/Branding.php';
 use Joomla\CMS\HTML\HTMLHelper;
 use Joomla\CMS\Language\Text;
+use Tandem\Component\Tandem\Administrator\Shared\EventDetails;
 use Joomla\CMS\Router\Route;
 use Joomla\CMS\Uri\Uri;
 use Tandem\Component\Tandem\Administrator\Shared\TandemService as S;
@@ -37,7 +41,7 @@ class AdminRenderer
             return '<div class="tandem-admin"><p><a href="'.S::h($this->url('tournaments')).'">← Turnierverwaltung</a> · <a href="'.S::h(Route::_('index.php?option=com_tandem&view=tournament&id='.$id,false)).'">Öffentliche Ansicht</a></p>'.($t?$this->tournamentDetail($t):'<p>Turnier nicht gefunden.</p>').'</div>';
         }
         $html='<h2>Turnierverwaltung</h2><p>Auch nicht veröffentlichte Turniere sind hier sichtbar.</p><ul>';
-        foreach(S::tournaments(null,false) as $t) $html.='<li><a href="'.S::h($this->url('tournaments',(int)$t->id)).'">'.S::h($t->title).'</a> · '.S::h($t->event_date).' · '.S::h($t->status).'</li>';
+        foreach(S::tournaments(null,false) as $t) $html.='<li><a href="'.S::h($this->url('tournaments',(int)$t->id)).'">'.S::h($t->title).'</a> · '.S::h(EventDetails::summary($t)).' · '.S::h($t->status).'</li>';
         return $html.'</ul>';
     }
     private function url(string $view, int $id=0): string { if($this->frontend)$view='manage'; return Route::_('index.php?option=com_tandem&view='.$view.($id?'&id='.$id:''),false); }
@@ -61,6 +65,7 @@ class AdminRenderer
         $c=$t?json_decode((string)($t->prize_config??''),true):PrizeEngine::NEW_TOURNAMENT_DEFAULTS;
         $c=PrizeEngine::validate(is_array($c)?$c:PrizeEngine::DEFAULTS,$t?(string)$t->event_date:null);
         $html='<fieldset class="mb-3"><legend class="h6">Preise</legend><p class="small">Punktwerte 1–14, keine Doppelvergabe. 0 bedeutet kein Sonderpreis. U = geboren im angegebenen Jahr oder später; Ü = vollendetes Alter am Turniertag (einschließlich Geburtstag). Ein Preis je Person; höherer Punktwert hat Vorrang. Bei vollständigem Gleichstand gilt die stabile Tabellenreihenfolge; bei festen Teams folgt die Einzelpreisreihenfolge der Teamtabelle.</p>';
+        $amountLabel = class_exists(Text::class) ? Text::_('COM_TANDEM_EVENT_AMOUNT') : 'Preishöhe';
         foreach(PrizeEngine::KEYS as $key){
             $rank=str_starts_with($key,'rank');$age=$key[0]==='u'||$key[0]==='o';
             $label=str_starts_with($key,'rating')?'Wertungspreis '.substr($key,6):($rank?PrizeEngine::label($key,$c):($key==='female'?'Beste Spielerin':($key[0]==='u'?'U-Gruppe ':'Ü-Gruppe ').substr($key,1)));
@@ -69,14 +74,39 @@ class AdminRenderer
             if($age){$u=$key[0]==='u';$suffix=$u?'_year':'_age';$fieldLabel=$u?'Jahrgang':'Alter';
                 $html.='<div class="col-3"><input aria-label="'.$fieldLabel.' '.S::h($label).'" class="form-control" type="number" min="'.($u?1900:1).'" max="'.($u?9999:120).'" name="prizes['.$key.$suffix.']" value="'.((int)($c[$key.$suffix]??0)?:'').'" placeholder="'.$fieldLabel.'"></div>';
             }
-            $html.='<div class="col"><input aria-label="Punktwert '.S::h($label).'" class="form-control" type="number" required min="'.($rank?1:0).'" max="14" name="prizes['.$key.']" value="'.(int)($c[$key]??0).'"></div></div>';
+            $html.='<div class="col"><input aria-label="Punktwert '.S::h($label).'" class="form-control" type="number" required min="'.($rank?1:0).'" max="14" name="prizes['.$key.']" value="' .(int)($c[$key]??0).'"></div>'
+                .'<div class="col-12"><label class="d-block small">'.S::h($amountLabel).'<input class="form-control" maxlength="60" name="prizes['.$key.'_amount]" value="'.S::h($c[$key.'_amount']??'').'" aria-label="'.S::h($amountLabel.' '.$label).'"></label></div></div>';
         }
         if(!$t||($t->discipline??'')==='classic')$html.='<label>Wertungspreis im klassischen Schach <select class="form-select" name="prizes[rating_source]"><option value="dwz"'.(($c['rating_source']??'dwz')==='dwz'?' selected':'').'>DWZ</option><option value="elo"'.(($c['rating_source']??'dwz')==='elo'?' selected':'').'>ELO</option></select></label>';
         return $html.'</fieldset>';
     }
+    private function eventFields(string $kind, ?object $t = null): string
+    {
+        $examples = ['classic'=>'90 min + 30 sek + 30 min', 'rapid'=>'15+10', 'blitz'=>'3+2', '960'=>'10+5', 'tandem'=>'5+0'];
+        $list = $t ? 'event-edit-'.$t->id : 'event-new';
+        $html = '<label class="d-block mb-3">'.Text::_('COM_TANDEM_EVENT_DATE')
+            .'<input class="form-control" type="date" name="event_date" required value="'.S::h($t->event_date ?? Factory::getDate()->format('Y-m-d')).'"></label>'
+            .'<label class="d-block mb-3">'.Text::_('COM_TANDEM_EVENT_TIME')
+            .'<input class="form-control" type="time" name="event_time" value="'.S::h($t->event_time ?? '').'"></label>'
+            .'<label class="d-block mb-3">'.Text::_('COM_TANDEM_EVENT_CONTROL')
+            .'<input class="form-control" name="time_control" maxlength="160" list="'.$list.'" value="'.S::h($t->time_control ?? '').'">'
+            .'<small>'.Text::_('COM_TANDEM_EVENT_HINT').'</small></label><datalist id="'.$list.'">';
+        foreach ($examples as $discipline => $example) {
+            if ($kind === 'single' ? $discipline === 'tandem' : $kind !== (string)$discipline) continue;
+            $html .= '<option data-discipline="'.$discipline.'" value="'.$example.'" label="'.Text::_('COM_TANDEM_EVENT_'.strtoupper($discipline)).'"></option>';
+        }
+        return $html.'</datalist>';
+    }
+
     private function eventControls(object $t): string
     {
         $id=(int)$t->id;$user=Factory::getApplication()->getIdentity();$html='';
+        if (!$this->frontend && $t->status !== 'completed' && $this->canEdit()) {
+            $html .= '<details class="mb-3"><summary>'.Text::_('COM_TANDEM_EVENT_EDIT').'</summary><form method="post">'
+                .$this->form('change_event_details','tournaments',$id).'<input type="hidden" name="tournament_id" value="'.$id.'">'
+                .$this->eventFields($t->discipline ?? 'tandem', $t)
+                .'<button class="btn btn-primary">'.Text::_('COM_TANDEM_EVENT_SAVE').'</button></form></details>';
+        }
         if(!$this->frontend&&$t->status!=='completed'&&$user->authorise('core.delete','com_tandem'))$html.='<form method="post" class="mb-3" onsubmit="return confirm(\'Turnier mit allen Paarungen und Ergebnissen endgültig löschen?\')">'.$this->form('delete_tournament','tournaments').'<input type="hidden" name="tournament_id" value="'.$id.'"><button class="btn btn-danger">Turnier löschen</button></form>';
         return $html;
     }
@@ -116,6 +146,7 @@ class AdminRenderer
     public function render(string $view,int $id=0): string
     {
         Factory::getApplication()->getDocument()->addStyleSheet(Uri::root(true) . '/media/com_tandem/css/site.css');
+        Factory::getApplication()->getDocument()->addStyleSheet(Uri::root(true) . '/media/com_tandem/css/branding.css');
         $this->frontend=false;
         $body=match($view){'players'=>$this->players($id),'tournaments'=>$this->tournaments($id),'series'=>$this->series($id),default=>$this->dashboard()};
         $options = '';
@@ -125,7 +156,10 @@ class AdminRenderer
         if (Factory::getApplication()->getIdentity()->authorise('core.admin', 'com_tandem')) {
             $options .= '<a class="btn btn-outline-secondary" href="'.Route::_('index.php?option=com_config&view=component&component=com_tandem', false).'">Optionen / Berechtigungen</a>';
         }
-        return '<div class="container-fluid tandem-admin"><div class="d-flex justify-content-between flex-wrap align-items-center mb-3"><div><h1 class="h2 mb-1">Power Chess and Tandem Tournament-Companion</h1><p class="text-muted mb-0">Spieler, Turniere, Paarungen und Wertungen · '.ReleaseInfo::VERSION.'</p></div><div class="btn-group flex-wrap"><a class="btn btn-primary" href="'.$this->url('dashboard').'">Übersicht</a>'.(Rules::canManagePlayers(Factory::getApplication()->getIdentity())?'<a class="btn btn-primary" href="'.$this->url('players').'">Spieler</a>':'').'<a class="btn btn-primary" href="'.$this->url('tournaments').'">Turniere</a>'.$options.'</div></div>'.$body.'</div>';
+        $dashboard = $view === 'dashboard' || $view === '';
+        $heading = '<div class="d-flex align-items-center gap-2">'.Branding::admin($dashboard)
+            .'<h1 class="'.($dashboard ? 'visually-hidden' : 'h4 mb-0').'">'.S::h(Text::_('COM_TANDEM')).'</h1></div>';
+        return '<div class="container-fluid tandem-admin"><div class="d-flex justify-content-between flex-wrap align-items-center mb-3"><div>'.$heading.'<small class="text-muted">'.ReleaseInfo::VERSION.'</small></div><div class="btn-group flex-wrap"><a class="btn btn-primary" href="'.$this->url('dashboard').'">Übersicht</a>'.(Rules::canManagePlayers(Factory::getApplication()->getIdentity())?'<a class="btn btn-primary" href="'.$this->url('players').'">Spieler</a>':'').'<a class="btn btn-primary" href="'.$this->url('tournaments').'">Turniere</a>'.$options.'</div></div>'.$body.'</div>';
     }
     private function series(int $id): string
     {
@@ -214,6 +248,10 @@ class AdminRenderer
         foreach (['openskill'=>'tandem', 'glicko2'=>'chess960'] as $system=>$key) {
             $value = R::display($states[$system]['rating'] ?? 1500);
             $html .= '<div>'.$this->field(Ratings::LABELS[$system], $key.'_elo', $value, 'number', true, 'step="any"');
+            if (!$states && $system==='glicko2') {
+                $html .= '<label><input class="form-check-input" type="checkbox" name="estimate_960" value="1"> '
+                    .S::h(Text::_('COM_TANDEM_ESTIMATE_960')).'</label>';
+            }
             if ($states) {
                 $html .= '<input type="hidden" name="original_'.$key.'_elo" value="'.$value.'">'
                     .'<label><input class="form-check-input" type="checkbox" name="reset_'.$key.'" value="1"> '
@@ -239,7 +277,13 @@ class AdminRenderer
             $summary .= '</dl></div>';
             $html .= Ratings::profile($current, ModernRatings::history((int)$p->id, false), false) . $summary . PlayerStatsRenderer::render(S::playerGameStats((int)$p->id,false),false);
         }
-        $html.='</div></details><div class="card tandem-player-list"><div class="card-header">Spielerbestand ('.count($list).')</div><div class="table-responsive"><table class="table table-sm table-striped mb-0"><thead><tr><th>Name / Kampfname</th><th>Jahrgang</th><th>Geschlecht</th><th>DWZ</th><th>Tandem-ELO</th><th>Chess960-ELO</th><th>Status</th><th>Aktionen</th></tr></thead><tbody>';
+        $html.='</div></details>';
+        $app=Factory::getApplication();
+        if ($app->getIdentity()->authorise('core.admin','com_tandem')) {
+            require_once __DIR__.'/../Shared/CatalogPanel.php';
+            $html.=CatalogPanel::render($app->getIdentity(),$app->getInput(),$editId);
+        }
+        $html.='<div class="card tandem-player-list"><div class="card-header">Spielerbestand ('.count($list).')</div><div class="table-responsive"><table class="table table-sm table-striped mb-0"><thead><tr><th>Name / Kampfname</th><th>Jahrgang</th><th>Geschlecht</th><th>DWZ</th><th>Tandem-ELO</th><th>Chess960-ELO</th><th>Status</th><th>Aktionen</th></tr></thead><tbody>';
         foreach($list as $x)$html.='<tr><td>'.S::h($x->first_name.' '.$x->last_name).($x->nickname!==''?' <small>('.S::h($x->nickname).')</small>':'').'</td><td>'.S::h((int)($x->birth_year??0)?:'–').'</td><td>'.S::h(['f'=>'Weiblich','m'=>'Männlich','d'=>'Divers'][$x->gender??'']??'–').'</td><td>'.(int)$x->dwz.'</td><td>'.Ratings::number($states[$x->id]['openskill']).'</td><td>'.Ratings::number($states[$x->id]['glicko2']).'</td><td>'.((int)$x->active?'Aktiv':'Inaktiv').'</td><td><a class="btn btn-sm btn-primary" href="'.$this->url('players',(int)$x->id).'">Bearbeiten</a>'.(Factory::getApplication()->getIdentity()->authorise('core.delete','com_tandem')?'<form method="post" class="d-inline" onsubmit="return confirm(\'Spieler/-in löschen?\')">'.$this->form('delete_player','players').'<input type="hidden" name="id" value="'.(int)$x->id.'"><button class="btn btn-sm btn-danger">Löschen</button></form>':'').'</td></tr>';
         if(!$list)$html.='<tr><td colspan="8">Noch keine Spieler.</td></tr>';
         return $html.'</tbody></table></div></div>';
@@ -247,10 +291,13 @@ class AdminRenderer
     private function tournaments(int $id): string
     {
         $list=S::tournaments(null,false); $t=$id?S::tournament($id):null;
+        Factory::getApplication()->getDocument()->getWebAssetManager()->registerAndUseScript(
+            'com_tandem.time-control', 'com_tandem/time-control.js', ['version'=>'auto'], ['defer'=>true]
+        );
         $kind=Factory::getApplication()->getInput()->getCmd('kind','tandem')==='single'?'single':'tandem';
-        $html='<div class="row g-3"><div class="col-xl-5"><div class="card"><div class="card-header">Neues Turnier</div><div class="card-body"><p>1. Turnierart wählen</p><div class="btn-group mb-3"><a class="btn '.($kind==='tandem'?'btn-primary':'btn-outline-secondary').'" href="'.Route::_('index.php?option=com_tandem&view=tournaments&kind=tandem',false).'">Tandem</a><a class="btn '.($kind==='single'?'btn-primary':'btn-outline-secondary').'" href="'.Route::_('index.php?option=com_tandem&view=tournaments&kind=single',false).'">Schach (Einzel)</a></div><form method="post">'.$this->form('create_tournament','tournaments').'<input type="hidden" name="tournament_type" value="'.$kind.'">'.$this->field('Turniername','title','','text',true).$this->field('Datum','event_date',Factory::getDate()->format('Y-m-d'),'date',true);
+        $html='<div class="row g-3"><div class="col-xl-5"><div class="card"><div class="card-header">Neues Turnier</div><div class="card-body"><p>1. Turnierart wählen</p><div class="btn-group mb-3"><a class="btn '.($kind==='tandem'?'btn-primary':'btn-outline-secondary').'" href="'.Route::_('index.php?option=com_tandem&view=tournaments&kind=tandem',false).'">Tandem</a><a class="btn '.($kind==='single'?'btn-primary':'btn-outline-secondary').'" href="'.Route::_('index.php?option=com_tandem&view=tournaments&kind=single',false).'">Schach (Einzel)</a></div><form method="post">'.$this->form('create_tournament','tournaments').'<input type="hidden" name="tournament_type" value="'.$kind.'">'.$this->field('Turniername','title','','text',true).$this->eventFields($kind);
         if($kind==='single'){
-            $html.='<div class="mb-3"><label class="form-label">2. Disziplin</label><select class="form-select" name="discipline">';
+            $html.='<div class="mb-3"><label class="form-label" for="event-discipline">2. Disziplin</label><select id="event-discipline" class="form-select" name="discipline">';
             foreach(SingleEngine::DISCIPLINES as $key=>$name)$html.='<option value="'.$key.'">'.S::h($name).'</option>';
             $html.='</select></div><div class="mb-3"><label class="form-label">Turniersystem</label><select class="form-select" name="format"><option value="single_swiss">Schweizer System (Vereinsmodus)</option><option value="single_swiss_double">Schweizer System mit Doppelpartien (Farbwechsel)</option><option value="single_ko">KO-System</option><option value="single_ko_double">KO-System mit Doppelpartien</option><option value="single_rr">Rundenturnier</option><option value="single_rr_double">Doppelrundenturnier (Farbwechsel)</option></select><small>'.Text::_('COM_TANDEM_SEED_HELP').'</small></div>';
             $html.='<label class="mb-3">'.Text::_('COM_TANDEM_CLASSIC_SEED').'<select class="form-select" name="pairing_source"><option value="dwz">DWZ</option><option value="elo">Klassik-ELO</option></select></label>'
@@ -262,7 +309,7 @@ class AdminRenderer
         }
         $html.=$this->field('Runden (Schweizer System / MonsterDYP)','rounds',5,'number',true,'min="1" max="30"').$this->nameMode($kind==='tandem'?1:2).$this->prizeFields().'<div class="form-check mb-3"><input class="form-check-input" type="checkbox" name="published" id="pub" value="1"><label class="form-check-label" for="pub">Auf Webseite anzeigen</label></div><button class="btn btn-primary">Turnier anlegen</button></form></div></div></div>';
         $html.='<div class="col-xl-7"><div class="card"><div class="card-header">Turnierübersicht</div><div class="table-responsive"><table class="table table-striped mb-0"><thead><tr><th>Turnier</th><th>Datum</th><th>Modus</th><th>Status</th><th></th></tr></thead><tbody>';
-        foreach($list as $x)$html.='<tr><td>'.S::h($x->title).'</td><td>'.S::h($x->event_date).'</td><td>'.S::h(S::formatLabel($x)).'<br><small>'.S::h(R::modeLabel($x->rating_mode)).'</small></td><td>'.S::h($x->status).((int)$x->archived?' · Archiv':'').'</td><td><a class="btn btn-sm btn-primary" href="'.$this->url('tournaments',(int)$x->id).'">Öffnen</a></td></tr>';
+        foreach($list as $x)$html.='<tr><td>'.S::h($x->title).'</td><td>'.S::h(EventDetails::summary($x)).'</td><td>'.S::h(S::formatLabel($x)).'<br><small>'.S::h(R::modeLabel($x->rating_mode)).'</small></td><td>'.S::h($x->status).((int)$x->archived?' · Archiv':'').'</td><td><a class="btn btn-sm btn-primary" href="'.$this->url('tournaments',(int)$x->id).'">Öffnen</a></td></tr>';
         if(!$list)$html.='<tr><td colspan="5">Noch keine Turniere vorhanden.</td></tr>';
         $html.='</tbody></table></div></div></div></div>';
         if($t)$html.=$this->tournamentDetail($t);
@@ -292,7 +339,7 @@ class AdminRenderer
         $action=$this->url('tournaments',$id); $names=[]; $roster=[]; foreach(S::players(false) as $p)$roster[(int)$p->id]=$p;
         foreach($participants as $p) $names[(int)$p->player_id]=S::h(trim($p->snapshot_first.' '.$p->snapshot_last));
         $name=static fn(int $pid)=>$names[$pid]??'Unbekannt';
-        $html='<div class="card mt-4"><div class="card-body"><h2>'.S::h($t->title).'</h2><p>'.S::h(S::formatLabel($t)).' · '.S::h($t->status).' · '.S::h(R::modeLabel($t->rating_mode)).'</p>';
+        $html='<div class="card mt-4"><div class="card-body"><h2>'.S::h($t->title).'</h2><p>'.S::h(EventDetails::summary($t)).' · '.S::h(S::formatLabel($t)).' · '.S::h($t->status).' · '.S::h(R::modeLabel($t->rating_mode)).'</p>';
         if ($edit && $t->discipline === '960' && Rules::canChangeRatingMode($t->status, count($rounds))) {
             $html .= SingleRenderer::form('change_rating_mode',$id,$action,true)
                 .$this->ratingModeField($t->rating_mode === 'unrated' ? 'unrated' : 'auto', 'edit_'.$id)
@@ -337,7 +384,7 @@ class AdminRenderer
         } else {
             $archiveControl = '<button class="btn btn-sm btn-outline-secondary" disabled title="Erst nach Turnierabschluss möglich">Archivieren</button>';
         }
-        $html = '<div class="card mt-4"><div class="card-header d-flex justify-content-between flex-wrap"><strong>' . S::h($t->title) . ' · ' . S::h($t->event_date) . '</strong><div class="d-flex gap-2"><form method="post">' . $this->form('toggle_published', 'tournaments', $tid) . '<input type="hidden" name="tournament_id" value="' . $tid . '"><input type="hidden" name="value" value="' . ((int) $t->published ? 0 : 1) . '"><button class="btn btn-sm btn-outline-secondary">' . ((int) $t->published ? 'Web ausblenden' : 'Web freigeben') . '</button></form>' . $archiveControl . '</div></div><div class="card-body"><div class="row g-4"><div class="col-xl-5"><h3 class="h5">Teilnehmer</h3>';
+        $html = '<div class="card mt-4"><div class="card-header d-flex justify-content-between flex-wrap"><strong>' . S::h($t->title) . ' · ' . S::h(EventDetails::summary($t)) . '</strong><div class="d-flex gap-2"><form method="post">' . $this->form('toggle_published', 'tournaments', $tid) . '<input type="hidden" name="tournament_id" value="' . $tid . '"><input type="hidden" name="value" value="' . ((int) $t->published ? 0 : 1) . '"><button class="btn btn-sm btn-outline-secondary">' . ((int) $t->published ? 'Web ausblenden' : 'Web freigeben') . '</button></form>' . $archiveControl . '</div></div><div class="card-body"><div class="row g-4"><div class="col-xl-5"><h3 class="h5">Teilnehmer</h3>';
         $html .= '<div class="alert alert-info py-2"><strong>Wertung:</strong> ' . S::h($this->ratingSummary($t)) . '</div>';
         $user = Factory::getApplication()->getIdentity();
         $canCorrect = $t->status !== 'completed' && $this->canCorrect();

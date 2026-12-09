@@ -48,7 +48,7 @@ final class SeriesService
     public static function events(int $id, bool $public = false): array
     {
         return TandemService::db()->setQuery(
-            'SELECT t.id, t.title, t.status, t.published, t.archived, t.event_date, t.format'
+            'SELECT t.id, t.title, t.status, t.published, t.archived, t.event_date, t.event_time, t.time_control, t.format'
             .' FROM `#__tandem_series_events` AS e JOIN `#__tandem_tournaments` AS t ON t.id = e.tournament_id'
             .' WHERE e.series_id = '.$id
             .($public ? ' AND t.published = 1' : '').' ORDER BY t.event_date, t.id'
