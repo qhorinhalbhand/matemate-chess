@@ -1,0 +1,84 @@
+.tandem-brand,
+.tandem-brand .tandem-brand-organizer,
+.tandem-brand .tandem-brand-product {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .6rem;
+    min-width: 0;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    color: inherit;
+}
+.tandem-brand-header,
+.tandem-brand-dashboard {
+    gap: 1.25rem;
+    margin-block-end: 1.25rem;
+}
+.tandem-brand-footer {
+    margin-block-start: 2rem;
+    padding-block-start: .8rem;
+    border-block-start: 1px solid currentColor;
+    border-color: color-mix(in srgb, currentColor 20%, transparent);
+}
+.tandem-brand .tandem-brand-organizer {
+    font-size: 1.2rem;
+    font-weight: 650;
+}
+.tandem-brand .tandem-brand-organizer img {
+    width: auto;
+    max-width: min(100%, 16rem);
+    max-height: 5rem;
+    object-fit: contain;
+}
+.tandem-brand .tandem-brand-product {
+    margin-inline-start: auto;
+    font-size: .875rem;
+}
+.tandem-brand img.tandem-brand-icon,
+.tandem-brand img.tandem-brand-wordmark {
+    display: block;
+    box-sizing: border-box;
+    width: 2rem;
+    max-width: 100%;
+    height: auto;
+    border-radius: .35rem;
+}
+.tandem-brand img.tandem-brand-wordmark {
+    width: 11rem;
+    padding: .35rem;
+    background: #fff;
+}
+.tandem-brand-dashboard img.tandem-brand-wordmark { width: min(22rem, 100%); }
+.tandem-brand-compact { display: inline-flex; vertical-align: middle; margin-inline-end: .5rem; }
+@media (max-width: 36rem) {
+    .tandem-brand-header .tandem-brand-product { margin-inline-start: 0; }
+    .tandem-brand-header { align-items: flex-start; flex-direction: column; }
+}
+
+/* Leave room for Atum's floating controls on narrow screens. */
+@media (max-width: 36rem) {
+    .tandem-brand-dashboard img.tandem-brand-wordmark { width: min(100%, calc(100vw - 7rem)); }
+    .tandem-brand-dashboard { gap: .65rem; margin-block-end: .5rem; }
+}
+.tandem-public .tandem-brand-product { color: inherit; }
+.tandem-public .tandem-head h1 { overflow-wrap: anywhere; min-width: 0; }
+.tandem-public .tandem-card-meta { overflow-wrap: anywhere; }
+.tandem-public .tandem-grid { grid-template-columns: repeat(auto-fit,minmax(min(100%,260px),1fr)); }
+
+/* Follow an explicit Bootstrap dark palette within the component only. */
+[data-bs-theme="dark"] .tandem-public {
+    color: #e7edf3;
+    background: #171d25;
+    padding: clamp(.85rem, 2vw, 1.5rem);
+    border-radius: .75rem;
+}
+[data-bs-theme="dark"] .tandem-public :is(h1,h2,h3,h4,.tandem-head a,.tandem-card a,.tandem-table a) { color: inherit; }
+[data-bs-theme="dark"] .tandem-public :is(.tandem-card,.tandem-table,.tandem-match,.tandem-profile,.tandem-chart,.tandem-empty,.tandem-bye,.tandem-seat-rule,.tandem-ratings div,.tandem-table th,.tandem-table td) {
+    background-color: #222c38;
+    color: #e7edf3;
+    border-color: #546372;
+}
+[data-bs-theme="dark"] .tandem-public :is(.tandem-card-meta,.tandem-kicker,.tandem-card-foot,.tandem-title p,.tandem-footnote,.tandem-ratings span,.tandem-profile-head p) { color: #c1ccda; }
+[data-bs-theme="dark"] .tandem-public :is(.tandem-back a,.tandem-chart svg,.tandem-correction) { color: #92cdff; }
+
