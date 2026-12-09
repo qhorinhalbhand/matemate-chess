@@ -10,6 +10,8 @@ use Joomla\CMS\HTML\HTMLHelper;
 use Joomla\CMS\Router\Route;
 use Tandem\Component\Tandem\Administrator\Shared\TandemService as S;
 use Tandem\Component\Tandem\Administrator\Shared\RatingEngine as R;
+use Tandem\Component\Tandem\Administrator\Shared\RatingRenderer as Ratings;
+use Tandem\Component\Tandem\Administrator\Shared\ModernRatings;
 use Tandem\Component\Tandem\Administrator\Shared\TournamentRules as Rules;
 use Tandem\Component\Tandem\Administrator\Shared\SingleRenderer;
 use Tandem\Component\Tandem\Administrator\Shared\ReleaseInfo;
@@ -216,8 +218,8 @@ class SiteRenderer
             };
         $prizes=\Tandem\Component\Tandem\Administrator\Shared\PrizeEngine::render($t,$name,false);
         if (S::isSingle($t)) {
-            $html='<div class="tandem-back"><a href="'.$this->url('tournaments').'">Zur Turnierübersicht</a></div><section class="tandem-title"><h2>'.S::h($t->title).'</h2><p>'.S::h(S::formatLabel($t)).' · '.S::h($t->event_date).' · Ungewertet</p></section><h3>Teilnehmer ('.count($participants).')</h3><div class="tandem-table-wrap"><table class="tandem-table"><thead><tr><th>Spieler/-in</th><th>DWZ bei Anmeldung</th></tr></thead><tbody>';
-            foreach($participants as $p) $html.='<tr><td>'.$name((int)$p->player_id).(!(int)$p->tournament_active?' <small>(pausiert)</small>':'').((int)$p->entry_round>1?' <small>(ab Runde '.(int)$p->entry_round.')</small>':'').'</td><td>'.((int)$p->entry_dwz?:'–').'</td></tr>';
+            $html='<div class="tandem-back"><a href="'.$this->url('tournaments').'">Zur Turnierübersicht</a></div><section class="tandem-title"><h2>'.S::h($t->title).'</h2><p>'.S::h(S::formatLabel($t)).' · '.S::h($t->event_date).' · '.S::h(R::modeLabel($t->rating_mode)).'</p></section><h3>Teilnehmer ('.count($participants).')</h3><div class="tandem-table-wrap"><table class="tandem-table"><thead><tr><th>Spieler/-in</th><th>'.Ratings::seedLabel($t).' bei Anmeldung</th></tr></thead><tbody>';
+            foreach($participants as $p) $html.='<tr><td>'.$name((int)$p->player_id).(!(int)$p->tournament_active?' <small>(pausiert)</small>':'').((int)$p->entry_round>1?' <small>(ab Runde '.(int)$p->entry_round.')</small>':'').'</td><td>'.((int)($p->{Ratings::seedField($t)}??0)?:'–').'</td></tr>';
             $allowed=(bool)$t->published&&!(int)$t->archived&&!$user->guest;
             return $html.'</tbody></table></div>'.$prizes.SingleRenderer::games($t,$name,Route::_('index.php?option=com_tandem&view=tournament&id='.$id,false),false,$allowed&&$user->authorise('tandem.report','com_tandem'),$allowed&&$user->authorise('tandem.correct','com_tandem'),$allowed&&$user->authorise('tandem.pair','com_tandem'),false);
         }
@@ -327,17 +329,33 @@ class SiteRenderer
     private function directory(bool $ranking): string
     {
         $players = S::players();
-        if ($ranking) usort($players, static fn($a, $b) => (float) $b->tandem_elo <=> (float) $a->tandem_elo ?: strcasecmp($a->last_name, $b->last_name) ?: strcasecmp($a->first_name, $b->first_name) ?: (int) $a->id <=> (int) $b->id);
-        $html = '<section class="tandem-section"><h2>' . ($ranking ? 'Tandem-ELO-Rangliste' : 'Spielerverzeichnis') . '</h2><p>' . count($players) . ' Spieler · Profil durch Klick auf den Namen öffnen.</p><div class="tandem-table-wrap"><table class="tandem-table"><thead><tr>' . ($ranking ? '<th>Platz</th>' : '') . '<th>Spieler/-in</th><th>Kampfname</th><th>DWZ</th><th>Tandem-ELO</th><th>Status</th></tr></thead><tbody>';
-        $rank = 0; $previous = null;
-        foreach ($players as $i => $p) {
-            $elo = (float) $p->tandem_elo;
-            if ($previous === null || $elo !== $previous) $rank = $i + 1;
-            $previous = $elo;
-            $html .= '<tr>' . ($ranking ? '<td>' . $rank . '</td>' : '') . '<td>' . $this->playerAnchor((int) $p->id, trim($p->first_name . ' ' . $p->last_name)) . '</td><td>' . S::h($p->nickname) . '</td><td>' . (int) $p->dwz . '</td><td>' . R::display($elo) . '</td><td>' . ((int) $p->active ? 'Aktiv' : 'Inaktiv') . '</td></tr>';
+        $states = ModernRatings::states(array_column($players, 'id'));
+        $html = '<p class="tandem-footnote">'.Text::_('COM_TANDEM_PROVISIONAL_HINT').'</p>';
+        foreach (($ranking ? array_keys(Ratings::LABELS) : ['openskill']) as $system) {
+            if ($ranking) {
+                usort($players, static fn($a, $b) => $states[$b->id][$system]['rating'] <=> $states[$a->id][$system]['rating']
+                    ?: strcasecmp($a->last_name, $b->last_name) ?: strcasecmp($a->first_name, $b->first_name) ?: (int)$a->id <=> (int)$b->id);
+            }
+            $html .= '<section class="tandem-section"><h2>'.($ranking ? Ratings::LABELS[$system].'-Rangliste' : 'Spielerverzeichnis').'</h2>'
+                .'<p>'.count($players).' Spieler · Profil durch Klick auf den Namen öffnen.</p>'
+                .'<div class="tandem-table-wrap"><table class="tandem-table"><thead><tr>'.($ranking ? '<th>Platz</th>' : '')
+                .'<th>Spieler/-in</th><th>Kampfname</th><th>DWZ</th><th>'.Ratings::LABELS[$system].'</th><th>'
+                .($ranking ? Text::_('COM_TANDEM_RATED_GAMES') : 'Chess960-ELO').'</th><th>Status</th></tr></thead><tbody>';
+            $rank = 0;
+            $previous = null;
+            foreach ($players as $i=>$p) {
+                $state = $states[$p->id][$system];
+                if ($previous === null || (float)$state['rating'] !== $previous) $rank = $i + 1;
+                $previous = (float)$state['rating'];
+                $html .= '<tr>'.($ranking ? '<td>'.$rank.'</td>' : '').'<td>'.$this->playerAnchor((int)$p->id, trim($p->first_name.' '.$p->last_name))
+                    .'</td><td>'.S::h($p->nickname).'</td><td>'.(int)$p->dwz.'</td><td>'.Ratings::number($state)
+                    .'</td><td>'.($ranking ? (int)$state['played'] : Ratings::number($states[$p->id]['glicko2']))
+                    .'</td><td>'.((int)$p->active ? 'Aktiv' : 'Inaktiv').'</td></tr>';
+            }
+            if (!$players) $html .= '<tr><td colspan="'.($ranking ? 7 : 6).'">Noch keine Spieler vorhanden.</td></tr>';
+            $html .= '</tbody></table></div></section>';
         }
-        if (!$players) $html .= '<tr><td colspan="' . ($ranking ? 6 : 5) . '">Noch keine Spieler vorhanden.</td></tr>';
-        return $html . '</tbody></table></div></section>';
+        return $html;
     }
 
     private function player(int $id): string
@@ -348,17 +366,26 @@ class SiteRenderer
         }
         $history = S::playerTournamentHistory($id, true);
         $rating = S::ratingHistory($id);
+        $states = ModernRatings::states([$id])[$id];
+        $modelHistory = ModernRatings::history($id, true);
+        $deltas = [];
+        foreach ($modelHistory as $event) {
+            if (!$event->tournament_id) continue;
+            $deltas[$event->tournament_id] = R::displayDelta(json_decode($event->after_state, true)['rating']
+                - json_decode($event->before_state, true)['rating']);
+        }
         $stats = S::playerRatingStats($p);
         $name = trim($p->first_name . ' ' . $p->last_name);
         $initials = mb_strtoupper(mb_substr($p->first_name, 0, 1) . mb_substr($p->last_name, 0, 1));
-        $html = '<div class="tandem-back"><a href="' . $this->url('tournaments') . '">← Zur Turnierübersicht</a></div><section class="tandem-profile"><div class="tandem-profile-head"><div class="tandem-avatar">' . S::h($initials) . '</div><div><div class="tandem-kicker">Spielerprofil</div><h2>' . S::h($name) . '</h2>' . ($p->nickname ? '<p>Kampfname: ' . S::h($p->nickname) . '</p>' : '') . '</div></div><div class="tandem-ratings"><div><span>DWZ</span><strong>' . (int) $p->dwz . '</strong></div><div><span>Aktuelle Tandem-ELO</span><strong>' . R::display((float) $p->tandem_elo) . '</strong></div>';
-        foreach (['Klassik-ELO'=>'elo','Rapid-ELO'=>'rapid_elo','Blitz-ELO'=>'blitz_elo','Chess960-ELO (noch manuell)'=>'chess960_elo'] as $label=>$field) {
+        $html = '<div class="tandem-back"><a href="' . $this->url('tournaments') . '">← Zur Turnierübersicht</a></div><section class="tandem-profile"><div class="tandem-profile-head"><div class="tandem-avatar">' . S::h($initials) . '</div><div><div class="tandem-kicker">Spielerprofil</div><h2>' . S::h($name) . '</h2>' . ($p->nickname ? '<p>Kampfname: ' . S::h($p->nickname) . '</p>' : '') . '</div></div><div class="tandem-ratings"><div><span>DWZ</span><strong>' . (int) $p->dwz . '</strong></div><div><span>Chess960-ELO</span><strong>' . Ratings::number($states['glicko2']) . '</strong></div><div><span>Aktuelle Tandem-ELO</span><strong>' . Ratings::number($states['openskill']) . '</strong></div>';
+        foreach (['Klassik-ELO'=>'elo','Rapid-ELO'=>'rapid_elo','Blitz-ELO'=>'blitz_elo'] as $label=>$field) {
             $html.='<div><span>'.S::h($label).'</span><strong>'.((int)($p->$field??0)?:'–').'</strong></div>';
         }
-        foreach (['Höchste Tandem-ELO'=>R::display($stats['peak']), 'Gewertete Begegnungen (Tandem)'=>$stats['played'], 'Siege (gewertet, Tandem)'=>$stats['wins'], 'Niederlagen (gewertet, Tandem)'=>$stats['losses'], 'Aktueller K-Faktor'=>$stats['k'] ?? '–', 'Wertungsstatus'=>$stats['status']] as $label=>$value) {
+        foreach (['Höchste Tandem-ELO'=>R::display($stats['peak']), 'Gewertete Begegnungen (Tandem)'=>$stats['played'], 'Siege (gewertet, Tandem)'=>$stats['wins'], 'Niederlagen (gewertet, Tandem)'=>$stats['losses']] as $label=>$value) {
             $html .= '<div><span>' . S::h($label) . '</span><strong>' . S::h($value) . '</strong></div>';
         }
-        $html .= '</div><p class="tandem-footnote">Die Tandem-ELO-Statistik umfasst alle abgeschlossenen gewerteten Tandembegegnungen, auch aus nicht veröffentlichten Turnieren. Freilose zählen nicht. Der aktuelle K-Faktor gilt für neue Tandemturniere. Klassik-, Rapid-, Blitz-ELO und DWZ werden nicht intern berechnet. Chess960-ELO wird bis zur Einführung der eigenen Wertung nur gepflegt.</p></section>';
+        $html .= '</div><p class="tandem-footnote">Die Tandem-ELO-Statistik umfasst alle abgeschlossenen gewerteten Tandembegegnungen, auch aus nicht veröffentlichten Turnieren. Freilose zählen nicht. '.Text::_('COM_TANDEM_PROVISIONAL_HINT').'</p></section>';
+        $html .= Ratings::profile($states, $modelHistory, true);
         $html .= PlayerStatsRenderer::render(S::playerGameStats($id,true),true);
 
         $values = [];
@@ -385,7 +412,7 @@ class SiteRenderer
             $this->eventAliases = Rules::eventAliases((int) $h->tournament_id, S::tournamentPlayers((int) $h->tournament_id));
             $single=S::isSingle($h);
             $discipline=$single?(SingleEngine::DISCIPLINES[$h->discipline??'classic']??'Schach'):'Tandem';
-            $delta = $single ? (($h->discipline??'')==='960'?'Chess960-ELO: noch ungewertet':'Keine interne Wertung') : ($h->rating_mode === 'unrated' ? 'Tandem: ungewertet' : ($h->elo_change === null ? 'Tandem-ELO: –' : 'Tandem-ELO: '.R::displayDelta((float) $h->elo_change)));
+            $delta = $single ? (($h->discipline??'')==='960'?('Chess960-ELO: '.($h->rating_mode === 'unrated' ? 'ungewertet' : ($deltas[$h->tournament_id] ?? '–'))):'Keine interne Wertung') : ($h->rating_mode === 'unrated' ? 'Tandem: ungewertet' : ($h->elo_change === null ? 'Tandem-ELO: –' : 'Tandem-ELO: '.R::displayDelta((float) $h->elo_change)));
             $partners = S::playerPartnersInTournament((int) $h->tournament_id, $id);
             $partnerLabels = [];
             foreach ($partners as $partner) {
@@ -400,7 +427,9 @@ class SiteRenderer
 
         $html .= '<section class="tandem-section"><h3>Tandem-ELO-Wertungsänderungen</h3><div class="tandem-table-wrap"><table class="tandem-table"><thead><tr><th>Datum</th><th>Anlass</th><th>Vorher</th><th>Änderung</th><th>Nachher</th></tr></thead><tbody>';
         foreach (array_reverse($rating) as $r) {
-            $cause = $r->source_type === 'tournament' ? ($r->tournament_title ?: 'Tandemturnier') : 'Manuelle Korrektur';
+            $cause = $r->tournament_id ? ($r->tournament_title ?: 'Tandemturnier').' · '.match($r->rating_mode) {
+                'openskill'=>'OpenSkill', 'auto'=>'ELO (K automatisch)', default=>'ELO (K fest)',
+            } : 'Manuelle Korrektur';
             $html .= '<tr><td>' . S::h(date('d.m.Y', strtotime($r->created))) . '</td><td>' . S::h($cause) . '</td><td>' . R::display((float) $r->value_before) . '</td><td>' . R::displayDelta((float) $r->change_value) . '</td><td>' . R::display((float) $r->value_after) . '</td></tr>';
         }
         if (!$rating) {
