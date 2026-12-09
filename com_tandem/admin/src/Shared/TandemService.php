@@ -21,6 +21,7 @@ require_once __DIR__ . '/TournamentActions.php';
 require_once __DIR__ . '/ReleaseInfo.php';
 require_once __DIR__ . '/RoleSetup.php';
 require_once __DIR__ . '/PlayerStatsRenderer.php';
+require_once __DIR__ . '/SeriesService.php';
 
 final class TandemService
 {
@@ -406,7 +407,8 @@ final class TandemService
         if (!preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $date, $dateParts) || !checkdate((int) $dateParts[2], (int) $dateParts[3], (int) $dateParts[1])) {
             $date = Factory::getDate()->format('Y-m-d');
         }
-        $prizes=PrizeEngine::validate((array)($data['prizes']??PrizeEngine::DEFAULTS),$date);
+        $prizeInput=(array)($data['prizes']??[]);
+        $prizes=PrizeEngine::validate($prizeInput ?: PrizeEngine::NEW_TOURNAMENT_DEFAULTS,$date);
         $rounds = max(1, min(30, (int) ($data['rounds'] ?? 5)));
         $single = self::isSingle((object)['format'=>$format]);
         $discipline = $single ? (string)($data['discipline']??'classic') : 'tandem';
@@ -1439,6 +1441,37 @@ final class TandemService
             foreach ([(int)$m->t2p1,(int)$m->t2p2] as $pid) if ($winner===(int)$m->team2_id) $points[$pid]=($points[$pid]??0)+1;
         }
         return $points;
+    }
+
+    /** Player IDs with a recorded game, an awarded bye or a won forfeit. */
+    public static function seriesAttendance(object $event): array
+    {
+        $id = (int) $event->id;
+        $attended = self::individualByeCounts($id);
+        if (self::isSingle($event)) {
+            foreach (self::singleGames($id) as $game) {
+                if (in_array($game->result, ['white', 'draw', 'black', 'white_forfeit'], true)) {
+                    $attended[(int) $game->white_id] = true;
+                }
+                if (in_array($game->result, ['white', 'draw', 'black', 'black_forfeit'], true)) {
+                    $attended[(int) $game->black_id] = true;
+                }
+            }
+            return $attended;
+        }
+        foreach (self::matches($id) as $match) {
+            if ($match->winner_team_id) {
+                foreach ([$match->t1p1, $match->t1p2, $match->t2p1, $match->t2p2] as $playerId) {
+                    $attended[(int) $playerId] = true;
+                }
+            }
+        }
+        foreach (self::teamByeCounts($id) as $teamId => $count) {
+            foreach (self::teamPlayers($teamId) as $player) {
+                $attended[(int) $player->id] = true;
+            }
+        }
+        return $attended;
     }
 
     public static function standings(int $tournamentId): array

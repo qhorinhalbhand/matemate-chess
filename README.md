@@ -1,10 +1,24 @@
 # Power Chess and Tandem Tournament-Companion
 
-**Version:** 1.0.0-beta15.2
+**Version:** 1.0.0-beta16.2
 **Komponente:** `com_tandem`
-**Mindestversion:** Joomla 6.2.0
+**Mindestversion:** Joomla 5.4.7
 **PHP:** mindestens 8.3
 **Datenbank:** MySQL/MariaDB mit InnoDB und utf8mb4
+
+## Beta 16.2 – Turnierserien und Preise
+
+Die Turnierübersicht hat eigene Reiter für aktuelle und archivierte Turnierserien. Im Backend lässt sich eine Serie archivieren und wieder aktivieren. Ihre öffentliche Detailseite zeigt auch die verknüpften laufenden und geplanten Turniere sowie die Zahl der abgeschlossenen Turniere, unterschiedlichen Spieler und Teilnahmen. Jede Person zählt je gewertetem Turnier einmal als Teilnahme.
+
+Bei neuen Turnieren sind für die ersten drei Plätze die Preisprioritäten 14, 13 und 12 voreingestellt.
+
+## Beta 16 – Turnierserien
+
+- Im Backend unter **Turnierserien** eine Serie erstellen und bestehende Einzel- oder Tandemturniere zuordnen. Spielleiter und Jugendwart benötigen `core.manage` und `tandem.organize`. Die Rolle Turnierleiter behält ihre Rechte für die Frontend-Leitung einzelner Turniere.
+- Geplante Turnierzahl, Streichresultate, Platzierungspunkte und Teilnahmebonus lassen sich nachträglich ändern. Die geplante Zahl muss mindestens alle aktuell verknüpften Turniere abdecken. Die Standardwertung reicht von 15 Punkten für Platz 1 bis zu 1 Punkt ab Platz 15.
+- Die besten `geplante Turniere − Streichresultate` Platzierungsergebnisse zählen je Person. Der Standardbonus beträgt 0. Ein konfigurierter Bonus zählt auch für Teilnahmen mit gestrichenen Platzierungspunkten. Bei 10 geplanten Turnieren und 4 Streichresultaten zählen beispielsweise die besten 6 Platzierungen.
+- Serie veröffentlichen und unter **Menüs → Neuer Menüeintrag → Turnierserie** die konkrete Serie auswählen. Die öffentliche Tabelle wertet ausschließlich verknüpfte, abgeschlossene und veröffentlichte Turniere aus. Veröffentlichte Archivturniere zählen mit. Die Aufschlüsselung zeigt Platzierung, Teilnahmebonus, Streichung oder Abwesenheit je gewertetem Turnier.
+- Vor dem Upgrade die Datenbank sichern und das Beta-16-ZIP als Update einspielen. Zwei zusätzliche Tabellen speichern Serien und Zuordnungen. Die Wertung wird aus bestehenden Turnierergebnissen berechnet.
 
 ## Beta 15.1 – Bedienung, Rollen und Statistiken
 
@@ -13,7 +27,7 @@
 - Spielleiter: Turniere anlegen und verwalten, Spieler anlegen/bearbeiten (nicht löschen), Frontend-Leitung. Jugendwart: Turniere anlegen und verwalten, Frontend-Leitung; keine Bearbeitung von Spieler-Stammdaten. Turnierleiter: ausschließlich geschützte Frontend-Verwaltung bestehender Turniere. Berechtigungen `tandem.organize` und `tandem.run` sind in den Komponentenoptionen konfigurierbar; bestehende `core.*`- und `tandem.*`-Rechte bleiben wirksam. Kein Zugriff auf globale Joomla-Administration allein durch die neuen Komponentenrechte.
 - Frontend: Link Turnierleitung (nur bei passender ACL); optional eigener Menüeintrag „Turnierleitung (geschützt)“. Die Verwaltung zeigt auch unveröffentlichte Turniere sowie die benötigten realen Spielernamen und Teilnehmer-Metadaten an. Keine Turnier-/Spielerstammdatenlöschung und keine Turnier-Neuanlage im Frontend. Turnierbetrieb inklusive Teilnehmer, Teams, Paarungen, Ergebnissen, Punkt-/Paarungskorrekturen und Abschluss. Alle drei Rollen können grundsätzlich sämtliche bestehenden Turniere leiten; derzeit keine individuelle Turnierzuordnung. Eine öffentliche Ergebnismeldung mit bisherigen Einzelrechten bleibt unverändert.
 - Spielerstatistik: Turnieranzahl, tatsächlich gespielte Partien/Teambegegnungen, Siege/Remis/Niederlagen und Punkteausbeute separat für Tandem, Klassik, Rapid, Blitz und Chess960. Nur abgeschlossene Turniere; öffentlich nur veröffentlichte Veranstaltungen. Die bisherige Tandem-ELO-Gesamtstatistik enthält weiterhin aggregierte Daten auch unveröffentlichter gewerteter Turniere. Turnierhistorie mit Disziplin, Platz und Punkten, klar bezeichnete Tandem-ELO-Änderungen. Freilose, kampflose Ergebnisse und manuelle Punkte zählen nicht als gespielte Partien. Klassik-ELO, Rapid-ELO, Blitz-ELO und DWZ bleiben reine externe/manuelle Stammdaten; Chess960-ELO wird bis Beta 18 nur gepflegt. Keine neue interne Elo-Berechnung in Beta 15.1.
-- Turnierserien und ihre Rollenfreigaben folgen in Beta 16. Keine Schemaänderung; Joomla-Datenbank vor dem Update und der Gruppeneinrichtung sichern. ACL-Einrichtung wurde mit Test-Doubles, nicht auf einem echten Joomla-System getestet.
+- Beta 15.1 führte die Rollen ohne Schemaänderung ein.
 
 ## Beta 15 – Turnierformate, Turnierleitung und Wertungspreise
 
@@ -43,7 +57,7 @@
 - Teilnehmerstatus nur für dieses Einzelturnier: Aktiv, pausiert, reaktiviert. Backend-Nachmeldungen vor oder zwischen noch auszulösenden Runden, mit 0 Punkten für verpasste Runden. Keine Änderung einer offenen Runde oder abgeschlossener Veranstaltung. Vergangene Partien, Punkte, Gegner und Freilose bleiben bestehen. Die bereits vorhandene Tabelle und Preislogik behalten alle registrierten Teilnehmer. Ein zuvor pausierter Teilnehmer bekommt bei Reaktivierung keinen Bonus für verpasste Runden. Bestehende Tandem-Modi bleiben unverändert. Nachmeldung speichert Eintrittsrunde.
 - U-Jahrgangspreise: ausschließlich im angegebenen Jahr oder später geboren, einschließlich der Grenze. Die alte Richtungsauswahl entfällt. Alte `before`-Flags werden für noch offene Turniere nicht mehr beachtet; bereits gespeicherte Preisträger bleiben unverändert. Ü und Datenschutz wie Beta 13.2.
 - Datenbank-Upgrade additiv: `tournament_active` (Standard 1), `entry_round` (Standard 1) in `#__tandem_tournament_players`. Vor Installation sichern. Keine Änderungen vorhandener Paarungen. Bei Nachmeldungen kann ein persönlicher Kampfname mit einem bisherigen generierten Alias kollidieren; die generierten Aliasse werden wie bisher neu berechnet.
-- Frontend/Backend-Service- und Paarungstests: `php tests/rating-service.php`, `php tests/single-pairing.php`; vollständige Testsuite weiterhin `for t in tests/*.php; do php "$t" || exit 1; done`. KO, Rundenturnier und Doppelrunden wurden mit Beta 15 ergänzt; Serien und Elo-Import folgen im bestehenden Plan.
+- Frontend/Backend-Service- und Paarungstests: `php tests/rating-service.php`, `php tests/single-pairing.php`; vollständige Testsuite weiterhin `for t in tests/*.php; do php "$t" || exit 1; done`. KO, Rundenturnier und Doppelrunden wurden mit Beta 15 ergänzt. Turnierserien wurden in Beta 16 ergänzt.
 
 ## Beta 13.2 – Jahrgangsgrenzen und Geburtsdatum (historisch)
 
@@ -70,7 +84,7 @@ Neu: Wähle im Backend unter Turniere den Modus **Einzel – Schweizer System (V
 
 Upgrade: Datenbank sichern und ZIP ohne Deinstallation einspielen. Der Installer ergänzt `discipline` (Standard `tandem`) und eine separate `single_games`-Tabelle. Alte Tandemturniere bleiben erhalten. Der sichtbare Name wurde geändert, die Joomla-Komponentenkennung bleibt bis zur finalen Neuinstallation `com_tandem`.
 
-Roadmap: siehe [Design](docs/superpowers/specs/2026-12-06-club-chess-design.md) und [Implementierungsplan](docs/superpowers/plans/2026-12-06-single-games.md). Die offizielle externe FIDE/DSB-Wertungsdatenbank, automatische Downloads, Chess960-Elo und Serienwertung sind noch nicht implementiert. KO und Einzel-Rundenturniere sind seit Beta 15 verfügbar. Die bereitgestellte Swiss-Chess-LST/SWX-Datei wird nicht in das Paket aufgenommen. Die Datenquellen für den geplanten Import sind die offiziellen FIDE-Ratinglisten und DSB-CSV-Downloads.
+Roadmap: siehe [Design](docs/superpowers/specs/2026-12-06-club-chess-design.md) und [Implementierungsplan](docs/superpowers/plans/2026-12-06-single-games.md). Die offizielle externe FIDE/DSB-Wertungsdatenbank, automatische Downloads und interne Chess960-Elo sind noch nicht implementiert. KO und Einzel-Rundenturniere sind seit Beta 15 verfügbar. Die bereitgestellte Swiss-Chess-LST/SWX-Datei wird nicht in das Paket aufgenommen. Die Datenquellen für den geplanten Import sind die offiziellen FIDE-Ratinglisten und DSB-CSV-Downloads.
 
 ## Beta 12 – endgültiger Turnierabschluss und Weihnachtskampfnamen
 
@@ -84,7 +98,7 @@ Der Beta-11-Hotfix für die Joomla-Datenbankaufrufe bleibt enthalten.
 
 1. In Joomla als Administrator anmelden.
 2. **System → Installieren → Erweiterungen** öffnen.
-3. `com_tandem-1.0.0-beta15.zip` hochladen.
+3. `com_tandem-1.0.0-beta16.2.zip` hochladen.
 4. Danach unter **Komponenten → Tandem-Turnierverwaltung** die Verwaltung öffnen.
 5. Turnier öffnen und **Web freigeben** anklicken. Ein unveröffentlichtes Turnier bleibt für Gäste unsichtbar.
 6. **Menüs → Main Menu → Neu → Menüeintragstyp → Tandem-Turnierverwaltung → Turnierübersicht** auswählen. Zugriff: Public (Öffentlich), Status: Veröffentlicht. Als Startseite markieren (Stern), falls das Turnierportal die Homepage sein soll. Weitere Menütypen: Einzelnes Turnier, Turnierarchiv, Spielerverzeichnis und Tandem-ELO-Rangliste. Einen bestehenden URL-Menüeintrag auf den neuen Typ umstellen, statt einen zweiten Eintrag anzulegen.
@@ -175,7 +189,7 @@ Unter **Optionen / Berechtigungen** gibt es die separate Aktion **Ältere Ergebn
 
 Die algorithmischen Hilfsklassen sind ohne Joomla-Abhängigkeit testbar. `php tests/run.php` prüft Rundenturnierpläne, Swiss-Paarungen, Freilose, MonsterDYP-Partner- und Gegnerwiederholungen, Ergebnissperren, Teilnehmer-Sperren nach Zufallsauslosung sowie Tandem-ELO-Grundformeln. `php tests/provider-smoke.php` prüft zusätzlich, dass der Joomla-Service-Provider den Namespace so an die Joomla-Fabriken übergibt, wie es Joomla 6 erwartet. `php tests/controller-output-smoke.php` schützt vor dem in Beta 2 aufgetretenen leeren Komponenten-Ausgabebereich.
 
-**Wichtig:** In dieser Entwicklungsumgebung steht keine vollständige Joomla-6.2-Installation mit MySQL/MariaDB zur Verfügung. Die PHP-Syntax, XML-Manifeste, der Service-Provider-Smoke-Test und die algorithmischen Tests können hier geprüft werden; der tatsächliche Installationslauf, Joomla-ACL-Verhalten und Datenbankablauf müssen vor dem produktiven Einsatz auf einer Joomla-6.2-Testinstallation verifiziert werden. Diese Ausgabe ist deshalb ausdrücklich eine Beta 13 und noch keine als produktionsreif bestätigte Version.
+Beta 16 ist eine Testversion. Der [Testbericht](docs/beta16-testbericht.md) enthält die geprüften Joomla-Versionen und die Grenzen der Testabdeckung. Die [fachlichen Entscheidungen](docs/beta16-entscheidungen.md) halten offene Fragen und die aktuellen Wertungsregeln fest.
 
 Beta-6-Tests: `php tests/site-routing.php` prüft Menüauswahl und SEF-Roundtrips; `php tests/rating-service.php` enthält zusätzlich öffentliche Controller-/ACL-/Rundenauslosungs- und Renderer-Tests. Der Live-Serverfehler konnte ohne dessen Fehlerdetails nicht reproduziert werden.
 

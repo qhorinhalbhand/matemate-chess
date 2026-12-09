@@ -33,6 +33,7 @@ namespace Joomla\CMS {
 namespace Joomla\CMS\MVC\Controller { class BaseController {} }
 namespace Joomla\CMS\Session { class Session {public static bool $valid=true; public static function checkToken($method){return self::$valid;}} }
 namespace Joomla\CMS\HTML { class HTMLHelper {public static function _($name){return '<input type="hidden" name="test-token" value="1">';}} }
+namespace Joomla\CMS\Language { class Text {public static function _($key){return $key;} public static function sprintf($key,...$args){return $key.' '.implode(' ', $args);}} }
 namespace Joomla\CMS\Router { class Route {public static function _($url,$x=true){return $url;}} }
 namespace Joomla\CMS\Uri { class Uri {public static function root($x=false){return '';}} }
 namespace {
@@ -659,6 +660,110 @@ PY;
             return $s['classic']['wins']===1&&$s['rapid']['draws']===1&&$s['blitz']['played']===0&&$s['960']['losses']===1&&$all['rapid']['wins']===1&&$s['rapid']['wins']===0&&str_contains($html,'Chess960-ELO')&&str_contains($html,'Partienstatistik')&&str_contains($html,'Keine interne Wertung')&&str_contains($html,'Tandem-ELO-Verlauf')===false;
         });
         check('Invalid global thresholds prevent new rated event but not unrated or player stats',function()use($a){try{createEvent('auto');return false;}catch(InvalidArgumentException $e){return S::playerRatingStats(S::player($a))['k']===null&&S::tournament(createEvent('unrated'))->rating_mode==='unrated';}});
+        check('Series settings, link limits, publication and finalized standings', function () use ($ids, $renderer) {
+            $series = \Tandem\Component\Tandem\Administrator\Shared\SeriesService::class;
+            [$a, $b, $absent] = array_slice($ids, 0, 3);
+            $sid = $series::save(0, 'Series <test>', 3, 1, 2, '15,14,1', true);
+            foreach ([1, 0, 1] as $i => $published) {
+                $tid = S::createTournament(['title' => 'Series event '.$i, 'format' => 'single_swiss', 'rounds' => 1,
+                    'published' => $published, 'nickname_only' => 1], 1);
+                $series::link($sid, $tid);
+                if ($i === 2) {
+                    continue;
+                }
+                S::addParticipants($tid, [$a, $b, $absent]);
+                S::setParticipantActive($tid, $absent, false, 0);
+                S::nextRound($tid, false, 0, 'manual', [[$a, $b]]);
+                $game = S::singleGames($tid)[0];
+                S::setSingleResult($tid, (int) $game->id, 'white', '', 1, true);
+                S::finalizeTournament($tid);
+            }
+            foreach ([
+                fn() => $series::link($sid, $tid),
+                fn() => $series::save($sid, 'Series <test>', 2, 0, 2, '15,14,1', true),
+            ] as $invalid) {
+                try {
+                    $invalid();
+                    return false;
+                } catch (DomainException $expected) {
+                }
+            }
+            $public = $series::results($sid, true);
+            $private = $series::results($sid, false);
+            $html = $renderer->render('series', $sid);
+            $currentList = $renderer->render('serieslist');
+            $archiveList = $renderer->render('seriesarchive');
+            $series::unlink($sid, $tid);
+            $series::save($sid, 'Series <test>', 2, 0, 4, '20,10', false);
+            $updated = $series::results($sid, false);
+            return count($public['events']) === 1 && count($private['events']) === 2
+                && $public['rows'][$a]['total'] === 17 && $private['rows'][$a]['total'] === 34
+                && !isset($public['rows'][$absent]) && !isset($private['rows'][$absent])
+                && $public['names'][$a] === trim(S::player($a)->first_name.' '.S::player($a)->last_name)
+                && str_contains($html, S::h($public['names'][$a]))
+                && str_contains($html, 'Series &lt;test&gt;') && !str_contains($html, 'Series event 1')
+                && str_contains($html, 'view=tournament&amp;id='.$tid.'">Series event 2</a>')
+                && str_contains($html, 'COM_TANDEM_SERIES_STATS 1 2 2')
+                && str_contains($currentList, 'view=series&amp;id='.$sid.'">Series &lt;test&gt;</a>')
+                && !str_contains($archiveList, 'Series &lt;test&gt;') && $series::results($sid, true) === null
+                && $updated['rows'][$a]['total'] === 48
+                && S::tournament($tid)->status === 'planned';
+        });
+        check('Series management requires organizer ACL and CSRF on direct POST', function () use ($adminController, $controller) {
+            $series = \Tandem\Component\Tandem\Administrator\Shared\SeriesService::class;
+            $count = count($series::all());
+            $post = ['tandem_task'=>'series_save', 'title'=>'Role test', 'planned'=>'1', 'drops'=>'0', 'bonus'=>'0', 'placement_points'=>'15'];
+            try {
+                Factory::$post = $post;
+                Factory::$rights = ['core.manage', 'tandem.run', 'core.edit'];
+                $adminController->display();
+                if (count($series::all()) !== $count) return false;
+                Factory::$rights = ['core.manage', 'tandem.organize'];
+                \Joomla\CMS\Session\Session::$valid = false;
+                $adminController->display();
+                if (count($series::all()) !== $count) return false;
+                \Joomla\CMS\Session\Session::$valid = true;
+                $controller->display();
+                if (count($series::all()) !== $count) return false;
+                $adminController->display();
+                return count($series::all()) === $count + 1;
+            } finally {
+                \Joomla\CMS\Session\Session::$valid = true;
+                Factory::$rights = ['*'];
+                Factory::$post = [];
+            }
+        });
+        check('Series archive is reversible, publication filtered and protected by organizer ACL and CSRF', function () use ($adminController) {
+            $series = \Tandem\Component\Tandem\Administrator\Shared\SeriesService::class;
+            $id = $series::save(0, 'Archive test', 1, 0, 0, '15', true);
+            $listed = static fn(bool $archived): bool => in_array($id, array_map('intval', array_column($series::publishedList($archived), 'id')), true);
+            try {
+                if (!$listed(false) || $listed(true)) return false;
+                Factory::$post = ['tandem_task' => 'series_archive', 'series_id' => $id];
+                Factory::$rights = ['core.manage', 'tandem.run'];
+                $adminController->display();
+                if (!$listed(false)) return false;
+                Factory::$rights = ['core.manage', 'tandem.organize'];
+                \Joomla\CMS\Session\Session::$valid = false;
+                $adminController->display();
+                if (!$listed(false)) return false;
+                \Joomla\CMS\Session\Session::$valid = true;
+                $adminController->display();
+                $adminController->display();
+                if (!$listed(true) || $listed(false) || !$series::results($id, true)) return false;
+                $series::save($id, 'Archive test', 1, 0, 0, '15', false);
+                if ($listed(true) || $listed(false) || $series::results($id, true) !== null) return false;
+                $series::save($id, 'Archive test', 1, 0, 0, '15', true);
+                if (!$listed(true)) return false;
+                Factory::$post['tandem_task'] = 'series_unarchive';
+                $adminController->display();
+                return $listed(false) && !$listed(true);
+            } finally {
+                \Joomla\CMS\Session\Session::$valid = true;
+                Factory::$rights = ['*'];
+                Factory::$post = [];
+            }
+        });
     } catch(Throwable $e){++$failed;echo 'FAIL: fixture/service setup: '.$e->getMessage()."\n";}
     exit($failed?1:0);
 }

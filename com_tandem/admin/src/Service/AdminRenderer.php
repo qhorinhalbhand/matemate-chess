@@ -3,6 +3,7 @@ namespace Tandem\Component\Tandem\Administrator\Service;
 \defined('_JEXEC') or die;
 use Joomla\CMS\Factory;
 use Joomla\CMS\HTML\HTMLHelper;
+use Joomla\CMS\Language\Text;
 use Joomla\CMS\Router\Route;
 use Joomla\CMS\Uri\Uri;
 use Tandem\Component\Tandem\Administrator\Shared\TandemService as S;
@@ -13,6 +14,8 @@ use Tandem\Component\Tandem\Administrator\Shared\PrizeEngine;
 use Tandem\Component\Tandem\Administrator\Shared\TournamentRules as Rules;
 use Tandem\Component\Tandem\Administrator\Shared\ReleaseInfo;
 use Tandem\Component\Tandem\Administrator\Shared\PlayerStatsRenderer;
+use Tandem\Component\Tandem\Administrator\Shared\SeriesScoring;
+use Tandem\Component\Tandem\Administrator\Shared\SeriesService;
 require_once __DIR__.'/../Shared/PlayerStatsRenderer.php';
 require_once __DIR__.'/../Shared/TournamentRules.php';
 require_once __DIR__.'/../Shared/ReleaseInfo.php';
@@ -52,7 +55,7 @@ class AdminRenderer
     }
     private function prizeFields(?object $t=null): string
     {
-        $c=$t?json_decode((string)($t->prize_config??''),true):null;
+        $c=$t?json_decode((string)($t->prize_config??''),true):PrizeEngine::NEW_TOURNAMENT_DEFAULTS;
         $c=PrizeEngine::validate(is_array($c)?$c:PrizeEngine::DEFAULTS,$t?(string)$t->event_date:null);
         $html='<fieldset class="mb-3"><legend class="h6">Preise</legend><p class="small">Punktwerte 1–14, keine Doppelvergabe. 0 bedeutet kein Sonderpreis. U = geboren im angegebenen Jahr oder später; Ü = vollendetes Alter am Turniertag (einschließlich Geburtstag). Ein Preis je Person; höherer Punktwert hat Vorrang. Bei vollständigem Gleichstand gilt die stabile Tabellenreihenfolge; bei festen Teams folgt die Einzelpreisreihenfolge der Teamtabelle.</p>';
         foreach(PrizeEngine::KEYS as $key){
@@ -111,13 +114,89 @@ class AdminRenderer
     {
         Factory::getApplication()->getDocument()->addStyleSheet(Uri::root(true) . '/media/com_tandem/css/site.css');
         $this->frontend=false;
-        $body=match($view){'players'=>$this->players($id),'tournaments'=>$this->tournaments($id),default=>$this->dashboard()};
+        $body=match($view){'players'=>$this->players($id),'tournaments'=>$this->tournaments($id),'series'=>$this->series($id),default=>$this->dashboard()};
         $options = '';
+        if (Rules::canManageSeries(Factory::getApplication()->getIdentity())) {
+            $options .= '<a class="btn btn-primary" href="'.S::h($this->url('series')).'">'.S::h(Text::_('COM_TANDEM_SERIES')).'</a>';
+        }
         if (Factory::getApplication()->getIdentity()->authorise('core.admin', 'com_tandem')) {
-            $options = '<a class="btn btn-outline-secondary" href="'.Route::_('index.php?option=com_config&view=component&component=com_tandem', false).'">Optionen / Berechtigungen</a>';
+            $options .= '<a class="btn btn-outline-secondary" href="'.Route::_('index.php?option=com_config&view=component&component=com_tandem', false).'">Optionen / Berechtigungen</a>';
         }
         return '<div class="container-fluid tandem-admin"><div class="d-flex justify-content-between flex-wrap align-items-center mb-3"><div><h1 class="h2 mb-1">Power Chess and Tandem Tournament-Companion</h1><p class="text-muted mb-0">Spieler, Turniere, Paarungen und Wertungen · '.ReleaseInfo::VERSION.'</p></div><div class="btn-group flex-wrap"><a class="btn btn-primary" href="'.$this->url('dashboard').'">Übersicht</a>'.(Rules::canManagePlayers(Factory::getApplication()->getIdentity())?'<a class="btn btn-primary" href="'.$this->url('players').'">Spieler</a>':'').'<a class="btn btn-primary" href="'.$this->url('tournaments').'">Turniere</a>'.$options.'</div></div>'.$body.'</div>';
     }
+    private function series(int $id): string
+    {
+        $text = static fn(string $key): string => S::h(Text::_('COM_TANDEM_SERIES_'.$key));
+        $series = $id ? SeriesService::find($id) : null;
+        if ($id && !$series) {
+            throw new \RuntimeException(Text::_('COM_TANDEM_SERIES_MISSING'), 404);
+        }
+        $html = '<section class="tandem-section"><h2>'.($series ? S::h($series->title) : S::h(Text::_('COM_TANDEM_SERIES'))).'</h2>';
+        if ($series) {
+            $html .= '<p><a href="'.S::h($this->url('series')).'">'.$text('ALL').'</a></p>';
+        } else {
+            $html .= '<ul>';
+            foreach (SeriesService::all() as $item) {
+                $html .= '<li><a href="'.S::h($this->url('series', (int) $item->id)).'">'.S::h($item->title).'</a>'
+                    .' · '.$text($item->published ? 'PUBLISHED' : 'UNPUBLISHED').'</li>';
+            }
+            $html .= '</ul><h3>'.$text('NEW').'</h3>';
+        }
+        $html .= '<form method="post" class="mb-4">'.$this->form('series_save', 'series', $id)
+            .'<input type="hidden" name="series_id" value="'.$id.'">'
+            .$this->field(Text::_('COM_TANDEM_SERIES_TITLE'), 'title', $series->title ?? '', 'text', true, 'maxlength="190"')
+            .$this->field(Text::_('COM_TANDEM_SERIES_PLANNED'), 'planned', $series->planned ?? 1, 'number', true, 'min="1" max="65535"')
+            .$this->field(Text::_('COM_TANDEM_SERIES_DROPS'), 'drops', $series->drops ?? 0, 'number', true, 'min="0" max="65533"')
+            .$this->field(Text::_('COM_TANDEM_SERIES_BONUS'), 'bonus', $series->bonus ?? 0, 'number', true, 'min="0" max="65535"')
+            .$this->field(Text::_('COM_TANDEM_SERIES_SCHEDULE'), 'placement_points', $series->placement_points ?? SeriesScoring::DEFAULT_POINTS, 'text', true, 'maxlength="1529"')
+            .'<p class="form-text">'.$text('HELP').'</p><label class="form-check mb-3"><input class="form-check-input"'
+            .' type="checkbox" name="published" value="1"'.(!empty($series->published) ? ' checked' : '').'> '.$text('PUBLISHED').'</label>'
+            .'<button class="btn btn-primary">'.$text('SAVE').'</button></form>';
+        if ($series) {
+            $html .= $this->seriesEvents($series, $text);
+            $task = $series->archived ? 'series_unarchive' : 'series_archive';
+            $html .= '<form method="post" class="mt-3">'.$this->form($task, 'series', $id)
+                .'<input type="hidden" name="series_id" value="'.$id.'"><button class="btn btn-secondary">'
+                .$text($series->archived ? 'RESTORE' : 'ARCHIVE').'</button></form>';
+        }
+        return $html.'</section>';
+    }
+
+    private function seriesEvents(object $series, callable $text): string
+    {
+        $id = (int) $series->id;
+        $events = SeriesService::events($id);
+        $linked = array_fill_keys(array_column($events, 'id'), true);
+        $identity = '<input type="hidden" name="series_id" value="'.$id.'">';
+        $html = '<h3>'.$text('LINKED').'</h3><ul>';
+        foreach ($events as $event) {
+            $html .= '<li><form method="post" class="d-flex flex-wrap gap-2 align-items-center mb-2">'
+                .$this->form('series_unlink', 'series', $id).$identity
+                .'<input type="hidden" name="event_id" value="'.(int) $event->id.'">'
+                .'<span>'.S::h($event->event_date.' · '.$event->title).' · '
+                .$text($event->published ? 'PUBLISHED' : 'UNPUBLISHED').' · '
+                .$text($event->status === 'completed' ? 'FINALIZED' : 'PENDING').'</span>'
+                .'<button class="btn btn-secondary btn-sm">'.$text('UNLINK').'</button></form></li>';
+        }
+        $html .= '</ul>';
+        if (count($events) >= (int) $series->planned) {
+            return $html;
+        }
+        $options = '';
+        foreach (S::tournaments() as $event) {
+            if (!isset($linked[$event->id])) {
+                $options .= '<option value="'.(int) $event->id.'">'.S::h($event->event_date.' · '.$event->title).'</option>';
+            }
+        }
+        if ($options === '') {
+            return $html.'<p>'.$text('NO_EVENTS').'</p>';
+        }
+        return $html.'<form method="post">'.$this->form('series_link', 'series', $id).$identity
+            .'<label for="series-event" class="form-label">'.$text('SELECT_EVENT').'</label>'
+            .'<select id="series-event" name="event_id" class="form-select mb-2" required><option value="">'
+            .S::h(Text::_('JSELECT')).'</option>'.$options.'</select><button class="btn btn-primary">'.$text('LINK').'</button></form>';
+    }
+
     private function dashboard(): string
     {
         $c=S::dashboardCounts(); $html='<div class="row g-3">';

@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.0.0-beta16.2
+
+- Neue Turniere starten mit den Preisprioritäten 14, 13 und 12.
+- Öffentliche Reiter für aktuelle und archivierte Serien, Verweise auf laufende und geplante Turniere und Statistiken je Serie. Im Backend können Organisatoren Serien archivieren und wieder aktivieren.
+
+## 1.0.0-beta16.1
+
+- Die öffentliche Serienwertung zeigt Vor- und Nachnamen auch bei Turnieren mit Kampfnamen. Bereits angelegte Serien übernehmen die Änderung beim Aufrufen.
+
+## 1.0.0-beta16 — 09.12.2026
+
+- Konfigurierbare Turnierserien mit Platzierungspunkten, Teilnahmebonus, Streichresultaten und öffentlichen Gesamtwertungen über einen nativen Joomla-Menütyp.
+- Serienverwaltung mit serverseitiger Organizer-ACL und POST-Token. Zwei additive InnoDB-Tabellen für Serien und Zuordnungen.
+- Der Installer akzeptiert Joomla ab 5.4.7 und PHP ab 8.3.
+
 ## 1.0.0-beta15.2 — 08.12.2026
 
 - Fix: Joomla-Datenbankobjekt bei der Gruppeneinrichtung als Variable per Referenz übergeben. Regressionstest mit Referenzparameter und Rollback-/Wiederholungstest. Keine Schemaänderung.
