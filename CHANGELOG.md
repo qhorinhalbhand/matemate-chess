@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.0.0-beta18 – MateMate Chess
+
+Gemeinsame Ausgabe der geplanten Betas 17 und 18 auf Basis von 16.3.
+
+- Neue sichtbare Produktidentität mit vier Originalgrafiken, kompakter Administration, frei abschaltbarem öffentlichem Hinweis und optionalem Veranstalterlogo aus der Medienverwaltung.
+- DSB- und FIDE-Kataloge mit administrativem Download und Upload, transaktionalem Austausch, Suche, bestätigter ID-Verknüpfung und optionaler Wertübernahme.
+- Optionale einmalige Chess960-Startwertschätzung. Glicko-2 und OpenSkill bleiben unverändert.
+- Lokale Startuhrzeit, Bedenkzeitvorschläge je Disziplin und freie mehrstufige Zeitkontrolle. Öffentliche Kategorien mit optionalen Geld- und Sachpreisen.
+- Reguläres Update unter com_tandem. Die technische Umbenennung und Bereinigung sind für [RC1](docs/rc1-anforderungen.md) vorgemerkt.
+
 ## 1.0.0-beta16.3
 
 - OpenSkill Bradley-Terry Full für Tandem mit festen und wechselnden Partnern, Glicko-2 für Chess960 mit einer Periode je Turnier.
