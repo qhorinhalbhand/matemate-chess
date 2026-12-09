@@ -26,7 +26,7 @@ class DisplayController extends BaseController
             throw new \RuntimeException('Keine Berechtigung zur Verwaltung der Tandem-Turniere.', 403);
         }
         if ($task !== '') {
-            $seriesAction = in_array($task, ['series_save', 'series_link', 'series_unlink'], true);
+            $seriesAction = in_array($task, ['series_save', 'series_link', 'series_unlink', 'series_archive', 'series_unarchive'], true);
             $seriesId = $input->post->getInt('series_id', 0);
             try {
                 if (!Session::checkToken('post')) throw new \RuntimeException('Ungültiges Sicherheitstoken.');
@@ -40,6 +40,10 @@ class DisplayController extends BaseController
                             $seriesId = SeriesService::save($seriesId, $post->getString('title'),
                                 $post->getString('planned'), $post->getString('drops'), $post->getString('bonus'),
                                 $post->getString('placement_points'), $post->getInt('published') === 1);
+                            break;
+                        case 'series_archive':
+                        case 'series_unarchive':
+                            SeriesService::setArchived($seriesId, $task === 'series_archive');
                             break;
                         case 'series_link':
                             SeriesService::link($seriesId, $post->getInt('event_id'));

@@ -6,6 +6,7 @@ namespace Tandem\Component\Tandem\Administrator\Shared;
 final class PrizeEngine
 {
     public const DEFAULTS = ['rank1'=>10,'rank2'=>9,'rank3'=>8];
+    public const NEW_TOURNAMENT_DEFAULTS = ['rank1'=>14,'rank2'=>13,'rank3'=>12];
     public const KEYS = ['rank1','rank2','rank3','u1','u2','u3','o1','o2','female','rating1','rating2','rating3','rating4','rating5'];
     /** Legacy U-age thresholds are converted using the event year, never the current year. */
     public static function validate(array $input, ?string $eventDate = null): array

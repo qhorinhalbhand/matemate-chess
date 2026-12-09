@@ -1,10 +1,16 @@
 # Power Chess and Tandem Tournament-Companion
 
-**Version:** 1.0.0-beta16.1
+**Version:** 1.0.0-beta16.2
 **Komponente:** `com_tandem`
 **Mindestversion:** Joomla 5.4.7
 **PHP:** mindestens 8.3
 **Datenbank:** MySQL/MariaDB mit InnoDB und utf8mb4
+
+## Beta 16.2 – Turnierserien und Preise
+
+Die Turnierübersicht hat eigene Reiter für aktuelle und archivierte Turnierserien. Im Backend lässt sich eine Serie archivieren und wieder aktivieren. Ihre öffentliche Detailseite zeigt auch die verknüpften laufenden und geplanten Turniere sowie die Zahl der abgeschlossenen Turniere, unterschiedlichen Spieler und Teilnahmen. Jede Person zählt je gewertetem Turnier einmal als Teilnahme.
+
+Bei neuen Turnieren sind für die ersten drei Plätze die Preisprioritäten 14, 13 und 12 voreingestellt.
 
 ## Beta 16 – Turnierserien
 
@@ -92,7 +98,7 @@ Der Beta-11-Hotfix für die Joomla-Datenbankaufrufe bleibt enthalten.
 
 1. In Joomla als Administrator anmelden.
 2. **System → Installieren → Erweiterungen** öffnen.
-3. `com_tandem-1.0.0-beta16.1.zip` hochladen.
+3. `com_tandem-1.0.0-beta16.2.zip` hochladen.
 4. Danach unter **Komponenten → Tandem-Turnierverwaltung** die Verwaltung öffnen.
 5. Turnier öffnen und **Web freigeben** anklicken. Ein unveröffentlichtes Turnier bleibt für Gäste unsichtbar.
 6. **Menüs → Main Menu → Neu → Menüeintragstyp → Tandem-Turnierverwaltung → Turnierübersicht** auswählen. Zugriff: Public (Öffentlich), Status: Veröffentlicht. Als Startseite markieren (Stern), falls das Turnierportal die Homepage sein soll. Weitere Menütypen: Einzelnes Turnier, Turnierarchiv, Spielerverzeichnis und Tandem-ELO-Rangliste. Einen bestehenden URL-Menüeintrag auf den neuen Typ umstellen, statt einen zweiten Eintrag anzulegen.

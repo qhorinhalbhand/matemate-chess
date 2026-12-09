@@ -55,7 +55,7 @@ class AdminRenderer
     }
     private function prizeFields(?object $t=null): string
     {
-        $c=$t?json_decode((string)($t->prize_config??''),true):null;
+        $c=$t?json_decode((string)($t->prize_config??''),true):PrizeEngine::NEW_TOURNAMENT_DEFAULTS;
         $c=PrizeEngine::validate(is_array($c)?$c:PrizeEngine::DEFAULTS,$t?(string)$t->event_date:null);
         $html='<fieldset class="mb-3"><legend class="h6">Preise</legend><p class="small">Punktwerte 1–14, keine Doppelvergabe. 0 bedeutet kein Sonderpreis. U = geboren im angegebenen Jahr oder später; Ü = vollendetes Alter am Turniertag (einschließlich Geburtstag). Ein Preis je Person; höherer Punktwert hat Vorrang. Bei vollständigem Gleichstand gilt die stabile Tabellenreihenfolge; bei festen Teams folgt die Einzelpreisreihenfolge der Teamtabelle.</p>';
         foreach(PrizeEngine::KEYS as $key){
@@ -154,6 +154,10 @@ class AdminRenderer
             .'<button class="btn btn-primary">'.$text('SAVE').'</button></form>';
         if ($series) {
             $html .= $this->seriesEvents($series, $text);
+            $task = $series->archived ? 'series_unarchive' : 'series_archive';
+            $html .= '<form method="post" class="mt-3">'.$this->form($task, 'series', $id)
+                .'<input type="hidden" name="series_id" value="'.$id.'"><button class="btn btn-secondary">'
+                .$text($series->archived ? 'RESTORE' : 'ARCHIVE').'</button></form>';
         }
         return $html.'</section>';
     }

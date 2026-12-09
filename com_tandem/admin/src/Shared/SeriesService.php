@@ -11,21 +11,44 @@ require_once __DIR__.'/SeriesScoring.php';
 
 final class SeriesService
 {
+    private const SELECT_SERIES = 'SELECT s.*, (a.series_id IS NOT NULL) AS archived FROM `#__tandem_series` s'
+        .' LEFT JOIN `#__tandem_series_archive` a ON a.series_id = s.id';
+
+    public static function publishedList(bool $archived): array
+    {
+        return TandemService::db()->setQuery(self::SELECT_SERIES.' WHERE s.published = 1 AND a.series_id IS '
+            .($archived ? 'NOT NULL' : 'NULL').' ORDER BY s.title, s.id')->loadObjectList();
+    }
+
+    public static function setArchived(int $id, bool $archived): void
+    {
+        self::locked($id, static function () use ($id, $archived): void {
+            $db = TandemService::db();
+            if ($archived) {
+                if (!$db->setQuery('SELECT series_id FROM `#__tandem_series_archive` WHERE series_id = '.$id)->loadResult()) {
+                    $db->setQuery('INSERT INTO `#__tandem_series_archive` (series_id) VALUES ('.$id.')')->execute();
+                }
+            } else {
+                $db->setQuery('DELETE FROM `#__tandem_series_archive` WHERE series_id = '.$id)->execute();
+            }
+        });
+    }
+
     public static function all(): array
     {
-        return TandemService::db()->setQuery('SELECT * FROM `#__tandem_series` ORDER BY title, id')->loadObjectList();
+        return TandemService::db()->setQuery(self::SELECT_SERIES.' ORDER BY s.title, s.id')->loadObjectList();
     }
 
     public static function find(int $id, bool $public = false): ?object
     {
-        return TandemService::db()->setQuery('SELECT * FROM `#__tandem_series` WHERE id = '.$id
+        return TandemService::db()->setQuery(self::SELECT_SERIES.' WHERE s.id = '.$id
             .($public ? ' AND published = 1' : ''))->loadObject() ?: null;
     }
 
     public static function events(int $id, bool $public = false): array
     {
         return TandemService::db()->setQuery(
-            'SELECT t.id, t.title, t.status, t.published, t.event_date, t.format'
+            'SELECT t.id, t.title, t.status, t.published, t.archived, t.event_date, t.format'
             .' FROM `#__tandem_series_events` AS e JOIN `#__tandem_tournaments` AS t ON t.id = e.tournament_id'
             .' WHERE e.series_id = '.$id
             .($public ? ' AND t.published = 1' : '').' ORDER BY t.event_date, t.id'
@@ -108,9 +131,12 @@ final class SeriesService
             return null;
         }
         $settings = SeriesScoring::settings($series->planned, $series->drops, $series->bonus, $series->placement_points);
-        $events = $placements = $names = [];
+        $events = $upcoming = $placements = $names = [];
         foreach (self::events($id, $public) as $event) {
             if ($event->status !== 'completed') {
+                if (!$event->archived) {
+                    $upcoming[] = $event;
+                }
                 continue;
             }
             $eventId = (int) $event->id;
@@ -136,6 +162,6 @@ final class SeriesService
             }
         }
         return ['series' => $series, 'events' => $events, 'rows' => SeriesScoring::standings($settings, $placements),
-            'names' => $names];
+            'names' => $names, 'upcoming' => $upcoming];
     }
 }

@@ -691,6 +691,8 @@ PY;
             $public = $series::results($sid, true);
             $private = $series::results($sid, false);
             $html = $renderer->render('series', $sid);
+            $currentList = $renderer->render('serieslist');
+            $archiveList = $renderer->render('seriesarchive');
             $series::unlink($sid, $tid);
             $series::save($sid, 'Series <test>', 2, 0, 4, '20,10', false);
             $updated = $series::results($sid, false);
@@ -700,7 +702,10 @@ PY;
                 && $public['names'][$a] === trim(S::player($a)->first_name.' '.S::player($a)->last_name)
                 && str_contains($html, S::h($public['names'][$a]))
                 && str_contains($html, 'Series &lt;test&gt;') && !str_contains($html, 'Series event 1')
-                && !str_contains($html, 'Series event 2') && $series::results($sid, true) === null
+                && str_contains($html, 'view=tournament&amp;id='.$tid.'">Series event 2</a>')
+                && str_contains($html, 'COM_TANDEM_SERIES_STATS 1 2 2')
+                && str_contains($currentList, 'view=series&amp;id='.$sid.'">Series &lt;test&gt;</a>')
+                && !str_contains($archiveList, 'Series &lt;test&gt;') && $series::results($sid, true) === null
                 && $updated['rows'][$a]['total'] === 48
                 && S::tournament($tid)->status === 'planned';
         });
@@ -722,6 +727,37 @@ PY;
                 if (count($series::all()) !== $count) return false;
                 $adminController->display();
                 return count($series::all()) === $count + 1;
+            } finally {
+                \Joomla\CMS\Session\Session::$valid = true;
+                Factory::$rights = ['*'];
+                Factory::$post = [];
+            }
+        });
+        check('Series archive is reversible, publication filtered and protected by organizer ACL and CSRF', function () use ($adminController) {
+            $series = \Tandem\Component\Tandem\Administrator\Shared\SeriesService::class;
+            $id = $series::save(0, 'Archive test', 1, 0, 0, '15', true);
+            $listed = static fn(bool $archived): bool => in_array($id, array_map('intval', array_column($series::publishedList($archived), 'id')), true);
+            try {
+                if (!$listed(false) || $listed(true)) return false;
+                Factory::$post = ['tandem_task' => 'series_archive', 'series_id' => $id];
+                Factory::$rights = ['core.manage', 'tandem.run'];
+                $adminController->display();
+                if (!$listed(false)) return false;
+                Factory::$rights = ['core.manage', 'tandem.organize'];
+                \Joomla\CMS\Session\Session::$valid = false;
+                $adminController->display();
+                if (!$listed(false)) return false;
+                \Joomla\CMS\Session\Session::$valid = true;
+                $adminController->display();
+                $adminController->display();
+                if (!$listed(true) || $listed(false) || !$series::results($id, true)) return false;
+                $series::save($id, 'Archive test', 1, 0, 0, '15', false);
+                if ($listed(true) || $listed(false) || $series::results($id, true) !== null) return false;
+                $series::save($id, 'Archive test', 1, 0, 0, '15', true);
+                if (!$listed(true)) return false;
+                Factory::$post['tandem_task'] = 'series_unarchive';
+                $adminController->display();
+                return $listed(false) && !$listed(true);
             } finally {
                 \Joomla\CMS\Session\Session::$valid = true;
                 Factory::$rights = ['*'];

@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.0-beta16.2
+
+- Neue Turniere starten mit den Preisprioritäten 14, 13 und 12.
+- Öffentliche Reiter für aktuelle und archivierte Serien, Verweise auf laufende und geplante Turniere und Statistiken je Serie. Im Backend können Organisatoren Serien archivieren und wieder aktivieren.
+
 ## 1.0.0-beta16.1
 
 - Die öffentliche Serienwertung zeigt Vor- und Nachnamen auch bei Turnieren mit Kampfnamen. Bereits angelegte Serien übernehmen die Änderung beim Aufrufen.

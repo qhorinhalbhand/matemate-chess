@@ -407,7 +407,8 @@ final class TandemService
         if (!preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $date, $dateParts) || !checkdate((int) $dateParts[2], (int) $dateParts[3], (int) $dateParts[1])) {
             $date = Factory::getDate()->format('Y-m-d');
         }
-        $prizes=PrizeEngine::validate((array)($data['prizes']??PrizeEngine::DEFAULTS),$date);
+        $prizeInput=(array)($data['prizes']??[]);
+        $prizes=PrizeEngine::validate($prizeInput ?: PrizeEngine::NEW_TOURNAMENT_DEFAULTS,$date);
         $rounds = max(1, min(30, (int) ($data['rounds'] ?? 5)));
         $single = self::isSingle((object)['format'=>$format]);
         $discipline = $single ? (string)($data['discipline']??'classic') : 'tandem';

@@ -82,6 +82,7 @@ class SiteRenderer
         $body = match ($view) {
             'tournament' => $this->tournament($id),
             'series' => $this->series($id),
+            'serieslist', 'seriesarchive' => $this->seriesList($view),
             'manage' => (new \Tandem\Component\Tandem\Administrator\Service\AdminRenderer())->renderManagement($id),
             'player' => $this->player($id),
             'players' => $this->directory(false),
@@ -90,14 +91,42 @@ class SiteRenderer
             default => $this->tournaments(),
         };
 
-        return '<div class="tandem-public container"><header class="tandem-head"><div><div class="tandem-kicker">Turnierübersicht</div><h1>Power Chess and Tandem Tournament-Companion</h1><p>Turniere, Paarungen, Tabellen und Spielerhistorien</p></div><nav><a href="' . $this->url('tournaments') . '">Aktuelle Turniere</a><a href="' . $this->url('archive') . '">Archiviert</a><a href="' . $this->url('players') . '">Spielerverzeichnis</a><a href="' . $this->url('ranking') . '">ELO-Rangliste</a>' . (Rules::canFrontendManage(Factory::getApplication()->getIdentity()) ? '<a href="'.$this->url('manage').'">Turnierleitung</a>' : '') . '</nav></header>' . $body . '<p class="tandem-footnote">Version '.ReleaseInfo::VERSION.'</p></div>';
+        return '<div class="tandem-public container"><header class="tandem-head"><div><div class="tandem-kicker">Turnierübersicht</div><h1>Power Chess and Tandem Tournament-Companion</h1><p>Turniere, Paarungen, Tabellen und Spielerhistorien</p></div><nav><a href="' . $this->url('tournaments') . '">Aktuelle Turniere</a><a href="' . $this->url('archive') . '">Archiviert</a><a href="' . $this->url('serieslist') . '">' . S::h(Text::_('COM_TANDEM_SERIES_CURRENT')) . '</a><a href="' . $this->url('seriesarchive') . '">' . S::h(Text::_('COM_TANDEM_SERIES_ARCHIVED')) . '</a><a href="' . $this->url('players') . '">Spielerverzeichnis</a><a href="' . $this->url('ranking') . '">ELO-Rangliste</a>' . (Rules::canFrontendManage(Factory::getApplication()->getIdentity()) ? '<a href="'.$this->url('manage').'">Turnierleitung</a>' : '') . '</nav></header>' . $body . '<p class="tandem-footnote">Version '.ReleaseInfo::VERSION.'</p></div>';
+    }
+
+    private function overviewTabs(string $active): string
+    {
+        $labels = ['tournaments' => 'Aktuelle Turniere', 'archive' => 'Archiviert',
+            'serieslist' => Text::_('COM_TANDEM_SERIES_CURRENT'), 'seriesarchive' => Text::_('COM_TANDEM_SERIES_ARCHIVED')];
+        $html = '<nav class="tandem-tabs">';
+        foreach ($labels as $view => $label) {
+            $html .= '<a'.($active === $view ? ' class="is-active" aria-current="page"' : '')
+                .' href="'.$this->url($view).'">'.S::h($label).'</a>';
+        }
+        return $html.'</nav>';
+    }
+
+    private function seriesList(string $view): string
+    {
+        $archived = $view === 'seriesarchive';
+        $html = $this->overviewTabs($view);
+        $list = SeriesService::publishedList($archived);
+        if (!$list) {
+            return $html.'<p class="tandem-empty">'.S::h(Text::_('COM_TANDEM_SERIES_LIST_EMPTY')).'</p>';
+        }
+        $html .= '<div class="tandem-grid">';
+        foreach ($list as $series) {
+            $html .= '<article class="tandem-card"><h2><a href="'.$this->url('series', '&id='.(int) $series->id)
+                .'">'.S::h($series->title).'</a></h2></article>';
+        }
+        return $html.'</div>';
     }
 
     private function tournaments(bool $archiveView = false): string
     {
         $archived = $archiveView || Factory::getApplication()->getInput()->getInt('archived', 0) === 1;
         $rows = S::tournaments($archived, true);
-        $html = '<div class="tandem-tabs"><a class="' . (!$archived ? 'is-active' : '') . '" href="' . $this->url('tournaments') . '">Aktuelle Turniere</a><a class="' . ($archived ? 'is-active' : '') . '" href="' . $this->url('archive') . '">Archiviert</a></div>';
+        $html = $this->overviewTabs($archived ? 'archive' : 'tournaments');
         if (!$rows) {
             return $html . '<div class="tandem-empty">' . ($archived ? 'Keine archivierten Turniere veröffentlicht.' : 'Derzeit sind keine Turniere veröffentlicht.') . '</div>';
         }
@@ -123,6 +152,20 @@ class SiteRenderer
         $html = '<section class="tandem-section"><h2>'.S::h($series->title).'</h2><p>'
             .S::h(Text::sprintf('COM_TANDEM_SERIES_PUBLIC_RULES', (int) $series->planned,
                 (int) $series->planned - (int) $series->drops, (int) $series->bonus)).'</p>';
+        $participations = 0;
+        foreach ($results['rows'] as $row) {
+            $participations += count($row['events']);
+        }
+        $html .= '<p>'.S::h(Text::sprintf('COM_TANDEM_SERIES_STATS', count($results['events']),
+            count($results['rows']), $participations)).'</p>';
+        if ($results['upcoming']) {
+            $html .= '<h3>'.$text('DATES').'</h3><ul>';
+            foreach ($results['upcoming'] as $event) {
+                $html .= '<li>'.S::h($event->event_date).' · '.$text($event->status === 'planned' ? 'PLANNED_STATUS' : 'RUNNING')
+                    .' · <a href="'.$this->url('tournament', '&id='.(int) $event->id).'">'.S::h($event->title).'</a></li>';
+            }
+            $html .= '</ul>';
+        }
         if (!$results['rows']) {
             return $html.'<p>'.$text('EMPTY').'</p></section>';
         }

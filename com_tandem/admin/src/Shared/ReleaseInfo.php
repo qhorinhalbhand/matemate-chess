@@ -3,7 +3,7 @@ namespace Tandem\Component\Tandem\Administrator\Shared;
 
 final class ReleaseInfo
 {
-    public const VERSION = '1.0.0-beta16.1';
+    public const VERSION = '1.0.0-beta16.2';
     public static function render(): string
     {
         return '<details class="tandem-section tandem-release"><summary>Version '.self::VERSION.' · Entwicklungsplan</summary>'

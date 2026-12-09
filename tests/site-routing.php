@@ -13,6 +13,11 @@ namespace {
     }
     $router=new \Tandem\Component\Tandem\Site\Service\Router($menu);
     $checks=[];
+    foreach (['serieslist', 'seriesarchive'] as $view) {
+        $query = $router->preprocess(['option'=>'com_tandem', 'view'=>$view]);
+        $segments = $router->build($query);
+        $checks[$view.' roundtrips under the default menu'] = $router->parse($segments) === ['view'=>$view] && $segments === [];
+    }
     $q=$router->preprocess(['option'=>'com_tandem','Itemid'=>4]);$checks['Itemid-only menu links retain the requested menu']=$q['Itemid']===4;
     $q=$router->preprocess(['option'=>'com_tandem','view'=>'tournament','id'=>7]);$checks['exact single tournament menu selected']=$q['Itemid']===2;
     $segments=$router->build($q);$checks['matching menu needs no extra route segments']=$segments===[]&&!isset($q['view'],$q['id']);
