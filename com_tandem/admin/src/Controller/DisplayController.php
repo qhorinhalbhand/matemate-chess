@@ -23,14 +23,18 @@ class DisplayController extends BaseController
         $input = $app->getInput();
         $task = $input->post->getCmd('tandem_task', '');
         if (!$app->getIdentity()->authorise('core.manage', 'com_tandem')) {
-            throw new \RuntimeException('Keine Berechtigung zur Verwaltung der Tandem-Turniere.', 403);
+            throw new \RuntimeException('Keine Berechtigung zur Verwaltung von MateMate Chess.', 403);
         }
         if ($task !== '') {
             $seriesAction = in_array($task, ['series_save', 'series_link', 'series_unlink', 'series_archive', 'series_unarchive'], true);
             $seriesId = $input->post->getInt('series_id', 0);
             try {
                 if (!Session::checkToken('post')) throw new \RuntimeException('Ungültiges Sicherheitstoken.');
-                if ($seriesAction) {
+                if (str_starts_with($task,'catalog_')) {
+                    require_once __DIR__.'/../Shared/CatalogPanel.php';
+                    $message = \Tandem\Component\Tandem\Administrator\Shared\CatalogPanel::execute($app->getIdentity(), $input);
+                    $app->enqueueMessage($message,'message');
+                } elseif ($seriesAction) {
                     if (!Rules::canManageSeries($app->getIdentity())) {
                         throw new \DomainException('COM_TANDEM_SERIES_FORBIDDEN');
                     }
@@ -65,6 +69,9 @@ class DisplayController extends BaseController
                 }
             } catch (\Throwable $e) {
                 $message = $e->getMessage();
+                if (str_starts_with($task,'catalog_') && str_starts_with($message,'COM_TANDEM_CATALOG_')) {
+                    $message = Text::_($message);
+                }
                 if ($seriesAction) {
                     $message = Text::_(str_starts_with($message, 'COM_TANDEM_SERIES_') ? $message : 'COM_TANDEM_SERIES_SAVE_FAILED');
                 }
@@ -83,6 +90,7 @@ class DisplayController extends BaseController
         }
         if ($view === 'players' && !Rules::canManagePlayers($app->getIdentity())) throw new \RuntimeException('Keine Berechtigung zur Spielerverwaltung.', 403);
         $id = $input->getInt('id', 0);
+        $app->getDocument()->setTitle(Text::_('COM_TANDEM'));
         $renderer = new \Tandem\Component\Tandem\Administrator\Service\AdminRenderer();
         $html = $renderer->render($view, $id);
         // Joomla's ComponentHelper captures echoed dispatcher output.

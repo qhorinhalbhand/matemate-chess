@@ -24,6 +24,8 @@ CREATE TABLE IF NOT EXISTS `#__tandem_tournaments` (
   `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
   `title` VARCHAR(190) NOT NULL,
   `event_date` DATE NOT NULL,
+  `event_time` VARCHAR(5) DEFAULT NULL,
+  `time_control` VARCHAR(160) DEFAULT NULL,
   `format` VARCHAR(32) NOT NULL,
   `discipline` VARCHAR(16) NOT NULL DEFAULT 'tandem',
   `rounds` TINYINT UNSIGNED NOT NULL DEFAULT 5,
@@ -235,4 +237,32 @@ CREATE TABLE IF NOT EXISTS `#__tandem_predictions` (
   `details` TEXT NOT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uq_predictions` (`tournament_id`,`match_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `#__tandem_catalog` (
+  `source` VARCHAR(4) NOT NULL,
+  `external_id` VARCHAR(24) NOT NULL,
+  `name` VARCHAR(190) NOT NULL,
+  `dwz` SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+  `elo` SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+  `rapid_elo` SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+  `blitz_elo` SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+  PRIMARY KEY (`source`,`external_id`),
+  KEY `idx_catalog_name` (`name`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `#__tandem_catalog_status` (
+  `source` VARCHAR(4) NOT NULL,
+  `imported` DATETIME DEFAULT NULL,
+  `entries` INT UNSIGNED NOT NULL DEFAULT 0,
+  PRIMARY KEY (`source`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `#__tandem_catalog_links` (
+  `player_id` INT UNSIGNED NOT NULL,
+  `source` VARCHAR(4) NOT NULL,
+  `external_id` VARCHAR(24) NOT NULL,
+  PRIMARY KEY (`player_id`,`source`),
+  UNIQUE KEY `idx_catalog_link` (`source`,`external_id`),
+  FOREIGN KEY (`player_id`) REFERENCES `#__tandem_players` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
