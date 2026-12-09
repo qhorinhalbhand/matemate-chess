@@ -7,7 +7,7 @@ use Joomla\CMS\Installer\InstallerScriptInterface;
 use Joomla\Database\DatabaseInterface;
 
 return new class implements InstallerScriptInterface {
-    private string $minimumJoomla = '6.2.0';
+    private string $minimumJoomla = '5.4.7';
     private string $minimumPhp = '8.3.0';
 
     public function preflight(string $type, InstallerAdapter $adapter): bool

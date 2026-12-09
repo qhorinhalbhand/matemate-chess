@@ -151,6 +151,12 @@ final class TournamentRules
             && in_array($permission, ['core.create','core.edit','tandem.correct'], true);
     }
 
+    public static function canManageSeries(object $user): bool
+    {
+        return !($user->guest ?? false) && $user->authorise('core.manage', 'com_tandem')
+            && $user->authorise('tandem.organize', 'com_tandem');
+    }
+
     public static function canManagePlayers(object $user): bool
     {
         return !($user->guest ?? false) && $user->authorise('core.manage','com_tandem')

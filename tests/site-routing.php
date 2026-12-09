@@ -7,7 +7,7 @@ namespace {
     if (!is_file($path)) {echo "FAIL: missing native component router\n";exit(1);}
     require $path;
     $menu=new \Joomla\CMS\Menu\AbstractMenu();
-    foreach([[1,'tournaments',0],[2,'tournament',7],[3,'archive',0],[4,'ranking',0],[5,'players',0]] as [$id,$view,$tid]){
+    foreach([[1,'tournaments',0],[2,'tournament',7],[3,'archive',0],[4,'ranking',0],[5,'players',0],[6,'series',11]] as [$id,$view,$tid]){
         $q=['option'=>'com_tandem','view'=>$view];if($tid)$q['id']=$tid;
         $menu->items[]=(object)['id'=>$id,'component'=>'com_tandem','type'=>'component','query'=>$q];
     }
@@ -26,7 +26,12 @@ namespace {
     $segments=['nonsense'];$checks['unknown route not silently consumed']=$router->parse($segments)===[]&&$segments===['nonsense'];
     $manifest=file_get_contents(__DIR__.'/../com_tandem/tandem.xml');
     $checks['manifest installs menu layout directory']=str_contains($manifest,'<folder>tmpl</folder>');
-    foreach(['tournaments','tournament','archive','players','ranking'] as $view)$checks['menu layout '.$view]=is_file(__DIR__.'/../com_tandem/site/tmpl/'.$view.'/default.xml');
+    $q=$router->preprocess(['option'=>'com_tandem','view'=>'series','id'=>11]);
+    $checks['series menu preserves selected series']=$q['Itemid']===6&&$router->build($q)===[];
+    $q=$router->preprocess(['option'=>'com_tandem','view'=>'series','id'=>12]);
+    $segments=$router->build($q);
+    $checks['series route without dedicated menu roundtrips']=$router->parse($segments)===['view'=>'series','id'=>12]&&$segments===[];
+    foreach(['tournaments','tournament','archive','players','ranking','series'] as $view)$checks['menu layout '.$view]=is_file(__DIR__.'/../com_tandem/site/tmpl/'.$view.'/default.xml');
     foreach($checks as $name=>$ok)echo ($ok?'PASS: ':'FAIL: ').$name."\n";
     exit(in_array(false,$checks,true)?1:0);
 }

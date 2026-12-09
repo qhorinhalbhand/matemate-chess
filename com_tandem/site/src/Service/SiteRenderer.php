@@ -4,6 +4,8 @@ namespace Tandem\Component\Tandem\Site\Service;
 \defined('_JEXEC') or die;
 
 use Joomla\CMS\Factory;
+use Joomla\CMS\Language\Text;
+use Tandem\Component\Tandem\Administrator\Shared\SeriesService;
 use Joomla\CMS\HTML\HTMLHelper;
 use Joomla\CMS\Router\Route;
 use Tandem\Component\Tandem\Administrator\Shared\TandemService as S;
@@ -79,6 +81,7 @@ class SiteRenderer
         $this->eventAliases = [];
         $body = match ($view) {
             'tournament' => $this->tournament($id),
+            'series' => $this->series($id),
             'manage' => (new \Tandem\Component\Tandem\Administrator\Service\AdminRenderer())->renderManagement($id),
             'player' => $this->player($id),
             'players' => $this->directory(false),
@@ -107,6 +110,42 @@ class SiteRenderer
             $html .= '<article class="tandem-card"><div class="tandem-card-meta">' . S::h($date) . ' · ' . S::h(S::formatLabel($t)) . ' · ' . S::h(R::modeLabel($t->rating_mode)) . '</div><h2><a href="' . $link . '">' . S::h($t->title) . '</a></h2><div class="tandem-card-foot"><span>' . $status . '</span><a href="' . $link . '">Turnier öffnen →</a></div></article>';
         }
         return $html . '</div>';
+    }
+
+    private function series(int $id): string
+    {
+        $results = SeriesService::results($id, true);
+        if (!$results) {
+            throw new \RuntimeException(Text::_('COM_TANDEM_SERIES_MISSING'), 404);
+        }
+        $text = static fn(string $key): string => S::h(Text::_('COM_TANDEM_SERIES_'.$key));
+        $series = $results['series'];
+        $html = '<section class="tandem-section"><h2>'.S::h($series->title).'</h2><p>'
+            .S::h(Text::sprintf('COM_TANDEM_SERIES_PUBLIC_RULES', (int) $series->planned,
+                (int) $series->planned - (int) $series->drops, (int) $series->bonus)).'</p>';
+        if (!$results['rows']) {
+            return $html.'<p>'.$text('EMPTY').'</p></section>';
+        }
+        $html .= '<div class="tandem-table-wrap"><table class="table tandem-table"><thead><tr>';
+        foreach (['RANK', 'PLAYER', 'PLACEMENT', 'BONUS', 'TOTAL', 'BREAKDOWN'] as $label) {
+            $html .= '<th scope="col">'.$text($label).'</th>';
+        }
+        $html .= '</tr></thead><tbody>';
+        foreach ($results['rows'] as $playerId => $row) {
+            $html .= '<tr><td>'.$row['rank'].'</td><th scope="row">'.S::h($results['names'][$playerId] ?? Text::_('COM_TANDEM_SERIES_PLAYER'))
+                .'</th><td>'.$row['placement'].'</td><td>'.$row['attendance'].'</td><td>'.$row['total'].'</td>'
+                .'<td><details><summary>'.$text('BREAKDOWN').'</summary><ul>';
+            foreach ($results['events'] as $eventId => $event) {
+                $result = $row['events'][$eventId] ?? null;
+                $line = $result
+                    ? Text::sprintf('COM_TANDEM_SERIES_EVENT_POINTS', $result['rank'], $result['points'], (int) $series->bonus)
+                    : Text::_('COM_TANDEM_SERIES_ABSENT');
+                $html .= '<li>'.S::h($event->event_date.' · '.$event->title).' · '.S::h($line)
+                    .($result && !$result['counted'] ? ' · '.$text('DROPPED') : '').'</li>';
+            }
+            $html .= '</ul></details></td></tr>';
+        }
+        return $html.'</tbody></table></div></section>';
     }
 
     private function tournament(int $id): string

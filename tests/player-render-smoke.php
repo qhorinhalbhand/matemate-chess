@@ -1,4 +1,5 @@
 <?php
+namespace Joomla\CMS\Language { class Text {public static function _($key){return $key;}} }
 /** Executes the real administrator player renderer with a tiny Joomla/DB test double. */
 namespace Joomla\CMS {
     class Factory { public static function getApplication(){return new class {

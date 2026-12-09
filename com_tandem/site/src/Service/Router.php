@@ -10,7 +10,7 @@ use Joomla\CMS\Menu\AbstractMenu;
 final class Router implements RouterInterface
 {
     private const LISTS = ['tournaments', 'archive', 'players', 'ranking', 'manage'];
-    private const DETAILS = ['tournament', 'player', 'manage'];
+    private const DETAILS = ['tournament', 'player', 'manage', 'series'];
 
     public function __construct(private AbstractMenu $menu) {}
 
