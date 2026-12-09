@@ -38,6 +38,8 @@ final class RatingEngine
     public static function modeLabel(string $mode): string
     {
         return match ($mode) {
+            'openskill'=>'Gewertet (Tandem-ELO)',
+            'glicko2'=>'Gewertet (Chess960-ELO)',
             'auto'=>'Gewertet (automatisch)', 'unrated'=>'Ungewertet',
             'fixed'=>'Gewertet (bisheriger fester K-Faktor)',
             default=>throw new \InvalidArgumentException('Unbekannter Wertungsmodus.'),
@@ -52,6 +54,9 @@ final class RatingEngine
     public static function tournamentChanges(array $entry, array $played, array $matches, string $mode, array $policy, int $fixedK): array
     {
         self::modeLabel($mode);
+        if (in_array($mode, ['openskill', 'glicko2'], true)) {
+            throw new \InvalidArgumentException('Für diesen Modus ist die moderne Wertungsengine erforderlich.');
+        }
         if ($mode === 'unrated') return [];
         $policy = self::policy($policy);
         $changes = [];

@@ -109,7 +109,14 @@ PY;
     $db=Factory::$db=new DbDouble();
     $failed=0;
     function check($label,$test){global $failed;try{if(!$test())throw new RuntimeException('unexpected result');echo "PASS: $label\n";}catch(Throwable $e){++$failed;echo "FAIL: $label: {$e->getMessage()}\n";}}
-    function createEvent($mode='auto',$rounds=2){return S::createTournament(['title'=>'Test','event_date'=>'2026-12-06','format'=>'swiss_fixed','rounds'=>$rounds,'rating_mode'=>$mode],1);}
+    // Reproduce pre-upgrade events with the policy that was stored by Beta 16.2.
+    function createEvent($mode='auto',$rounds=2){
+        global $db;
+        $policy=$mode==='auto'?json_encode(S::ratingPolicy()):'';
+        $id=S::createTournament(['title'=>'Test','event_date'=>'2026-12-06','format'=>'swiss_fixed','rounds'=>$rounds,'rating_mode'=>'unrated'],1);
+        $db->sql('UPDATE #__tandem_tournaments SET rating_mode=?, rating_policy=? WHERE id=?',[$mode,$policy,$id]);
+        return $id;
+    }
     function seedMatches($tid,$a,$b,$wins){global $db;$date='2026-12-06 12:00:00';
         $ids=[];foreach([$a,$b] as $team){$ids[]=$db->insert('teams',['tournament_id'=>$tid,'player1_id'=>$team[0],'player2_id'=>$team[1],'signature'=>implode(':',$team)]);}
         foreach($wins as $i=>$win){$rid=$db->insert('rounds',['tournament_id'=>$tid,'round_no'=>$i+1,'status'=>'completed','created'=>$date]);$db->insert('matches',['tournament_id'=>$tid,'round_id'=>$rid,'match_no'=>1,'team1_id'=>$ids[0],'team2_id'=>$ids[1],'winner_team_id'=>$ids[$win?0:1],'deciding_board'=>1]);}
@@ -129,7 +136,7 @@ PY;
         $u=createEvent('auto',1);S::changeRatingMode($u,'unrated');S::addParticipants($u,[$a,$b,$c,$d]);seedMatches($u,[$a,$b],[$c,$d],[true]);
         check('Unrated event finalizes without Elo/history/count changes',function()use($db,$u,$a){$before=$db->sql('SELECT COUNT(*) AS n FROM #__tandem_rating_history')['rows'][0]['n'];S::finalizeTournament($u);$after=$db->sql('SELECT COUNT(*) AS n FROM #__tandem_rating_history')['rows'][0]['n'];return $before===$after&&(float)S::player($a)->tandem_elo===2408.0&&S::ratedMatchStats($a)['played']===31&&S::tournament($u)->status==='completed'&&S::tournamentPlayers($u)[0]->elo_change===null;});
         $planned=createEvent('unrated',1);S::changeRatingMode($planned,'auto');
-        check('Switch before first round uses latest global configuration',fn()=>S::tournamentRatingPolicy(S::tournament($planned))['k_new']===60);
+        check('Switch before first round selects OpenSkill',fn()=>S::tournament($planned)->rating_mode==='openskill');
         // Preserve the fixed-K calculation for old tournaments awaiting completion.
         $new=[];foreach(range(1,6) as $i)$new[]=S::savePlayer(['first_name'=>'New'.$i,'last_name'=>'Test','tandem_elo'=>1500,'active'=>1]);
         $legacy=createEvent('unrated',1);$db->sql("UPDATE #__tandem_tournaments SET rating_mode='fixed', k_factor=12 WHERE id=?",[$legacy]);
@@ -139,7 +146,7 @@ PY;
         check('Legacy fixed K remains effective; bye-only players get no rating history or experience',function()use($legacy,$new){S::finalizeTournament($legacy);return (float)S::player($new[0])->tandem_elo===1506.0&&(float)S::player($new[2])->tandem_elo===1494.0&&(float)S::player($new[4])->tandem_elo===1500.0&&S::ratedMatchStats($new[4])['played']===0;});
         check('Completed event rejects later result correction',function()use($legacy){$m=S::matches($legacy)[0];try{S::setMatchResult((int)$m->id,(int)$m->team2_id,1,true);return false;}catch(RuntimeException $e){return S::matches($legacy)[0]->winner_team_id===$m->winner_team_id;}});
         check('Admin creation form offers both rating modes with auto selected, no manual K input',function(){$html=(new \Tandem\Component\Tandem\Administrator\Service\AdminRenderer())->render('tournaments');return str_contains($html,'name="rating_mode" id="new_rating_auto" value="auto" checked')&&str_contains($html,'name="rating_mode" id="new_rating_unrated"')&&!str_contains($html,'name="k_factor"');});
-        check('Public player profile renders actual new rating statistics',function()use($a){$html=(new \Tandem\Component\Tandem\Site\Service\SiteRenderer())->render('player',$a);return str_contains($html,'Gewertete Begegnungen (Tandem)</span><strong>31')&&str_contains($html,'Höchste Tandem-ELO</span><strong>2408')&&str_contains($html,'Aktueller K-Faktor</span><strong>50')&&str_contains($html,'Etabliert');});
+        check('Public player profile renders actual new rating statistics',function()use($a){$html=(new \Tandem\Component\Tandem\Site\Service\SiteRenderer())->render('player',$a);return str_contains($html,'Gewertete Begegnungen (Tandem)</span><strong>31')&&str_contains($html,'Höchste Tandem-ELO</span><strong>2408')&&str_contains($html,'Chess960-ELO')&&str_contains($html,'COM_TANDEM_PROVISIONAL');});
         S::setTournamentFlag($u,'published',1);
         check('Public tournament list distinguishes unrated events',fn()=>str_contains((new \Tandem\Component\Tandem\Site\Service\SiteRenderer())->render('tournaments'),'Ungewertet'));
         check('Published unrated event appears as unrated in player history',fn()=>str_contains((new \Tandem\Component\Tandem\Site\Service\SiteRenderer())->render('player',$a),'<td>Tandem: ungewertet</td>'));
@@ -659,7 +666,7 @@ PY;
             $s=S::playerGameStats($a,true);$all=S::playerGameStats($a,false);$html=$renderer->render('player',$a);
             return $s['classic']['wins']===1&&$s['rapid']['draws']===1&&$s['blitz']['played']===0&&$s['960']['losses']===1&&$all['rapid']['wins']===1&&$s['rapid']['wins']===0&&str_contains($html,'Chess960-ELO')&&str_contains($html,'Partienstatistik')&&str_contains($html,'Keine interne Wertung')&&str_contains($html,'Tandem-ELO-Verlauf')===false;
         });
-        check('Invalid global thresholds prevent new rated event but not unrated or player stats',function()use($a){try{createEvent('auto');return false;}catch(InvalidArgumentException $e){return S::playerRatingStats(S::player($a))['k']===null&&S::tournament(createEvent('unrated'))->rating_mode==='unrated';}});
+        check('Invalid legacy thresholds prevent legacy policy creation but not unrated or player stats',function()use($a){try{createEvent('auto');return false;}catch(InvalidArgumentException $e){return S::playerRatingStats(S::player($a))['k']===null&&S::tournament(createEvent('unrated'))->rating_mode==='unrated';}});
         check('Series settings, link limits, publication and finalized standings', function () use ($ids, $renderer) {
             $series = \Tandem\Component\Tandem\Administrator\Shared\SeriesService::class;
             [$a, $b, $absent] = array_slice($ids, 0, 3);
@@ -763,6 +770,11 @@ PY;
                 Factory::$rights = ['*'];
                 Factory::$post = [];
             }
+        });
+        require __DIR__.'/fixtures/modern-ratings.php';
+        check('New rated tandem and Chess960 events choose independent engines',function(){
+            return S::tournament(S::createTournament(['title'=>'OS','format'=>'monster_dyp'],1))->rating_mode==='openskill'
+                && S::tournament(S::createTournament(['title'=>'G2','format'=>'single_swiss','discipline'=>'960','rating_mode'=>'auto'],1))->rating_mode==='glicko2';
         });
     } catch(Throwable $e){++$failed;echo 'FAIL: fixture/service setup: '.$e->getMessage()."\n";}
     exit($failed?1:0);

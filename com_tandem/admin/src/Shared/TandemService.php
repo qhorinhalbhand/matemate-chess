@@ -13,6 +13,8 @@ use Joomla\Database\DatabaseInterface;
 
 require_once __DIR__ . '/PairingEngine.php';
 require_once __DIR__ . '/RatingEngine.php';
+require_once __DIR__ . '/ModernRatings.php';
+require_once __DIR__ . '/RatingRenderer.php';
 require_once __DIR__ . '/TournamentRules.php';
 require_once __DIR__ . '/SingleEngine.php';
 require_once __DIR__ . '/SingleRenderer.php';
@@ -115,49 +117,42 @@ final class TandemService
         return RatingEngine::policy($settings);
     }
 
-    private static function ratingModeData(string $mode): array
+    private static function ratingModeData(string $mode,string $discipline): array
     {
-        if (!in_array($mode, ['auto', 'unrated'], true)) {
-            throw new \InvalidArgumentException('Bitte gewertet oder ungewertet auswählen.');
-        }
-        return [
-            'rating_mode' => $mode,
-            'rating_policy' => $mode === 'auto' ? json_encode(self::ratingPolicy(), JSON_THROW_ON_ERROR) : '',
-        ];
+        $system = match ($discipline) {'960'=>'glicko2', 'tandem'=>'openskill', default=>'unrated'};
+        if ($mode==='auto') $mode=$system;
+        if ($mode!=='unrated' && $mode!==$system) throw new \InvalidArgumentException('Ungültiger Wertungsmodus für diese Disziplin.');
+        return ['rating_mode'=>$mode, 'rating_policy'=>''];
     }
 
     public static function changeRatingMode(int $id, string $mode): void
     {
-        if (!in_array($mode, ['auto', 'unrated'], true)) {
-            throw new \InvalidArgumentException('Bitte gewertet oder ungewertet auswählen.');
-        }
         self::transactional(static function () use ($id, $mode): void {
             $t = self::lockTournament($id);
-            if (self::isSingle($t) || !TournamentRules::canChangeRatingMode($t->status, count(self::rounds($id)))) {
-                throw new \RuntimeException('Der Wertungsmodus ist ab der ersten Runde gesperrt.');
+            if (!in_array($t->discipline,['tandem','960'],true) || !TournamentRules::canChangeRatingMode($t->status, count(self::rounds($id)))) {
+                throw new \RuntimeException('Der Wertungsmodus ist für dieses Turnier gesperrt.');
             }
-            // Saving the same mode must not replace the existing policy snapshot.
-            if ($t->rating_mode === $mode) return;
-            self::update('tournaments', (object) (['id'=>$id, 'modified'=>Factory::getDate()->toSql()] + self::ratingModeData($mode)));
+            if ($t->rating_mode === $mode && $mode==='auto') return;
+            self::update('tournaments', (object) (['id'=>$id, 'modified'=>Factory::getDate()->toSql()] + self::ratingModeData($mode,$t->discipline)));
         });
     }
 
     /** Count real matches in finalized rated events, including legacy fixed-K events. */
-    public static function ratedMatchStats(int $playerId): array
+    public static function ratedMatchStats(int $playerId,bool $withLast=false): array
     {
         $db = self::db();
-        $q = $db->getQuery(true)->select('COUNT(*) AS played, COALESCE(SUM(CASE WHEN m.winner_team_id = tm.id THEN 1 ELSE 0 END), 0) AS wins')
+        $q = $db->getQuery(true)->select('COUNT(*) AS played, MAX(m.reported_at) AS last_played, COALESCE(SUM(CASE WHEN m.winner_team_id = tm.id THEN 1 ELSE 0 END), 0) AS wins')
             ->from($db->quoteName('#__tandem_matches', 'm'))
             ->join('INNER', $db->quoteName('#__tandem_teams', 'tm') . ' ON (tm.id = m.team1_id OR tm.id = m.team2_id) AND tm.tournament_id = m.tournament_id')
             ->join('INNER', $db->quoteName('#__tandem_tournaments', 't') . ' ON t.id = m.tournament_id')
             ->where('(tm.player1_id = ' . $playerId . ' OR tm.player2_id = ' . $playerId . ')')
             ->where('m.winner_team_id IN (m.team1_id, m.team2_id)')
             ->where('t.status = ' . $db->quote('completed'))
-            ->where('t.rating_mode IN (' . $db->quote('auto') . ', ' . $db->quote('fixed') . ')');
+            ->where('t.rating_mode IN (' . $db->quote('auto') . ', ' . $db->quote('fixed') . ', ' . $db->quote('openskill') . ')');
         $row = self::fetchOne($q);
         $played = (int) ($row->played ?? 0);
         $wins = (int) ($row->wins ?? 0);
-        return ['played'=>$played, 'wins'=>$wins, 'losses'=>$played-$wins];
+        return ['played'=>$played, 'wins'=>$wins, 'losses'=>$played-$wins] + ($withLast ? ['last_played'=>$row->last_played ?? null] : []);
     }
 
     public static function playerRatingStats(object $player): array
@@ -304,7 +299,7 @@ final class TandemService
         if ($first === '' || $last === '') throw new \RuntimeException('Vorname und Nachname sind Pflichtfelder.');
         $dwz = max(0, min(4000, (int) ($data['dwz'] ?? 0)));
         $elo = (float) ($data['tandem_elo'] ?? 1500);
-        if ($elo < 100 || $elo > 5000) throw new \RuntimeException('Die Tandem-ELO muss zwischen 100 und 5000 liegen.');
+        if (!is_finite($elo) || $elo < 100 || $elo > 5000) throw new \RuntimeException('Die Tandem-ELO muss zwischen 100 und 5000 liegen.');
         $active = !empty($data['active']) ? 1 : 0;
         $year = (int)($data['birth_year'] ?? 0);
         $gender = (string)($data['gender'] ?? '');
@@ -323,6 +318,9 @@ final class TandemService
         if ($id > 0) {
             $old = self::fetchOne('SELECT * FROM ' . $db->quoteName('#__tandem_players') . ' WHERE id = ' . $id . ' FOR UPDATE');
             if (!$old) throw new \RuntimeException('Spieler/-in nicht gefunden.');
+            ModernRatings::edit($old,$data);
+            $elo = (float)($data['tandem_elo'] ?? $old->tandem_elo);
+            $dwz = isset($data['dwz']) ? $dwz : (int)$old->dwz;
             $obj = (object) [
                 'id' => $id, 'first_name' => $first, 'last_name' => $last,
                 'nickname' => $nick, 'dwz' => $dwz, 'tandem_elo' => $elo,
@@ -343,7 +341,8 @@ final class TandemService
                 $obj->birth_year=$year;
                 if ($year!==(int)$old->birth_year) $obj->birth_date=null;
             }
-            foreach(['elo','rapid_elo','blitz_elo','chess960_elo'] as $field) if(array_key_exists($field,$data)) $obj->$field=max(0,min(5000,(int)$data[$field]));
+            foreach(['elo','rapid_elo','blitz_elo'] as $field) if(array_key_exists($field,$data)) $obj->$field=max(0,min(5000,(int)$data[$field]));
+            if (isset($data['chess960_elo'])) $obj->chess960_elo=(int)round((float)$data['chess960_elo']);
             if (array_key_exists('gender',$data)) $obj->gender=$gender;
             $db->updateObject('#__tandem_players', $obj, 'id', true);
             return $id;
@@ -353,8 +352,16 @@ final class TandemService
             'dwz' => $dwz, 'tandem_elo' => $elo, 'active' => $active, 'birth_year'=>$year, 'birth_date'=>$birthDate!==''?$birthDate:null, 'gender'=>$gender,
             'created' => Factory::getDate()->toSql(), 'modified' => Factory::getDate()->toSql(),
         ];
-        foreach(['elo','rapid_elo','blitz_elo','chess960_elo'] as $field) $obj->$field=max(0,min(5000,(int)($data[$field]??0)));
-        return self::insert('players', $obj);
+        foreach(['elo','rapid_elo','blitz_elo'] as $field) $obj->$field=max(0,min(5000,(int)($data[$field]??0)));
+        $initial960 = (float)($data['chess960_elo'] ?? 1500);
+        $obj->chess960_elo = (int)round($initial960);
+        if (isset($data['chess960_elo']) && (!is_finite((float)$data['chess960_elo']) || $data['chess960_elo']<0 || $data['chess960_elo']>5000)) {
+            throw new \InvalidArgumentException('Ungültige Chess960-ELO.');
+        }
+        $id = self::insert('players', $obj);
+        $obj->chess960_elo = $initial960;
+        ModernRatings::initialize($obj);
+        return $id;
     }
 
     public static function deletePlayer(int $id): void
@@ -365,6 +372,8 @@ final class TandemService
             $query = $db->getQuery(true)->select('COUNT(*)')->from($db->quoteName('#__tandem_tournament_players'))->where($db->quoteName('player_id') . ' = ' . $id);
             $db->setQuery($query);
             if ((int) $db->loadResult() > 0) throw new \RuntimeException('Diese Person hat Turnierhistorie und kann deshalb nicht gelöscht werden. Bitte stattdessen deaktivieren.');
+            $db->setQuery('DELETE FROM #__tandem_model_history WHERE player_id='.$id)->execute();
+            $db->setQuery('DELETE FROM #__tandem_ratings WHERE player_id='.$id)->execute();
             // Manual rating edits can exist before a player's first tournament;
             // remove those orphanable history rows together with the player.
             $db->setQuery($db->getQuery(true)->delete($db->quoteName('#__tandem_rating_history'))->where($db->quoteName('player_id') . ' = ' . $id))->execute();
@@ -413,7 +422,10 @@ final class TandemService
         $single = self::isSingle((object)['format'=>$format]);
         $discipline = $single ? (string)($data['discipline']??'classic') : 'tandem';
         if ($single && !isset(SingleEngine::DISCIPLINES[$discipline])) throw new \RuntimeException('Unbekannte Schachdisziplin.');
-        $rating = self::ratingModeData($single ? 'unrated' : (string) ($data['rating_mode'] ?? 'auto'));
+        $rating = self::ratingModeData((string)($data['rating_mode'] ?? 'auto'),$discipline);
+        if ($discipline==='classic') {
+            $rating['rating_policy']=json_encode(['pairing_source'=>($data['pairing_source']??'dwz')==='elo'?'elo':'dwz'],JSON_THROW_ON_ERROR);
+        }
         return self::insert('tournaments', (object) ([
             'title' => $title, 'event_date' => $date, 'format' => $format, 'discipline'=>$discipline,
             'rounds' => $rounds, 'k_factor' => 24,
@@ -454,6 +466,7 @@ final class TandemService
             if($t->status==='completed')throw new \RuntimeException('Abgeschlossene Turniere können nicht gelöscht werden.');
             $db->setQuery('SELECT COUNT(*) FROM '.$db->quoteName('#__tandem_rating_history').' WHERE tournament_id = '.$id);
             if((int)$db->loadResult()>0)throw new \RuntimeException('Turnier besitzt bereits Wertungshistorie.');
+            ModernRatings::cancel($id);
             foreach(['single_games','matches','individual_byes','byes','teams','rounds','tournament_players'] as $table){
                 $db->setQuery('DELETE FROM '.$db->quoteName('#__tandem_'.$table).' WHERE tournament_id = '.$id)->execute();
             }
@@ -509,6 +522,7 @@ final class TandemService
             }
             $added = 0;
             $db = self::db();
+            $seeds = $t->discipline==='960' ? ModernRatings::states($playerIds) : [];
             foreach (array_unique(array_map('intval', $playerIds)) as $playerId) {
                 $p = self::player($playerId);
                 if (!$p || !(int) $p->active) continue;
@@ -520,11 +534,12 @@ final class TandemService
                     'tournament_id' => $tournamentId, 'player_id' => $playerId,
                     'snapshot_first' => $p->first_name, 'snapshot_last' => $p->last_name,
                     'snapshot_nickname' => $p->nickname, 'entry_dwz' => (int) $p->dwz,
-                    'entry_elo' => (float) $p->tandem_elo, 'entry_classic_elo'=>(int)($p->elo??0), 'entry_rapid_elo'=>(int)($p->rapid_elo??0), 'entry_blitz_elo'=>(int)($p->blitz_elo??0), 'entry_chess960_elo'=>(int)($p->chess960_elo??0), 'tournament_active'=>1, 'entry_round'=>count($rounds)+1,
+                    'entry_elo' => (float) $p->tandem_elo, 'entry_classic_elo'=>(int)($p->elo??0), 'entry_rapid_elo'=>(int)($p->rapid_elo??0), 'entry_blitz_elo'=>(int)($p->blitz_elo??0), 'entry_chess960_elo'=>max(0,(int)round($seeds[$playerId]['glicko2']['rating']??$p->chess960_elo??0)), 'tournament_active'=>1, 'entry_round'=>count($rounds)+1,
                     'elo_change' => null, 'elo_before' => null, 'elo_after' => null,
                 ]);
                 $added++;
             }
+            if ($added && $rounds) ModernRatings::freeze($t);
             return $added;
         });
     }
@@ -764,6 +779,7 @@ final class TandemService
         if ($t->status === 'completed') throw new \RuntimeException('Das Turnier ist bereits abgeschlossen.');
         $rounds = self::rounds($tournamentId);
         if ($expectedRounds !== null && $expectedRounds !== count($rounds)) throw new \RuntimeException('Die Rundenzahl hat sich geändert. Bitte aktualisieren Sie die Seite.');
+        if (!$rounds) ModernRatings::freeze($t);
         if (self::isSingle($t)) return self::buildSingleRound($t,$rounds,$mode,$manual,$manualBye);
         if($mode!=='swiss'||$manual||$manualBye)throw new \RuntimeException('Diese Paarungsoption ist nur für Einzelturniere verfügbar.');
         if ($rounds) {
@@ -1006,7 +1022,12 @@ final class TandemService
             if(self::isSingleKnockout($t)){
                 $ids=array_map('intval',array_column(self::singleEligibleParticipants($t),'player_id'));
                 $rows=array_values(array_filter($rows,static fn($r)=>in_array((int)$r->player->player_id,$ids,true)));
-                foreach($rows as $r){$r->points=0.0;$r->player->entry_dwz=(int)match($t->discipline??'classic'){'rapid'=>$r->player->entry_rapid_elo??0,'blitz'=>$r->player->entry_blitz_elo??0,'960'=>$r->player->entry_chess960_elo??0,default=>$r->player->entry_dwz};}
+                foreach($rows as $r) $r->points=0.0;
+            }
+            $seedField = RatingRenderer::seedField($t);
+            foreach ($rows as $r) {
+                // SingleEngine consumes entry_dwz on transient draw rows only.
+                $r->player->entry_dwz = (int)($r->player->$seedField ?? 0);
             }
             $draw=SingleEngine::draw($rows,$games,$byes,$n,$mode,$manual,$manualBye);
         }
@@ -1281,6 +1302,7 @@ final class TandemService
             if (!$rounds || self::singleCanDraw($t) || array_filter($rounds,static fn($r)=>$r->status!=='completed')) throw new \RuntimeException('Nicht alle vorgesehenen Runden sind abgeschlossen.');
             if(self::isSingleKnockout($t)&&count(self::singleEligibleParticipants($t))!==1)throw new \RuntimeException('KO-Abschluss benötigt genau eine verbleibende Person.');
             foreach (self::singleGames($tournamentId) as $g) if ($g->result===null) throw new \RuntimeException('Nicht alle Partien haben ein Ergebnis.');
+            if ($t->rating_mode==='glicko2') ModernRatings::finish($t);
             self::update('tournaments',(object)['id'=>$tournamentId,'status'=>'completed','prize_results'=>self::finalizePrizes($t),'modified'=>Factory::getDate()->toSql()]);
             return;
         }
@@ -1301,7 +1323,9 @@ final class TandemService
         $db->setQuery($q);
         if ((int)$db->loadResult() > 0) throw new \RuntimeException('Nicht alle Paarungen haben ein Ergebnis.');
 
-        if ($t->rating_mode !== 'unrated') {
+        if ($t->rating_mode==='openskill') {
+            ModernRatings::finish($t);
+        } elseif ($t->rating_mode !== 'unrated') {
             $participants = self::tournamentPlayers($tournamentId);
             $entry = []; $played = []; $matches = [];
             foreach ($participants as $p) {
@@ -1329,6 +1353,8 @@ final class TandemService
                 if (!$player) throw new \RuntimeException('Spieler/-in der Paarung nicht gefunden.');
                 $before = (float) $player->tandem_elo;
                 $after = round($before + $delta, 2);
+                $games = count(array_filter($matches,static fn($m)=>in_array($pid,array_merge($m['a'],$m['b']),true)));
+                ModernRatings::legacy($pid,$after,$games);
                 self::update('players', (object)['id'=>$pid,'tandem_elo'=>$after,'modified'=>Factory::getDate()->toSql()]);
                 self::update('tournament_players', (object) [
                     'id'=>(int)$p->id, 'elo_change'=>$delta, 'elo_before'=>$before, 'elo_after'=>$after,
@@ -1561,11 +1587,11 @@ final class TandemService
     public static function ratingHistory(int $playerId): array
     {
         $db=self::db();
-        return self::fetchAll($db->getQuery(true)->select('rh.*, t.title AS tournament_title, t.event_date')
+        return self::fetchAll($db->getQuery(true)->select('rh.*, t.title AS tournament_title, t.event_date, t.rating_mode')
             ->from($db->quoteName('#__tandem_rating_history','rh'))
             ->join('LEFT',$db->quoteName('#__tandem_tournaments','t').' ON t.id = rh.tournament_id')
             ->where('rh.player_id = '.(int)$playerId)
-            ->where('(rh.source_type <> ' . $db->quote('tournament') . ' OR t.published = 1)')
+            ->where('(rh.tournament_id IS NULL OR t.published = 1)')
             ->order('rh.created ASC, rh.id ASC'));
     }
 
