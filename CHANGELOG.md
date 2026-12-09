@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.0-beta16.3
+
+- OpenSkill Bradley-Terry Full für Tandem mit festen und wechselnden Partnern, Glicko-2 für Chess960 mit einer Periode je Turnier.
+- Getrennte Setzwerte für Klassik, Blitz, Rapid und Chess960. Manuelle Wertungskorrekturen und gezieltes Zurücksetzen der Unsicherheit.
+- Gespeicherte Eingangsstände, Reservierungen und Versionsprüfung je Spieler und System. Transaktionaler Abschluss mit Modellverlauf und Tandemprognosen.
+- Getrennte öffentliche Ranglisten, vorläufige Wertungen, Unsicherheiten und historische Verfahren. Bestehende K-Faktor-Turniere bleiben erhalten.
+- Additive Migration ohne Neuberechnung. Siehe [Betrieb](docs/wertungen-16.3.md), [Mathematik](docs/wertungsmodelle.md) und [Testbericht](docs/testbericht-16.3.md).
+
 ## 1.0.0-beta16.2
 
 - Neue Turniere starten mit den Preisprioritäten 14, 13 und 12.
