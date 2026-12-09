@@ -306,7 +306,7 @@ final class ModernRatings
                 'played_at'=>$m->reported_at ?: Factory::getDate()->toSql(),'probability_a'=>$result['probability'],
                 'probability_b'=>1-$result['probability'],'details'=>self::json([
                     'a'=>$a,'b'=>$b,'aWon'=>$won,'before'=>$before,'after'=>$after,'parameters'=>$config,
-                    'format'=>$t->format,'event_date'=>$t->event_date,'round_id'=>$m->round_id,
+                    'format'=>$t->format,'event_date'=>$t->event_date,'event_time'=>$t->event_time ?? null,'round_id'=>$m->round_id,
                     'time_control'=>$t->time_control ?? null,'timestamp_source'=>$m->reported_at?'reported_at':'finalization',
                 ])]);
         }

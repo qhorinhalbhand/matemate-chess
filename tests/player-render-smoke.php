@@ -4,7 +4,7 @@ namespace Joomla\CMS\Language { class Text {public static function _($key){retur
 namespace Joomla\CMS {
     class Factory { public static function getApplication(){return new class {
         function getDocument(){return new class {function addStyleSheet($path){}};}
-        function getIdentity(){return new class {function authorise($a,$c){return true;}};}
+        function getIdentity(){return new class {function authorise($a,$c){return $a!=="core.admin";}};}
     };} }
 }
 namespace Joomla\CMS\HTML { class HTMLHelper {public static function _($name){return '<input type="hidden" name="test-token" value="1">';}} }

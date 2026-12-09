@@ -6,6 +6,16 @@ namespace Tandem\Component\Tandem\Administrator\Shared;
 
 final class RatingEngine
 {
+    /** Explicit opt-in during creation only. Never recalculate from later imports. */
+    public static function initial960(array $fields): int
+    {
+        foreach (['rapid_elo','elo','dwz','blitz_elo','chess960_elo'] as $name) {
+            $value = (int)($fields[$name] ?? 0);
+            if ($value >= 100 && $value <= 5000) return $value;
+        }
+        return 1500;
+    }
+
     public const DEFAULT_POLICY = [
         'first_limit'=>30, 'second_limit'=>100, 'k_new'=>40,
         'k_intermediate'=>24, 'k_established'=>16,

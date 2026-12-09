@@ -1,10 +1,45 @@
-# Power Chess and Tandem Tournament-Companion
+# MateMate Chess
 
-**Version:** 1.0.0-beta16.3
-**Komponente:** `com_tandem`
-**Mindestversion:** Joomla 5.4.7
-**PHP:** mindestens 8.3
-**Datenbank:** MySQL/MariaDB mit InnoDB und utf8mb4
+![MateMate Chess – Tournament Manager](com_tandem/media/images/branding/matemate-chess-wordmark.png)
+
+**Good games. Great mates.**
+
+MateMate Chess ist eine Open-Source-Schachturnierverwaltung für Vereine und Veranstalter. Mit MateMate verwaltet ihr Spieler, Teams, Runden, Ergebnisse, Preise und Turnierserien direkt auf eurer Joomla-Website.
+
+**Tournament Manager** · Open Source Chess Tournament Manager · Built by chess players, for chess players.
+
+## 1.0.0-beta18
+
+Die gemeinsame Beta 17 und 18 führt die sichtbare Marke MateMate Chess ein. Die Joomla-Komponente bleibt während der Betaphase `com_tandem`. Die [Roadmap](docs/roadmap.md) trennt diese Version von der [technischen Umstellung für RC1](docs/rc1-anforderungen.md).
+
+### Turnierbetrieb
+
+- Klassik, Rapid, Blitz und Chess960 im Schweizer Vereinsmodus, Rundenturnier und KO, auch mit den vorhandenen Doppelpartie-Varianten. Tandem mit festen oder ausgelosten Teams und Monster-DYP mit wechselnden Partnern. Keine FIDE-Zertifizierung des Schweizer Vereinsmodus.
+- [Turnierserien](docs/superpowers/specs/2026-12-07-beta16-series.md) mit Teilnahmebonus, Streichresultaten, Ranglisten und Archiv. Spielerstatistiken, Ergebnisfreigabe und getrennte Rollen für die Turnierleitung.
+- [Turnierangaben](docs/turnierangaben.md) mit Datum, optionaler Ortszeit, disziplinabhängigen Bedenkzeitvorschlägen, mehrstufiger Freitexteingabe, öffentlichen Preiskategorien und optionalen Geld- oder Sachpreisen. Interne Prioritäten bleiben verborgen.
+- [Externe Wertungskataloge](docs/katalog.md) für DSB und FIDE. Admins können getrennte Kataloge einlesen, Personen suchen, IDs bestätigen und positive Werte gezielt übernehmen. Manuelle Spieler ohne Verbands-ID bleiben möglich.
+- [Tandem-ELO mit OpenSkill Bradley-Terry Full und Chess960-ELO mit Glicko-2](docs/wertungsmodelle.md). Veröffentlichung beim Turnierabschluss mit Prognosen für Tandem und getrennten Wertungsverläufen. Klassische ELO, Rapid-ELO, Blitz-ELO und DWZ bleiben extern oder manuell gepflegt. Bei Neuanlage kann die Chess960-ELO einmalig aus Rapid, klassischer ELO, DWZ oder Blitz in dieser Reihenfolge geschätzt werden. Fehlen diese Werte, gilt der Eintrag im Chess960-Feld, standardmäßig 1500. Importe ändern bestehende interne Wertungen nicht.
+
+### Installation und Update
+
+1. Joomla 5.4.7 oder 6.x, PHP ab 8.3 und MySQL/MariaDB mit InnoDB und utf8mb4 bereitstellen. Für den Katalog die [PHP-Module und Größenlimits](docs/katalog.md) prüfen.
+2. Vor dem Update Datenbank und Dateien gemeinsam sichern. **MateMate_Chess_1.0.0-beta18.zip** unter System → Installieren → Erweiterungen hochladen. Bestehende Betas ohne vorherige Deinstallation aktualisieren. Das Quellarchiv dient der Entwicklung.
+3. Unter Komponenten → MateMate Chess das Dashboard öffnen. Berechtigungen prüfen, einen Testspieler und ein Turnier anlegen und die Menüeinträge für die öffentliche Anzeige prüfen. Alte Menütitel, die ein Verein selbst vergeben hat, bleiben erhalten.
+4. Über Optionen → Darstellung & Branding die öffentliche Darstellung wählen. Standardmäßig erscheinen ein kleines Icon und „Powered by MateMate Chess“ im Fußbereich. Für eine neutrale Darstellung „Kein Logo“ wählen und den Hinweis abschalten. Der Veranstaltername und ein lokales Rasterbild aus der Joomla-Medienverwaltung unter images/ lassen sich separat im Kopfbereich aktivieren. Vor dem Speichern die Bildrechte prüfen.
+
+Das Paket benötigt weder CDN noch externen Dienst für den Turnierbetrieb. Nur ein bewusst gestarteter Katalogdownload ruft die offizielle Quelle ab. Für den lokalen Paketbau genügt `python tools/build.py dist`. Der [Testbericht](docs/testbericht-beta18.md) enthält die tatsächlich ausgeführten Prüfungen und Einschränkungen.
+
+### Ursprung und Lizenz
+
+Die Schachabteilung des PSV Duisburg 1920 e.V. ist der Ursprungsverein. Developed at Chess department of PSV Duisburg 1920 e.V.
+
+Das Projekt begann als „Power Chess and Tandem Tournament-Companion“. Heute unterstützt es mehrere Schachvarianten. Der Ursprungsverein ist im Frontend anderer Veranstalter nicht voreingestellt. Die Umbenennung des GitHub-Repositories in `matemate-chess` erfolgt separat durch den Inhaber.
+
+Die Komponente steht unter der [GNU GPL Version 2 oder später](com_tandem/LICENSE.txt). Für den OpenSkill-Port gilt zusätzlich der [MIT-Hinweis](com_tandem/LICENSE-OpenSkill.txt). Die vier gelieferten Originalgrafiken sind die offizielle Produktidentität. Vorhandene Lizenz- und Urheberrechtshinweise bleiben erhalten.
+
+## Historische Hinweise zu den bisherigen Betas
+
+Die folgenden Abschnitte dokumentieren frühere Entwicklungsstände. Für die aktuelle Version gelten die Angaben oben und das [Changelog](CHANGELOG.md).
 
 ## Beta 16.3 – interne Wertungen
 
@@ -106,7 +141,7 @@ Der Beta-11-Hotfix für die Joomla-Datenbankaufrufe bleibt enthalten.
 
 1. In Joomla als Administrator anmelden.
 2. **System → Installieren → Erweiterungen** öffnen.
-3. `com_tandem-1.0.0-beta16.3.zip` hochladen.
+3. `MateMate_Chess_1.0.0-beta18.zip` hochladen.
 4. Danach unter **Komponenten → Tandem-Turnierverwaltung** die Verwaltung öffnen.
 5. Turnier öffnen und **Web freigeben** anklicken. Ein unveröffentlichtes Turnier bleibt für Gäste unsichtbar.
 6. **Menüs → Main Menu → Neu → Menüeintragstyp → Tandem-Turnierverwaltung → Turnierübersicht** auswählen. Zugriff: Public (Öffentlich), Status: Veröffentlicht. Als Startseite markieren (Stern), falls das Turnierportal die Homepage sein soll. Weitere Menütypen: Einzelnes Turnier, Turnierarchiv, Spielerverzeichnis und Tandem-ELO-Rangliste. Einen bestehenden URL-Menüeintrag auf den neuen Typ umstellen, statt einen zweiten Eintrag anzulegen.

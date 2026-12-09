@@ -1,0 +1,70 @@
+<?php
+/** CLI smoke test. Writes synthetic records to a disposable local Joomla database. */
+use Joomla\CMS\Factory;
+use Joomla\Database\DatabaseInterface;
+use Tandem\Component\Tandem\Administrator\Shared\TandemService as S;
+use Tandem\Component\Tandem\Administrator\Shared\ModernRatings as M;
+
+if (PHP_SAPI !== 'cli' || ($argv[2] ?? '') !== '--synthetic-local-test' || !is_file($argv[1].'/configuration.php')) exit(2);
+define('_JEXEC',1);
+define('JPATH_BASE',realpath($argv[1]));
+require JPATH_BASE.'/includes/defines.php';
+require JPATH_BASE.'/includes/framework.php';
+$container = Factory::getContainer();
+$container->alias('session','session.cli')->alias(Joomla\CMS\Session\Session::class,'session.cli')
+    ->alias(Joomla\Session\SessionInterface::class,'session.cli');
+Factory::$application = $container->get(Joomla\Console\Application::class);
+require JPATH_ADMINISTRATOR.'/components/com_tandem/src/Shared/TandemService.php';
+$db = $container->get(DatabaseInterface::class);
+function verify(bool $ok,string $label): void
+{
+    if (!$ok) throw new RuntimeException($label);
+    echo "PASS: $label\n";
+}
+
+// This replaces both catalogs. Refuse to touch populated installations.
+if (S::players() || $db->setQuery('SELECT COUNT(*) FROM #__tandem_catalog')->loadResult()) {
+    throw new RuntimeException('Run on a fresh isolated fixture only.');
+}
+require_once JPATH_ADMINISTRATOR.'/components/com_tandem/src/Shared/CatalogService.php';
+use Tandem\Component\Tandem\Administrator\Shared\CatalogService as C;
+function feed(string $source, string $body): int
+{
+    $file=tmpfile();
+    try {
+        fwrite($file,$body);
+        fflush($file);
+        return C::replace($source,stream_get_meta_data($file)['uri']);
+    } finally {
+        fclose($file);
+    }
+}
+$id=S::savePlayer(['first_name'=>'Demo','last_name'=>'Mate','active'=>1,'rapid_elo'=>1670,'blitz_elo'=>1300,'estimate_960'=>1]);
+$start=M::states([$id]);
+verify($start[$id]['glicko2']['rating']==1670,'Explicit one-time Chess960 estimate');
+$tid=S::createTournament(['title'=>'Winter Open','format'=>'single_swiss','discipline'=>'rapid','published'=>1,
+    'event_date'=>'2027-01-03','event_time'=>'18:45','time_control'=>'90 min +30 sek +30 min',
+    'prizes'=>['rank1'=>14,'rank2'=>13,'rank3'=>12,'rank1_amount'=>'50 EUR','female'=>10,'female_amount'=>'Voucher']],1);
+S::addParticipants($tid,[$id]);
+$csv="ZPS,Mgl-Nr,Name,DWZ\nA1000,007,\"Test, Sample\",1510\n";
+$xml='<playerslist><player><fideid>123</fideid><name>Test Sample</name><rating>2000</rating>'
+    .'<rapid_rating>2100</rapid_rating><blitz_rating>0</blitz_rating></player></playerslist>';
+verify(feed('dsb',$csv)===1 && feed('fide',$xml)===1 && count(C::search('Test'))===2,'Separate DSB and FIDE feeds');
+C::link($id,'dsb','A1000-007',false);
+verify(S::player($id)->dwz==0,'Link alone does not write ratings');
+C::link($id,'dsb','A1000-007',true);
+C::link($id,'fide','123',true,C::digest(C::search('123')[0]));
+$p=S::player($id);
+verify($p->dwz==1510 && $p->elo==2000 && $p->rapid_elo==2100 && $p->blitz_elo==1300,'Selective non-zero import');
+verify(M::states([$id])===$start && S::tournamentPlayers($tid)[0]->entry_rapid_elo==1670,'Internal ratings and registration frozen');
+$failed=false;
+try { feed('dsb',$csv."A1000,007,Duplicate,1550\n"); } catch (Throwable $e) { $failed=true; }
+verify($failed && C::search('A1000-007')[0]->dwz==1510 && count(C::links($id))===2,'Duplicate ID transaction rolled back');
+$old=C::digest(C::search('123')[0]);
+feed('fide',str_replace('2100','2200',$xml));
+$failed=false;
+try { C::link($id,'fide','123',true,$old); } catch (DomainException $e) { $failed=true; }
+verify($failed && S::player($id)->rapid_elo==2100,'Stale approval refused');
+C::unlink($id,'fide','123');
+verify(count(C::links($id))===1 && S::player($id)->elo==2000,'Unlink leaves profile unchanged');
+echo 'Joomla '.JVERSION.PHP_EOL;

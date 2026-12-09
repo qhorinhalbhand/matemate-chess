@@ -44,7 +44,7 @@ return new class implements InstallerScriptInterface {
         // Intentionally keep the component tables: uninstalling the code must not
         // silently destroy player records, tournament history or rating history.
         Factory::getApplication()->enqueueMessage(
-            'Die Tandem-Datenbanktabellen bleiben erhalten. Bitte vor einer endgültigen Datenlöschung ein Datenbank-Backup erstellen.',
+            'Die Datenbanktabellen von MateMate Chess bleiben erhalten. Bitte vor einer endgültigen Datenlöschung ein Datenbank-Backup erstellen.',
             'message'
         );
         return true;
@@ -71,6 +71,8 @@ return new class implements InstallerScriptInterface {
                 'automatic_pairing' => "VARCHAR(6) NOT NULL DEFAULT ''",
                 'discipline' => "VARCHAR(16) NOT NULL DEFAULT 'tandem'",
                 'prize_config' => 'TEXT DEFAULT NULL',
+                'event_time' => 'VARCHAR(5) DEFAULT NULL',
+                'time_control' => 'VARCHAR(160) DEFAULT NULL',
                 'prize_results' => 'TEXT DEFAULT NULL',
             ] as $name => $definition) {
                 if (!isset($columns[$name])) {

@@ -21,7 +21,7 @@ namespace Joomla\CMS {
         public static function getContainer(){return new class {public function get($id){return Factory::$db;}};}
         public static array $rights = ['*']; public static bool $guest = false; public static array $request = [], $post = [], $messages = []; public static string $redirect = '';
         public static function getApplication(){return new class {
-            public function getDocument(){return new class {public function addStyleSheet($path){} public function getWebAssetManager(){return new class {public function registerAndUseStyle(...$args){Factory::$styles[]=$args;}};}};}
+            public function getDocument(){return new class {public function setTitle($title){} public function addStyleSheet($path){} public function getWebAssetManager(){return new class {public function registerAndUseScript(...$args){} public function registerAndUseStyle(...$args){Factory::$styles[]=$args;}};}};}
             public function getIdentity(){return new class {public function authorise($a,$c){return in_array('*',Factory::$rights)||in_array($a,Factory::$rights);} public bool $guest; public int $id=5; public function __construct(){$this->guest=Factory::$guest;}};}
             public function getInput(){return new TestInput(Factory::$request,Factory::$post);}
             public function enqueueMessage($message,$type='message'){Factory::$messages[]=[$message,$type];}
@@ -223,7 +223,7 @@ PY;
         S::setTournamentFlag($u,'archived',1);
         check('Public archive displays published archived tournament',fn()=>str_contains($renderer->render('archive'),'view=tournament&amp;id='.$u)&&!str_contains($renderer->render('tournaments'),'view=tournament&amp;id='.$u));
         Factory::$rights=['*'];Factory::$request=['view'=>'tournaments'];Factory::$guest=true;
-        check('Public controller emits tournament list without login',function()use($controller){ob_start();$controller->display();$html=ob_get_clean();return str_contains($html,'Turnier öffnen')&&str_contains($html,'Power Chess and Tandem Tournament-Companion');});
+        check('Public controller emits tournament list without login',function()use($controller){ob_start();$controller->display();$html=ob_get_clean();return str_contains($html,'Turnier öffnen')&&str_contains($html,'matemate-chess-icon-64.png') && str_contains($html,'COM_TANDEM_POWERED_BY');});
         Factory::$guest=false;
         // MonsterDYP must accept incomplete quartets and award individual byes.
         foreach ([5,6,7,8,9,10,11] as $n) {
@@ -398,6 +398,25 @@ PY;
             try{S::deleteTournament($tid);return false;}catch(RuntimeException $e){}
             $html=$renderer->render('tournament',$tid);
             return S::tournament($tid)->prize_results===$saved&&str_contains($html,'Preisträger')&&str_contains($html,'Nicht vergeben')&&!str_contains($html,'AliasPrize');
+        });
+        check('Tournament details survive edits, public rendering and finalization',function()use($ids,$renderer){
+            $tid=S::createTournament(['title'=>'Details','format'=>'single_swiss','discipline'=>'classic','event_date'=>'2026-12-09',
+                'event_time'=>'18:05','time_control'=>'90 min + 30 sek + 30 min','published'=>1,'rounds'=>1,
+                'prizes'=>['rank1'=>14,'rank2'=>13,'rank3'=>12,'rank1_amount'=>'80 €','female'=>11]],1);
+            $html=$renderer->render('tournament',$tid);
+            foreach(['18:05','90 min + 30 sek + 30 min','80 €'] as $s)if(!str_contains($html,$s))return false;
+            S::setEventDetails($tid,'2026-12-09','','');
+            $cleared=S::tournament($tid);
+            if($cleared->event_time!==null||$cleared->time_control!==null)return false;
+            S::setEventDetails($tid,'2026-12-11','00:00','5+3');
+            $t=S::tournament($tid);
+            if($t->event_time!=='00:00'||$t->event_date!=='2026-12-11'||$t->time_control!=='5+3')return false;
+            S::setPrizeConfig($tid,['rank1'=>14,'rank2'=>13,'rank3'=>12,'rank1_amount'=>'90 €']);
+            S::addParticipants($tid,array_slice($ids,0,4));S::nextRound($tid);
+            foreach(S::singleGames($tid) as $g)S::setSingleResult($tid,(int)$g->id,'draw','',1,true);
+            S::finalizeTournament($tid);
+            try{S::setEventDetails($tid,'2027-01-01','','');return false;}catch(RuntimeException $e){}
+            return str_contains($renderer->render('tournament',$tid),'90 €')&&S::tournament($tid)->event_time==='00:00';
         });
         check('Unfinished tournament deletion removes its own rounds, games and participants only',function()use($db,$ids){
             $tid=S::createTournament(['title'=>'Delete me','format'=>'single_swiss','rounds'=>1],1);
@@ -770,6 +789,12 @@ PY;
                 Factory::$rights = ['*'];
                 Factory::$post = [];
             }
+        });
+        check('Chess960 estimate only at creation, never updates an existing model',static function(){
+            $data=['first_name'=>'New','last_name'=>'Estimate','active'=>1,'rapid_elo'=>1910,'estimate_960'=>1,'elo'=>1830];
+            $pid=S::savePlayer($data);
+            S::savePlayer(['rapid_elo'=>2010]+$data,$pid);
+            return S::player($pid)->chess960_elo==1910 && S::player($pid)->rapid_elo==2010;
         });
         require __DIR__.'/fixtures/modern-ratings.php';
         check('New rated tandem and Chess960 events choose independent engines',function(){

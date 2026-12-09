@@ -1,6 +1,6 @@
 <?php
 /**
- * Tandem Tournament Manager - shared persistence and tournament logic.
+ * MateMate Chess - shared persistence and tournament logic.
  * Joomla 6 / PHP 8.3+; deliberately dependency-free apart from Joomla DB.
  */
 namespace Tandem\Component\Tandem\Administrator\Shared;
@@ -13,11 +13,13 @@ use Joomla\Database\DatabaseInterface;
 
 require_once __DIR__ . '/PairingEngine.php';
 require_once __DIR__ . '/RatingEngine.php';
+require_once __DIR__ . '/Branding.php';
 require_once __DIR__ . '/ModernRatings.php';
 require_once __DIR__ . '/RatingRenderer.php';
 require_once __DIR__ . '/TournamentRules.php';
 require_once __DIR__ . '/SingleEngine.php';
 require_once __DIR__ . '/SingleRenderer.php';
+require_once __DIR__ . '/EventDetails.php';
 require_once __DIR__ . '/PrizeEngine.php';
 require_once __DIR__ . '/TournamentActions.php';
 require_once __DIR__ . '/ReleaseInfo.php';
@@ -353,7 +355,9 @@ final class TandemService
             'created' => Factory::getDate()->toSql(), 'modified' => Factory::getDate()->toSql(),
         ];
         foreach(['elo','rapid_elo','blitz_elo'] as $field) $obj->$field=max(0,min(5000,(int)($data[$field]??0)));
-        $initial960 = (float)($data['chess960_elo'] ?? 1500);
+        $initial960 = !empty($data['estimate_960'])
+            ? RatingEngine::initial960((array)$obj + $data)
+            : (float)($data['chess960_elo'] ?? 1500);
         $obj->chess960_elo = (int)round($initial960);
         if (isset($data['chess960_elo']) && (!is_finite((float)$data['chess960_elo']) || $data['chess960_elo']<0 || $data['chess960_elo']>5000)) {
             throw new \InvalidArgumentException('Ungültige Chess960-ELO.');
@@ -433,7 +437,7 @@ final class TandemService
             'nickname_only' => $nameMode, 'prize_config'=>json_encode($prizes, JSON_THROW_ON_ERROR),
             'archived' => 0, 'status' => 'planned', 'created_by' => $userId,
             'created' => Factory::getDate()->toSql(), 'modified' => Factory::getDate()->toSql(),
-        ] + $rating));
+        ] + $rating + EventDetails::validate($data['event_time'] ?? '', $data['time_control'] ?? '')));
     }
 
     public static function setTournamentFlag(int $id, string $field, int $value): void
@@ -446,6 +450,25 @@ final class TandemService
         }
         if ($field==='nickname_only' && !in_array($value,[0,1,2],true)) throw new \InvalidArgumentException('Ungültige Namensanzeige.');
         self::update('tournaments', (object) ['id' => $id, $field => $field==='nickname_only' ? $value : ($value ? 1 : 0), 'modified' => Factory::getDate()->toSql()]);
+    }
+
+    public static function setEventDetails(int $id, string $date, string $time, string $control): void
+    {
+        self::transactional(static function () use ($id, $date, $time, $control): void {
+            $t = self::lockTournament($id);
+            if ($t->status === 'completed') {
+                throw new \RuntimeException(\Joomla\CMS\Language\Text::_('COM_TANDEM_EVENT_LOCKED'));
+            }
+            if (!preg_match('/\A([1-9]\d{3})-(\d{2})-(\d{2})\z/', $date, $parts)
+                || !checkdate((int)$parts[2], (int)$parts[3], (int)$parts[1])) {
+                throw new \InvalidArgumentException(\Joomla\CMS\Language\Text::_('COM_TANDEM_EVENT_BAD_DATE'));
+            }
+            $row = ['id'=>$id, 'event_date'=>$date, 'modified'=>Factory::getDate()->toSql()]
+                + EventDetails::validate($time, $control);
+            // Joomla skips nulls by default. Allow the organizer to clear either optional field.
+            $record = (object)$row;
+            self::db()->updateObject('#__tandem_tournaments', $record, 'id', true);
+        });
     }
 
     public static function setPrizeConfig(int $id,array $config): void
@@ -1570,7 +1593,7 @@ final class TandemService
     public static function playerTournamentHistory(int $playerId, bool $publishedOnly = true): array
     {
         $db=self::db();
-        $q=$db->getQuery(true)->select('tp.*, t.title, t.event_date, t.archived, t.published, t.format, t.discipline, t.status, t.rating_mode, t.nickname_only')
+        $q=$db->getQuery(true)->select('tp.*, t.title, t.event_date, t.event_time, t.time_control, t.archived, t.published, t.format, t.discipline, t.status, t.rating_mode, t.nickname_only')
             ->from($db->quoteName('#__tandem_tournament_players','tp'))
             ->join('INNER',$db->quoteName('#__tandem_tournaments','t').' ON t.id = tp.tournament_id')
             ->where('tp.player_id = '.(int)$playerId)->order('t.event_date DESC, t.id DESC');
