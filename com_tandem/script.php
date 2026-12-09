@@ -88,6 +88,21 @@ return new class implements InstallerScriptInterface {
             foreach (['elo'=>'INT UNSIGNED NOT NULL DEFAULT 0','rapid_elo'=>'INT UNSIGNED NOT NULL DEFAULT 0','blitz_elo'=>'INT UNSIGNED NOT NULL DEFAULT 0','chess960_elo'=>'INT UNSIGNED NOT NULL DEFAULT 0','birth_year'=>'SMALLINT UNSIGNED NOT NULL DEFAULT 0', 'birth_date'=>'DATE DEFAULT NULL', 'gender'=>"VARCHAR(1) NOT NULL DEFAULT ''"] as $name=>$definition) {
                 if (!isset($columns[$name])) $db->setQuery('ALTER TABLE '.$db->quoteName($table).' ADD COLUMN '.$db->quoteName($name).' '.$definition)->execute();
             }
+            $missing = $db->setQuery('SELECT p.* FROM #__tandem_players p WHERE '
+                .'(SELECT COUNT(*) FROM #__tandem_ratings r WHERE r.player_id=p.id)<2')->loadObjectList();
+            if ($missing) {
+                require_once JPATH_ADMINISTRATOR.'/components/com_tandem/src/Shared/TandemService.php';
+                $db->transactionStart();
+                try {
+                    foreach ($missing as $player) {
+                        \Tandem\Component\Tandem\Administrator\Shared\ModernRatings::initialize($player,true);
+                    }
+                    $db->transactionCommit();
+                } catch (\Throwable $e) {
+                    $db->transactionRollback();
+                    throw $e;
+                }
+            }
         }
         return true;
     }

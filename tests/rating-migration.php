@@ -24,6 +24,7 @@ namespace {
         function replacePrefix($s){return str_replace('#__','test_',$s);}
         function quoteName($s){return '`'.$s.'`';}
         function getTableColumns($s){if($s==='test_tandem_tournament_players')return $this->participantColumns;if($s==='test_tandem_players')return $this->playerColumns;if($s!=='test_tandem_tournaments')throw new \RuntimeException('wrong table');return $this->columns;}
+        function loadObjectList(){if(str_contains($this->sql,"#__tandem_ratings"))return [];throw new RuntimeException($this->sql);}
         function loadObject(){if(str_contains($this->sql,'#__usergroups'))return (object)['id'=>7];if(str_contains($this->sql,'#__assets'))return (object)['id'=>42,'rules'=>$this->rules];throw new \RuntimeException('unexpected query: '.$this->sql);}
         function updateObject($table,&$row,$key,$nulls=false){if($table!=='#__assets'||$row->id!==42)throw new \RuntimeException('wrong ACL asset');$this->rules=$row->rules;$this->ruleWrites++;}
         function setQuery($s){$this->sql=$s;return $this;}

@@ -11,7 +11,19 @@ final class TournamentActions
         $userId = (int) Factory::getApplication()->getIdentity()->id;
         switch ($task) {
             case 'save_player':
-                Service::savePlayer([
+                // A profile-only edit must never persist the rounded presentation value.
+                $ratings = [];
+                foreach (['tandem_elo', 'chess960_elo'] as $field) {
+                    $value = $input->post->getString($field, '');
+                    $original = $input->post->getString('original_' . $field, '');
+                    if ($value !== '' && ($original === '' || (float)$value !== (float)$original)) {
+                        if (!is_numeric($value) || !is_finite((float)$value)) {
+                            throw new \InvalidArgumentException('Ungültige Wertungszahl.');
+                        }
+                        $ratings[$field] = (float)$value;
+                    }
+                }
+                Service::savePlayer($ratings + [
                     'first_name' => $input->post->getString('first_name'),
                     'last_name' => $input->post->getString('last_name'),
                     'nickname' => $input->post->getString('nickname'),
@@ -19,9 +31,9 @@ final class TournamentActions
                     'elo'=>$input->post->getInt('elo',0),
                     'rapid_elo'=>$input->post->getInt('rapid_elo',0),
                     'blitz_elo'=>$input->post->getInt('blitz_elo',0),
-                    'chess960_elo'=>$input->post->getInt('chess960_elo',0),
+                    'reset_chess960'=>(bool)$input->post->getInt('reset_chess960',0),
                     'dwz' => $input->post->getInt('dwz'),
-                    'tandem_elo' => $input->post->getFloat('tandem_elo', 1500),
+                    'reset_tandem'=>(bool)$input->post->getInt('reset_tandem',0),
                     'active' => $input->post->getInt('active', 0),
                 ], $input->post->getInt('id', 0));
                 break;
@@ -30,6 +42,7 @@ final class TournamentActions
                 break;
             case 'create_tournament':
                 $id = Service::createTournament([
+                    'pairing_source'=>$input->post->getCmd('pairing_source','dwz'),
                     'title'=>$input->post->getString('title'), 'event_date'=>$input->post->getString('event_date'),
                     'tournament_type'=>$input->post->getCmd('tournament_type','tandem'), 'prizes'=>(array)$input->post->get('prizes', [], 'array'), 'format'=>$input->post->getCmd('format','swiss_fixed'), 'discipline'=>$input->post->getCmd('discipline','classic'), 'rounds'=>$input->post->getInt('rounds',5),
                     'nickname_only'=>$input->post->getInt('nickname_only',$input->post->getCmd('tournament_type','tandem')==='single'?2:1), 'rating_mode'=>$input->post->getCmd('rating_mode','auto'), 'published'=>$input->post->getInt('published',0),

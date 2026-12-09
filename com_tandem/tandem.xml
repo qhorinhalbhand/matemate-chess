@@ -3,10 +3,10 @@
   <name>COM_TANDEM</name>
   <element>com_tandem</element>
   <author>OpenAI</author>
-  <creationDate>06.12.2026</creationDate>
+  <creationDate>09.12.2026</creationDate>
   <copyright>Copyright (C) 2026</copyright>
   <license>GNU General Public License version 2 or later; see LICENSE.txt</license>
-  <version>1.0.0-beta16.2</version>
+  <version>1.0.0-beta16.3</version>
   <scriptfile>script.php</scriptfile>
   <description>COM_TANDEM_XML_DESCRIPTION</description>
   <namespace path="src">Tandem\Component\Tandem</namespace>
@@ -40,6 +40,7 @@
       <menu view="series">COM_TANDEM_SERIES</menu>
     </submenu>
     <files folder="admin">
+      <filename>LICENSE-OpenSkill.txt</filename>
       <filename>access.xml</filename>
       <filename>config.xml</filename>
       <folder>services</folder>
