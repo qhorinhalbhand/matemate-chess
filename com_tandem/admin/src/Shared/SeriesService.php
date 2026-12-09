@@ -25,7 +25,7 @@ final class SeriesService
     public static function events(int $id, bool $public = false): array
     {
         return TandemService::db()->setQuery(
-            'SELECT t.id, t.title, t.status, t.published, t.event_date, t.nickname_only, t.format'
+            'SELECT t.id, t.title, t.status, t.published, t.event_date, t.format'
             .' FROM `#__tandem_series_events` AS e JOIN `#__tandem_tournaments` AS t ON t.id = e.tournament_id'
             .' WHERE e.series_id = '.$id
             .($public ? ' AND t.published = 1' : '').' ORDER BY t.event_date, t.id'
@@ -108,7 +108,7 @@ final class SeriesService
             return null;
         }
         $settings = SeriesScoring::settings($series->planned, $series->drops, $series->bonus, $series->placement_points);
-        $events = $placements = $names = $maskedNames = [];
+        $events = $placements = $names = [];
         foreach (self::events($id, $public) as $event) {
             if ($event->status !== 'completed') {
                 continue;
@@ -127,20 +127,15 @@ final class SeriesService
                 }
             }
             $participants = TandemService::tournamentPlayers($eventId);
-            $aliases = $public && (int) $event->nickname_only === 1
-                ? TournamentRules::eventAliases($eventId, $participants) : [];
             foreach ($participants as $player) {
                 $playerId = (int) $player->player_id;
                 if (!isset($placements[$eventId][$playerId])) {
                     continue;
                 }
                 $names[$playerId] = trim($player->snapshot_first.' '.$player->snapshot_last);
-                if (isset($aliases[$playerId])) {
-                    $maskedNames[$playerId] = $aliases[$playerId];
-                }
             }
         }
         return ['series' => $series, 'events' => $events, 'rows' => SeriesScoring::standings($settings, $placements),
-            'names' => ($public ? $maskedNames : []) + $names];
+            'names' => $names];
     }
 }

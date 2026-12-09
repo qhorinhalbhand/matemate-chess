@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.0-beta16.1
+
+- Die öffentliche Serienwertung zeigt Vor- und Nachnamen auch bei Turnieren mit Kampfnamen. Bereits angelegte Serien übernehmen die Änderung beim Aufrufen.
+
 ## 1.0.0-beta16 — 09.12.2026
 
 - Konfigurierbare Turnierserien mit Platzierungspunkten, Teilnahmebonus, Streichresultaten und öffentlichen Gesamtwertungen über einen nativen Joomla-Menütyp.
