@@ -6,7 +6,7 @@
 
 Alle 16 PHP-Testdateien liefen mit Exitcode 0 durch. Das Protokoll enthält 369 PASS-Zeilen und keine FAIL-Zeile. Zusätzliche numerische Assertions und Simulationen zählen nicht einzeln mit. 50 PHP-Dateien bestanden die Syntaxprüfung, 10 XML-Dateien ließen sich parsen. Das installierbare ZIP enthält 56 Dateien einschließlich Manifest, Update-SQL und MIT-Lizenz. Der Vergleich mit dem Komponentenverzeichnis war bytegleich.
 
-SHA-256 des Installationspakets ist A881AC9D59B24D069ED3B6F63A82B388A06FBFBC71536DC9EBF11E96FEF0ACB7.
+SHA-256 des Installationspakets ist 81644C745630C340262BDC40A47039F591E16B8895589528F149A81E6DC46C54.
 
 ## Mathematik und Langzeitverhalten
 
@@ -32,7 +32,7 @@ Lokales Windows, PHP 8.3.20 und MariaDB 11.4.8 mit InnoDB. Beide Joomla-Versione
 | Öffentliche Rangliste und Spielerprofil über HTTP in Chromium | bestanden | bestanden |
 | Zwei synchron gestartete PHP-Prozesse auf derselben Spielermenge | nicht separat ausgeführt | bestanden |
 
-Die Prüfsummen erfassten Spieler, Turniere, Anmeldungen, Einzelpartien, Teams, Runden, Begegnungen, beide Freilostabellen und die bisherige Wertungshistorie, sortiert nach ID. Die Serien wurden separat durch die Regressionstests geprüft. Die Neuinstallation unter Joomla 6 erfolgte vor der letzten Präzisionskorrektur. Das finale ZIP wurde dort erneut installiert und mit derselben Testsuite geprüft. Joomla 5 wurde direkt mit dem finalen ZIP frisch installiert.
+Die Prüfsummen erfassten Spieler, Turniere, Anmeldungen, Einzelpartien, Teams, Runden, Begegnungen, beide Freilostabellen und die bisherige Wertungshistorie, sortiert nach ID. Die Serien wurden separat durch die Regressionstests geprüft. Die Neuinstallation unter Joomla 6 erfolgte vor der letzten Präzisionskorrektur. Das finale ZIP wurde dort erneut installiert und mit derselben Testsuite geprüft. Joomla 5 wurde nach der letzten fachlichen Korrektur frisch installiert. Nach dem Durchlauf aller PHP-Tests wurden in elf Dateien ausschließlich die Zeilenenden vereinheitlicht. Die abschließende Paketprüfung umfasst PHP-Lint, XML, Renderer-Test, erneute Installation auf beiden Versionen, Modellturniere und HTTP.
 
 Der CLI-Integrationstest prüfte je Durchlauf 16 Bedingungen inklusive Startreservierung, unveränderter Werte vor Abschluss, beider Modelle, Prognose und Ablehnung eines doppelten Abschlusses. Beim zusätzlichen Paralleltest auf der leeren Joomla-6-Testinstanz versuchten zwei PHP-Prozesse mit getrennten Datenbankverbindungen nach einer gemeinsamen Startbarriere, zwei DYP-Turniere mit denselben vier Personen auszulosen. Genau eine Runde wurde angelegt. Der andere Prozess meldete die Reservierung. Nach Entfernung der beiden offenen Testturniere waren alle Reservierungen freigegeben.
 
