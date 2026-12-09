@@ -47,4 +47,4 @@ Für die lokale Prüfung waren $joomla und $zip die absoluten Pfade der jeweilig
 
 SHA-256 des Installationspakets `MateMate_Chess_1.0.0-beta18.zip`
 
-`7cc3337ef96c25e420a384ac9d248b7089e9690643bc24052b0667f1922179f1`
+`94f4ac652de805c60447e6fc57c2f2483fa1dda59871f50d0cb811a24d42a2a5`
