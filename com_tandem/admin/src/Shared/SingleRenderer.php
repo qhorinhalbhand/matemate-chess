@@ -1,6 +1,8 @@
 <?php
 namespace Tandem\Component\Tandem\Administrator\Shared;
 
+use Joomla\CMS\Language\Text;
+
 \defined('_JEXEC') or die;
 
 use Joomla\CMS\HTML\HTMLHelper;
@@ -26,6 +28,10 @@ final class SingleRenderer
         $auto=self::form('generate_round',$tid,$action,$admin).$hidden
             .'<label>Automatischer Paarungsmodus <select class="form-select form-select-sm" name="pairing_mode">'.$modeOptions.'</select></label>'
             .'<button class="btn btn-primary" type="submit">'.($latest?'Nächste Runde auslosen':'Erste Runde auslosen').'</button></form>';
+        if(TandemService::isSingleRoundRobin($t) && !$latest) {
+            $draw=self::form('generate_round',$tid,$action,$admin).$hidden.'<button class="btn btn-primary">'.Text::_('COM_TANDEM_RR_DRAW').'</button></form>';
+            return [$draw,'<p>'.Text::_('COM_TANDEM_RR_DEFAULT').'</p>'];
+        }
         if(TandemService::isSingleRoundRobin($t))return [$auto,'<p>Spielfreie Teilnehmer erhalten keinen Punkt. Noch offene Begegnungen werden nach Teilnehmeränderungen neu geplant.</p>'];
         $hint=count($modes)===1?'Automatischer Modus festgelegt. Manuelle Paarungen bleiben möglich.':($latest?'Für frühere Runden wurde noch kein automatischer Modus gespeichert. Die nächste automatische Auslosung legt ihn fest.':'Die erste automatische Auslosung legt den Modus für das gesamte Turnier fest.');
         $options='<option value="">Spieler/-in auswählen</option>';
@@ -64,8 +70,9 @@ final class SingleRenderer
     public static function games(object $t,callable $name,string $action,bool $admin,bool $canReport,bool $canCorrect,bool $canPair,bool $canFinalize): string
     {
         $tid=(int)$t->id; $rounds=TandemService::rounds($tid); $games=TandemService::singleGames($tid);
+        $reportRound=BergerSchedule::reportRound($t,$rounds);
         $closed=$t->status==='completed'; $latest=count($rounds); $ready=!$rounds||end($rounds)->status==='completed';
-        $html='<section class="tandem-section"><h3>Tabelle</h3><div class="tandem-table-wrap table-responsive"><table class="tandem-table table"><thead><tr><th>Platz</th><th>Spieler/-in</th><th>Punkte</th><th>Buchholz</th><th>Sonneborn-Berger</th></tr></thead><tbody>';
+        $html=BergerSchedule::numbers($t,$name).'<section class="tandem-section"><h3>Tabelle</h3><div class="tandem-table-wrap table-responsive"><table class="tandem-table table"><thead><tr><th>Platz</th><th>Spieler/-in</th><th>Punkte</th><th>Buchholz</th><th>Sonneborn-Berger</th></tr></thead><tbody>';
         foreach(TandemService::standings($tid) as $r) {
             $html.='<tr><td>'.$r->rank.'</td><td>'.$name((int)$r->player->player_id).(!(int)$r->player->tournament_active?' <small>(pausiert)</small>':'').'</td><td>'.TandemService::h($r->points).(TandemService::adjustmentList($r->player)?'<br><small>Punktkorrektur: '.TandemService::h(TandemService::adjustmentText($r->player)).'</small>':'').'</td><td>'.number_format($r->buchholz,2,',','.').'</td><td>'.number_format($r->sb,2,',','.').'</td></tr>';
         }
@@ -81,8 +88,10 @@ final class SingleRenderer
             elseif (TandemService::singleCanDraw($t)) {[$pairButton,$manual]=self::drawControls($tid,$latest,$action,$admin,$active,$name,$t);$html.=$pairButton.$manual;}
         }
         foreach ($rounds as $round) {
-            $html.=$admin?'<div class="tandem-round"><h4>Runde '.(int)$round->round_no.'</h4>':'<details class="tandem-round"'.((int)$round->round_no===$latest?' open':'').'><summary>Runde '.(int)$round->round_no.'</summary>';
-            if($admin&&!$closed&&$canCorrect){$roundGames=array_values(array_filter($games,static fn($g)=>(int)$g->round_id===(int)$round->id));if($roundGames)$html.=self::correctionForm($round,$roundGames,TandemService::individualByes((int)$round->id),$name,$tid,$action,TandemService::isSingleDoubleSwiss($t),TandemService::isSingleKnockout($t));}
+            $html.=$admin?'<div class="tandem-round"><h4>Runde '.(int)$round->round_no.'</h4>':'<details class="tandem-round"'.(BergerSchedule::fixed($t)||(int)$round->round_no===$reportRound?' open':'').'><summary>Runde '.(int)$round->round_no.'</summary>';
+            if($admin&&!$closed&&$canCorrect&&!BergerSchedule::fixed($t)){$roundGames=array_values(array_filter($games,static fn($g)=>(int)$g->round_id===(int)$round->id));if($roundGames)$html.=self::correctionForm($round,$roundGames,TandemService::individualByes((int)$round->id),$name,$tid,$action,TandemService::isSingleDoubleSwiss($t),TandemService::isSingleKnockout($t));}
+            $rest=BergerSchedule::rest($t,(int)$round->round_no);
+            if ($rest) $html.='<p>'.Text::_('COM_TANDEM_RR_REST').' · '.$name($rest).' · '.Text::_('COM_TANDEM_RR_ZERO').'</p>';
             $labels=[];
             if(TandemService::isSingleKnockout($t)){
                 $rg=array_values(array_filter($games,static fn($g)=>(int)$g->round_id===(int)$round->id));$legs=$t->format===TandemService::FORMAT_SINGLE_KO_DOUBLE?2:1;
@@ -92,7 +101,7 @@ final class SingleRenderer
                 if ((int)$g->round_id!==(int)$round->id) continue;
                 $current=(string)$g->result;
                 $html.='<article class="tandem-card tandem-single-game"><div><strong>'.($labels[(int)$g->id]??('Brett '.(int)$g->board_no)).'</strong> · Weiß: '.$name((int)$g->white_id).' – Schwarz: '.$name((int)$g->black_id).'</div><p>'.TandemService::h(SingleEngine::RESULTS[$current]??'Ergebnis offen').'</p>';
-                $normal=!$closed&&$canReport&&(int)$round->round_no===$latest;
+                $normal=!$closed&&$canReport&&(int)$round->round_no===$reportRound;
                 $history=!$closed&&!$normal&&$canCorrect&&$current!=='';
                 if ($normal||$history) {
                     $html.=self::form($history?'single_correct':'single_result',$tid,$action,$admin).'<input type="hidden" name="game_id" value="'.(int)$g->id.'"><input type="hidden" name="expected_result" value="'.TandemService::h($current).'">';

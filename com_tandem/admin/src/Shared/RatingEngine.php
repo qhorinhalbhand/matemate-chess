@@ -92,6 +92,19 @@ final class RatingEngine
         return $changes;
     }
 
+    /** Capture the values used both by registration and by its preview. */
+    public static function entryRatings(object $player, array $states): array
+    {
+        return [
+            'entry_dwz' => (int)($player->dwz ?? 0),
+            'entry_classic_elo' => (int)($player->elo ?? 0),
+            'entry_rapid_elo' => (int)($player->rapid_elo ?? 0),
+            'entry_blitz_elo' => (int)($player->blitz_elo ?? 0),
+            'entry_chess960_elo' => max(0, (int)round($states['glicko2']['rating'] ?? $player->chess960_elo ?? 0)),
+            'entry_elo' => (float)($player->tandem_elo ?? 0),
+        ];
+    }
+
     /** Display whole Elo points without modifying calculation precision. */
     public static function display(float $value): string
     {
