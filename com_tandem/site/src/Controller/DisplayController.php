@@ -61,7 +61,7 @@ class DisplayController extends BaseController
                         false,
                         $tid,
                         $input->post->getInt('expected_winner', 0),
-                        $task === 'correct_result'
+                        $task === 'correct_result', (bool)$input->post->getInt('forfeit'), (bool)$input->post->getInt('expected_forfeit')
                     );
                     $app->enqueueMessage('Ergebnis wurde gespeichert.', 'message');
                 }

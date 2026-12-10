@@ -8,6 +8,7 @@ use InvalidArgumentException;
 use Throwable;
 
 require_once __DIR__.'/SeriesScoring.php';
+require_once __DIR__.'/Overview.php';
 
 final class SeriesService
 {
@@ -16,8 +17,23 @@ final class SeriesService
 
     public static function publishedList(bool $archived): array
     {
-        return TandemService::db()->setQuery(self::SELECT_SERIES.' WHERE s.published = 1 AND a.series_id IS '
-            .($archived ? 'NOT NULL' : 'NULL').' ORDER BY s.title, s.id')->loadObjectList();
+        return Overview::filter(self::overview(true), $archived ? 'completed' : 'current', '', \Joomla\CMS\Factory::getDate()->format('Y-m-d'));
+    }
+
+    /** Fetch the events for the overview in one query, also on the public listing. */
+    public static function overview(bool $public): array
+    {
+        $db = TandemService::db();
+        $series = $db->setQuery(self::SELECT_SERIES.($public ? ' WHERE s.published = 1' : ''))->loadObjectList();
+        $query = 'SELECT e.series_id, t.status, t.event_date, t.round_days, t.discipline, t.format FROM #__tandem_series_events e'
+            .' JOIN #__tandem_tournaments t ON t.id = e.tournament_id'
+            .' JOIN #__tandem_series s ON s.id = e.series_id'
+            .($public ? ' WHERE s.published = 1 AND t.published = 1' : '');
+        $events = [];
+        foreach ($db->setQuery($query)->loadObjectList() as $event) {
+            $events[(int)$event->series_id][] = $event;
+        }
+        return array_map(static fn($row) => Overview::series($row, $events[(int)$row->id] ?? []), $series);
     }
 
     public static function setArchived(int $id, bool $archived): void

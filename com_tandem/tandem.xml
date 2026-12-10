@@ -3,10 +3,10 @@
   <name>COM_TANDEM</name>
   <element>com_tandem</element>
   <author>OpenAI</author>
-  <creationDate>09.12.2026</creationDate>
+  <creationDate>10.12.2026</creationDate>
   <copyright>Copyright (C) 2026</copyright>
   <license>GNU General Public License version 2 or later; see LICENSE.txt</license>
-  <version>1.0.0-beta18</version>
+  <version>1.0.0-beta19</version>
   <scriptfile>script.php</scriptfile>
   <description>COM_TANDEM_XML_DESCRIPTION</description>
   <namespace path="src">Tandem\Component\Tandem</namespace>
