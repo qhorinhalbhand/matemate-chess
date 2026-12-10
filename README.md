@@ -8,7 +8,17 @@ MateMate Chess ist eine Open-Source-Schachturnierverwaltung für Vereine und Ver
 
 **Tournament Manager** · Open Source Chess Tournament Manager · Built by chess players, for chess players.
 
-## 1.0.0-beta18
+## 1.0.0-beta19
+
+Das Backend filtert Turniere und Serien nach Status und Art. Die öffentliche Übersicht zeigt laufende Veranstaltungen zuerst und kommende nach Termin. Abgeschlossene Veranstaltungen stehen im eigenen Reiter. Eine Serie endet automatisch, sobald alle geplanten Turniere abgeschlossen sind. Eine manuelle Archivierung ist weiterhin möglich.
+
+Neue Turniere beginnen im Formular bei 00:00 Uhr. Teilnehmerauswahl, Setzliste und Wertungspreise zeigen die Wertung der jeweiligen Disziplin. Die Anmeldung hält die Setzwertung für das Turnier fest. Die Spieleransicht führt die Chess960-Entwicklung je gewertetem Turnier auf.
+
+Für neue Rundenturniere lassen sich Startnummern manuell vergeben oder zufällig ziehen. Bei der Auslosung wird der gesamte Spielplan sichtbar. Bei mindestens 60 Minuten Grundbedenkzeit lassen sich mehrere Spieltage mit Rundenzuordnungen planen.
+
+Die [Verbandskataloge](docs/katalog-beta19.md) unterstützen das Übernehmen einzelner Spieler mit Verbandskennung und das Aktualisieren externer Wertungen. Befehle zum Ersetzen oder Löschen eines Katalogs beziehen sich auf die ausgewählte Quelle.
+
+### Grundlage aus Beta 18
 
 Die gemeinsame Beta 17 und 18 führt die sichtbare Marke MateMate Chess ein. Die Joomla-Komponente bleibt während der Betaphase `com_tandem`. Die [Roadmap](docs/roadmap.md) trennt diese Version von der [technischen Umstellung für RC1](docs/rc1-anforderungen.md).
 
@@ -23,11 +33,11 @@ Die gemeinsame Beta 17 und 18 führt die sichtbare Marke MateMate Chess ein. Die
 ### Installation und Update
 
 1. Joomla 5.4.7 oder 6.x, PHP ab 8.3 und MySQL/MariaDB mit InnoDB und utf8mb4 bereitstellen. Für den Katalog die [PHP-Module und Größenlimits](docs/katalog.md) prüfen.
-2. Vor dem Update Datenbank und Dateien gemeinsam sichern. **MateMate_Chess_1.0.0-beta18.zip** unter System → Installieren → Erweiterungen hochladen. Bestehende Betas ohne vorherige Deinstallation aktualisieren. Das Quellarchiv dient der Entwicklung.
+2. Vor dem Update Datenbank und Dateien gemeinsam sichern. **MateMate_Chess_1.0.0-beta19.zip** unter System → Installieren → Erweiterungen hochladen. Bestehende Betas ohne vorherige Deinstallation aktualisieren. Das Quellarchiv dient der Entwicklung.
 3. Unter Komponenten → MateMate Chess das Dashboard öffnen. Berechtigungen prüfen, einen Testspieler und ein Turnier anlegen und die Menüeinträge für die öffentliche Anzeige prüfen. Alte Menütitel, die ein Verein selbst vergeben hat, bleiben erhalten.
 4. Über Optionen → Darstellung & Branding die öffentliche Darstellung wählen. Standardmäßig erscheinen ein kleines Icon und „Powered by MateMate Chess“ im Fußbereich. Für eine neutrale Darstellung „Kein Logo“ wählen und den Hinweis abschalten. Der Veranstaltername und ein lokales Rasterbild aus der Joomla-Medienverwaltung unter images/ lassen sich separat im Kopfbereich aktivieren. Vor dem Speichern die Bildrechte prüfen.
 
-Das Paket benötigt weder CDN noch externen Dienst für den Turnierbetrieb. Nur ein bewusst gestarteter Katalogdownload ruft die offizielle Quelle ab. Für den lokalen Paketbau genügt `python tools/build.py dist`. Der [Testbericht](docs/testbericht-beta18.md) enthält die tatsächlich ausgeführten Prüfungen und Einschränkungen.
+Das Paket benötigt weder CDN noch externen Dienst für den Turnierbetrieb. Nur ein bewusst gestarteter Katalogdownload ruft die offizielle Quelle ab. Für den lokalen Paketbau genügt `python tools/build.py dist`. Der [Testbericht](docs/testbericht-beta19.md) enthält die tatsächlich ausgeführten Prüfungen und Einschränkungen.
 
 ### Ursprung und Lizenz
 
@@ -141,7 +151,7 @@ Der Beta-11-Hotfix für die Joomla-Datenbankaufrufe bleibt enthalten.
 
 1. In Joomla als Administrator anmelden.
 2. **System → Installieren → Erweiterungen** öffnen.
-3. `MateMate_Chess_1.0.0-beta18.zip` hochladen.
+3. `MateMate_Chess_1.0.0-beta19.zip` hochladen.
 4. Danach unter **Komponenten → Tandem-Turnierverwaltung** die Verwaltung öffnen.
 5. Turnier öffnen und **Web freigeben** anklicken. Ein unveröffentlichtes Turnier bleibt für Gäste unsichtbar.
 6. **Menüs → Main Menu → Neu → Menüeintragstyp → Tandem-Turnierverwaltung → Turnierübersicht** auswählen. Zugriff: Public (Öffentlich), Status: Veröffentlicht. Als Startseite markieren (Stern), falls das Turnierportal die Homepage sein soll. Weitere Menütypen: Einzelnes Turnier, Turnierarchiv, Spielerverzeichnis und Tandem-ELO-Rangliste. Einen bestehenden URL-Menüeintrag auf den neuen Typ umstellen, statt einen zweiten Eintrag anzulegen.

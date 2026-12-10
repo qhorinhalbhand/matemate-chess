@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.0-beta19 · 10. Dezember 2026
+
+- Schmalere Turnieranlage, 00:00 als Startzeit, Filter für Art und Status sowie getrennte Ansichten für laufende, geplante und abgeschlossene Turniere und Serien.
+- Disziplinbezogene Teilnehmerauswahl, sortierte Setzlisten und passende Wertungspreise. Chess960-Wertungsverlauf in der Spieleransicht.
+- Vollständige Spielpläne für neue Rundenturniere mit manuellen oder zufälligen Startnummern, festen Teilnehmerfeldern und Spieltagen für längere Bedenkzeiten.
+- Getrenntes Ersetzen und Löschen der Verbandskataloge, Spielerübernahme und Wertungsabgleich anhand von Verbandskennungen. Fehler beim Import werden nach Verarbeitungsschritt gemeldet.
+- Das Dashboard zeigt die aktuelle Version und geplante Releases. Installation, Upgrade und Einschränkungen sind im [Testbericht](docs/testbericht-beta19.md) dokumentiert.
+
+
 ## 1.0.0-beta18 – MateMate Chess
 
 Gemeinsame Ausgabe der geplanten Betas 17 und 18 auf Basis von 16.3.
