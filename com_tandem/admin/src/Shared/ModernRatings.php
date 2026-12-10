@@ -287,6 +287,7 @@ final class ModernRatings
         $tid = (int)$t->id;
         $seen = [];
         foreach (TandemService::matches($tid) as $m) {
+            if ($m->forfeit) continue;
             $a = [(int)$m->t1p1,(int)$m->t1p2];
             $b = [(int)$m->t2p1,(int)$m->t2p2];
             $winner = (int)$m->winner_team_id;

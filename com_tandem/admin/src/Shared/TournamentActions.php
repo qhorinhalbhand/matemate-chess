@@ -44,6 +44,7 @@ final class TournamentActions
             case 'create_tournament':
                 $id = Service::createTournament([
                     'pairing_source'=>$input->post->getCmd('pairing_source','dwz'),
+                    'base_minutes'=>$input->post->getString('base_minutes',''), 'round_days'=>$input->post->getString('round_days',''),
                     'event_time'=>$input->post->getString('event_time',''), 'time_control'=>$input->post->getString('time_control',''),
                     'title'=>$input->post->getString('title'), 'event_date'=>$input->post->getString('event_date'),
                     'tournament_type'=>$input->post->getCmd('tournament_type','tandem'), 'prizes'=>(array)$input->post->get('prizes', [], 'array'), 'format'=>$input->post->getCmd('format','swiss_fixed'), 'discipline'=>$input->post->getCmd('discipline','classic'), 'rounds'=>$input->post->getInt('rounds',5),
@@ -84,6 +85,9 @@ final class TournamentActions
             case 'change_round_count':
                 Service::changeRoundCount($input->post->getInt('tournament_id'), $input->post->getInt('rounds'));
                 break;
+            case 'set_start_numbers':
+                Service::setStartNumbers($input->post->getInt('tournament_id'),(array)$input->post->get('start_numbers',[],'array'),$input->post->getCmd('number_mode'));
+                break;
             case 'generate_round':
                 $mode=$input->post->getCmd('pairing_mode','swiss');
                 $expected=$input->post->getInt('expected_rounds',-1);
@@ -97,7 +101,7 @@ final class TournamentActions
                 break;
             case 'change_event_details':
                 Service::setEventDetails($input->post->getInt('tournament_id'), $input->post->getString('event_date'),
-                    $input->post->getString('event_time',''), $input->post->getString('time_control',''));
+                    $input->post->getString('event_time',''), $input->post->getString('time_control',''),$input->post->getString('base_minutes',''),$input->post->getString('round_days',''));
                 break;
             case 'change_prizes':
                 Service::setPrizeConfig($input->post->getInt('tournament_id'),(array)$input->post->get('prizes',[],'array'));
@@ -111,7 +115,7 @@ final class TournamentActions
                 break;
             case 'correct_result':
             case 'set_result':
-                Service::setMatchResult($input->post->getInt('match_id'), $input->post->getInt('winner_team_id'), $userId, true, $input->post->getInt('return_id'), $input->post->getInt('expected_winner', 0), $task === 'correct_result');
+                Service::setMatchResult($input->post->getInt('match_id'), $input->post->getInt('winner_team_id'), $userId, true, $input->post->getInt('return_id'), $input->post->getInt('expected_winner', 0), $task === 'correct_result',(bool)$input->post->getInt('forfeit'),(bool)$input->post->getInt('expected_forfeit'));
                 break;
             case 'finalize_tournament':
                 Service::finalizeTournament($input->post->getInt('tournament_id'));
