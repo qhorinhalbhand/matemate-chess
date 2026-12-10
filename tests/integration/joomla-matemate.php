@@ -46,25 +46,42 @@ $tid=S::createTournament(['title'=>'Winter Open','format'=>'single_swiss','disci
     'event_date'=>'2027-01-03','event_time'=>'18:45','time_control'=>'90 min +30 sek +30 min',
     'prizes'=>['rank1'=>14,'rank2'=>13,'rank3'=>12,'rank1_amount'=>'50 EUR','female'=>10,'female_amount'=>'Voucher']],1);
 S::addParticipants($tid,[$id]);
-$csv="ZPS,Mgl-Nr,Name,DWZ\nA1000,007,\"Test, Sample\",1510\n";
+$csv="ID,ZPS,Mgl-Nr,Name,DWZ,Geburtsjahr,Geschlecht,FIDE-Elozahl\n12345,A1000,007,\"Test, Sample\",1510,1997,W,1660\n";
+$csv .= "12345,B9999,003,\"Test, Sample\",1510,1997,W,1660\n";
 $xml='<playerslist><player><fideid>123</fideid><name>Test Sample</name><rating>2000</rating>'
     .'<rapid_rating>2100</rapid_rating><blitz_rating>0</blitz_rating></player></playerslist>';
 verify(feed('dsb',$csv)===1 && feed('fide',$xml)===1 && count(C::search('Test'))===2,'Separate DSB and FIDE feeds');
-C::link($id,'dsb','A1000-007',false);
+C::link($id,'dsb','NU12345',false);
 verify(S::player($id)->dwz==0,'Link alone does not write ratings');
-C::link($id,'dsb','A1000-007',true);
-C::link($id,'fide','123',true,C::digest(C::search('123')[0]));
+C::link($id,'dsb','NU12345',true);
+C::link($id,'fide','123',true,C::digest(C::search('123')[0], S::player($id)));
 $p=S::player($id);
 verify($p->dwz==1510 && $p->elo==2000 && $p->rapid_elo==2100 && $p->blitz_elo==1300,'Selective non-zero import');
 verify(M::states([$id])===$start && S::tournamentPlayers($tid)[0]->entry_rapid_elo==1670,'Internal ratings and registration frozen');
 $failed=false;
-try { feed('dsb',$csv."A1000,007,Duplicate,1550\n"); } catch (Throwable $e) { $failed=true; }
-verify($failed && C::search('A1000-007')[0]->dwz==1510 && count(C::links($id))===2,'Duplicate ID transaction rolled back');
-$old=C::digest(C::search('123')[0]);
+try { feed('dsb',$csv."12345,A1000,007,Duplicate,1550,1997,W,1660\n"); } catch (Throwable $e) { $failed=true; }
+verify($failed && C::search('NU12345')[0]->dwz==1510 && count(C::links($id))===2,'Duplicate ID transaction rolled back');
+$old=C::digest(C::search('123')[0], S::player($id));
 feed('fide',str_replace('2100','2200',$xml));
 $failed=false;
 try { C::link($id,'fide','123',true,$old); } catch (DomainException $e) { $failed=true; }
 verify($failed && S::player($id)->rapid_elo==2100,'Stale approval refused');
 C::unlink($id,'fide','123');
 verify(count(C::links($id))===1 && S::player($id)->elo==2000,'Unlink leaves profile unchanged');
+$row=C::search('123')[0];
+$newId=C::create('fide','123',C::digest($row),'Sample','Test');
+verify($newId!==$id && S::player($newId)->rapid_elo==2200 && count(C::links($newId))===1,'Create profile and link atomically');
+verify(C::create('fide','123',C::digest($row),'Sample','Test')===$newId,'Repeat adoption opens existing profile');
+$failed=false;
+try { C::link($id,'fide','123',false); } catch (DomainException $e) { $failed=true; }
+verify($failed && count(C::links($id))===1,'Unique external identity');
+C::clear('fide');
+verify(!C::search('123') && C::search('NU12345') && C::links($newId)[0]->external_id==='123'
+    && S::player($newId)->rapid_elo==2200,'Clear selected catalog preserves profiles, links and other source');
+C::unlink($id,'dsb','NU12345');
+$row=C::search('NU12345')[0];
+$dsbId=C::create('dsb','NU12345',C::digest($row),$row->first_name,$row->last_name);
+$p=S::player($dsbId);
+verify($p->first_name==='Sample' && $p->last_name==='Test' && $p->gender==='f' && $p->birth_year==1997
+    && $p->dwz==1510 && $p->elo==1660, 'DSB adoption with profile fields and cross-listed Elo');
 echo 'Joomla '.JVERSION.PHP_EOL;
