@@ -20,6 +20,16 @@ test('Creation form uses new podium values and editing preserves historic values
     }
     return true;
 });
+test('Prize source matches discipline in creation and editing',function(){
+    $renderer=new AdminRenderer();
+    $fields=new ReflectionMethod($renderer,'prizeFields');
+    foreach(['tandem'=>'Tandem-ELO','960'=>'Chess960-ELO','rapid'=>'Rapid-ELO','blitz'=>'Blitz-ELO','classic'=>'DWZ'] as $discipline=>$label){
+        $event=(object)['discipline'=>(string)$discipline,'event_date'=>'2026-01-01'];
+        $html=$fields->invoke($renderer,$event);
+        if (!str_contains($html,$label) || str_contains($html,'name="prizes[rating_source]"')!==($discipline==='classic')) return false;
+    }
+    return !str_contains($fields->invoke($renderer,null,'tandem'),'name="prizes[rating_source]"');
+});
 test('Priority, one prize per person, replacement winners and empty categories',function()use($people){$config=P::validate(['rank1'=>10,'rank2'=>9,'rank3'=>7,'female'=>6,'u1'=>4,'u1_age'=>16,'u2'=>3,'u2_age'=>18,'o1'=>2,'o1_age'=>60]);$a=array_column(P::allocate($config,$people,2026),'player_id','key');return $a===['rank1'=>1,'rank2'=>2,'rank3'=>3,'female'=>4,'u1'=>5,'u2'=>null,'o1'=>6];});
 test('Duplicate values rejected',function(){try{P::validate(['rank1'=>10,'rank2'=>10,'rank3'=>8]);return false;}catch(InvalidArgumentException){return true;}});
 test('Legacy U threshold and conservative year-only Ü eligibility',function(){ $c=P::validate(['rank1'=>1,'rank2'=>2,'rank3'=>3,'u1'=>10,'u1_age'=>12,'o1'=>9,'o1_age'=>60,'female'=>8]);$a=array_column(P::allocate($c,[person(1,2014,'m'),person(2,1966,'m'),person(3,0,''),person(4,2015,'m'),person(5,1965,'d'),person(6,0,'f')],2026),'player_id','key');return $a['u1']===4&&$a['o1']===5&&$a['female']===6;});

@@ -34,6 +34,19 @@ final class EventDetails
         return $date;
     }
 
+    public static function nextDate(object $row): string
+    {
+        if (empty($row->next_date)) return '';
+        return Text::_('COM_TANDEM_DAYS_NEXT').' '.implode('.',array_reverse(explode('-',$row->next_date)));
+    }
+
+    public static function overviewSummary(object $row): string
+    {
+        $summary=self::summary($row);
+        if (!empty($row->next_date) && $row->next_date!==$row->event_date) $summary.=' · '.self::nextDate($row);
+        return $summary;
+    }
+
     public static function offers(object $t): string
     {
         $raw = json_decode((string)($t->prize_config ?? ''), true);

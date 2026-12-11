@@ -26,13 +26,15 @@ $xml = '<playerslist><player><fideid>123</fideid><name>Test &amp; X</name><ratin
     .'<rapid_rating>2100</rapid_rating><blitz_rating>0</blitz_rating></player></playerslist>';
 $official = "ID,ZPS,Mitgliedsnummer,Status,\"Name,Vorname\",Geschlecht,Spielberechtigung,Geburtsjahr,\"Letzte Auswertung\",DWZ,Index,FIDE-Elozahl,FIDE-Titel,FIDE-ID,FIDE-Land,Vorname,Nachname,FIDE-Frauentitel,FIDE-Elozahl-Schnellschach,FIDE-Elozahl-Blitz\r\n";
 $official .= "12345,A1000,007,A,\"Prüf, Test\",,,,,1500,2,1900,,,,Test,Prüf,,2000,2100\r\n";
-if (parseCatalog('dsb', $official, 'spieler.csv') !== [['A1000-007','Prüf, Test',1500,0,0,0]]) throw new Exception('DSB schema');
+if (parseCatalog('dsb', $official, 'spieler.csv') !== [['NU12345','Prüf, Test',1500,1900,2000,2100,'Test','Prüf',0,'']]) throw new Exception('DSB schema');
 foreach ([null, 'spieler.csv'] as $member) {
-    if (parseCatalog('dsb', $csv, $member) !== [['A1000-007','Prüf, Test',1500,0,0,0]]) throw new Exception('CSV');
+    if (parseCatalog('dsb', $csv, $member) !== [['A1000-007','Prüf, Test',1500,0,0,0,'Test','Prüf',0,'']]) throw new Exception('CSV');
 }
 foreach ([null, 'players_list.xml'] as $member) {
-    if (parseCatalog('fide', $xml, $member) !== [['123','Test & X',0,2000,2100,0]]) throw new Exception('XML');
+    if (parseCatalog('fide', $xml, $member) !== [['123','Test & X',0,2000,2100,0,'','Test & X',0,'']]) throw new Exception('XML');
 }
+$sparse = '<playerslist><player><fideid>88</fideid><name>Test, Ada</name><birthday>1997</birthday><sex>F</sex><rapid_rating>1890</rapid_rating></player></playerslist>';
+if (parseCatalog('fide', $sparse)[0] !== ['88','Test, Ada',0,0,1890,0,'Ada','Test',1997,'f']) throw new Exception('Sparse FIDE row');
 foreach ([['dsb','LST'."\0"], ['dsb',$csv."A1000,003,Test,9999\n"], ['dsb',$csv,'../spieler.csv'],
     ['dsb',$csv,'other.txt'], ['dsb',$csv."bad\n"], ['dsb',"Name,DWZ\nTest,1234\n"], ['fide',substr($xml,0,-1)],
     ['fide','<!DOCTYPE playerslist>'.$xml], ['fide',str_replace('123','0',$xml)], ['fide','<playerslist/>'],

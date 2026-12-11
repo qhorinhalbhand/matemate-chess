@@ -81,3 +81,8 @@
 }
 [data-bs-theme="dark"] .tandem-public :is(.tandem-card-meta,.tandem-kicker,.tandem-card-foot,.tandem-title p,.tandem-footnote,.tandem-ratings span,.tandem-profile-head p) { color: #c1ccda; }
 [data-bs-theme="dark"] .tandem-public :is(.tandem-back a,.tandem-chart svg,.tandem-correction) { color: #92cdff; }
+
+.tandem-tournament-overview > div { min-width: 0; }
+.tandem-tournament-overview .table { width: 100%; }
+.tandem-tournament-overview .table :is(th,td) { white-space: normal; overflow-wrap: anywhere; }
+.tandem-tournament-overview select { max-width: 100%; }

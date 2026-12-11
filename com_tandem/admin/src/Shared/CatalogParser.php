@@ -12,12 +12,12 @@ final class CatalogParser
     public const ZIP_LIMIT = 83886080;
     public const LIMITS = ['dsb'=>67108864, 'fide'=>1610612736];
 
-    private static function check(bool $valid): void
+    private static function check(bool $valid, string $stage = 'READ'): void
     {
-        if (!$valid) throw new DomainException('COM_TANDEM_CATALOG_INVALID');
+        if (!$valid) throw new DomainException('COM_TANDEM_CATALOG_STAGE_'.$stage);
     }
 
-    /** Yield external ID, name, DWZ, standard, rapid, blitz. Never extract user paths. */
+    /** Stream one identity, display name, four ratings and four profile fields per row. */
     public static function rows(string $source, string $file): \Generator
     {
         self::check(isset(self::LIMITS[$source]) && is_file($file));
@@ -25,8 +25,9 @@ final class CatalogParser
         $size = filesize($file);
         $temp = null;
         if (file_get_contents($file, false, null, 0, 2) === 'PK') {
+            self::check(class_exists(ZipArchive::class), 'UNPACK');
             $zip = new ZipArchive();
-            self::check($size <= self::ZIP_LIMIT && $zip->open($file) === true);
+            self::check($size <= self::ZIP_LIMIT && $zip->open($file) === true, 'UNPACK');
             try {
                 self::check($zip->numFiles <= 10);
                 $member = null;
@@ -47,6 +48,8 @@ final class CatalogParser
                 fflush($temp);
                 $file = stream_get_meta_data($temp)['uri'];
                 self::check(hash_file('crc32b', $file) === sprintf('%08x', $member['crc'] & 0xffffffff));
+            } catch (\Throwable $e) {
+                throw new DomainException('COM_TANDEM_CATALOG_STAGE_UNPACK', 0, $e);
             } finally {
                 $zip->close();
             }
@@ -73,6 +76,14 @@ final class CatalogParser
         return (int)$value;
     }
 
+    private static function profile(string $name, string $first, string $last, string $year, string $sex): array
+    {
+        [$family, $given] = array_pad(explode(',', $name, 2), 2, '');
+        $year = ctype_digit($year) ? (int)$year : 0;
+        return [trim($first ?: $given), trim($last ?: $family), $year >= 1900 && $year <= (int)date('Y') ? $year : 0,
+            ['m'=>'m','f'=>'f','w'=>'f','d'=>'d'][strtolower($sex)] ?? ''];
+    }
+
     private static function csv(string $file): \Generator
     {
         $handle = fopen($file, 'rb');
@@ -83,27 +94,35 @@ final class CatalogParser
                 if (trim($line) === '') continue;
                 $line = preg_replace('/^\xEF\xBB\xBF/', '', rtrim($line, "\r\n"));
                 self::check((bool)preg_match('/^(?:"(?:[^"]|"")*"|[^",]*)(?:,(?:"(?:[^"]|"")*"|[^",]*))*$/D', $line));
+                if (!mb_check_encoding($line, 'UTF-8')) $line = mb_convert_encoding($line, 'UTF-8', 'Windows-1252');
                 $fields = str_getcsv($line, ',', '"', '');
                 if (!$header) {
                     $header = array_map(static fn($v)=>preg_replace('/[^a-z0-9]/', '', strtolower($v)), $fields);
                     $header = str_replace(['namevorname','mitgliedsnummer'], ['name','mglnr'], $header);
                     self::check(count(array_unique($header)) === count($header)
                         && in_array('name', $header, true) && in_array('dwz', $header, true)
-                        && (in_array('pkz', $header, true) || (in_array('zps', $header, true) && in_array('mglnr', $header, true))));
+                        && (in_array('id', $header, true) || in_array('nuligapersonid', $header, true) || in_array('pkz', $header, true) || (in_array('zps', $header, true) && in_array('mglnr', $header, true))));
                     continue;
                 }
                 self::check(count($fields) === count($header));
                 $data = array_combine($header, array_map('trim', $fields));
+                $person = strtoupper($data['nuligapersonid'] ?? $data['id'] ?? '');
                 $id = $data['pkz'] ?? '';
+                if ($person !== '' && $person !== '0') {
+                    self::check((bool)preg_match('/^(?:NU)?([1-9][0-9]{0,15})$/D', $person, $match));
+                    $id = 'NU'.$match[1];
+                }
+
                 if ($id === '' || $id === '0') {
                     $id = strtoupper($data['zps'] ?? '').'-'.($data['mglnr'] ?? '');
                     self::check((bool)preg_match('/^[A-Z0-9]{4,8}-[0-9]{1,10}$/D', $id));
                 } else {
-                    self::check((bool)preg_match('/^[1-9][0-9]{0,15}$/D', $id));
+                    self::check((bool)preg_match('/^(?:NU)?[1-9][0-9]{0,15}$/D', $id));
                 }
                 $name = $data['name'];
-                if (!mb_check_encoding($name, 'UTF-8')) $name = mb_convert_encoding($name, 'UTF-8', 'Windows-1252');
-                yield [$id, $name, self::rating($data['dwz']), 0, 0, 0];
+                yield [$id, $name, self::rating($data['dwz']), self::rating($data['fideelozahl'] ?? ''),
+                    self::rating($data['fideelozahlschnellschach'] ?? ''), self::rating($data['fideelozahlblitz'] ?? ''),
+                    ...self::profile($name, $data['vorname'] ?? '', $data['nachname'] ?? '', $data['geburtsjahr'] ?? '', $data['geschlecht'] ?? '')];
             }
             self::check(feof($handle));
         } finally {
@@ -115,6 +134,7 @@ final class CatalogParser
     {
         $old = libxml_use_internal_errors(true);
         libxml_clear_errors();
+        self::check(class_exists(XMLReader::class));
         $reader = new XMLReader();
         $record = null;
         try {
@@ -130,15 +150,16 @@ final class CatalogParser
                         $record = [];
                     } else {
                         self::check($reader->depth === 2);
-                        if (in_array($key, ['fideid','name','rating','rapid_rating','blitz_rating'], true)) {
+                        if (in_array($key, ['fideid','name','rating','rapid_rating','blitz_rating','birthday','sex'], true)) {
                             self::check(!isset($record[$key]));
                             $record[$key] = trim($reader->readString());
                         }
                     }
                 } elseif ($reader->nodeType === XMLReader::END_ELEMENT && $reader->depth === 1) {
-                    self::check(count($record) === 5 && (bool)preg_match('/^[1-9][0-9]{0,15}$/D', $record['fideid']));
-                    yield [$record['fideid'], $record['name'], 0, self::rating($record['rating']),
-                        self::rating($record['rapid_rating']), self::rating($record['blitz_rating'])];
+                    self::check(isset($record['fideid'], $record['name']) && (bool)preg_match('/^[1-9][0-9]{0,15}$/D', $record['fideid']));
+                    yield [$record['fideid'], $record['name'], 0, self::rating($record['rating'] ?? ''),
+                        self::rating($record['rapid_rating'] ?? ''), self::rating($record['blitz_rating'] ?? ''),
+                        ...self::profile($record['name'], '', '', $record['birthday'] ?? '', $record['sex'] ?? '')];
                     $record = null;
                 }
             }

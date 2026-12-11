@@ -8,5 +8,12 @@ check('Youth role can create and manage events, not player records',function()us
 check('Frontend-only director cannot administer or create/delete events',function()use($identity){$u=$identity(['tandem.run']);return T::canFrontendManage($u)&&T::canFrontendTask($u,'add_participants')&&T::canFrontendTask($u,'finalize_tournament')&&!T::canFrontendTask($u,'create_tournament')&&!T::canFrontendTask($u,'delete_tournament')&&!T::canFrontendTask($u,'save_player')&&!T::canAdminTask($u,'add_participants');});
 check('Guest cannot enter management even if ACL is misconfigured',function()use($identity){$u=$identity(['tandem.run']);$u->guest=true;return !T::canFrontendManage($u)&&!T::canFrontendTask($u,'add_participants');});
 check('Legacy admin rights and separate corrections are preserved',function()use($identity){$u=$identity(['core.manage','core.edit','core.create']);return T::canAdminTask($u,'save_player',1)&&T::canAdminTask($u,'create_tournament')&&!T::canAdminTask($u,'correct_result')&&!T::canFrontendManage($u);});
-check('Release metadata has correct version and roadmap',function(){require __DIR__.'/../com_tandem/admin/src/Shared/ReleaseInfo.php';$r=\Tandem\Component\Tandem\Administrator\Shared\ReleaseInfo::class;return str_contains(file_get_contents(__DIR__.'/../com_tandem/tandem.xml'),'<version>'.$r::VERSION.'</version>')&&str_contains($r::render(),'Beta 16')&&str_contains($r::render(),'Chess960');});
+class ReleaseTestLanguage {
+    public static function _($key) {
+        $labels = parse_ini_file(__DIR__.'/../com_tandem/admin/language/de-DE/com_tandem.ini', false, INI_SCANNER_RAW);
+        return $labels[$key] ?? $key;
+    }
+}
+class_alias(ReleaseTestLanguage::class, 'Joomla\\CMS\\Language\\Text');
+check('Release metadata has correct version and roadmap',function(){require __DIR__.'/../com_tandem/admin/src/Shared/ReleaseInfo.php';$r=\Tandem\Component\Tandem\Administrator\Shared\ReleaseInfo::class;return str_contains(file_get_contents(__DIR__.'/../com_tandem/tandem.xml'),'<version>'.$r::VERSION.'</version>')&&!str_contains($r::render(),'Beta 16')&&str_contains($r::render(),'1.0.0-beta19')&&str_contains($r::render(),'1.0.0 RC1')&&str_contains($r::render(),'Startnummern');});
 exit($failed?1:0);
