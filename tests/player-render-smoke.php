@@ -4,13 +4,27 @@ namespace Joomla\CMS\Language { class Text {public static function _($key){retur
 namespace Joomla\CMS {
     class Factory { public static function getApplication(){return new class {
         function getDocument(){return new class {function addStyleSheet($path){}};}
-        function getIdentity(){return new class {function authorise($a,$c){return true;}};}
+        function getIdentity(){return new class {function authorise($a,$c){return $a!=="core.admin";}};}
     };} }
 }
 namespace Joomla\CMS\HTML { class HTMLHelper {public static function _($name){return '<input type="hidden" name="test-token" value="1">';}} }
 namespace Joomla\CMS\Router { class Route {public static function _($url,$x=true){return $url;}} }
 namespace Joomla\CMS\Uri { class Uri {public static function root($x=false){return '';}} }
 namespace Tandem\Component\Tandem\Administrator\Shared {
+    class ModernRatings {
+        public static function states(array $ids):array {
+            return [1=>['openskill'=>self::state(1,'openskill'),'glicko2'=>self::state(1,'glicko2')]];
+        }
+        public static function state(int $id,string $system):array {
+            return ['rating'=>$system==='openskill'?2200.136:1654.7,'uncertainty'=>120,'provisional'=>$system==='glicko2',
+                'played'=>12,'last_played'=>'2026-09-11','mu'=>42.5,'sigma'=>3,'rd'=>120,'volatility'=>0.06];
+        }
+        public static function history(int $id,bool $public):array {
+            return [(object)['title'=>$public?'Public':'<Private>','system'=>'glicko2','algorithm'=>'glicko-test',
+                'before_state'=>'{"rating":1600,"uncertainty":140}','after_state'=>'{"rating":1654.7,"uncertainty":120}',
+                'games'=>3,'created'=>'2026-09-11','tournament_id'=>9]];
+        }
+    }
     class TandemService {
         public static function h($x){return htmlspecialchars((string)$x, ENT_QUOTES, 'UTF-8');}
         public static function players($active=false){return [(object)['id'=>1,'first_name'=>'Test','last_name'=>'Spieler','nickname'=>'<script>','dwz'=>1842,'tandem_elo'=>'2200.00','active'=>1]];}
@@ -25,11 +39,18 @@ namespace {
     require __DIR__.'/../com_tandem/admin/src/Service/AdminRenderer.php';
     $renderer=new \Tandem\Component\Tandem\Administrator\Service\AdminRenderer();
     $html=$renderer->render('players',1);
+    require __DIR__.'/../com_tandem/site/src/Service/SiteRenderer.php';
+    $site=new \Tandem\Component\Tandem\Site\Service\SiteRenderer();
+    $directory=(new ReflectionMethod($site,'directory'))->invoke($site,true);
     $checks=[
+        'independent ranking tables and provisional marker'=>str_contains($directory,'Chess960-ELO') && str_contains($directory,'1655?') && !str_contains($directory,'2200?'),
+        'deliberate uncertainty resets'=>str_contains($html,'name="reset_tandem"') && str_contains($html,'name="reset_chess960"') && !str_contains($html,'name="reset_tandem" checked'),
+        'model details and escaped history'=>str_contains($html,'42.5') && str_contains($html,'0.06') && str_contains($html,'&lt;Private&gt;') && str_contains($html,'glicko-test'),
+        'modern modes labelled'=>str_contains(\Tandem\Component\Tandem\Administrator\Shared\RatingEngine::modeLabel('glicko2'),'Chess960-ELO'),
         'whole-number Elo in player table'=>str_contains($html,'<td>2200</td>'),
         'integer Elo in edit field'=>str_contains($html,'value="2200"'),
         'nickname escaped'=>str_contains($html,'&lt;script&gt;') && !str_contains($html,'<script>'),
-        'player experience statistics'=>str_contains($html,'Gewertete Begegnungen') && str_contains($html,'Etabliert') && str_contains($html,'2400'),
+        'player experience statistics'=>str_contains($html,'Gewertete Begegnungen') && str_contains($html,'COM_TANDEM_ESTABLISHED') && str_contains($html,'2400'),
         'player list uses full width and collapsible form'=>str_contains($html,'tandem-player-fields') && str_contains($html,'tandem-player-list') && str_contains($html,'<details class="tandem-player-editor" open>') && str_contains($renderer->render('players'),'<details class="tandem-player-editor">'),
         'primary actions use solid buttons'=>!str_contains($html,'btn-outline-primary') && str_contains($html,'btn-primary'),
     ];

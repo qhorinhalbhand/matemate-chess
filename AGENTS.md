@@ -1,4 +1,6 @@
-# Development instructions — Power Chess and Tandem Tournament-Companion
+# Development instructions — MateMate Chess
+
+- Current roadmap: docs/roadmap.md. Read docs/rc1-anforderungen.md before RC1. Keep com_tandem during beta.
 
 - Existing Joomla component `com_tandem`; continue the existing code, no rewrite. Target Joomla 5.4.7 and 6.x (including 6.2), existing PHP and MySQL/MariaDB deployment. Preserve installation and upgrade compatibility.
 - Read README.md, CHANGELOG.md, docs/superpowers/specs/2026-12-06-club-chess-design.md and the current issue/spec before editing. Beta 16 scope: docs/superpowers/specs/2026-12-07-beta16-series.md and docs/codex-beta16-handoff.md.

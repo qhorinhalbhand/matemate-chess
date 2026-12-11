@@ -1,4 +1,4 @@
-# Power Chess and Tandem Tournament-Companion – club chess expansion
+# MateMate Chess – club chess expansion
 
 Approved direction: one Joomla component, shared local players, independently selectable discipline and tournament format; keep `com_tandem` throughout beta. No requirement to migrate beta data to final clean installation. Final release gate #1 remains open.
 

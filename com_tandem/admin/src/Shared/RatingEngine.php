@@ -6,6 +6,16 @@ namespace Tandem\Component\Tandem\Administrator\Shared;
 
 final class RatingEngine
 {
+    /** Explicit opt-in during creation only. Never recalculate from later imports. */
+    public static function initial960(array $fields): int
+    {
+        foreach (['rapid_elo','elo','dwz','blitz_elo','chess960_elo'] as $name) {
+            $value = (int)($fields[$name] ?? 0);
+            if ($value >= 100 && $value <= 5000) return $value;
+        }
+        return 1500;
+    }
+
     public const DEFAULT_POLICY = [
         'first_limit'=>30, 'second_limit'=>100, 'k_new'=>40,
         'k_intermediate'=>24, 'k_established'=>16,
@@ -38,6 +48,8 @@ final class RatingEngine
     public static function modeLabel(string $mode): string
     {
         return match ($mode) {
+            'openskill'=>'Gewertet (Tandem-ELO)',
+            'glicko2'=>'Gewertet (Chess960-ELO)',
             'auto'=>'Gewertet (automatisch)', 'unrated'=>'Ungewertet',
             'fixed'=>'Gewertet (bisheriger fester K-Faktor)',
             default=>throw new \InvalidArgumentException('Unbekannter Wertungsmodus.'),
@@ -52,6 +64,9 @@ final class RatingEngine
     public static function tournamentChanges(array $entry, array $played, array $matches, string $mode, array $policy, int $fixedK): array
     {
         self::modeLabel($mode);
+        if (in_array($mode, ['openskill', 'glicko2'], true)) {
+            throw new \InvalidArgumentException('Für diesen Modus ist die moderne Wertungsengine erforderlich.');
+        }
         if ($mode === 'unrated') return [];
         $policy = self::policy($policy);
         $changes = [];
@@ -75,6 +90,19 @@ final class RatingEngine
             }
         }
         return $changes;
+    }
+
+    /** Capture the values used both by registration and by its preview. */
+    public static function entryRatings(object $player, array $states): array
+    {
+        return [
+            'entry_dwz' => (int)($player->dwz ?? 0),
+            'entry_classic_elo' => (int)($player->elo ?? 0),
+            'entry_rapid_elo' => (int)($player->rapid_elo ?? 0),
+            'entry_blitz_elo' => (int)($player->blitz_elo ?? 0),
+            'entry_chess960_elo' => max(0, (int)round($states['glicko2']['rating'] ?? $player->chess960_elo ?? 0)),
+            'entry_elo' => (float)($player->tandem_elo ?? 0),
+        ];
     }
 
     /** Display whole Elo points without modifying calculation precision. */

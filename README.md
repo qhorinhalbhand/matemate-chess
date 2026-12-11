@@ -1,10 +1,63 @@
-# Power Chess and Tandem Tournament-Companion
+# MateMate Chess
 
-**Version:** 1.0.0-beta16.2
-**Komponente:** `com_tandem`
-**Mindestversion:** Joomla 5.4.7
-**PHP:** mindestens 8.3
-**Datenbank:** MySQL/MariaDB mit InnoDB und utf8mb4
+![MateMate Chess – Tournament Manager](com_tandem/media/images/branding/matemate-chess-wordmark.png)
+
+**Good games. Great mates.**
+
+MateMate Chess ist eine Open-Source-Schachturnierverwaltung für Vereine und Veranstalter. Mit MateMate verwaltet ihr Spieler, Teams, Runden, Ergebnisse, Preise und Turnierserien direkt auf eurer Joomla-Website.
+
+**Tournament Manager** · Open Source Chess Tournament Manager · Built by chess players, for chess players.
+
+## 1.0.0-beta19
+
+Das Backend filtert Turniere und Serien nach Status und Art. Die öffentliche Übersicht zeigt laufende Veranstaltungen zuerst und kommende nach Termin. Abgeschlossene Veranstaltungen stehen im eigenen Reiter. Eine Serie endet automatisch, sobald alle geplanten Turniere abgeschlossen sind. Eine manuelle Archivierung ist weiterhin möglich.
+
+Neue Turniere beginnen im Formular bei 00:00 Uhr. Teilnehmerauswahl, Setzliste und Wertungspreise zeigen die Wertung der jeweiligen Disziplin. Die Anmeldung hält die Setzwertung für das Turnier fest. Die Spieleransicht führt die Chess960-Entwicklung je gewertetem Turnier auf.
+
+Für neue Rundenturniere lassen sich Startnummern manuell vergeben oder zufällig ziehen. Bei der Auslosung wird der gesamte Spielplan sichtbar. Bei mindestens 60 Minuten Grundbedenkzeit lassen sich mehrere Spieltage mit Rundenzuordnungen planen.
+
+Die [Verbandskataloge](docs/katalog-beta19.md) unterstützen das Übernehmen einzelner Spieler mit Verbandskennung und das Aktualisieren externer Wertungen. Befehle zum Ersetzen oder Löschen eines Katalogs beziehen sich auf die ausgewählte Quelle.
+
+### Grundlage aus Beta 18
+
+Die gemeinsame Beta 17 und 18 führt die sichtbare Marke MateMate Chess ein. Die Joomla-Komponente bleibt während der Betaphase `com_tandem`. Die [Roadmap](docs/roadmap.md) trennt diese Version von der [technischen Umstellung für RC1](docs/rc1-anforderungen.md).
+
+### Turnierbetrieb
+
+- Klassik, Rapid, Blitz und Chess960 im Schweizer Vereinsmodus, Rundenturnier und KO, auch mit den vorhandenen Doppelpartie-Varianten. Tandem mit festen oder ausgelosten Teams und Monster-DYP mit wechselnden Partnern. Keine FIDE-Zertifizierung des Schweizer Vereinsmodus.
+- [Turnierserien](docs/superpowers/specs/2026-12-07-beta16-series.md) mit Teilnahmebonus, Streichresultaten, Ranglisten und Archiv. Spielerstatistiken, Ergebnisfreigabe und getrennte Rollen für die Turnierleitung.
+- [Turnierangaben](docs/turnierangaben.md) mit Datum, optionaler Ortszeit, disziplinabhängigen Bedenkzeitvorschlägen, mehrstufiger Freitexteingabe, öffentlichen Preiskategorien und optionalen Geld- oder Sachpreisen. Interne Prioritäten bleiben verborgen.
+- [Externe Wertungskataloge](docs/katalog.md) für DSB und FIDE. Admins können getrennte Kataloge einlesen, Personen suchen, IDs bestätigen und positive Werte gezielt übernehmen. Manuelle Spieler ohne Verbands-ID bleiben möglich.
+- [Tandem-ELO mit OpenSkill Bradley-Terry Full und Chess960-ELO mit Glicko-2](docs/wertungsmodelle.md). Veröffentlichung beim Turnierabschluss mit Prognosen für Tandem und getrennten Wertungsverläufen. Klassische ELO, Rapid-ELO, Blitz-ELO und DWZ bleiben extern oder manuell gepflegt. Bei Neuanlage kann die Chess960-ELO einmalig aus Rapid, klassischer ELO, DWZ oder Blitz in dieser Reihenfolge geschätzt werden. Fehlen diese Werte, gilt der Eintrag im Chess960-Feld, standardmäßig 1500. Importe ändern bestehende interne Wertungen nicht.
+
+### Installation und Update
+
+1. Joomla 5.4.7 oder 6.x, PHP ab 8.3 und MySQL/MariaDB mit InnoDB und utf8mb4 bereitstellen. Für den Katalog die [PHP-Module und Größenlimits](docs/katalog.md) prüfen.
+2. Vor dem Update Datenbank und Dateien gemeinsam sichern. **MateMate_Chess_1.0.0-beta19.zip** unter System → Installieren → Erweiterungen hochladen. Bestehende Betas ohne vorherige Deinstallation aktualisieren. Das Quellarchiv dient der Entwicklung.
+3. Unter Komponenten → MateMate Chess das Dashboard öffnen. Berechtigungen prüfen, einen Testspieler und ein Turnier anlegen und die Menüeinträge für die öffentliche Anzeige prüfen. Alte Menütitel, die ein Verein selbst vergeben hat, bleiben erhalten.
+4. Über Optionen → Darstellung & Branding die öffentliche Darstellung wählen. Standardmäßig erscheinen ein kleines Icon und „Powered by MateMate Chess“ im Fußbereich. Für eine neutrale Darstellung „Kein Logo“ wählen und den Hinweis abschalten. Der Veranstaltername und ein lokales Rasterbild aus der Joomla-Medienverwaltung unter images/ lassen sich separat im Kopfbereich aktivieren. Vor dem Speichern die Bildrechte prüfen.
+
+Das Paket benötigt weder CDN noch externen Dienst für den Turnierbetrieb. Nur ein bewusst gestarteter Katalogdownload ruft die offizielle Quelle ab. Für den lokalen Paketbau genügt `python tools/build.py dist`. Der [Testbericht](docs/testbericht-beta19.md) enthält die tatsächlich ausgeführten Prüfungen und Einschränkungen.
+
+### Ursprung und Lizenz
+
+Die Schachabteilung des PSV Duisburg 1920 e.V. ist der Ursprungsverein. Developed at Chess department of PSV Duisburg 1920 e.V.
+
+Das Projekt begann als „Power Chess and Tandem Tournament-Companion“. Heute unterstützt es mehrere Schachvarianten. Der Ursprungsverein ist im Frontend anderer Veranstalter nicht voreingestellt. Die Umbenennung des GitHub-Repositories in `matemate-chess` erfolgt separat durch den Inhaber.
+
+Die Komponente steht unter der [GNU GPL Version 2 oder später](com_tandem/LICENSE.txt). Für den OpenSkill-Port gilt zusätzlich der [MIT-Hinweis](com_tandem/LICENSE-OpenSkill.txt). Die vier gelieferten Originalgrafiken sind die offizielle Produktidentität. Vorhandene Lizenz- und Urheberrechtshinweise bleiben erhalten.
+
+## Historische Hinweise zu den bisherigen Betas
+
+Die folgenden Abschnitte dokumentieren frühere Entwicklungsstände. Für die aktuelle Version gelten die Angaben oben und das [Changelog](CHANGELOG.md).
+
+## Beta 16.3 – interne Wertungen
+
+Für neue gewertete Tandemturniere gilt OpenSkill Bradley-Terry Full, für Chess960 Glicko-2. Die erste Auslosung fixiert Wertungen und Einstellungen. Erst der endgültige Abschluss veröffentlicht Änderungen. Ein Fragezeichen kennzeichnet eine Unsicherheit über dem eingestellten Grenzwert, standardmäßig 110 Punkte. In den Komponentenoptionen lassen sich die Modelle getrennt konfigurieren. In der Spielerverwaltung kann die Unsicherheit ausdrücklich zurückgesetzt werden.
+
+DWZ und klassische ELO sind wählbare Setzwerte für Klassik. Blitz und Rapid nutzen die jeweilige externe ELO. Alle vier bleiben manuell gepflegt. Neue Modellwerte und Prognosen benötigen nur PHP und die Joomla-Datenbank.
+
+Vor einem Update bitte ein Datenbank-Backup erstellen. Die [Betriebs- und Migrationshinweise](docs/wertungen-16.3.md) beschreiben Sperren, Bestandswerte und Grenzen. Siehe auch [Mathematik und Referenzen](docs/wertungsmodelle.md) und [Testbericht](docs/testbericht-16.3.md).
 
 ## Beta 16.2 – Turnierserien und Preise
 
@@ -26,7 +79,7 @@ Bei neuen Turnieren sind für die ersten drei Plätze die Preisprioritäten 14, 
 - Im Backend als Superuser: Übersicht → Benutzergruppen einrichten. Erzeugt die drei Gruppen unter Registered mit minimalen Komponentenrechten; für Spielleiter und Jugendwart wird global nur Administrator-Anmeldung ergänzt. Bereits vorhandene gleichnamige Gruppen und deren Rechte bleiben unverändert; Benutzer müssen anschließend in der Joomla-Benutzerverwaltung zugeordnet werden. Bei einem abweichenden ACL-Setup die effektiven Berechtigungen prüfen; bestehende Rechte aus anderen Gruppen bleiben gültig. Falls das Backend-Menü durch Zugriffsebenen ausgeblendet wird, `administrator/index.php?option=com_tandem` direkt aufrufen oder Zugriffsebenen in Joomla gezielt konfigurieren.
 - Spielleiter: Turniere anlegen und verwalten, Spieler anlegen/bearbeiten (nicht löschen), Frontend-Leitung. Jugendwart: Turniere anlegen und verwalten, Frontend-Leitung; keine Bearbeitung von Spieler-Stammdaten. Turnierleiter: ausschließlich geschützte Frontend-Verwaltung bestehender Turniere. Berechtigungen `tandem.organize` und `tandem.run` sind in den Komponentenoptionen konfigurierbar; bestehende `core.*`- und `tandem.*`-Rechte bleiben wirksam. Kein Zugriff auf globale Joomla-Administration allein durch die neuen Komponentenrechte.
 - Frontend: Link Turnierleitung (nur bei passender ACL); optional eigener Menüeintrag „Turnierleitung (geschützt)“. Die Verwaltung zeigt auch unveröffentlichte Turniere sowie die benötigten realen Spielernamen und Teilnehmer-Metadaten an. Keine Turnier-/Spielerstammdatenlöschung und keine Turnier-Neuanlage im Frontend. Turnierbetrieb inklusive Teilnehmer, Teams, Paarungen, Ergebnissen, Punkt-/Paarungskorrekturen und Abschluss. Alle drei Rollen können grundsätzlich sämtliche bestehenden Turniere leiten; derzeit keine individuelle Turnierzuordnung. Eine öffentliche Ergebnismeldung mit bisherigen Einzelrechten bleibt unverändert.
-- Spielerstatistik: Turnieranzahl, tatsächlich gespielte Partien/Teambegegnungen, Siege/Remis/Niederlagen und Punkteausbeute separat für Tandem, Klassik, Rapid, Blitz und Chess960. Nur abgeschlossene Turniere; öffentlich nur veröffentlichte Veranstaltungen. Die bisherige Tandem-ELO-Gesamtstatistik enthält weiterhin aggregierte Daten auch unveröffentlichter gewerteter Turniere. Turnierhistorie mit Disziplin, Platz und Punkten, klar bezeichnete Tandem-ELO-Änderungen. Freilose, kampflose Ergebnisse und manuelle Punkte zählen nicht als gespielte Partien. Klassik-ELO, Rapid-ELO, Blitz-ELO und DWZ bleiben reine externe/manuelle Stammdaten; Chess960-ELO wird bis Beta 18 nur gepflegt. Keine neue interne Elo-Berechnung in Beta 15.1.
+- Spielerstatistik: Turnieranzahl, tatsächlich gespielte Partien/Teambegegnungen, Siege/Remis/Niederlagen und Punkteausbeute separat für Tandem, Klassik, Rapid, Blitz und Chess960. Nur abgeschlossene Turniere; öffentlich nur veröffentlichte Veranstaltungen. Die bisherige Tandem-ELO-Gesamtstatistik enthält weiterhin aggregierte Daten auch unveröffentlichter gewerteter Turniere. Turnierhistorie mit Disziplin, Platz und Punkten, klar bezeichnete Tandem-ELO-Änderungen. Freilose, kampflose Ergebnisse und manuelle Punkte zählen nicht als gespielte Partien. Klassik-ELO, Rapid-ELO, Blitz-ELO und DWZ bleiben reine externe/manuelle Stammdaten; Chess960-ELO wurde in Beta 15.1 nur gepflegt. Keine neue interne Elo-Berechnung in Beta 15.1.
 - Beta 15.1 führte die Rollen ohne Schemaänderung ein.
 
 ## Beta 15 – Turnierformate, Turnierleitung und Wertungspreise
@@ -84,7 +137,7 @@ Neu: Wähle im Backend unter Turniere den Modus **Einzel – Schweizer System (V
 
 Upgrade: Datenbank sichern und ZIP ohne Deinstallation einspielen. Der Installer ergänzt `discipline` (Standard `tandem`) und eine separate `single_games`-Tabelle. Alte Tandemturniere bleiben erhalten. Der sichtbare Name wurde geändert, die Joomla-Komponentenkennung bleibt bis zur finalen Neuinstallation `com_tandem`.
 
-Roadmap: siehe [Design](docs/superpowers/specs/2026-12-06-club-chess-design.md) und [Implementierungsplan](docs/superpowers/plans/2026-12-06-single-games.md). Die offizielle externe FIDE/DSB-Wertungsdatenbank, automatische Downloads und interne Chess960-Elo sind noch nicht implementiert. KO und Einzel-Rundenturniere sind seit Beta 15 verfügbar. Die bereitgestellte Swiss-Chess-LST/SWX-Datei wird nicht in das Paket aufgenommen. Die Datenquellen für den geplanten Import sind die offiziellen FIDE-Ratinglisten und DSB-CSV-Downloads.
+Roadmap: siehe [Design](docs/superpowers/specs/2026-12-06-club-chess-design.md) und [Implementierungsplan](docs/superpowers/plans/2026-12-06-single-games.md). Die offizielle externe FIDE/DSB-Wertungsdatenbank und automatische Downloads sind noch nicht implementiert. KO und Einzel-Rundenturniere sind seit Beta 15 verfügbar. Die bereitgestellte Swiss-Chess-LST/SWX-Datei wird nicht in das Paket aufgenommen. Die Datenquellen für den geplanten Import sind die offiziellen FIDE-Ratinglisten und DSB-CSV-Downloads.
 
 ## Beta 12 – endgültiger Turnierabschluss und Weihnachtskampfnamen
 
@@ -98,7 +151,7 @@ Der Beta-11-Hotfix für die Joomla-Datenbankaufrufe bleibt enthalten.
 
 1. In Joomla als Administrator anmelden.
 2. **System → Installieren → Erweiterungen** öffnen.
-3. `com_tandem-1.0.0-beta16.2.zip` hochladen.
+3. `MateMate_Chess_1.0.0-beta19.zip` hochladen.
 4. Danach unter **Komponenten → Tandem-Turnierverwaltung** die Verwaltung öffnen.
 5. Turnier öffnen und **Web freigeben** anklicken. Ein unveröffentlichtes Turnier bleibt für Gäste unsichtbar.
 6. **Menüs → Main Menu → Neu → Menüeintragstyp → Tandem-Turnierverwaltung → Turnierübersicht** auswählen. Zugriff: Public (Öffentlich), Status: Veröffentlicht. Als Startseite markieren (Stern), falls das Turnierportal die Homepage sein soll. Weitere Menütypen: Einzelnes Turnier, Turnierarchiv, Spielerverzeichnis und Tandem-ELO-Rangliste. Einen bestehenden URL-Menüeintrag auf den neuen Typ umstellen, statt einen zweiten Eintrag anzulegen.
@@ -120,12 +173,12 @@ Die Komponente prüft die Mindestversion beim Installieren. Beim Deinstallieren 
 - MonsterDYP paart in Runde 1 den höchsten mit dem niedrigsten Tandem-ELO-Wert. In späteren Runden werden möglichst unterschiedliche Punktestände als Partner zusammengeführt. Partnerwiederholungen werden verhindert. Außerdem darf dieselbe Vierergruppe nicht erneut gegeneinander antreten, auch wenn sie in einer späteren Runde anders zu Partnerteams kombiniert würde. Wenn keine vollständige neue Partner- und Gegnerkombination ohne Wiederholungen mehr möglich ist, wird keine Runde erzeugt.
 - Pro Begegnung gibt es zwei Bretter mit gegensätzlicher Farbverteilung. Die Sitzplätze werden vor Ort gewählt: Team 2 (rechts) entscheidet zuerst, Team 1 (links) anschließend. Die Reihenfolge der Namen ist keine Brett- oder Farbzuweisung. Bei der Ergebnismeldung genügt ein Klick auf „Team 1 gewinnt“ oder „Team 2 gewinnt“. Weder Sitzwahl noch entscheidendes Brett werden erfasst. Der Sieg auf einem Brett entscheidet die Tandembegegnung; Remis-Eingaben sind nicht vorgesehen. Normale Ergebnismelder dürfen nur die jüngste, nicht abgeschlossene Turnierrunde ändern. Die getrennte Berechtigung `tandem.correct` erlaubt nachträgliche Korrekturen; bestehende Paarungen bleiben unverändert.
 - Rangfolge nach Punkten, Buchholz und Sonneborn-Berger.
-- Gewertete und ungewertete Turniere; automatische spielerbezogene K-Faktoren nach der Anzahl gewerteter Begegnungen (40/24/16), zentral konfigurierbar.
+- Gewertete und ungewertete Turniere; OpenSkill und Glicko-2 sowie Unterstützung für bestehende K-Faktor-Turniere.
 - Öffentliche Turnierlisten, Teilnehmerlisten, Turniertabellen, Paarungen, Ergebnisanzeige, Spielerverzeichnis und Elo-Rangliste mit verlinkten Profilen.
 - Native Joomla-Menütypen und eigener SEF-Router.
 - Frontend-Rundenauslosung mit eigener Berechtigung und Prüfung des Rundenstands.
 - Ergebnismeldung nur für angemeldete Benutzer, denen die Joomla-Berechtigung `tandem.report` zugewiesen wurde.
-- Spielerprofile mit aktueller und höchster Tandem-ELO, gewerteten Begegnungen, Siegen/Niederlagen, aktuellem K-Faktor, Wertungsstatus, Wertungsverlauf, Turnierplatzierungen, Tandem-ELO-Änderungen und Teamkollegen.
+- Spielerprofile mit aktueller und höchster Tandem-ELO, gewerteten Begegnungen, Siegen/Niederlagen, Unsicherheit, Wertungsstatus, Wertungsverlauf, Turnierplatzierungen, Tandem-ELO-Änderungen und Teamkollegen.
 - Archivansicht getrennt von aktuellen Turnieren; veröffentlichte archivierte Turniere bleiben in Spielerprofilen sichtbar.
 - Veröffentlichung und Archivierung sind voneinander unabhängige Einstellungen.
 
@@ -147,23 +200,9 @@ Die gewünschte Formel `Teams − 1` ergibt bei einem vollständigen Rundenturni
 
 MonsterDYP unterstützt jede Teilnehmerzahl ab vier. Pro Runde werden so viele vollständige Vierergruppen wie möglich gebildet; die übrigen 0–3 Spieler erhalten je ein individuelles Freilos (1 Punkt, keine Elo, keine gewertete Begegnung, kein direkter Buchholz-/Sonneborn-Berger-Beitrag). Die Anzahl bisheriger Freilose hat Vorrang, danach werden niedrigere Punktzahl und niedrigere Elo bevorzugt. Die Suche prüft alternative gleich faire Freilosgruppen, wenn keine legalen Partner/Gegner gefunden werden. Eine Runde wird verweigert, wenn unter den Regeln und innerhalb der Suchgrenzen keine gültige Paarung gefunden wird.
 
-### Tandem-ELO
+### Historische Tandem-ELO
 
-Bei neuen Turnieren genügt die Auswahl **Gewertet (Standard)** oder **Ungewertet**. Die Wertungsregeln sind unter **Optionen / Berechtigungen → Tandem-ELO** einstellbar. Standard:
-
-| Bereits gespielte gewertete Begegnungen | K |
-| --- | ---: |
-| 0–29 | 40 |
-| 30–99 | 24 |
-| ab 100 | 16 |
-
-Die Erwartungswerte werden wie bisher aus den Teamdurchschnitten der beim Teilnehmerbeitritt gespeicherten Elo berechnet. Für jeden Spieler gilt `Änderung = individueller K × (Ergebnis des Teams − erwartetes Ergebnis des Teams)`. Die Summe wird beim Turnierabschluss auf zwei Nachkommastellen gerundet und zur aktuellen Spielerwertung addiert. Unterschiedliche K-Faktoren können zu unterschiedlichen Elo-Änderungen zweier Partner und zu einer nicht ausgeglichenen Gesamtänderung führen.
-
-Es zählen tatsächlich ausgetragene, entschiedene Begegnungen in abgeschlossenen gewerteten Turnieren (einschließlich archivierter und älterer Fest-K-Turniere), nicht Freilose, ungewertete Turniere oder offene Partien. Neu angelegte Spieler beginnen mit null registrierten Begegnungen, unabhängig von ihrer Start-Elo. Die Anzahl wird beim Abschluss des Turniers aus der bisherigen abgeschlossenen Historie ermittelt und innerhalb des Turniers in Rundenreihenfolge fortgeschrieben. Ein Spieler mit 29 bisherigen Begegnungen erhält für die nächste gewertete Begegnung K=40 und danach K=24. Bei parallel stattfindenden Turnieren gilt die Reihenfolge der Turnierabschlüsse. Die Elo-Erwartungswerte innerhalb des Turniers bleiben auf Basis der gespeicherten Startwerte konstant.
-
-Neue gewertete Turniere speichern bei Erstellung beziehungsweise Umstellung auf automatische Wertung die globalen Regeln als Snapshot. Spätere Änderungen in den Optionen wirken nur auf neue Turniere oder neu umgestellte Turniere; der Wertungsmodus ist ab der ersten erzeugten Runde gesperrt. Ungewertete Turniere haben dieselben Paarungen und Tabellen, erscheinen in der Turnierhistorie als ungewertet, schreiben aber keine Elo-Änderungen und zählen nicht zur Erfahrung.
-
-Die höchste Elo ist der höchste gespeicherte Wert inklusive aktueller und historischer Vorher-/Nachher-Werte. Die Profilstatistik (Siege, Niederlagen, Erfahrung, Elo-Maximum) berücksichtigt alle gewerteten Begegnungen, auch solche in unveröffentlichten Turnieren, ohne deren Namen oder Ergebnisse offenzulegen. Der angezeigte aktuelle K-Faktor gilt nach den globalen Regeln für neue Turniere. Die Wertung ist eine interne Tandem-ELO, keine offizielle FIDE-ELO oder DWZ.
+Ältere Turniere behalten ihre gespeicherte automatische oder feste K-Faktor-Regel. Bei der automatischen Regel galten standardmäßig K = 40 für 0–29, 24 für 30–99 und 16 ab 100 Begegnungen. Die Erwartung basiert auf den Teamdurchschnitten bei Anmeldung. Für neue Wertungsturniere gelten die [Modelle ab Beta 16.3](docs/wertungsmodelle.md).
 
 ### Update von Beta 1–4
 

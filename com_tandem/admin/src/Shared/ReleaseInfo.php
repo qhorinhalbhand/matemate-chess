@@ -1,17 +1,17 @@
 <?php
 namespace Tandem\Component\Tandem\Administrator\Shared;
 
+use Joomla\CMS\Language\Text;
+
 final class ReleaseInfo
 {
-    public const VERSION = '1.0.0-beta16.2';
+    public const VERSION = '1.0.0-beta19';
+
     public static function render(): string
     {
-        return '<details class="tandem-section tandem-release"><summary>Version '.self::VERSION.' · Entwicklungsplan</summary>'
-            .'<p>Geplante Schritte (Reihenfolge kann sich ändern):</p><ul>'
-            .'<li>Beta 16 (enthalten): Turnierserien, Gesamtwertung, Teilnahmebonus und Streichresultate.</li>'
-            .'<li>Beta 17: DSB-/FIDE-Wertungsdaten und Spielerzuordnung.</li>'
-            .'<li>Beta 18: eigenständige lokale Chess960-ELO und Wertungsverlauf.</li>'
-            .'<li>Beta 19 / RC: Bedienung, Integrationstests und Sicherheitsprüfung.</li>'
-            .'</ul></details>';
+        $text = static fn(string $key): string => htmlspecialchars(Text::_('COM_TANDEM_RELEASE_'.$key), ENT_QUOTES, 'UTF-8');
+        return '<details class="tandem-section tandem-release"><summary>Version '.self::VERSION.' · '.$text('PLAN').'</summary><ul>'
+            .'<li>'.self::VERSION.' – '.$text('BETA19').'</li><li>1.0.0 RC1 – '.$text('RC1').'</li>'
+            .'<li>1.0.0 – '.$text('STABLE').'</li></ul></details>';
     }
 }

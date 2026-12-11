@@ -1,0 +1,1 @@
+-- Beta 19 adds columns through the idempotent installer postflight.

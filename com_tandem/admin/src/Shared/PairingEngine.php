@@ -1,6 +1,6 @@
 <?php
 /**
- * Pure pairing helpers for Tandem Tournament Manager.
+ * Pure pairing helpers for MateMate Chess.
  * No Joomla dependency; used by the component and the standalone test suite.
  */
 namespace Tandem\Component\Tandem\Administrator\Shared;

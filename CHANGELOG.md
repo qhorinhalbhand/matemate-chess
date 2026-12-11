@@ -1,5 +1,32 @@
 # Changelog
 
+## 1.0.0-beta19 · 10. Dezember 2026
+
+- Schmalere Turnieranlage, 00:00 als Startzeit, Filter für Art und Status sowie getrennte Ansichten für laufende, geplante und abgeschlossene Turniere und Serien.
+- Disziplinbezogene Teilnehmerauswahl, sortierte Setzlisten und passende Wertungspreise. Chess960-Wertungsverlauf in der Spieleransicht.
+- Vollständige Spielpläne für neue Rundenturniere mit manuellen oder zufälligen Startnummern, festen Teilnehmerfeldern und Spieltagen für längere Bedenkzeiten.
+- Getrenntes Ersetzen und Löschen der Verbandskataloge, Spielerübernahme und Wertungsabgleich anhand von Verbandskennungen. Fehler beim Import werden nach Verarbeitungsschritt gemeldet.
+- Das Dashboard zeigt die aktuelle Version und geplante Releases. Installation, Upgrade und Einschränkungen sind im [Testbericht](docs/testbericht-beta19.md) dokumentiert.
+
+
+## 1.0.0-beta18 – MateMate Chess
+
+Gemeinsame Ausgabe der geplanten Betas 17 und 18 auf Basis von 16.3.
+
+- Neue sichtbare Produktidentität mit vier Originalgrafiken, kompakter Administration, frei abschaltbarem öffentlichem Hinweis und optionalem Veranstalterlogo aus der Medienverwaltung.
+- DSB- und FIDE-Kataloge mit administrativem Download und Upload, transaktionalem Austausch, Suche, bestätigter ID-Verknüpfung und optionaler Wertübernahme.
+- Optionale einmalige Chess960-Startwertschätzung. Glicko-2 und OpenSkill bleiben unverändert.
+- Lokale Startuhrzeit, Bedenkzeitvorschläge je Disziplin und freie mehrstufige Zeitkontrolle. Öffentliche Kategorien mit optionalen Geld- und Sachpreisen.
+- Reguläres Update unter com_tandem. Die technische Umbenennung und Bereinigung sind für [RC1](docs/rc1-anforderungen.md) vorgemerkt.
+
+## 1.0.0-beta16.3
+
+- OpenSkill Bradley-Terry Full für Tandem mit festen und wechselnden Partnern, Glicko-2 für Chess960 mit einer Periode je Turnier.
+- Getrennte Setzwerte für Klassik, Blitz, Rapid und Chess960. Manuelle Wertungskorrekturen und gezieltes Zurücksetzen der Unsicherheit.
+- Gespeicherte Eingangsstände, Reservierungen und Versionsprüfung je Spieler und System. Transaktionaler Abschluss mit Modellverlauf und Tandemprognosen.
+- Getrennte öffentliche Ranglisten, vorläufige Wertungen, Unsicherheiten und historische Verfahren. Bestehende K-Faktor-Turniere bleiben erhalten.
+- Additive Migration ohne Neuberechnung. Siehe [Betrieb](docs/wertungen-16.3.md), [Mathematik](docs/wertungsmodelle.md) und [Testbericht](docs/testbericht-16.3.md).
+
 ## 1.0.0-beta16.2
 
 - Neue Turniere starten mit den Preisprioritäten 14, 13 und 12.

@@ -44,7 +44,7 @@ return new class implements InstallerScriptInterface {
         // Intentionally keep the component tables: uninstalling the code must not
         // silently destroy player records, tournament history or rating history.
         Factory::getApplication()->enqueueMessage(
-            'Die Tandem-Datenbanktabellen bleiben erhalten. Bitte vor einer endgültigen Datenlöschung ein Datenbank-Backup erstellen.',
+            'Die Datenbanktabellen von MateMate Chess bleiben erhalten. Bitte vor einer endgültigen Datenlöschung ein Datenbank-Backup erstellen.',
             'message'
         );
         return true;
@@ -71,12 +71,21 @@ return new class implements InstallerScriptInterface {
                 'automatic_pairing' => "VARCHAR(6) NOT NULL DEFAULT ''",
                 'discipline' => "VARCHAR(16) NOT NULL DEFAULT 'tandem'",
                 'prize_config' => 'TEXT DEFAULT NULL',
+                'rr_start_order' => 'TEXT DEFAULT NULL',
+                'round_days' => 'TEXT DEFAULT NULL',
+                'base_minutes' => 'SMALLINT UNSIGNED DEFAULT NULL',
+                'event_time' => 'VARCHAR(5) DEFAULT NULL',
+                'time_control' => 'VARCHAR(160) DEFAULT NULL',
                 'prize_results' => 'TEXT DEFAULT NULL',
             ] as $name => $definition) {
                 if (!isset($columns[$name])) {
                     $db->setQuery('ALTER TABLE ' . $db->quoteName($table) . ' ADD COLUMN '
                         . $db->quoteName($name) . ' ' . $definition)->execute();
                 }
+            }
+            $table = $db->replacePrefix('#__tandem_matches');
+            if (!isset($db->getTableColumns($table)['forfeit'])) {
+                $db->setQuery('ALTER TABLE '.$db->quoteName($table).' ADD COLUMN '.$db->quoteName('forfeit').' TINYINT(1) NOT NULL DEFAULT 0')->execute();
             }
             $table = $db->replacePrefix('#__tandem_tournament_players');
             $columns = $db->getTableColumns($table);
@@ -87,6 +96,33 @@ return new class implements InstallerScriptInterface {
             $columns = $db->getTableColumns($table);
             foreach (['elo'=>'INT UNSIGNED NOT NULL DEFAULT 0','rapid_elo'=>'INT UNSIGNED NOT NULL DEFAULT 0','blitz_elo'=>'INT UNSIGNED NOT NULL DEFAULT 0','chess960_elo'=>'INT UNSIGNED NOT NULL DEFAULT 0','birth_year'=>'SMALLINT UNSIGNED NOT NULL DEFAULT 0', 'birth_date'=>'DATE DEFAULT NULL', 'gender'=>"VARCHAR(1) NOT NULL DEFAULT ''"] as $name=>$definition) {
                 if (!isset($columns[$name])) $db->setQuery('ALTER TABLE '.$db->quoteName($table).' ADD COLUMN '.$db->quoteName($name).' '.$definition)->execute();
+            }
+            $catalog = $db->replacePrefix('#__tandem_catalog');
+            $columns = $db->getTableColumns($catalog);
+            foreach ([
+                'first_name' => "VARCHAR(190) NOT NULL DEFAULT ''",
+                'last_name' => "VARCHAR(190) NOT NULL DEFAULT ''",
+                'birth_year' => "SMALLINT UNSIGNED NOT NULL DEFAULT 0",
+                'gender' => "VARCHAR(1) NOT NULL DEFAULT ''",
+            ] as $name => $definition) {
+                if (!isset($columns[$name])) {
+                    $db->setQuery('ALTER TABLE '.$db->quoteName($catalog).' ADD COLUMN '.$db->quoteName($name).' '.$definition)->execute();
+                }
+            }
+            $missing = $db->setQuery('SELECT p.* FROM #__tandem_players p WHERE '
+                .'(SELECT COUNT(*) FROM #__tandem_ratings r WHERE r.player_id=p.id)<2')->loadObjectList();
+            if ($missing) {
+                require_once JPATH_ADMINISTRATOR.'/components/com_tandem/src/Shared/TandemService.php';
+                $db->transactionStart();
+                try {
+                    foreach ($missing as $player) {
+                        \Tandem\Component\Tandem\Administrator\Shared\ModernRatings::initialize($player,true);
+                    }
+                    $db->transactionCommit();
+                } catch (\Throwable $e) {
+                    $db->transactionRollback();
+                    throw $e;
+                }
             }
         }
         return true;

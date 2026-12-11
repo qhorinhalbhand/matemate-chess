@@ -22,6 +22,8 @@ final class PrizeEngine
             if(!$required && $value===0) continue;
             if($value<1||$value>14||isset($used[$value])) throw new \InvalidArgumentException('Preis-Punktwerte müssen eindeutig sein und zwischen 1 und 14 liegen.');
             $used[$value]=true; $out[$key]=$value;
+            $amount = EventDetails::plain($input[$key.'_amount'] ?? '', 60);
+            if ($amount !== '') $out[$key.'_amount'] = $amount;
             if(str_starts_with($key,'rating')){
                 $limit=$input[$key.'_limit']??0;
                 if(!is_scalar($limit)||!preg_match('/^\d{1,4}$/D',(string)$limit)||(int)$limit<1||(int)$limit>5000)throw new \InvalidArgumentException('Ungültige Wertungsgrenze.');
@@ -96,7 +98,8 @@ final class PrizeEngine
                 }
                 $winner=$id;$awarded[$id]=true;break;
             }
-            $out[]=['key'=>$key,'label'=>self::label($key,$config),'value'=>$value,'player_id'=>$winner];
+            $out[]=['key'=>$key,'label'=>self::label($key,$config),'value'=>$value,'player_id'=>$winner]
+                + (isset($config[$key.'_amount']) ? ['amount'=>$config[$key.'_amount']] : []);
         }
         return $out;
     }
@@ -107,7 +110,7 @@ final class PrizeEngine
         if(!is_array($rows)||!$rows)return '';
         usort($rows,static fn($a,$b)=>(int)$b['value']<=>(int)$a['value']);
         $html='<section class="tandem-section"><h3>Preisträger</h3><div class="tandem-table-wrap"><table class="tandem-table table"><thead><tr><th>Preis</th>'.($showValue?'<th>Preis-Punktwert</th>':'').'<th>Preisträger/-in</th></tr></thead><tbody>';
-        foreach($rows as $r)$html.='<tr><td>'.TandemService::h($r['label']).'</td>'.($showValue?'<td>'.(int)$r['value'].'</td>':'').'<td>'.($r['player_id']===null?'Nicht vergeben':$name((int)$r['player_id'])).'</td></tr>';
+        foreach($rows as $r)$html.='<tr><td>'.TandemService::h($r['label'].(isset($r['amount'])?' · '.$r['amount']:'')).'</td>'.($showValue?'<td>'.(int)$r['value'].'</td>':'').'<td>'.($r['player_id']===null?'Nicht vergeben':$name((int)$r['player_id'])).'</td></tr>';
         return $html.'</tbody></table></div></section>';
     }
 }

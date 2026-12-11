@@ -134,8 +134,8 @@ final class TournamentRules
             'delete_player', 'delete_tournament' => 'core.delete',
             'correct_result', 'single_correct', 'correct_single_pairings' => 'tandem.correct',
             'add_participants', 'set_participant_active', 'remove_participant', 'add_point_adjustment', 'create_fixed_team', 'delete_team', 'randomize_teams',
-            'set_team_name', 'generate_round', 'set_result', 'single_result', 'finalize_tournament',
-            'toggle_published', 'toggle_archived', 'change_nickname_only', 'change_prizes', 'change_round_count', 'change_rating_mode' => 'core.edit',
+            'set_start_numbers', 'set_team_name', 'generate_round', 'set_result', 'single_result', 'finalize_tournament',
+            'toggle_published', 'toggle_archived', 'change_nickname_only', 'change_prizes', 'change_event_details', 'change_round_count', 'change_rating_mode' => 'core.edit',
             default => throw new \InvalidArgumentException('Unbekannte Aktion.'),
         };
     }
@@ -172,7 +172,7 @@ final class TournamentRules
     {
         return self::canFrontendManage($user) && in_array($task, [
             'add_participants','set_participant_active','remove_participant','add_point_adjustment',
-            'create_fixed_team','delete_team','randomize_teams','set_team_name','generate_round',
+            'create_fixed_team','delete_team','randomize_teams','set_start_numbers','set_team_name','generate_round',
             'set_result','single_result','correct_result','single_correct','correct_single_pairings',
             'finalize_tournament','change_prizes','change_nickname_only','change_round_count','change_rating_mode',
             'toggle_published','toggle_archived',
