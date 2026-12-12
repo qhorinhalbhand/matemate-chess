@@ -32,7 +32,7 @@ jobs:
             pandoc --standalone --metadata title="MateMate Chess · $doc" "docs/$doc.md" -o "_site/$doc.html"
             sed -i -E 's|href="([^":]+\.md)(#[^"]*)?"|href="https://github.com/qhorinhalbhand/matemate-chess/blob/${{ github.sha }}/docs/\1\2"|g' "_site/$doc.html"
           done
-      - uses: actions/upload-pages-artifact@v3.0.1
+      - uses: actions/upload-pages-artifact@v5.0.0
         with:
           path: _site
   deploy:
