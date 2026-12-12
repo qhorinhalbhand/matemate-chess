@@ -23,7 +23,11 @@ jobs:
           cp com_matemate/media/images/branding/matemate-chess-wordmark.png _site/logo.png
           python3 tools/feeds.py _site/updates
           if [[ -n "$RELEASE_TAG" ]]; then grep -F "<version>${RELEASE_TAG#v}</version>" _site/updates/rc.xml; fi
-          sudo apt-get update -q && sudo apt-get install -y pandoc
+          # Use only the Ubuntu archive. Third-party runner feeds are not required.
+          mkdir -p "$RUNNER_TEMP/ubuntu-apt"
+          cp /etc/apt/sources.list.d/ubuntu.sources "$RUNNER_TEMP/ubuntu-apt/"
+          apt_options=(-o "Dir::Etc::sourceparts=$RUNNER_TEMP/ubuntu-apt" -o Acquire::Retries=3)
+          sudo apt-get "${apt_options[@]}" update -q && sudo apt-get "${apt_options[@]}" install -y pandoc
           for doc in guide technical github; do
             pandoc --standalone --metadata title="MateMate Chess · $doc" "docs/$doc.md" -o "_site/$doc.html"
             sed -i -E 's|href="([^":]+\.md)(#[^"]*)?"|href="https://github.com/qhorinhalbhand/matemate-chess/blob/${{ github.sha }}/docs/\1\2"|g' "_site/$doc.html"

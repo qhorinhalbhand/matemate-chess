@@ -22,8 +22,12 @@ jobs:
           persist-credentials: false
       - name: PHP and XML checks, regression tests and package
         run: |
-          sudo apt-get update -q
-          sudo apt-get install -y php8.3-{cli,curl,gd,intl,mbstring,mysql,sqlite3,xml,zip}
+          # Use only the Ubuntu archive. Third-party runner feeds are not required.
+          mkdir -p "$RUNNER_TEMP/ubuntu-apt"
+          cp /etc/apt/sources.list.d/ubuntu.sources "$RUNNER_TEMP/ubuntu-apt/"
+          apt_options=(-o "Dir::Etc::sourceparts=$RUNNER_TEMP/ubuntu-apt" -o Acquire::Retries=3)
+          sudo apt-get "${apt_options[@]}" update -q
+          sudo apt-get "${apt_options[@]}" install -y php8.3-{cli,curl,gd,intl,mbstring,mysql,sqlite3,xml,zip}
           sudo update-alternatives --set php /usr/bin/php8.3
           find com_matemate tests -name '*.php' -print0 | xargs -0 -n1 php -l
           if git grep -nE '\b(eval|shell_exec|unserialize|passthru)\s*\(' -- 'com_matemate/*.php'; then exit 1; fi
@@ -38,7 +42,7 @@ jobs:
           source "$RUNNER_TEMP/venv/bin/activate"
           pip install -r tools/requirements.txt
           pip check
-          playwright install --with-deps chromium
+          playwright install chromium
           python tests/openskill-reference.py
           python tests/admin-theme.py
           python tests/manual-selection.py
