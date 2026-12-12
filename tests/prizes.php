@@ -1,9 +1,9 @@
 <?php
 define('_JEXEC',1);
-require __DIR__.'/../com_tandem/admin/src/Shared/TandemService.php';
-require __DIR__.'/../com_tandem/admin/src/Service/AdminRenderer.php';
-use Tandem\Component\Tandem\Administrator\Service\AdminRenderer;
-use Tandem\Component\Tandem\Administrator\Shared\PrizeEngine as P;
+require __DIR__.'/../com_matemate/admin/src/Shared/MateMateService.php';
+require __DIR__.'/../com_matemate/admin/src/Service/AdminRenderer.php';
+use MateMate\Component\MateMate\Administrator\Service\AdminRenderer;
+use MateMate\Component\MateMate\Administrator\Shared\PrizeEngine as P;
 $failed=0;
 function test($label,$f){global $failed;try{if(!$f())throw new RuntimeException('unexpected result');echo "PASS: $label\n";}catch(Throwable $e){echo "FAIL: $label: {$e->getMessage()}\n";$failed++;}}
 function person($id,$year,$gender,$date=null){return (object)['id'=>$id,'birth_year'=>$year,'gender'=>$gender,'birth_date'=>$date];}

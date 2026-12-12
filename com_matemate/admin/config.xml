@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<config>
+  <fieldset name="branding" label="COM_MATEMATE_BRANDING" description="COM_MATEMATE_BRANDING_DESC">
+    <field name="show_organizer" type="radio" layout="joomla.form.field.radio.switcher" label="COM_MATEMATE_SHOW_ORGANIZER" default="0" filter="integer">
+      <option value="0">JNO</option>
+      <option value="1">JYES</option>
+    </field>
+    <field name="organizer_name" type="text" label="COM_MATEMATE_ORGANIZER_NAME" filter="string" maxlength="160" showon="show_organizer:1" />
+    <field name="organizer_logo" type="media" types="images" label="COM_MATEMATE_ORGANIZER_LOGO" description="COM_MATEMATE_ORGANIZER_LOGO_DESC" filter="string" showon="show_organizer:1" preview="false" />
+    <field name="product_logo" type="list" label="COM_MATEMATE_PRODUCT_LOGO" default="icon" filter="cmd" validate="options">
+      <option value="none">COM_MATEMATE_LOGO_NONE</option>
+      <option value="icon">COM_MATEMATE_LOGO_ICON</option>
+      <option value="wordmark">COM_MATEMATE_LOGO_WORDMARK</option>
+    </field>
+    <field name="show_powered_by" type="radio" layout="joomla.form.field.radio.switcher" label="COM_MATEMATE_SHOW_POWERED_BY" default="1" filter="integer">
+      <option value="0">JNO</option>
+      <option value="1">JYES</option>
+    </field>
+    <field name="product_position" type="list" label="COM_MATEMATE_PRODUCT_POSITION" default="footer" filter="cmd" validate="options">
+      <option value="header">COM_MATEMATE_POSITION_HEADER</option>
+      <option value="footer">COM_MATEMATE_POSITION_FOOTER</option>
+    </field>
+  </fieldset>
+  <fieldset name="modern_ratings" label="COM_MATEMATE_MODEL_STATUS">
+    <field name="os_beta" type="number" label="COM_MATEMATE_OS_BETA" default="4.166666666666667" min="0.01" max="100" step="0.000000000000001" filter="float" validate="number" required="true" />
+    <field name="os_tau" type="number" label="COM_MATEMATE_OS_TAU" default="0.08333333333333333" min="0" max="10" step="0.00000000000000001" filter="float" validate="number" required="true" />
+    <field name="os_kappa" type="number" label="COM_MATEMATE_OS_KAPPA" default="0.0001" min="0.000000001" max="1" step="0.000000001" filter="float" validate="number" required="true" />
+    <field name="os_sigma" type="number" label="COM_MATEMATE_OS_SIGMA" default="8.75" min="0.01" max="100" step="0.000000001" filter="float" validate="number" required="true" />
+    <field name="os_threshold" type="number" label="COM_MATEMATE_OS_THRESHOLD" default="110" min="1" max="4000" step="0.000000001" filter="float" validate="number" required="true" />
+    <field name="g2_tau" type="number" label="COM_MATEMATE_G2_TAU" default="0.5" min="0.01" max="2" step="0.000000001" filter="float" validate="number" required="true" />
+    <field name="g2_rd" type="number" label="COM_MATEMATE_G2_RD" default="350" min="1" max="1000" step="0.000000001" filter="float" validate="number" required="true" />
+    <field name="g2_max_rd" type="number" label="COM_MATEMATE_G2_MAX_RD" default="350" min="1" max="1000" step="0.000000001" filter="float" validate="number" required="true" />
+    <field name="g2_volatility" type="number" label="COM_MATEMATE_G2_VOLATILITY" default="0.06" min="0.0001" max="1" step="0.000000001" filter="float" validate="number" required="true" />
+    <field name="g2_threshold" type="number" label="COM_MATEMATE_G2_THRESHOLD" default="110" min="1" max="4000" step="0.000000001" filter="float" validate="number" required="true" />
+    <field name="inactivity_days" type="number" label="COM_MATEMATE_INACTIVITY_DAYS" default="90" min="1" max="3650" step="1" filter="integer" validate="number" required="true" />
+  </fieldset>
+  <fieldset name="permissions" label="JCONFIG_PERMISSIONS_LABEL">
+    <field name="rules" type="rules" component="com_matemate" section="component" label="JCONFIG_PERMISSIONS_LABEL" filter="rules" validate="rules" />
+  </fieldset>
+</config>

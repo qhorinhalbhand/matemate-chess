@@ -2,8 +2,8 @@
 /** CLI smoke test. Writes synthetic records to a disposable local Joomla database. */
 use Joomla\CMS\Factory;
 use Joomla\Database\DatabaseInterface;
-use Tandem\Component\Tandem\Administrator\Shared\TandemService as S;
-use Tandem\Component\Tandem\Administrator\Shared\ModernRatings as M;
+use MateMate\Component\MateMate\Administrator\Shared\MateMateService as S;
+use MateMate\Component\MateMate\Administrator\Shared\ModernRatings as M;
 
 if (PHP_SAPI !== 'cli' || ($argv[2] ?? '') !== '--synthetic-local-test' || !is_file($argv[1].'/configuration.php')) exit(2);
 define('_JEXEC',1);
@@ -14,7 +14,7 @@ $container = Factory::getContainer();
 $container->alias('session','session.cli')->alias(Joomla\CMS\Session\Session::class,'session.cli')
     ->alias(Joomla\Session\SessionInterface::class,'session.cli');
 Factory::$application = $container->get(Joomla\Console\Application::class);
-require JPATH_ADMINISTRATOR.'/components/com_tandem/src/Shared/TandemService.php';
+require JPATH_ADMINISTRATOR.'/components/com_matemate/src/Shared/MateMateService.php';
 $db = $container->get(DatabaseInterface::class);
 function verify(bool $ok,string $label): void
 {
@@ -23,11 +23,11 @@ function verify(bool $ok,string $label): void
 }
 
 // This replaces both catalogs. Refuse to touch populated installations.
-if (S::players() || $db->setQuery('SELECT COUNT(*) FROM #__tandem_catalog')->loadResult()) {
+if (S::players() || $db->setQuery('SELECT COUNT(*) FROM #__matemate_catalog')->loadResult()) {
     throw new RuntimeException('Run on a fresh isolated fixture only.');
 }
-require_once JPATH_ADMINISTRATOR.'/components/com_tandem/src/Shared/CatalogService.php';
-use Tandem\Component\Tandem\Administrator\Shared\CatalogService as C;
+require_once JPATH_ADMINISTRATOR.'/components/com_matemate/src/Shared/CatalogService.php';
+use MateMate\Component\MateMate\Administrator\Shared\CatalogService as C;
 function feed(string $source, string $body): int
 {
     $file=tmpfile();
@@ -84,4 +84,14 @@ $dsbId=C::create('dsb','NU12345',C::digest($row),$row->first_name,$row->last_nam
 $p=S::player($dsbId);
 verify($p->first_name==='Sample' && $p->last_name==='Test' && $p->gender==='f' && $p->birth_year==1997
     && $p->dwz==1510 && $p->elo==1660, 'DSB adoption with profile fields and cross-listed Elo');
+feed('dsb',"ID,Name,DWZ,Geburtsdatum,Verein\n12345,Test,1580,12.02.1997,Testclub\n");
+feed('fide',str_replace('<rating>2000','<birthday>1994</birthday><rating>2190',$xml));
+verify(C::refreshAll()===2 && !C::refreshAll(),'Bulk refresh changes only linked profiles, once');
+$p=S::player($dsbId);
+verify($p->club==='Testclub' && $p->birth_date==='1997-02-12' && $p->dwz==1580
+    && S::player($newId)->elo==2190 && S::player($newId)->birth_year==1994
+    && S::player($id)->dwz==1510 && S::tournamentPlayers($tid)[0]->entry_rapid_elo==1670,'Bulk fields and snapshot');
+feed('dsb',$csv);
+C::refreshAll();
+verify(S::player($dsbId)->birth_date==='1997-02-12' && S::player($dsbId)->club==='Testclub','Keep precise date and missing club');
 echo 'Joomla '.JVERSION.PHP_EOL;

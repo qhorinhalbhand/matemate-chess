@@ -1,0 +1,281 @@
+CREATE TABLE IF NOT EXISTS `#__matemate_players` (
+  `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `first_name` VARCHAR(120) NOT NULL,
+  `last_name` VARCHAR(120) NOT NULL,
+  `nickname` VARCHAR(120) NOT NULL DEFAULT '',
+  `dwz` INT UNSIGNED NOT NULL DEFAULT 0,
+  `elo` INT UNSIGNED NOT NULL DEFAULT 0,
+  `rapid_elo` INT UNSIGNED NOT NULL DEFAULT 0,
+  `blitz_elo` INT UNSIGNED NOT NULL DEFAULT 0,
+  `chess960_elo` INT UNSIGNED NOT NULL DEFAULT 0,
+  `club` VARCHAR(190) NOT NULL DEFAULT '',
+  `age_prizes` TINYINT UNSIGNED NOT NULL DEFAULT 1,
+  `birth_year` SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+  `birth_date` DATE DEFAULT NULL,
+  `gender` VARCHAR(1) NOT NULL DEFAULT '',
+  `tandem_elo` DECIMAL(8,2) NOT NULL DEFAULT 1500.00,
+  `active` TINYINT(1) NOT NULL DEFAULT 1,
+  `created` DATETIME NOT NULL,
+  `modified` DATETIME NOT NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_matemate_players_name` (`last_name`,`first_name`),
+  KEY `idx_matemate_players_active` (`active`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `#__matemate_tournaments` (
+  `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `title` VARCHAR(190) NOT NULL,
+  `event_date` DATE NOT NULL,
+  `rr_start_order` TEXT DEFAULT NULL,
+  `round_days` TEXT DEFAULT NULL,
+  `round_times` TEXT DEFAULT NULL,
+  `event_time` VARCHAR(5) DEFAULT NULL,
+  `time_control` VARCHAR(160) DEFAULT NULL,
+  `format` VARCHAR(32) NOT NULL,
+  `discipline` VARCHAR(16) NOT NULL DEFAULT 'tandem',
+  `rounds` TINYINT UNSIGNED NOT NULL DEFAULT 5,
+  `rating_mode` VARCHAR(12) NOT NULL DEFAULT 'unrated',
+  `rating_policy` VARCHAR(255) NOT NULL DEFAULT '',
+  `published` TINYINT(1) NOT NULL DEFAULT 0,
+  `nickname_only` TINYINT(1) NOT NULL DEFAULT 0,
+  `automatic_pairing` VARCHAR(6) NOT NULL DEFAULT '',
+  `prize_config` TEXT DEFAULT NULL,
+  `prize_results` TEXT DEFAULT NULL,
+  `archived` TINYINT(1) NOT NULL DEFAULT 0,
+  `status` VARCHAR(20) NOT NULL DEFAULT 'planned',
+  `created_by` INT UNSIGNED NOT NULL DEFAULT 0,
+  `created` DATETIME NOT NULL,
+  `modified` DATETIME NOT NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_matemate_tournaments_date` (`event_date`),
+  KEY `idx_matemate_tournaments_public` (`published`,`archived`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `#__matemate_tournament_players` (
+  `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `tournament_id` INT UNSIGNED NOT NULL,
+  `player_id` INT UNSIGNED NOT NULL,
+  `tournament_active` TINYINT(1) NOT NULL DEFAULT 1,
+  `entry_round` TINYINT UNSIGNED NOT NULL DEFAULT 1,
+  `snapshot_first` VARCHAR(120) NOT NULL,
+  `snapshot_last` VARCHAR(120) NOT NULL,
+  `snapshot_nickname` VARCHAR(120) NOT NULL DEFAULT '',
+  `entry_classic_elo` INT UNSIGNED NOT NULL DEFAULT 0,
+  `entry_rapid_elo` INT UNSIGNED NOT NULL DEFAULT 0,
+  `entry_blitz_elo` INT UNSIGNED NOT NULL DEFAULT 0,
+  `entry_chess960_elo` INT UNSIGNED NOT NULL DEFAULT 0,
+  `point_adjustments` TEXT DEFAULT NULL,
+  `entry_dwz` INT UNSIGNED NOT NULL DEFAULT 0,
+  `entry_elo` DECIMAL(8,2) NOT NULL DEFAULT 1500.00,
+  `elo_change` DECIMAL(8,2) DEFAULT NULL,
+  `elo_before` DECIMAL(8,2) DEFAULT NULL,
+  `elo_after` DECIMAL(8,2) DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_matemate_tournament_player` (`tournament_id`,`player_id`),
+  KEY `idx_matemate_tp_player` (`player_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `#__matemate_rounds` (
+  `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `tournament_id` INT UNSIGNED NOT NULL,
+  `round_no` TINYINT UNSIGNED NOT NULL,
+  `status` VARCHAR(20) NOT NULL DEFAULT 'open',
+  `created` DATETIME NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_matemate_round` (`tournament_id`,`round_no`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `#__matemate_teams` (
+  `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `tournament_id` INT UNSIGNED NOT NULL,
+  `round_id` INT UNSIGNED DEFAULT NULL,
+  `team_name` VARCHAR(120) NOT NULL DEFAULT '',
+  `player1_id` INT UNSIGNED NOT NULL,
+  `player2_id` INT UNSIGNED NOT NULL,
+  `team_rating` DECIMAL(8,2) NOT NULL DEFAULT 1500.00,
+  `signature` VARCHAR(64) NOT NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_matemate_teams_tournament` (`tournament_id`,`round_id`),
+  KEY `idx_matemate_teams_players` (`player1_id`,`player2_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `#__matemate_matches` (
+  `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `tournament_id` INT UNSIGNED NOT NULL,
+  `round_id` INT UNSIGNED NOT NULL,
+  `match_no` SMALLINT UNSIGNED NOT NULL,
+  `team1_id` INT UNSIGNED NOT NULL,
+  `team2_id` INT UNSIGNED NOT NULL,
+  `winner_team_id` INT UNSIGNED DEFAULT NULL,
+  `forfeit` TINYINT(1) NOT NULL DEFAULT 0,
+  `deciding_board` TINYINT UNSIGNED DEFAULT NULL,
+  `reported_by` INT UNSIGNED DEFAULT NULL,
+  `reported_at` DATETIME DEFAULT NULL,
+  `note` VARCHAR(255) NOT NULL DEFAULT '',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_matemate_match_no` (`round_id`,`match_no`),
+  KEY `idx_matemate_matches_tournament` (`tournament_id`,`round_id`),
+  KEY `idx_matemate_matches_result` (`winner_team_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `#__matemate_byes` (
+  `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `tournament_id` INT UNSIGNED NOT NULL,
+  `round_id` INT UNSIGNED NOT NULL,
+  `team_id` INT UNSIGNED NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_matemate_bye` (`round_id`,`team_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `#__matemate_rating_history` (
+  `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `player_id` INT UNSIGNED NOT NULL,
+  `tournament_id` INT UNSIGNED DEFAULT NULL,
+  `value_before` DECIMAL(8,2) NOT NULL,
+  `value_after` DECIMAL(8,2) NOT NULL,
+  `change_value` DECIMAL(8,2) NOT NULL,
+  `source_type` VARCHAR(20) NOT NULL DEFAULT 'manual',
+  `created` DATETIME NOT NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_matemate_rating_player` (`player_id`,`created`),
+  KEY `idx_matemate_rating_tournament` (`tournament_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `#__matemate_individual_byes` (
+  `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `tournament_id` INT UNSIGNED NOT NULL,
+  `round_id` INT UNSIGNED NOT NULL,
+  `player_id` INT UNSIGNED NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_matemate_individual_bye` (`round_id`,`player_id`),
+  KEY `idx_matemate_individual_bye_tournament` (`tournament_id`,`player_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `#__matemate_single_games` (
+  `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `tournament_id` INT UNSIGNED NOT NULL,
+  `round_id` INT UNSIGNED NOT NULL,
+  `board_no` SMALLINT UNSIGNED NOT NULL,
+  `white_id` INT UNSIGNED NOT NULL,
+  `black_id` INT UNSIGNED NOT NULL,
+  `result` VARCHAR(20) DEFAULT NULL,
+  `reported_by` INT UNSIGNED DEFAULT NULL,
+  `reported_at` DATETIME DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_matemate_single_board` (`round_id`,`board_no`),
+  KEY `idx_matemate_single_event` (`tournament_id`,`round_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `#__matemate_series` (
+  `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `title` VARCHAR(190) NOT NULL,
+  `planned` SMALLINT UNSIGNED NOT NULL,
+  `drops` SMALLINT UNSIGNED NOT NULL,
+  `bonus` SMALLINT UNSIGNED NOT NULL,
+  `placement_points` TEXT NOT NULL,
+  `published` TINYINT(1) NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `#__matemate_series_events` (
+  `series_id` INT UNSIGNED NOT NULL,
+  `tournament_id` INT UNSIGNED NOT NULL,
+  PRIMARY KEY (`series_id`,`tournament_id`),
+  KEY `idx_matemate_series_event` (`tournament_id`),
+  FOREIGN KEY (`series_id`) REFERENCES `#__matemate_series` (`id`) ON DELETE CASCADE,
+  FOREIGN KEY (`tournament_id`) REFERENCES `#__matemate_tournaments` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `#__matemate_series_archive` (
+  `series_id` INT UNSIGNED NOT NULL,
+  PRIMARY KEY (`series_id`),
+  FOREIGN KEY (`series_id`) REFERENCES `#__matemate_series` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `#__matemate_ratings` (
+  `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `player_id` INT UNSIGNED NOT NULL,
+  `system` VARCHAR(12) NOT NULL,
+  `revision` INT UNSIGNED NOT NULL,
+  `reserved` INT UNSIGNED NOT NULL,
+  `model` TEXT NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_ratings` (`player_id`,`system`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `#__matemate_rating_starts` (
+  `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `tournament_id` INT UNSIGNED NOT NULL,
+  `player_id` INT UNSIGNED NOT NULL,
+  `system` VARCHAR(12) NOT NULL,
+  `revision` INT UNSIGNED NOT NULL,
+  `before_state` TEXT NOT NULL,
+  `parameters` TEXT NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_rating_starts` (`tournament_id`,`player_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `#__matemate_model_history` (
+  `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `tournament_id` INT UNSIGNED DEFAULT NULL,
+  `player_id` INT UNSIGNED NOT NULL,
+  `system` VARCHAR(12) NOT NULL,
+  `algorithm` VARCHAR(80) NOT NULL,
+  `games` INT UNSIGNED NOT NULL,
+  `before_state` TEXT NOT NULL,
+  `after_state` TEXT NOT NULL,
+  `change_value` DOUBLE NOT NULL,
+  `parameters` TEXT NOT NULL,
+  `created` DATETIME NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_model_history` (`player_id`,`tournament_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `#__matemate_predictions` (
+  `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `tournament_id` INT UNSIGNED NOT NULL,
+  `match_id` INT UNSIGNED NOT NULL,
+  `round_no` INT UNSIGNED NOT NULL,
+  `played_at` DATETIME NOT NULL,
+  `probability_a` DOUBLE NOT NULL,
+  `probability_b` DOUBLE NOT NULL,
+  `details` TEXT NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_predictions` (`tournament_id`,`match_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `#__matemate_catalog` (
+  `source` VARCHAR(4) NOT NULL,
+  `external_id` VARCHAR(24) NOT NULL,
+  `name` VARCHAR(190) NOT NULL,
+  `first_name` VARCHAR(190) NOT NULL DEFAULT '',
+  `last_name` VARCHAR(190) NOT NULL DEFAULT '',
+  `birth_date` DATE DEFAULT NULL,
+  `club` VARCHAR(190) NOT NULL DEFAULT '',
+  `birth_year` SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+  `gender` VARCHAR(1) NOT NULL DEFAULT '',
+  `dwz` SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+  `elo` SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+  `rapid_elo` SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+  `blitz_elo` SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+  PRIMARY KEY (`source`,`external_id`),
+  KEY `idx_catalog_name` (`name`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `#__matemate_catalog_status` (
+  `source` VARCHAR(4) NOT NULL,
+  `imported` DATETIME DEFAULT NULL,
+  `entries` INT UNSIGNED NOT NULL DEFAULT 0,
+  `country` CHAR(3) NOT NULL DEFAULT '',
+  `skipped` INT UNSIGNED NOT NULL DEFAULT 0,
+  PRIMARY KEY (`source`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `#__matemate_catalog_links` (
+  `player_id` INT UNSIGNED NOT NULL,
+  `source` VARCHAR(4) NOT NULL,
+  `external_id` VARCHAR(24) NOT NULL,
+  PRIMARY KEY (`player_id`,`source`),
+  UNIQUE KEY `idx_catalog_link` (`source`,`external_id`),
+  FOREIGN KEY (`player_id`) REFERENCES `#__matemate_players` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

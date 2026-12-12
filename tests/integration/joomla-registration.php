@@ -5,10 +5,10 @@
  */
 use Joomla\CMS\Factory;
 use Joomla\Database\DatabaseInterface;
-use Tandem\Component\Tandem\Administrator\Service\AdminRenderer;
-use Tandem\Component\Tandem\Administrator\Shared\ModernRatings;
-use Tandem\Component\Tandem\Administrator\Shared\RatingRenderer;
-use Tandem\Component\Tandem\Administrator\Shared\TandemService as S;
+use MateMate\Component\MateMate\Administrator\Service\AdminRenderer;
+use MateMate\Component\MateMate\Administrator\Shared\ModernRatings;
+use MateMate\Component\MateMate\Administrator\Shared\RatingRenderer;
+use MateMate\Component\MateMate\Administrator\Shared\MateMateService as S;
 
 if (PHP_SAPI!=='cli' || ($argv[2]??'')!=='--synthetic-local-test' || !is_file(($argv[1]??'').'/configuration.php')) exit(2);
 $baseUrl=$argv[3]??null;
@@ -21,8 +21,8 @@ $container=Factory::getContainer();
 $container->alias('session','session.cli')->alias(Joomla\CMS\Session\Session::class,'session.cli')
     ->alias(Joomla\Session\SessionInterface::class,'session.cli');
 Factory::$application=$container->get(Joomla\Console\Application::class);
-require_once JPATH_ADMINISTRATOR.'/components/com_tandem/src/Shared/TandemService.php';
-require_once JPATH_ADMINISTRATOR.'/components/com_tandem/src/Service/AdminRenderer.php';
+require_once JPATH_ADMINISTRATOR.'/components/com_matemate/src/Shared/MateMateService.php';
+require_once JPATH_ADMINISTRATOR.'/components/com_matemate/src/Service/AdminRenderer.php';
 $db=$container->get(DatabaseInterface::class);
 function verify(bool $ok,string $label): void
 {
@@ -41,7 +41,7 @@ $ids=[];
 foreach ([['Zulu',1923.6,0],['Alpha',1470.4,2999]] as [$last,$rating,$mirror]) {
     $id=S::savePlayer(['first_name'=>'Synthetic '.$run,'last_name'=>$last,'active'=>1,'chess960_elo'=>$rating,
         'dwz'=>2200,'elo'=>2300,'rapid_elo'=>2400,'blitz_elo'=>2500,'tandem_elo'=>2600]);
-    $db->setQuery('UPDATE #__tandem_players SET chess960_elo='.(int)$mirror.' WHERE id='.$id)->execute();
+    $db->setQuery('UPDATE #__matemate_players SET chess960_elo='.(int)$mirror.' WHERE id='.$id)->execute();
     $states=ModernRatings::states([$id])[$id];
     $option=$options->invoke($renderer,$event,S::player($id),$states);
     verify(str_contains($option,'Chess960-ELO '.round($rating).'</option>'),'Admin selection uses Glicko-2 with profile value '.$mirror);
@@ -61,7 +61,7 @@ $awards=array_column(json_decode(S::tournament($tid)->prize_results,true),'playe
 verify((int)$awards['rating1']===$low,'Chess960 prize uses saved registration value');
 verify(ModernRatings::history($high,true)===[],'Unpublished model history stays private');
 if ($baseUrl!==null) {
-    $profileUrl=$baseUrl.'/index.php?option=com_tandem&tmpl=component&view=player&id='.$high;
+    $profileUrl=$baseUrl.'/index.php?option=com_matemate&tmpl=component&view=player&id='.$high;
     $privateHtml=file_get_contents($profileUrl);
     verify($privateHtml!==false && str_contains($privateHtml,"Synthetic ".$run." Zulu") && !str_contains($privateHtml,$title),'Guest cannot see the private rated tournament');
 }
@@ -74,7 +74,7 @@ verify(abs($before-1923.6)<0.00001 && $after>$before,'Model history retains actu
 if ($baseUrl!==null) {
     $html=file_get_contents($profileUrl);
     verify(str_contains($html,'Chess960-ELO: '.RatingRenderer::change($before,$after)),'Public profile displays before, after and signed difference');
-    $html=file_get_contents($baseUrl.'/index.php?option=com_tandem&tmpl=component&view=tournament&id='.$tid);
+    $html=file_get_contents($baseUrl.'/index.php?option=com_matemate&tmpl=component&view=tournament&id='.$tid);
     verify((bool)preg_match('~Chess960-ELO bei Anmeldung</th>.*?Zulu.*?<td>1924</td>.*?Alpha.*?<td>1470</td>~s',$html),
         'Public roster retains sorted entry ratings after finalization');
 }

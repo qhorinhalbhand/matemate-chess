@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<metadata>
+  <layout title="COM_MATEMATE_MENU_SERIES">
+    <message>COM_MATEMATE_MENU_SERIES_DESC</message>
+  </layout>
+  <fields name="request">
+    <fieldset name="request">
+      <field name="id" type="sql" label="COM_MATEMATE_MENU_SELECT_SERIES" query="SELECT id, title FROM #__matemate_series WHERE published = 1 ORDER BY title, id" key_field="id" value_field="title" required="true" header="JSELECT" />
+    </fieldset>
+  </fields>
+</metadata>

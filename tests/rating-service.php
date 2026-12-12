@@ -39,13 +39,15 @@ namespace Joomla\CMS\Uri { class Uri {public static function root($x=false){retu
 namespace {
     use Joomla\CMS\Factory;
     use Joomla\CMS\Component\ComponentHelper;
-    use Tandem\Component\Tandem\Administrator\Shared\TandemService as S;
+    use MateMate\Component\MateMate\Administrator\Shared\MateMateService as S;
     define('_JEXEC',1);
-    require __DIR__.'/../com_tandem/admin/src/Shared/TandemService.php';
-    require __DIR__.'/../com_tandem/admin/src/Service/AdminRenderer.php';
-    require __DIR__.'/../com_tandem/site/src/Service/SiteRenderer.php';
-    require __DIR__.'/../com_tandem/site/src/Controller/DisplayController.php';
-    require __DIR__.'/../com_tandem/admin/src/Controller/DisplayController.php';
+    require __DIR__.'/../com_matemate/admin/src/Shared/UpdateGuard.php';
+    require __DIR__.'/../com_matemate/admin/src/Service/UpdatePanel.php';
+    require __DIR__.'/../com_matemate/admin/src/Shared/MateMateService.php';
+    require __DIR__.'/../com_matemate/admin/src/Service/AdminRenderer.php';
+    require __DIR__.'/../com_matemate/site/src/Service/SiteRenderer.php';
+    require __DIR__.'/../com_matemate/site/src/Controller/DisplayController.php';
+    require __DIR__.'/../com_matemate/admin/src/Controller/DisplayController.php';
     // The local PHP CLI has no mbstring; this ASCII-only fixture can use basic strings.
     if (!function_exists('mb_substr')) {function mb_substr($s,$start,$len){return substr($s,$start,$len);}}
     if (!function_exists('mb_strtoupper')) {function mb_strtoupper($s){return strtoupper($s);}}
@@ -67,6 +69,7 @@ import json,sys,sqlite3,re
 c=sqlite3.connect(':memory:', isolation_level=None)
 c.row_factory=sqlite3.Row
 c.create_function('GREATEST', -1, max)
+c.create_function('UTC_TIMESTAMP', 0, lambda: '2026-12-12 12:00:00')
 s=open(sys.argv[1]).read().replace('#__','test_')
 s=re.sub(r'INT UNSIGNED NOT NULL AUTO_INCREMENT', 'INTEGER PRIMARY KEY AUTOINCREMENT', s)
 s=re.sub(r'(?m)^  PRIMARY KEY \(`id`\),?\n','',s)
@@ -81,17 +84,21 @@ for line in sys.stdin:
   print(json.dumps({'rows':rows,'last':cur.lastrowid}),flush=True)
  except Exception as e: print(json.dumps({'error':str(e)}),flush=True)
 PY;
-            $this->process=proc_open(['python3','-u','-c',$python,__DIR__.'/../com_tandem/admin/sql/install.mysql.utf8.sql'],[0=>['pipe','r'],1=>['pipe','w'],2=>['file','php://stderr','a']],$this->pipes);
+            $this->process=proc_open(['python3','-u','-c',$python,__DIR__.'/../com_matemate/admin/sql/install.mysql.utf8.sql'],[0=>['pipe','r'],1=>['pipe','w'],2=>['file','php://stderr','a']],$this->pipes);
             if(!is_resource($this->process))throw new RuntimeException('Python SQLite test process could not start');
         }
         public function __destruct(){foreach($this->pipes as $p)if(is_resource($p))fclose($p);if(is_resource($this->process))proc_close($this->process);}
         public function sql(string $sql,array $args=[]): array {
+            // SQLite has no MySQL connection locks. Exercise contention separately on MariaDB.
+            if (preg_match('/^SELECT (?:GET|RELEASE)_LOCK\(/',$sql)) return ['rows'=>[[1]]];
             $sql=str_replace('#__','test_',$sql);$sql=preg_replace('/\s+FOR UPDATE\s*$/i','',$sql);
             fwrite($this->pipes[0],json_encode(['sql'=>$sql,'args'=>$args],JSON_THROW_ON_ERROR)."\n");
             $line=fgets($this->pipes[1]); if($line===false)throw new RuntimeException('SQLite test process exited');
             $r=json_decode($line,true,512,JSON_THROW_ON_ERROR);if(isset($r['error']))throw new RuntimeException($r['error'].' SQL: '.$sql);return $r;
         }
         public function getQuery($new=true){return new QueryDouble();}
+        public function getPrefix(){return 'test_';}
+        public function loadAssocList($key,$column){return array_column($this->sql($this->query)['rows'],$column,$key);}
         public function quoteName($n,$a=null){return '`'.$n.'`'.($a?' AS `'.$a.'`':'');}
         public function quote($v){return "'".str_replace("'","''",$v)."'";}
         public function setQuery($q){$this->query=(string)$q;return $this;}
@@ -104,7 +111,7 @@ PY;
         public function transactionStart(){$this->sql('BEGIN');}
         public function transactionCommit(){$this->sql('COMMIT');}
         public function transactionRollback(){$this->sql('ROLLBACK');}
-        public function insert($table,$a){$obj=(object)$a;$this->insertObject('#__tandem_'.$table,$obj);return (int)$obj->id;}
+        public function insert($table,$a){$obj=(object)$a;$this->insertObject('#__matemate_'.$table,$obj);return (int)$obj->id;}
     }
     function legacyRound(int $tid,array $pairs,bool $single): int {
         global $db;
@@ -114,76 +121,75 @@ PY;
             if($single) $db->insert('single_games',$common+['board_no'=>$i+1,'white_id'=>$a,'black_id'=>$b]);
             else $db->insert('matches',$common+['match_no'=>$i+1,'team1_id'=>$a,'team2_id'=>$b,'note'=>'']);
         }
-        $db->sql("UPDATE #__tandem_tournaments SET status='active',rounds=3 WHERE id=?",[$tid]);
+        $db->sql("UPDATE #__matemate_tournaments SET status='active',rounds=3 WHERE id=?",[$tid]);
         return $rid;
     }
     $db=Factory::$db=new DbDouble();
     $failed=0;
     function check($label,$test){global $failed;try{if(!$test())throw new RuntimeException('unexpected result');echo "PASS: $label\n";}catch(Throwable $e){++$failed;echo "FAIL: $label: {$e->getMessage()}\n";}}
-    // Reproduce pre-upgrade events with the policy that was stored by Beta 16.2.
     function createEvent($mode='auto',$rounds=2){
-        global $db;
-        $policy=$mode==='auto'?json_encode(S::ratingPolicy()):'';
-        $id=S::createTournament(['title'=>'Test','event_date'=>'2026-12-06','format'=>'swiss_fixed','rounds'=>$rounds,'rating_mode'=>'unrated'],1);
-        $db->sql('UPDATE #__tandem_tournaments SET rating_mode=?, rating_policy=? WHERE id=?',[$mode,$policy,$id]);
-        return $id;
+        return S::createTournament(['title'=>'Test','event_date'=>'2026-12-06','format'=>'swiss_fixed','rounds'=>$rounds,'rating_mode'=>$mode],1);
     }
     function seedMatches($tid,$a,$b,$wins){global $db;$date='2026-12-06 12:00:00';
+        if(S::tournament($tid)->rating_mode==='openskill') \MateMate\Component\MateMate\Administrator\Shared\ModernRatings::freeze(S::tournament($tid));
         $ids=[];foreach([$a,$b] as $team){$ids[]=$db->insert('teams',['tournament_id'=>$tid,'player1_id'=>$team[0],'player2_id'=>$team[1],'signature'=>implode(':',$team)]);}
         foreach($wins as $i=>$win){$rid=$db->insert('rounds',['tournament_id'=>$tid,'round_no'=>$i+1,'status'=>'completed','created'=>$date]);$db->insert('matches',['tournament_id'=>$tid,'round_id'=>$rid,'match_no'=>1,'team1_id'=>$ids[0],'team2_id'=>$ids[1],'winner_team_id'=>$ids[$win?0:1],'deciding_board'=>1]);}
     }
-    function oldEvent($players,$wins){global $db;$tid=createEvent('unrated',1);$db->sql("UPDATE #__tandem_tournaments SET rating_mode='fixed', status='completed', archived=1 WHERE id=?",[$tid]);seedMatches($tid,array_slice($players,0,2),array_slice($players,2,2),$wins);return $tid;}
+    function oldEvent($players,$wins){global $db;$tid=createEvent('unrated',1);$db->sql("UPDATE #__matemate_tournaments SET rating_mode='openskill', status='completed', archived=1 WHERE id=?",[$tid]);seedMatches($tid,array_slice($players,0,2),array_slice($players,2,2),$wins);return $tid;}
     try {
         $ids=[];foreach([2400,1400,2200,1600,1500,1500,1500] as $i=>$elo)$ids[]=S::savePlayer(['first_name'=>'P'.$i,'last_name'=>'Test','tandem_elo'=>$elo,'active'=>1]);
         [$a,$b,$c,$d,$e,$f,$g]=$ids;
         oldEvent([$a,$e,$f,$g],array_fill(0,29,true));oldEvent([$b,$e,$f,$g],array_fill(0,100,false));
-        check('Archived and unpublished legacy rated matches count; new player has zero',fn()=>S::ratedMatchStats($a)===['played'=>29,'wins'=>29,'losses'=>0]&&S::ratedMatchStats($b)===['played'=>100,'wins'=>0,'losses'=>100]&&S::ratedMatchStats($c)['played']===0);
+        check('Archived and unpublished OpenSkill rated matches count; new player has zero',fn()=>S::ratedMatchStats($a)===['played'=>29,'wins'=>29,'losses'=>0]&&S::ratedMatchStats($b)===['played'=>100,'wins'=>0,'losses'=>100]&&S::ratedMatchStats($c)['played']===0);
         $tid=createEvent();S::addParticipants($tid,[$a,$b,$c,$d]);seedMatches($tid,[$a,$b],[$c,$d],[true,false]);
-        ComponentHelper::$params=['rating_k_new'=>60,'rating_k_intermediate'=>50,'rating_k_established'=>20];
-        check('Created tournament snapshots policy and rejects rating changes after first round',function()use($tid){try{S::changeRatingMode($tid,'unrated');return false;}catch(RuntimeException $e){return S::tournamentRatingPolicy(S::tournament($tid))['k_new']===40;}});
-        check('Finalization uses stored K, different experience and threshold crossing',function()use($tid,$a,$b,$c,$d){S::finalizeTournament($tid);return (float)S::player($a)->tandem_elo===2408.0&&(float)S::player($b)->tandem_elo===1400.0&&(float)S::player($c)->tandem_elo===2200.0&&(float)S::player($d)->tandem_elo===1600.0&&S::tournament($tid)->status==='completed';});
-        check('Actual match stats and peak after finalization; current K uses global policy',function()use($a,$b){$x=S::playerRatingStats(S::player($a));return $x['played']===31&&$x['wins']===30&&$x['losses']===1&&$x['k']===50&&$x['peak']===2408.0&&$x['status']==='Etabliert'&&S::ratedMatchStats($b)['played']===102;});
-        check('Double finalization rejected and Elo unchanged',function()use($tid,$a){try{S::finalizeTournament($tid);return false;}catch(RuntimeException $e){return (float)S::player($a)->tandem_elo===2408.0;}});
+        check('Rated tournament locks mode after first round',function()use($tid){try{S::changeRatingMode($tid,'unrated');return false;}catch(RuntimeException $e){return S::tournament($tid)->rating_mode==='openskill';}});
+        check('Finalization records actual OpenSkill games',function()use($tid,$db){
+            S::finalizeTournament($tid);
+            return count($db->sql("SELECT * FROM #__matemate_rating_history WHERE source_type='openskill' AND tournament_id=?",[$tid])['rows'])===4 && S::tournament($tid)->status==='completed';
+        });
+        $ratedValue=(float)S::player($a)->tandem_elo;
+        $peak=max(2400.0,$ratedValue);
+        check('Actual match stats and peak after finalization',function()use($a,$b,$peak){$x=S::playerRatingStats(S::player($a));return $x['played']===31&&$x['wins']===30&&$x['losses']===1&&abs($x['peak']-$peak)<0.01&&S::ratedMatchStats($b)['played']===102;});
+        check('Double finalization rejected and Elo unchanged',function()use($tid,$a,$ratedValue){try{S::finalizeTournament($tid);return false;}catch(RuntimeException $e){return (float)S::player($a)->tandem_elo===$ratedValue;}});
         $u=createEvent('auto',1);S::changeRatingMode($u,'unrated');S::addParticipants($u,[$a,$b,$c,$d]);seedMatches($u,[$a,$b],[$c,$d],[true]);
-        check('Unrated event finalizes without Elo/history/count changes',function()use($db,$u,$a){$before=$db->sql('SELECT COUNT(*) AS n FROM #__tandem_rating_history')['rows'][0]['n'];S::finalizeTournament($u);$after=$db->sql('SELECT COUNT(*) AS n FROM #__tandem_rating_history')['rows'][0]['n'];return $before===$after&&(float)S::player($a)->tandem_elo===2408.0&&S::ratedMatchStats($a)['played']===31&&S::tournament($u)->status==='completed'&&S::tournamentPlayers($u)[0]->elo_change===null;});
+        check('Unrated event finalizes without Elo/history/count changes',function()use($db,$u,$a,$ratedValue){$before=$db->sql('SELECT COUNT(*) AS n FROM #__matemate_rating_history')['rows'][0]['n'];S::finalizeTournament($u);$after=$db->sql('SELECT COUNT(*) AS n FROM #__matemate_rating_history')['rows'][0]['n'];return $before===$after&&(float)S::player($a)->tandem_elo===$ratedValue&&S::ratedMatchStats($a)['played']===31&&S::tournament($u)->status==='completed'&&S::tournamentPlayers($u)[0]->elo_change===null;});
         $planned=createEvent('unrated',1);S::changeRatingMode($planned,'auto');
         check('Switch before first round selects OpenSkill',fn()=>S::tournament($planned)->rating_mode==='openskill');
-        // Preserve the fixed-K calculation for old tournaments awaiting completion.
         $new=[];foreach(range(1,6) as $i)$new[]=S::savePlayer(['first_name'=>'New'.$i,'last_name'=>'Test','tandem_elo'=>1500,'active'=>1]);
-        $legacy=createEvent('unrated',1);$db->sql("UPDATE #__tandem_tournaments SET rating_mode='fixed', k_factor=12 WHERE id=?",[$legacy]);
-        S::addParticipants($legacy,$new);seedMatches($legacy,array_slice($new,0,2),array_slice($new,2,2),[true]);
-        $byeTeam=$db->insert('teams',['tournament_id'=>$legacy,'player1_id'=>$new[4],'player2_id'=>$new[5],'signature'=>implode(':',array_slice($new,4,2))]);
-        $rid=(int)S::rounds($legacy)[0]->id;$db->insert('byes',['tournament_id'=>$legacy,'round_id'=>$rid,'team_id'=>$byeTeam]);
-        check('Legacy fixed K remains effective; bye-only players get no rating history or experience',function()use($legacy,$new){S::finalizeTournament($legacy);return (float)S::player($new[0])->tandem_elo===1506.0&&(float)S::player($new[2])->tandem_elo===1494.0&&(float)S::player($new[4])->tandem_elo===1500.0&&S::ratedMatchStats($new[4])['played']===0;});
-        check('Completed event rejects later result correction',function()use($legacy){$m=S::matches($legacy)[0];try{S::setMatchResult((int)$m->id,(int)$m->team2_id,1,true);return false;}catch(RuntimeException $e){return S::matches($legacy)[0]->winner_team_id===$m->winner_team_id;}});
-        check('Admin creation form offers both rating modes with auto selected, no manual K input',function(){$html=(new \Tandem\Component\Tandem\Administrator\Service\AdminRenderer())->render('tournaments');return str_contains($html,'name="rating_mode" id="new_rating_auto" value="auto" checked')&&str_contains($html,'name="rating_mode" id="new_rating_unrated"')&&!str_contains($html,'name="k_factor"');});
-        check('Public player profile renders actual new rating statistics',function()use($a){$html=(new \Tandem\Component\Tandem\Site\Service\SiteRenderer())->render('player',$a);return str_contains($html,'Gewertete Begegnungen (Tandem)</span><strong>31')&&str_contains($html,'Höchste Tandem-ELO</span><strong>2408')&&str_contains($html,'Chess960-ELO')&&str_contains($html,'COM_TANDEM_PROVISIONAL');});
+        $byeEvent=createEvent('auto',1);
+        S::addParticipants($byeEvent,$new);seedMatches($byeEvent,array_slice($new,0,2),array_slice($new,2,2),[true]);
+        $byeTeam=$db->insert('teams',['tournament_id'=>$byeEvent,'player1_id'=>$new[4],'player2_id'=>$new[5],'signature'=>implode(':',array_slice($new,4,2))]);
+        $rid=(int)S::rounds($byeEvent)[0]->id;$db->insert('byes',['tournament_id'=>$byeEvent,'round_id'=>$rid,'team_id'=>$byeTeam]);
+        check('OpenSkill rates actual participants; bye-only players get no rating history or experience',function()use($byeEvent,$new){S::finalizeTournament($byeEvent);return (float)S::player($new[0])->tandem_elo>1500.0&&(float)S::player($new[2])->tandem_elo<1500.0&&(float)S::player($new[4])->tandem_elo===1500.0&&S::ratedMatchStats($new[4])['played']===0;});
+        check('Completed event rejects later result correction',function()use($byeEvent){$m=S::matches($byeEvent)[0];try{S::setMatchResult((int)$m->id,(int)$m->team2_id,1,true);return false;}catch(RuntimeException $e){return S::matches($byeEvent)[0]->winner_team_id===$m->winner_team_id;}});
+        check('Admin creation form offers both rating modes with auto selected, no manual K input',function(){$html=(new \MateMate\Component\MateMate\Administrator\Service\AdminRenderer())->render('tournaments');return str_contains($html,'name="rating_mode" id="new_rating_auto" value="auto" checked')&&str_contains($html,'name="rating_mode" id="new_rating_unrated"')&&!str_contains($html,'name="k_factor"');});
+        check('Public player profile renders actual new rating statistics',function()use($a,$peak){$html=(new \MateMate\Component\MateMate\Site\Service\SiteRenderer())->render('player',$a);return str_contains($html,'Gewertete Begegnungen (Tandem)</span><strong>31')&&str_contains($html,'Höchste Tandem-ELO</span><strong>'.round($peak))&&str_contains($html,'Chess960-ELO')&&str_contains($html,'COM_MATEMATE_PROVISIONAL');});
         S::setTournamentFlag($u,'published',1);
         check('Completed unrated event moves into finished tab before manual archival',function()use($u){
-            $view=new \Tandem\Component\Tandem\Site\Service\SiteRenderer();
+            $view=new \MateMate\Component\MateMate\Site\Service\SiteRenderer();
             $link='view=tournament&amp;id='.$u.'"';
             return !str_contains($view->render('tournaments'),$link) && str_contains($view->render('archive'),$link) && str_contains($view->render('archive'),'Ungewertet');
         });
-        check('Published unrated event appears as unrated in player history',fn()=>str_contains((new \Tandem\Component\Tandem\Site\Service\SiteRenderer())->render('player',$a),'<td>Tandem: ungewertet</td>'));
+        check('Published unrated event appears as unrated in player history',fn()=>str_contains((new \MateMate\Component\MateMate\Site\Service\SiteRenderer())->render('player',$a),'<td>Tandem: ungewertet</td>'));
         $reported=createEvent('unrated',1);S::addParticipants($reported,[$a,$b,$c,$d]);seedMatches($reported,[$a,$b],[$c,$d],[true]);
-        $m=S::matches($reported)[0];$db->sql('UPDATE #__tandem_matches SET winner_team_id=NULL WHERE id=?',[$m->id]);S::setTournamentFlag($reported,'published',1);
+        $m=S::matches($reported)[0];$db->sql('UPDATE #__matemate_matches SET winner_team_id=NULL WHERE id=?',[$m->id]);S::setTournamentFlag($reported,'published',1);
         check('Result reporting still works and duplicate frontend reports are rejected',function()use($m,$reported){S::setMatchResult((int)$m->id,(int)$m->team2_id,1);try{S::setMatchResult((int)$m->id,(int)$m->team1_id,1);return false;}catch(RuntimeException $e){$x=S::matches($reported)[0];return (int)$x->winner_team_id===(int)$m->team2_id&&$x->deciding_board===null;}});
         // A public event with 4 fixed teams and two rounds, through the real controller.
         $public=createEvent('unrated',2); $eight=array_slice(array_merge($ids,$new),0,8);
         S::addParticipants($public,$eight);
         foreach(array_chunk($eight,2) as $team) S::createFixedTeam($public,$team[0],$team[1]);
-        $renderer=new \Tandem\Component\Tandem\Site\Service\SiteRenderer();
-        $controller=new \Tandem\Component\Tandem\Site\Controller\DisplayController();
-        $draw=function($expected)use($controller,$public){Factory::$messages=[];Factory::$post=['tandem_task'=>'generate_round','tournament_id'=>$public,'expected_rounds'=>$expected];$controller->display();Factory::$post=[];return end(Factory::$messages)[1]??'';};
-        Factory::$rights=['tandem.pair'];Factory::$guest=false;
+        $renderer=new \MateMate\Component\MateMate\Site\Service\SiteRenderer();
+        $controller=new \MateMate\Component\MateMate\Site\Controller\DisplayController();
+        $draw=function($expected)use($controller,$public){Factory::$messages=[];Factory::$post=['matemate_task'=>'generate_round','tournament_id'=>$public,'expected_rounds'=>$expected];$controller->display();Factory::$post=[];return end(Factory::$messages)[1]??'';};
+        Factory::$rights=['matemate.pair'];Factory::$guest=false;
         check('Unpublished event cannot be paired through public controller',fn()=>$draw(0)==='error'&&count(S::rounds($public))===0);
         S::setTournamentFlag($public,'published',1);
         Factory::$guest=true;Factory::$rights=['*'];
         check('Guest sees published participants but no draw controls',function()use($renderer,$public){$html=$renderer->render('tournament',$public);return str_contains($html,'Teilnehmer (8)')&&!str_contains($html,'value="generate_round"');});
         check('Guest cannot pair by crafted POST',fn()=>$draw(0)==='error'&&count(S::rounds($public))===0);
-        Factory::$guest=false;Factory::$rights=['tandem.report'];
+        Factory::$guest=false;Factory::$rights=['matemate.report'];
         check('Reporter cannot pair by crafted POST',fn()=>$draw(0)==='error'&&count(S::rounds($public))===0);
-        Factory::$rights=['tandem.pair'];
+        Factory::$rights=['matemate.pair'];
         check('Pairing permission displays first round control',fn()=>str_contains($renderer->render('tournament',$public),'value="generate_round"'));
         \Joomla\CMS\Session\Session::$valid=false;
         check('Invalid CSRF token cannot generate round',fn()=>$draw(0)==='error'&&count(S::rounds($public))===0);
@@ -192,20 +198,20 @@ PY;
         check('Open round blocks next draw',fn()=>$draw(1)==='error'&&count(S::rounds($public))===1);
         check('Pairer without report permission sees no result form',fn()=>!str_contains($renderer->render('tournament',$public),'value="submit_result"'));
         check('Public pairings show left and right teams without assigning seats',function()use($renderer,$public){$html=$renderer->render('tournament',$public);return str_contains($html,'Team 1 – links')&&str_contains($html,'Team 2 – rechts')&&str_contains($html,'Team 2 wählt zuerst')&&str_contains($html,'Team 1 wählt danach')&&!str_contains($html,'(Weiß)')&&!str_contains($html,'(Schwarz)');});
-        check('Admin pairings explain the same free seating rule',function()use($public){$html=(new \Tandem\Component\Tandem\Administrator\Service\AdminRenderer())->render('tournaments',$public);return str_contains($html,'Team 2 wählt zuerst')&&str_contains($html,'Team 1 wählt danach')&&!str_contains($html,'Spieler 1 (Weiß)');});
-        check('Site CSS registered using extension-relative Joomla media URI',function()use($renderer,$public){Factory::$styles=[];$renderer->render('tournament',$public);return (Factory::$styles[0][1]??null)==='com_tandem/site.css';});
+        check('Admin pairings explain the same free seating rule',function()use($public){$html=(new \MateMate\Component\MateMate\Administrator\Service\AdminRenderer())->render('tournaments',$public);return str_contains($html,'Team 2 wählt zuerst')&&str_contains($html,'Team 1 wählt danach')&&!str_contains($html,'Spieler 1 (Weiß)');});
+        check('Site CSS registered using extension-relative Joomla media URI',function()use($renderer,$public){Factory::$styles=[];$renderer->render('tournament',$public);return (Factory::$styles[0][1]??null)==='com_matemate/site.css';});
         $firstMatch=S::matches($public)[0];
-        $report=function($tournamentId)use($controller,$firstMatch){Factory::$messages=[];Factory::$post=['tandem_task'=>'submit_result','tournament_id'=>$tournamentId,'match_id'=>(int)$firstMatch->id,'winner_team_id'=>(int)$firstMatch->team1_id];$controller->display();Factory::$post=[];return end(Factory::$messages)[1]??'';};
+        $report=function($tournamentId)use($controller,$firstMatch){Factory::$messages=[];Factory::$post=['matemate_task'=>'submit_result','tournament_id'=>$tournamentId,'match_id'=>(int)$firstMatch->id,'winner_team_id'=>(int)$firstMatch->team1_id];$controller->display();Factory::$post=[];return end(Factory::$messages)[1]??'';};
         check('Pairer cannot report results by crafted POST',fn()=>$report($public)==='error'&&S::matches($public)[0]->winner_team_id===null);
-        Factory::$rights=['tandem.report'];
+        Factory::$rights=['matemate.report'];
         check('Reporter cannot submit a match belonging to another tournament',fn()=>$report($reported)==='error'&&S::matches($public)[0]->winner_team_id===null);
         Factory::$guest=true;
         check('Guest cannot submit a result by crafted POST',fn()=>$report($public)==='error'&&S::matches($public)[0]->winner_team_id===null);
         Factory::$guest=false;
         check('Reporter sees result form with explicit target',function()use($renderer,$public){$html=$renderer->render('tournament',$public);return str_contains($html,'value="submit_result"')&&str_contains($html,'method="post" action=');});
         check('Frontend has two direct submit buttons without board or winner dropdown',function()use($renderer,$public,$firstMatch){$html=$renderer->render('tournament',$public);return str_contains($html,'type="submit" name="winner_team_id" value="'.$firstMatch->team1_id.'"')&&str_contains($html,'type="submit" name="winner_team_id" value="'.$firstMatch->team2_id.'"')&&!str_contains($html,'name="deciding_board"')&&!str_contains($html,'<select name="winner_team_id"');});
-        check('Admin has two direct submit buttons without board dropdown',function()use($public,$firstMatch){$savedRights=Factory::$rights;Factory::$rights=['core.manage','core.edit'];$html=(new \Tandem\Component\Tandem\Administrator\Service\AdminRenderer())->render('tournaments',$public);Factory::$rights=$savedRights;return str_contains($html,'type="submit" name="winner_team_id" value="'.$firstMatch->team1_id.'"')&&str_contains($html,'type="submit" name="winner_team_id" value="'.$firstMatch->team2_id.'"')&&!str_contains($html,'name="deciding_board"')&&!str_contains($html,'<select name="winner_team_id"');});
-        $postResult=function($winner,$expected=0,$tid=null)use($controller,$firstMatch,$public){Factory::$messages=[];Factory::$post=['tandem_task'=>'submit_result','tournament_id'=>$tid??$public,'match_id'=>(int)$firstMatch->id,'winner_team_id'=>$winner,'expected_winner'=>$expected];$controller->display();Factory::$post=[];return end(Factory::$messages)[1]??'';};
+        check('Admin has two direct submit buttons without board dropdown',function()use($public,$firstMatch){$savedRights=Factory::$rights;Factory::$rights=['core.manage','core.edit'];$html=(new \MateMate\Component\MateMate\Administrator\Service\AdminRenderer())->render('tournaments',$public);Factory::$rights=$savedRights;return str_contains($html,'type="submit" name="winner_team_id" value="'.$firstMatch->team1_id.'"')&&str_contains($html,'type="submit" name="winner_team_id" value="'.$firstMatch->team2_id.'"')&&!str_contains($html,'name="deciding_board"')&&!str_contains($html,'<select name="winner_team_id"');});
+        $postResult=function($winner,$expected=0,$tid=null)use($controller,$firstMatch,$public){Factory::$messages=[];Factory::$post=['matemate_task'=>'submit_result','tournament_id'=>$tid??$public,'match_id'=>(int)$firstMatch->id,'winner_team_id'=>$winner,'expected_winner'=>$expected];$controller->display();Factory::$post=[];return end(Factory::$messages)[1]??'';};
         $left=(int)$firstMatch->team1_id;$right=(int)$firstMatch->team2_id;
         check('No-board result rejects invalid winner',fn()=>$postResult(999999)==='error'&&S::matches($public)[0]->winner_team_id===null);
         check('No-board POST respects CSRF',function()use($postResult,$left,$public){\Joomla\CMS\Session\Session::$valid=false;try{return $postResult($left)==='error'&&S::matches($public)[0]->winner_team_id===null;}finally{\Joomla\CMS\Session\Session::$valid=true;}});
@@ -216,29 +222,29 @@ PY;
         check('Authorized reporter corrects result in current round',fn()=>$postResult($right,$left)==='message'&&(int)S::matches($public)[0]->winner_team_id===$right);
         check('Stale correction cannot overwrite a more recent winner',fn()=>$postResult($left,$left)==='error'&&(int)S::matches($public)[0]->winner_team_id===$right);
         // Complete the remaining matches (the first is already reported).
-        foreach(S::matches($public) as $match){if($match->winner_team_id!==null)continue;Factory::$messages=[];Factory::$post=['tandem_task'=>'submit_result','tournament_id'=>$public,'match_id'=>(int)$match->id,'winner_team_id'=>(int)$match->team1_id];$controller->display();if((end(Factory::$messages)[1]??'')!=='message')throw new RuntimeException('Result POST failed');}Factory::$post=[];
-        Factory::$rights=['tandem.pair'];
+        foreach(S::matches($public) as $match){if($match->winner_team_id!==null)continue;Factory::$messages=[];Factory::$post=['matemate_task'=>'submit_result','tournament_id'=>$public,'match_id'=>(int)$match->id,'winner_team_id'=>(int)$match->team1_id];$controller->display();if((end(Factory::$messages)[1]??'')!=='message')throw new RuntimeException('Result POST failed');}Factory::$post=[];
+        Factory::$rights=['matemate.pair'];
         check('Stale round submission rejected even after results entered',fn()=>$draw(0)==='error'&&count(S::rounds($public))===1);
         check('Pairer can generate next round after all results',fn()=>$draw(1)==='message'&&count(S::rounds($public))===2);
-        Factory::$rights=['tandem.report'];
+        Factory::$rights=['matemate.report'];
         check('Correction of a prior round is blocked',fn()=>$postResult($left,$right)==='error'&&(int)S::matches($public)[0]->winner_team_id===$right);
         $secondRound=S::rounds($public)[1];$adminMatch=S::matches($public,(int)$secondRound->id)[0];
-        $adminController=new \Tandem\Component\Tandem\Administrator\Controller\DisplayController();
-        $adminPost=function($winner,$expected=0)use($adminController,$adminMatch,$public){Factory::$messages=[];Factory::$post=['tandem_task'=>'set_result','return_view'=>'tournaments','return_id'=>$public,'match_id'=>(int)$adminMatch->id,'winner_team_id'=>$winner,'expected_winner'=>$expected];$adminController->display();Factory::$post=[];return end(Factory::$messages)[1]??'';};
+        $adminController=new \MateMate\Component\MateMate\Administrator\Controller\DisplayController();
+        $adminPost=function($winner,$expected=0)use($adminController,$adminMatch,$public){Factory::$messages=[];Factory::$post=['matemate_task'=>'set_result','return_view'=>'tournaments','return_id'=>$public,'match_id'=>(int)$adminMatch->id,'winner_team_id'=>$winner,'expected_winner'=>$expected];$adminController->display();Factory::$post=[];return end(Factory::$messages)[1]??'';};
         $adminLeft=(int)$adminMatch->team1_id;$adminRight=(int)$adminMatch->team2_id;
         Factory::$rights=['core.manage'];
         check('Admin without edit permission cannot submit winner',fn()=>$adminPost($adminLeft)==='error'&&S::matches($public,(int)$secondRound->id)[0]->winner_team_id===null);
         Factory::$rights=['core.manage','core.edit'];
         check('Admin submits result without board',fn()=>$adminPost($adminLeft)==='message'&&(int)S::matches($public,(int)$secondRound->id)[0]->winner_team_id===$adminLeft);
-        $db->sql('UPDATE #__tandem_matches SET deciding_board=2 WHERE id=?',[$adminMatch->id]);
-        check('Old board values are hidden and cleared only when correcting',function()use($adminPost,$adminLeft,$adminRight,$public,$secondRound){$html=(new \Tandem\Component\Tandem\Administrator\Service\AdminRenderer())->render('tournaments',$public);return !str_contains($html,'· Brett 2')&&S::matches($public,(int)$secondRound->id)[0]->deciding_board==2&&$adminPost($adminRight,$adminLeft)==='message'&&S::matches($public,(int)$secondRound->id)[0]->deciding_board===null&&(int)S::matches($public,(int)$secondRound->id)[0]->winner_team_id===$adminRight;});
+        $db->sql('UPDATE #__matemate_matches SET deciding_board=2 WHERE id=?',[$adminMatch->id]);
+        check('Old board values are hidden and cleared only when correcting',function()use($adminPost,$adminLeft,$adminRight,$public,$secondRound){$html=(new \MateMate\Component\MateMate\Administrator\Service\AdminRenderer())->render('tournaments',$public);return !str_contains($html,'· Brett 2')&&S::matches($public,(int)$secondRound->id)[0]->deciding_board==2&&$adminPost($adminRight,$adminLeft)==='message'&&S::matches($public,(int)$secondRound->id)[0]->deciding_board===null&&(int)S::matches($public,(int)$secondRound->id)[0]->winner_team_id===$adminRight;});
 
         Factory::$rights=['*'];
-        check('Player directory and Elo ranking render public rows',fn()=>str_contains($renderer->render('players'),'<h2>Spielerverzeichnis</h2>')&&str_contains($renderer->render('ranking'),'<h2>Tandem-ELO-Rangliste</h2>')&&str_contains($renderer->render('ranking'),'2408'));
+        check('Player directory and Elo ranking render public rows',fn()=>str_contains($renderer->render('players'),'<h2>Spielerverzeichnis</h2>')&&str_contains($renderer->render('ranking'),'<h2>Tandem-ELO-Rangliste</h2>')&&str_contains($renderer->render('ranking'),(string)round($ratedValue)));
         S::setTournamentFlag($u,'archived',1);
         check('Public archive displays published archived tournament',fn()=>str_contains($renderer->render('archive'),'view=tournament&amp;id='.$u)&&!str_contains($renderer->render('tournaments'),'view=tournament&amp;id='.$u));
         Factory::$rights=['*'];Factory::$request=['view'=>'tournaments'];Factory::$guest=true;
-        check('Public controller emits tournament list without login',function()use($controller){ob_start();$controller->display();$html=ob_get_clean();return str_contains($html,'Turnier öffnen')&&str_contains($html,'matemate-chess-icon-64.png') && str_contains($html,'COM_TANDEM_POWERED_BY');});
+        check('Public controller emits tournament list without login',function()use($controller){ob_start();$controller->display();$html=ob_get_clean();return str_contains($html,'Turnier öffnen')&&str_contains($html,'matemate-chess-icon-64.png') && str_contains($html,'COM_MATEMATE_POWERED_BY');});
         Factory::$guest=false;
         // MonsterDYP must accept incomplete quartets and award individual byes.
         foreach ([5,6,7,8,9,10,11] as $n) {
@@ -276,20 +282,20 @@ PY;
         check('First-round preflight warns in both renderers, including Swiss too few teams',function()use($ids,$renderer){
             $tid=S::createTournament(['title'=>'Too few','event_date'=>'2026-12-06','format'=>'monster_dyp','rounds'=>8,'rating_mode'=>'unrated'],1);
             S::addParticipants($tid,array_slice($ids,0,4));S::setTournamentFlag($tid,'published',1);Factory::$rights=['*'];
-            $front=$renderer->render('tournament',$tid);$admin=(new \Tandem\Component\Tandem\Administrator\Service\AdminRenderer())->render('tournaments',$tid);
+            $front=$renderer->render('tournament',$tid);$admin=(new \MateMate\Component\MateMate\Administrator\Service\AdminRenderer())->render('tournaments',$tid);
             $swiss=(object)['format'=>'swiss_fixed','rounds'=>3];
             return str_contains($front,'höchstens 1 Runden')&&!str_contains($front,'value="generate_round"')&&str_contains($admin,'höchstens 1 Runden')&&S::startProblem($swiss,4,2)!==null;
         });
         // Beta 10: older rounds are corrected only with a separate ACL; pairings remain fixed.
-        Factory::$rights=['tandem.correct'];
-        $late=function($winner,$expected)use($controller,$public,$firstMatch){Factory::$messages=[];Factory::$post=['tandem_task'=>'correct_result','tournament_id'=>$public,'match_id'=>(int)$firstMatch->id,'winner_team_id'=>$winner,'expected_winner'=>$expected];$controller->display();Factory::$post=[];return end(Factory::$messages)[1]??'';};
+        Factory::$rights=['matemate.correct'];
+        $late=function($winner,$expected)use($controller,$public,$firstMatch){Factory::$messages=[];Factory::$post=['matemate_task'=>'correct_result','tournament_id'=>$public,'match_id'=>(int)$firstMatch->id,'winner_team_id'=>$winner,'expected_winner'=>$expected];$controller->display();Factory::$post=[];return end(Factory::$messages)[1]??'';};
         check('Correction-only ACL allows older result and updates standings without redrawing',function()use($late,$left,$right,$public,$renderer){$before=S::standings($public);$rounds=S::rounds($public);$matches=S::matches($public);if($late($left,$right)!=='message')return false;$after=S::standings($public);return (int)S::matches($public)[0]->winner_team_id===$left&&array_column(S::rounds($public),'id')===array_column($rounds,'id')&&array_column(S::matches($public),'id')===array_column($matches,'id')&&json_encode($before)!==json_encode($after)&&str_contains($renderer->render('tournament',$public),'value="correct_result"');});
-        check('Reporter cannot use privileged correction POST',function()use($late,$left,$right){Factory::$rights=['tandem.report'];return $late($right,$left)==='error';});
+        check('Reporter cannot use privileged correction POST',function()use($late,$left,$right){Factory::$rights=['matemate.report'];return $late($right,$left)==='error';});
         check('Christmas alias is consistent in participant list, standings, match or bye and history',function()use($renderer){
             $pool=[];for($i=0;$i<5;$i++)$pool[]=S::savePlayer(['first_name'=>'SecretFirst'.$i,'last_name'=>'SecretLast'.$i,'nickname'=>$i===4?'':'Alias'.$i,'active'=>1]);
             $tid=S::createTournament(['title'=>'Alias Cup','format'=>'monster_dyp','rounds'=>1,'rating_mode'=>'unrated','published'=>1,'nickname_only'=>1],1);
             S::addParticipants($tid,$pool);S::nextRound($tid);
-            $aliases=\Tandem\Component\Tandem\Administrator\Shared\TournamentRules::eventAliases($tid,S::tournamentPlayers($tid));$alias=$aliases[$pool[4]];
+            $aliases=\MateMate\Component\MateMate\Administrator\Shared\TournamentRules::eventAliases($tid,S::tournamentPlayers($tid));$alias=$aliases[$pool[4]];
             $html=$renderer->render('tournament',$tid);
             if(str_contains($html,'SecretFirst')||str_contains($html,'SecretLast')||!str_contains($html,'Alias0')||str_contains($html,'Spieler #'.$pool[4])||substr_count($html,S::h($alias))<3||$html!==$renderer->render('tournament',$tid)||S::player($pool[4])->nickname!=='')return false;
             // Toggle name mode without changing the generated nickname or player records.
@@ -301,14 +307,14 @@ PY;
             // Test historical partner display with a second fixed-team event, where the unnamed player always plays.
             $event=S::createTournament(['title'=>'Alias History','format'=>'swiss_fixed','rounds'=>1,'rating_mode'=>'unrated','published'=>1,'nickname_only'=>1],1);
             S::addParticipants($event,array_slice($pool,1));seedMatches($event,[$pool[1],$pool[4]],[$pool[2],$pool[3]],[true]);S::finalizeTournament($event);
-            $historicalAlias=\Tandem\Component\Tandem\Administrator\Shared\TournamentRules::eventAliases($event,S::tournamentPlayers($event))[$pool[4]];
+            $historicalAlias=\MateMate\Component\MateMate\Administrator\Shared\TournamentRules::eventAliases($event,S::tournamentPlayers($event))[$pool[4]];
             $profile=$renderer->render('player',$pool[1]);
             return str_contains($profile,S::h($historicalAlias))&&!str_contains($profile,'SecretFirst4 SecretLast4');
         });
-        check('Completed rated event refuses privileged correction and preserves results and ratings',function()use($renderer,$adminController,$controller){global $db;$pool=[];for($i=0;$i<4;$i++)$pool[]=S::savePlayer(['first_name'=>'Rating'.$i,'last_name'=>'Correction','tandem_elo'=>1500,'active'=>1]);$tid=createEvent('auto',1);S::addParticipants($tid,$pool);seedMatches($tid,array_slice($pool,0,2),array_slice($pool,2,2),[true]);S::setTournamentFlag($tid,'published',1);S::finalizeTournament($tid);$m=S::matches($tid)[0];$old=json_encode([S::matches($tid),S::tournamentPlayers($tid),S::standings($tid),array_map([S::class,'player'],$pool),$db->sql('SELECT * FROM #__tandem_rating_history WHERE tournament_id=?',[$tid])['rows']]);try{S::setMatchResult((int)$m->id,(int)$m->team2_id,1,true,$tid,(int)$m->team1_id,true);return false;}catch(RuntimeException $e){if(!str_contains($e->getMessage(),'abgeschlossener Turniere'))return false;}Factory::$rights=['*'];$html=$renderer->render('tournament',$tid);$admin=(new \Tandem\Component\Tandem\Administrator\Service\AdminRenderer())->render('tournaments',$tid);if(str_contains($html,'value="correct_result"')||str_contains($admin,'value="correct_result"')||str_contains($html,'Korrigieren:')||str_contains($admin,'Korrigieren:'))return false;Factory::$post=['tandem_task'=>'correct_result','tournament_id'=>$tid,'match_id'=>(int)$m->id,'winner_team_id'=>(int)$m->team2_id,'expected_winner'=>(int)$m->team1_id];Factory::$messages=[];$controller->display();Factory::$post=[];if(end(Factory::$messages)[1]!=='error')return false;Factory::$post=['tandem_task'=>'correct_result','return_view'=>'tournaments','return_id'=>$tid,'match_id'=>(int)$m->id,'winner_team_id'=>(int)$m->team2_id,'expected_winner'=>(int)$m->team1_id];Factory::$messages=[];$adminController->display();Factory::$post=[];return end(Factory::$messages)[1]==='error'&&$old===json_encode([S::matches($tid),S::tournamentPlayers($tid),S::standings($tid),array_map([S::class,'player'],$pool),$db->sql('SELECT * FROM #__tandem_rating_history WHERE tournament_id=?',[$tid])['rows']]);});
-        check('Completed published unrated archive rejects privileged correction; no Elo changes',function()use($controller,$renderer,$ids){$tid=createEvent('unrated',1);$pool=array_slice($ids,0,4);S::addParticipants($tid,$pool);seedMatches($tid,array_slice($pool,0,2),array_slice($pool,2,2),[true]);S::setTournamentFlag($tid,'published',1);S::finalizeTournament($tid);S::setTournamentFlag($tid,'archived',1);$m=S::matches($tid)[0];$elo=S::player($pool[0])->tandem_elo;Factory::$rights=['tandem.correct'];Factory::$post=['tandem_task'=>'correct_result','tournament_id'=>$tid,'match_id'=>(int)$m->id,'winner_team_id'=>(int)$m->team2_id,'expected_winner'=>(int)$m->team1_id];Factory::$messages=[];$controller->display();Factory::$post=[];return end(Factory::$messages)[1]==='error'&&(int)S::matches($tid)[0]->winner_team_id===(int)$m->team1_id&&S::player($pool[0])->tandem_elo===$elo&&(int)S::tournament($tid)->archived===1&&!str_contains($renderer->render('tournament',$tid),'value="correct_result"');});
-        check('Admin historical permission is separate from edit rights',function()use($adminController,$public,$firstMatch,$left,$right){$post=function()use($adminController,$public,$firstMatch,$left,$right){Factory::$messages=[];Factory::$post=['tandem_task'=>'correct_result','return_view'=>'tournaments','return_id'=>$public,'match_id'=>(int)$firstMatch->id,'winner_team_id'=>$right,'expected_winner'=>$left];$adminController->display();Factory::$post=[];return end(Factory::$messages)[1]??'';};Factory::$rights=['core.manage','core.edit'];if($post()!=='error')return false;Factory::$rights=['core.manage','tandem.correct'];return $post()==='message'&&(int)S::matches($public)[0]->winner_team_id===$right;});
-        check('Nickname-only control appears for new and existing tournaments',function()use($public){Factory::$rights=['core.manage','core.edit'];$html=(new \Tandem\Component\Tandem\Administrator\Service\AdminRenderer())->render('tournaments',$public);return str_contains($html,'id="new_nickname_only"')&&str_contains($html,'id="edit_nickname_only"')&&str_contains($html,'value="change_nickname_only"');});
+        check('Completed rated event refuses privileged correction and preserves results and ratings',function()use($renderer,$adminController,$controller){global $db;$pool=[];for($i=0;$i<4;$i++)$pool[]=S::savePlayer(['first_name'=>'Rating'.$i,'last_name'=>'Correction','tandem_elo'=>1500,'active'=>1]);$tid=createEvent('auto',1);S::addParticipants($tid,$pool);seedMatches($tid,array_slice($pool,0,2),array_slice($pool,2,2),[true]);S::setTournamentFlag($tid,'published',1);S::finalizeTournament($tid);$m=S::matches($tid)[0];$old=json_encode([S::matches($tid),S::tournamentPlayers($tid),S::standings($tid),array_map([S::class,'player'],$pool),$db->sql('SELECT * FROM #__matemate_rating_history WHERE tournament_id=?',[$tid])['rows']]);try{S::setMatchResult((int)$m->id,(int)$m->team2_id,1,true,$tid,(int)$m->team1_id,true);return false;}catch(RuntimeException $e){if(!str_contains($e->getMessage(),'abgeschlossener Turniere'))return false;}Factory::$rights=['*'];$html=$renderer->render('tournament',$tid);$admin=(new \MateMate\Component\MateMate\Administrator\Service\AdminRenderer())->render('tournaments',$tid);if(str_contains($html,'value="correct_result"')||str_contains($admin,'value="correct_result"')||str_contains($html,'Korrigieren:')||str_contains($admin,'Korrigieren:'))return false;Factory::$post=['matemate_task'=>'correct_result','tournament_id'=>$tid,'match_id'=>(int)$m->id,'winner_team_id'=>(int)$m->team2_id,'expected_winner'=>(int)$m->team1_id];Factory::$messages=[];$controller->display();Factory::$post=[];if(end(Factory::$messages)[1]!=='error')return false;Factory::$post=['matemate_task'=>'correct_result','return_view'=>'tournaments','return_id'=>$tid,'match_id'=>(int)$m->id,'winner_team_id'=>(int)$m->team2_id,'expected_winner'=>(int)$m->team1_id];Factory::$messages=[];$adminController->display();Factory::$post=[];return end(Factory::$messages)[1]==='error'&&$old===json_encode([S::matches($tid),S::tournamentPlayers($tid),S::standings($tid),array_map([S::class,'player'],$pool),$db->sql('SELECT * FROM #__matemate_rating_history WHERE tournament_id=?',[$tid])['rows']]);});
+        check('Completed published unrated archive rejects privileged correction; no Elo changes',function()use($controller,$renderer,$ids){$tid=createEvent('unrated',1);$pool=array_slice($ids,0,4);S::addParticipants($tid,$pool);seedMatches($tid,array_slice($pool,0,2),array_slice($pool,2,2),[true]);S::setTournamentFlag($tid,'published',1);S::finalizeTournament($tid);S::setTournamentFlag($tid,'archived',1);$m=S::matches($tid)[0];$elo=S::player($pool[0])->tandem_elo;Factory::$rights=['matemate.correct'];Factory::$post=['matemate_task'=>'correct_result','tournament_id'=>$tid,'match_id'=>(int)$m->id,'winner_team_id'=>(int)$m->team2_id,'expected_winner'=>(int)$m->team1_id];Factory::$messages=[];$controller->display();Factory::$post=[];return end(Factory::$messages)[1]==='error'&&(int)S::matches($tid)[0]->winner_team_id===(int)$m->team1_id&&S::player($pool[0])->tandem_elo===$elo&&(int)S::tournament($tid)->archived===1&&!str_contains($renderer->render('tournament',$tid),'value="correct_result"');});
+        check('Admin historical permission is separate from edit rights',function()use($adminController,$public,$firstMatch,$left,$right){$post=function()use($adminController,$public,$firstMatch,$left,$right){Factory::$messages=[];Factory::$post=['matemate_task'=>'correct_result','return_view'=>'tournaments','return_id'=>$public,'match_id'=>(int)$firstMatch->id,'winner_team_id'=>$right,'expected_winner'=>$left];$adminController->display();Factory::$post=[];return end(Factory::$messages)[1]??'';};Factory::$rights=['core.manage','core.edit'];if($post()!=='error')return false;Factory::$rights=['core.manage','matemate.correct'];return $post()==='message'&&(int)S::matches($public)[0]->winner_team_id===$right;});
+        check('Nickname-only control appears for new and existing tournaments',function()use($public){Factory::$rights=['core.manage','core.edit'];$html=(new \MateMate\Component\MateMate\Administrator\Service\AdminRenderer())->render('tournaments',$public);return str_contains($html,'id="new_nickname_only"')&&str_contains($html,'id="edit_nickname_only"')&&str_contains($html,'value="change_nickname_only"');});
         // Reproduce the reported 11-player round: two matches and three byes.
         check('Two-result MonsterDYP round closes only after the final result and finalizes Elo',function()use($db){
             $pool=[];
@@ -322,7 +328,7 @@ PY;
             S::setMatchResult((int)$matches[1]->id,(int)$matches[1]->team2_id,1,false,$tid);
             if(S::rounds($tid)[0]->status!=='completed' || array_sum(array_column(S::standings($tid),'points'))!==7) return false;
             S::finalizeTournament($tid);
-            $history=$db->sql('SELECT * FROM #__tandem_rating_history WHERE tournament_id=?',[$tid])['rows'];
+            $history=$db->sql('SELECT * FROM #__matemate_rating_history WHERE tournament_id=?',[$tid])['rows'];
             return S::tournament($tid)->status==='completed' && count($history)===8;
         });
         check('Individual event supports draw, forfeit, bye and final lock without tandem rating changes',function()use($ids,$db){
@@ -343,10 +349,10 @@ PY;
             $tid=S::createTournament(['title'=>'Public rapid','format'=>'single_swiss','discipline'=>'rapid','rounds'=>1],1);
             S::addParticipants($tid,array_slice($ids,0,4)); S::nextRound($tid); $g=S::singleGames($tid)[0];
             S::setTournamentFlag($tid,'published',1);
-            $post=function($result,$expected='')use($tid,$g,$controller){Factory::$messages=[];Factory::$post=['tandem_task'=>'single_result','tournament_id'=>$tid,'game_id'=>(int)$g->id,'result'=>$result,'expected_result'=>$expected];$controller->display();Factory::$post=[];return end(Factory::$messages)[1]??'';};
+            $post=function($result,$expected='')use($tid,$g,$controller){Factory::$messages=[];Factory::$post=['matemate_task'=>'single_result','tournament_id'=>$tid,'game_id'=>(int)$g->id,'result'=>$result,'expected_result'=>$expected];$controller->display();Factory::$post=[];return end(Factory::$messages)[1]??'';};
             Factory::$guest=true; Factory::$rights=[];
             if(str_contains($renderer->render('tournament',$tid),'name="result"')||$post('draw')!=='error')return false;
-            Factory::$guest=false; Factory::$rights=['tandem.report'];
+            Factory::$guest=false; Factory::$rights=['matemate.report'];
             if(!str_contains($renderer->render('tournament',$tid),'name="result"'))return false;
             \Joomla\CMS\Session\Session::$valid=false; try{if($post('draw')!=='error')return false;}finally{\Joomla\CMS\Session\Session::$valid=true;}
             if($post('draw')!=='message'||$post('white')!=='error'||$post('white','draw')!=='message')return false;
@@ -367,7 +373,7 @@ PY;
             S::setSingleResult($tid,(int)$first[1]->id,'white','',1,true);
             $rows=S::standings($tid);$byId=[];foreach($rows as $row)$byId[(int)$row->player->player_id]=$row;
             if($byId[(int)$first[0]->white_id]->sb!==0.25||$byId[(int)$first[1]->black_id]->buchholz!==1.0)return false;
-            S::nextRound($tid);$all=S::singleGames($tid);$pairs=[];foreach($all as $g){$p=\Tandem\Component\Tandem\Administrator\Shared\PairingEngine::pairKey($g->white_id,$g->black_id);if(isset($pairs[$p]))return false;$pairs[$p]=true;}
+            S::nextRound($tid);$all=S::singleGames($tid);$pairs=[];foreach($all as $g){$p=\MateMate\Component\MateMate\Administrator\Shared\PairingEngine::pairKey($g->white_id,$g->black_id);if(isset($pairs[$p]))return false;$pairs[$p]=true;}
             try{S::setSingleResult($tid,(int)$first[0]->id,'black','draw',1,true);return false;}catch(RuntimeException $e){}
             S::setSingleResult($tid,(int)$first[0]->id,'black','draw',1,true,true);
             try{S::finalizeTournament($tid);return false;}catch(RuntimeException $e){}
@@ -377,9 +383,9 @@ PY;
             $tid=S::createTournament(['title'=>'Admin individual','format'=>'single_swiss','discipline'=>'classic','rounds'=>1],1);
             S::addParticipants($tid,array_slice($ids,0,2)); S::nextRound($tid); $g=S::singleGames($tid)[0];
             Factory::$rights=['core.manage'];
-            $render=fn()=>(new \Tandem\Component\Tandem\Administrator\Service\AdminRenderer())->render('tournaments',$tid);
+            $render=fn()=>(new \MateMate\Component\MateMate\Administrator\Service\AdminRenderer())->render('tournaments',$tid);
             if(str_contains($render(),'name="result"'))return false;
-            $post=function()use($tid,$g,$adminController){Factory::$messages=[];Factory::$post=['tandem_task'=>'single_result','return_view'=>'tournaments','return_id'=>$tid,'game_id'=>(int)$g->id,'result'=>'draw','expected_result'=>''];$adminController->display();Factory::$post=[];return end(Factory::$messages)[1]??'';};
+            $post=function()use($tid,$g,$adminController){Factory::$messages=[];Factory::$post=['matemate_task'=>'single_result','return_view'=>'tournaments','return_id'=>$tid,'game_id'=>(int)$g->id,'result'=>'draw','expected_result'=>''];$adminController->display();Factory::$post=[];return end(Factory::$messages)[1]??'';};
             if($post()!=='error')return false;
             Factory::$rights=['core.manage','core.edit'];
             if(!str_contains($render(),'name="result"')||$post()!=='message'||!str_contains($render(),'value="finalize_tournament"'))return false;
@@ -438,14 +444,14 @@ PY;
             S::addParticipants($tid,array_slice($ids,0,3));S::nextRound($tid);
             if(!S::rounds($tid)||!S::singleGames($tid))return false;
             S::deleteTournament($tid);
-            foreach(['single_games','matches','individual_byes','byes','teams','rounds','tournament_players'] as $table)if((int)$db->sql('SELECT COUNT(*) AS n FROM #__tandem_'.$table.' WHERE tournament_id=?',[$tid])['rows'][0]['n']!==0)return false;
+            foreach(['single_games','matches','individual_byes','byes','teams','rounds','tournament_players'] as $table)if((int)$db->sql('SELECT COUNT(*) AS n FROM #__matemate_'.$table.' WHERE tournament_id=?',[$tid])['rows'][0]['n']!==0)return false;
             return S::tournament($tid)===null&&S::player($ids[0])!==null;
         });
         check('Frontend shows two next-round buttons and collapses historical rounds',function()use($ids,$renderer){
             $tid=S::createTournament(['title'=>'Round buttons','format'=>'single_swiss','rounds'=>3,'published'=>1],1);S::addParticipants($tid,array_slice($ids,0,4));
             for($i=0;$i<2;$i++){S::nextRound($tid);foreach(S::singleGames($tid) as $g)if($g->result===null)S::setSingleResult($tid,(int)$g->id,'draw','',1,true);}
-            Factory::$rights=['tandem.pair'];$html=$renderer->render('tournament',$tid);Factory::$rights=['*'];
-            return substr_count($html,'Nächste Runde auslosen')===2&&str_contains($html,'<details class="tandem-round"><summary>Runde 1')&&str_contains($html,'<details class="tandem-round" open><summary>Runde 2');
+            Factory::$rights=['matemate.pair'];$html=$renderer->render('tournament',$tid);Factory::$rights=['*'];
+            return substr_count($html,'Nächste Runde auslosen')===2&&str_contains($html,'<details class="matemate-round"><summary>Runde 1')&&str_contains($html,'<details class="matemate-round" open><summary>Runde 2');
         });
         check('Beta14 manual round validates coverage, repeat opponents, byes and stale round',function()use($ids){
             $tid=S::createTournament(['title'=>'Manual Swiss','format'=>'single_swiss','rounds'=>3],1);
@@ -481,9 +487,9 @@ PY;
         check('Beta14 front manual draw needs pair ACL and token, renders controls and saves chosen colors',function()use($ids,$controller,$renderer){
             $tid=S::createTournament(['title'=>'Manual public','format'=>'single_swiss','rounds'=>1,'published'=>1],1);
             [$a,$b,$c,$d]=array_slice($ids,0,4);S::addParticipants($tid,[$a,$b,$c,$d]);
-            $post=function()use($controller,$tid,$a,$b,$c,$d){Factory::$messages=[];Factory::$post=['tandem_task'=>'generate_round','tournament_id'=>$tid,'expected_rounds'=>0,'pairing_mode'=>'manual','manual_pairs'=>[[$b,$a],[$d,$c]]];$controller->display();Factory::$post=[];return end(Factory::$messages)[1]??'';};
-            try{Factory::$guest=false;Factory::$rights=['tandem.report'];if($post()!=='error'||str_contains($renderer->render('tournament',$tid),'name="manual_pairs[0][0]"'))return false;
-                Factory::$rights=['tandem.pair'];$html=$renderer->render('tournament',$tid);if(!str_contains($html,'name="manual_pairs[0][0]"')||!str_contains($html,'value="random"'))return false;
+            $post=function()use($controller,$tid,$a,$b,$c,$d){Factory::$messages=[];Factory::$post=['matemate_task'=>'generate_round','tournament_id'=>$tid,'expected_rounds'=>0,'pairing_mode'=>'manual','manual_pairs'=>[[$b,$a],[$d,$c]]];$controller->display();Factory::$post=[];return end(Factory::$messages)[1]??'';};
+            try{Factory::$guest=false;Factory::$rights=['matemate.report'];if($post()!=='error'||str_contains($renderer->render('tournament',$tid),'name="manual_pairs[0][0]"'))return false;
+                Factory::$rights=['matemate.pair'];$html=$renderer->render('tournament',$tid);if(!str_contains($html,'name="manual_pairs[0][0]"')||!str_contains($html,'value="random"'))return false;
                 \Joomla\CMS\Session\Session::$valid=false;if($post()!=='error')return false;\Joomla\CMS\Session\Session::$valid=true;
                 if($post()!=='message'||$post()!=='error')return false;
                 $g=S::singleGames($tid);return count($g)===2&&(int)$g[0]->white_id===$b&&(int)$g[0]->black_id===$a;
@@ -491,9 +497,9 @@ PY;
         });
         check('Beta14 admin pause ACL, stale state and no change after finalization',function()use($ids,$adminController){
             $tid=S::createTournament(['title'=>'Admin pause','format'=>'single_swiss','rounds'=>1],1);[$a,$b,$c]=array_slice($ids,0,3);S::addParticipants($tid,[$a,$b,$c]);
-            $post=function($active,$expected=0)use($tid,$a,$adminController){Factory::$messages=[];Factory::$post=['tandem_task'=>'set_participant_active','return_view'=>'tournaments','return_id'=>$tid,'tournament_id'=>$tid,'player_id'=>$a,'expected_rounds'=>$expected,'active'=>$active];$adminController->display();Factory::$post=[];return end(Factory::$messages)[1]??'';};
+            $post=function($active,$expected=0)use($tid,$a,$adminController){Factory::$messages=[];Factory::$post=['matemate_task'=>'set_participant_active','return_view'=>'tournaments','return_id'=>$tid,'tournament_id'=>$tid,'player_id'=>$a,'expected_rounds'=>$expected,'active'=>$active];$adminController->display();Factory::$post=[];return end(Factory::$messages)[1]??'';};
             try{Factory::$rights=['core.manage'];if($post(0)!=='error')return false;Factory::$rights=['core.manage','core.edit'];if($post(0)!=='message'||$post(1,1)!=='error')return false;
-                $h=(new \Tandem\Component\Tandem\Administrator\Service\AdminRenderer())->render('tournaments',$tid);if(!str_contains($h,'Reaktivieren')||str_contains($h,'U-Jahrgänge: Richtung'))return false;
+                $h=(new \MateMate\Component\MateMate\Administrator\Service\AdminRenderer())->render('tournaments',$tid);if(!str_contains($h,'Reaktivieren')||str_contains($h,'U-Jahrgänge: Richtung'))return false;
                 S::nextRound($tid);$g=S::singleGames($tid);if(count($g)!==1||(int)$g[0]->white_id===$a||(int)$g[0]->black_id===$a)return false;
                 S::setSingleResult($tid,(int)$g[0]->id,'draw','',1,true);S::finalizeTournament($tid);return $post(1,1)==='error'&&(int)S::player($a)->active===1;
             }finally{Factory::$rights=['*'];}
@@ -505,7 +511,7 @@ PY;
                 S::nextRound($tid,false,0,$mode);$games=S::singleGames($tid);
                 foreach($games as $g)S::setSingleResult($tid,(int)$g->id,'draw','',1,true);
                 if((S::tournament($tid)->automatic_pairing??'')!==$mode)return false;
-                $front=$renderer->render('tournament',$tid);$admin=(new \Tandem\Component\Tandem\Administrator\Service\AdminRenderer())->render('tournaments',$tid);
+                $front=$renderer->render('tournament',$tid);$admin=(new \MateMate\Component\MateMate\Administrator\Service\AdminRenderer())->render('tournaments',$tid);
                 foreach([$front,$admin] as $html)if(!str_contains($html,'name="manual_pairs[0][0]"')||str_contains($html,'<option value="'.$other.'">'))return false;
                 try{S::nextRound($tid,false,1,$other);return false;}catch(RuntimeException $e){}
                 if(count(S::rounds($tid))!==1)return false;
@@ -530,12 +536,12 @@ PY;
         });
         check('Beta14.1 defaults differ by tournament type and explicit name mode wins',function(){
             $t=S::createTournament(['title'=>'Name defaults tandem'],1);$s=S::createTournament(['title'=>'Name defaults single','format'=>'single_swiss'],1);$e=S::createTournament(['title'=>'Explicit names','format'=>'single_swiss','nickname_only'=>0],1);
-            $admin=new \Tandem\Component\Tandem\Administrator\Service\AdminRenderer();Factory::$request=['kind'=>'single'];$single=$admin->render('tournaments');Factory::$request=['kind'=>'tandem'];$tandem=$admin->render('tournaments');Factory::$request=[];
+            $admin=new \MateMate\Component\MateMate\Administrator\Service\AdminRenderer();Factory::$request=['kind'=>'single'];$single=$admin->render('tournaments');Factory::$request=['kind'=>'tandem'];$tandem=$admin->render('tournaments');Factory::$request=[];
             return (int)S::tournament($t)->nickname_only===1&&(int)S::tournament($s)->nickname_only===2&&(int)S::tournament($e)->nickname_only===0&&str_contains($single,'<option value="2" selected>Nur Name')&&str_contains($tandem,'<option value="1" selected>Nur Kampfname');
         });
         check('Beta14.1 participant selection shows private birth year and gender only in administration',function()use($renderer){
             $pid=S::savePlayer(['first_name'=>'PrivateMeta','last_name'=>'Example','birth_date'=>'2014-04-03','gender'=>'f','active'=>1]);
-            $admin=new \Tandem\Component\Tandem\Administrator\Service\AdminRenderer();
+            $admin=new \MateMate\Component\MateMate\Administrator\Service\AdminRenderer();
             foreach(['single_swiss','monster_dyp'] as $format){
                 $tid=S::createTournament(['title'=>'Metadata','format'=>$format,'published'=>1],1);
                 $html=$admin->render('tournaments',$tid);if(!str_contains($html,'PrivateMeta Example')||!str_contains($html,'Jg. 2014 · weiblich'))return false;
@@ -544,7 +550,6 @@ PY;
             }
             return true;
         });
-        ComponentHelper::$params=['rating_first_limit'=>100,'rating_second_limit'=>30];
         check('Beta15 DYP pause, late entry and pre-start removal',function()use($ids){
             $tid=S::createTournament(['title'=>'DYP changes','format'=>'monster_dyp','rounds'=>2,'rating_mode'=>'unrated'],1);
             S::addParticipants($tid,array_slice($ids,0,6)); S::removeParticipant($tid,$ids[5]);
@@ -591,12 +596,12 @@ PY;
         });
         check('Beta15 point booking is permission protected and public reason escaped',function()use($ids,$adminController,$renderer){
             [$a,$b]=array_slice($ids,0,2);$tid=S::createTournament(['title'=>'Points','format'=>'single_swiss','rounds'=>1,'published'=>1],1);S::addParticipants($tid,[$a,$b]);S::nextRound($tid);
-            $post=function()use($adminController,$tid,$a){Factory::$messages=[];Factory::$post=['tandem_task'=>'add_point_adjustment','return_view'=>'tournaments','return_id'=>$tid,'tournament_id'=>$tid,'player_id'=>$a,'points'=>-0.5,'reason'=>'Test & Prüfung'];$adminController->display();Factory::$post=[];return end(Factory::$messages)[1]??'';};
+            $post=function()use($adminController,$tid,$a){Factory::$messages=[];Factory::$post=['matemate_task'=>'add_point_adjustment','return_view'=>'tournaments','return_id'=>$tid,'tournament_id'=>$tid,'player_id'=>$a,'points'=>-0.5,'reason'=>'Test & Prüfung'];$adminController->display();Factory::$post=[];return end(Factory::$messages)[1]??'';};
             Factory::$rights=['core.manage'];if($post()!=='error')return false;Factory::$rights=['*'];if($post()!=='message')return false;
             return str_contains($renderer->render('tournament',$tid),'Test &amp; Prüfung')&&(float)S::tournamentStandingForPlayer($tid,$a)->points===-0.5;
         });
         check('Berger seed validation, fixed field, team rest, forfeit and multi-day public view',function()use($ids,$renderer){
-            $tid=S::createTournament(['title'=>'Five weekends','format'=>'rr_fixed','published'=>1,'rating_mode'=>'unrated','event_date'=>'2027-01-09','time_control'=>'90 min + 30 sek','round_days'=>"2027-01-09 1\n2027-01-10 1\n2027-01-17 1"],1);
+            $tid=S::createTournament(['title'=>'Five weekends','format'=>'rr_fixed','published'=>1,'rating_mode'=>'unrated','event_date'=>'2027-01-09','time_control'=>'90 min + 30 sek','round_days'=>"09-01-2027 1\n10-01-2027 1\n17-01-2027 1"],1);
             if((int)S::tournament($tid)->rounds!==0)return false;
             [$a,$b,$c,$d,$e,$f]=array_slice(array_map('intval',array_column(S::players(true),'id')),0,6);
             S::addParticipants($tid,[$a,$b,$c,$d,$e,$f]);
@@ -613,7 +618,7 @@ PY;
             S::setMatchResult((int)$first->id,(int)$first->team1_id,1,true,$tid,0,false,true);
             try{S::addParticipants($tid,[$ids[0]],3);return false;}catch(RuntimeException $expected){}
             $html=$renderer->render('tournament',$tid);
-            return str_contains($html,'17.01.2027')&&str_contains($html,'Runde 3')&&str_contains($html,'COM_TANDEM_RR_REST')&&str_contains($html,'COM_TANDEM_RR_FORFEIT')&&str_contains($html,'COM_TANDEM_RR_NUMBERS');
+            return str_contains($html,'17.01.2027')&&str_contains($html,'Runde 3')&&str_contains($html,'COM_MATEMATE_RR_REST')&&str_contains($html,'COM_MATEMATE_RR_FORFEIT')&&str_contains($html,'COM_MATEMATE_RR_NUMBERS');
         });
         check('Individual round robin and double round robin finish every pairing without scoring idle rounds',function()use($ids,$renderer){
             foreach(['single_rr'=>1,'single_rr_double'=>2] as $format=>$legs){
@@ -698,10 +703,10 @@ PY;
         });
         check('Role-specific frontend management is guarded and supports existing tournament actions',function()use($ids,$controller,$renderer,$adminController){
             $tid=S::createTournament(['title'=>'Role management','format'=>'single_swiss','rounds'=>1,'published'=>0],1);[$a,$b]=array_slice($ids,0,2);
-            $post=function($task,$extra=[])use($controller,$tid){Factory::$messages=[];Factory::$post=['tandem_task'=>$task,'return_view'=>'tournaments','return_id'=>$tid,'tournament_id'=>$tid]+$extra;$controller->display();Factory::$post=[];return end(Factory::$messages)[1]??'';};
-            Factory::$guest=false;Factory::$rights=['tandem.report'];if($post('add_participants',['player_ids'=>[$a,$b]])!=='error')return false;
+            $post=function($task,$extra=[])use($controller,$tid){Factory::$messages=[];Factory::$post=['matemate_task'=>$task,'return_view'=>'tournaments','return_id'=>$tid,'tournament_id'=>$tid]+$extra;$controller->display();Factory::$post=[];return end(Factory::$messages)[1]??'';};
+            Factory::$guest=false;Factory::$rights=['matemate.report'];if($post('add_participants',['player_ids'=>[$a,$b]])!=='error')return false;
             try{$renderer->render('manage',$tid);return false;}catch(RuntimeException $e){if($e->getCode()!==403)return false;}
-            Factory::$rights=['tandem.run'];if(!str_contains($renderer->render('manage',$tid),'value="add_participants"'))return false;
+            Factory::$rights=['matemate.run'];if(!str_contains($renderer->render('manage',$tid),'value="add_participants"'))return false;
             if($post('save_player',['id'=>$a])!=='error'||$post('create_tournament')!=='error'||$post('delete_tournament')!=='error')return false;
             \Joomla\CMS\Session\Session::$valid=false;try{if($post('add_participants',['player_ids'=>[$a,$b]])!=='error')return false;}finally{\Joomla\CMS\Session\Session::$valid=true;}
             if($post('add_participants',['player_ids'=>[$a,$b],'expected_rounds'=>0])!=='message'||count(S::tournamentPlayers($tid))!==2)return false;
@@ -709,7 +714,7 @@ PY;
             $g=S::singleGames($tid)[0];if($post('single_result',['game_id'=>(int)$g->id,'result'=>'white'])!=='message')return false;
             if($post('finalize_tournament')!=='message'||S::tournament($tid)->status!=='completed')return false;
             try{$adminController->display();return false;}catch(RuntimeException $e){if($e->getCode()!==403)return false;}
-            Factory::$rights=['core.manage','tandem.organize'];Factory::$request=['view'=>'players'];try{$adminController->display();return false;}catch(RuntimeException $e){if($e->getCode()!==403)return false;}finally{Factory::$request=[];Factory::$rights=['*'];}
+            Factory::$rights=['core.manage','matemate.organize'];Factory::$request=['view'=>'players'];try{$adminController->display();return false;}catch(RuntimeException $e){if($e->getCode()!==403)return false;}finally{Factory::$request=[];Factory::$rights=['*'];}
             return true;
         });
         check('Player discipline stats count real results, not byes or forfeits; private events excluded publicly',function()use($renderer){
@@ -721,9 +726,9 @@ PY;
             $s=S::playerGameStats($a,true);$all=S::playerGameStats($a,false);$html=$renderer->render('player',$a);
             return $s['classic']['wins']===1&&$s['rapid']['draws']===1&&$s['blitz']['played']===0&&$s['960']['losses']===1&&$all['rapid']['wins']===1&&$s['rapid']['wins']===0&&str_contains($html,'Chess960-ELO')&&str_contains($html,'Partienstatistik')&&str_contains($html,'Keine interne Wertung')&&str_contains($html,'Tandem-ELO-Verlauf')===false;
         });
-        check('Invalid legacy thresholds prevent legacy policy creation but not unrated or player stats',function()use($a){try{createEvent('auto');return false;}catch(InvalidArgumentException $e){return S::playerRatingStats(S::player($a))['k']===null&&S::tournament(createEvent('unrated'))->rating_mode==='unrated';}});
+        check('Obsolete fixed mode rejected',function(){try{createEvent('fixed');return false;}catch(InvalidArgumentException $expected){return true;}});
         check('Series settings, link limits, publication and finalized standings', function () use ($ids, $renderer) {
-            $series = \Tandem\Component\Tandem\Administrator\Shared\SeriesService::class;
+            $series = \MateMate\Component\MateMate\Administrator\Shared\SeriesService::class;
             [$a, $b, $absent] = array_slice($ids, 0, 3);
             $sid = $series::save(0, 'Series <test>', 3, 1, 2, '15,14,1', true);
             foreach ([1, 0, 1] as $i => $published) {
@@ -765,22 +770,22 @@ PY;
                 && str_contains($html, S::h($public['names'][$a]))
                 && str_contains($html, 'Series &lt;test&gt;') && !str_contains($html, 'Series event 1')
                 && str_contains($html, 'view=tournament&amp;id='.$tid.'">Series event 2</a>')
-                && str_contains($html, 'COM_TANDEM_SERIES_STATS 1 2 2')
+                && str_contains($html, 'COM_MATEMATE_SERIES_STATS 1 2 2')
                 && str_contains($currentList, 'view=series&amp;id='.$sid.'">Series &lt;test&gt;</a>')
                 && !str_contains($archiveList, 'Series &lt;test&gt;') && $series::results($sid, true) === null
                 && $updated['rows'][$a]['total'] === 48
                 && S::tournament($tid)->status === 'planned';
         });
         check('Series management requires organizer ACL and CSRF on direct POST', function () use ($adminController, $controller) {
-            $series = \Tandem\Component\Tandem\Administrator\Shared\SeriesService::class;
+            $series = \MateMate\Component\MateMate\Administrator\Shared\SeriesService::class;
             $count = count($series::all());
-            $post = ['tandem_task'=>'series_save', 'title'=>'Role test', 'planned'=>'1', 'drops'=>'0', 'bonus'=>'0', 'placement_points'=>'15'];
+            $post = ['matemate_task'=>'series_save', 'title'=>'Role test', 'planned'=>'1', 'drops'=>'0', 'bonus'=>'0', 'placement_points'=>'15'];
             try {
                 Factory::$post = $post;
-                Factory::$rights = ['core.manage', 'tandem.run', 'core.edit'];
+                Factory::$rights = ['core.manage', 'matemate.run', 'core.edit'];
                 $adminController->display();
                 if (count($series::all()) !== $count) return false;
-                Factory::$rights = ['core.manage', 'tandem.organize'];
+                Factory::$rights = ['core.manage', 'matemate.organize'];
                 \Joomla\CMS\Session\Session::$valid = false;
                 $adminController->display();
                 if (count($series::all()) !== $count) return false;
@@ -796,16 +801,16 @@ PY;
             }
         });
         check('Series archive is reversible, publication filtered and protected by organizer ACL and CSRF', function () use ($adminController) {
-            $series = \Tandem\Component\Tandem\Administrator\Shared\SeriesService::class;
+            $series = \MateMate\Component\MateMate\Administrator\Shared\SeriesService::class;
             $id = $series::save(0, 'Archive test', 1, 0, 0, '15', true);
             $listed = static fn(bool $archived): bool => in_array($id, array_map('intval', array_column($series::publishedList($archived), 'id')), true);
             try {
                 if (!$listed(false) || $listed(true)) return false;
-                Factory::$post = ['tandem_task' => 'series_archive', 'series_id' => $id];
-                Factory::$rights = ['core.manage', 'tandem.run'];
+                Factory::$post = ['matemate_task' => 'series_archive', 'series_id' => $id];
+                Factory::$rights = ['core.manage', 'matemate.run'];
                 $adminController->display();
                 if (!$listed(false)) return false;
-                Factory::$rights = ['core.manage', 'tandem.organize'];
+                Factory::$rights = ['core.manage', 'matemate.organize'];
                 \Joomla\CMS\Session\Session::$valid = false;
                 $adminController->display();
                 if (!$listed(false)) return false;
@@ -817,7 +822,7 @@ PY;
                 if ($listed(true) || $listed(false) || $series::results($id, true) !== null) return false;
                 $series::save($id, 'Archive test', 1, 0, 0, '15', true);
                 if (!$listed(true)) return false;
-                Factory::$post['tandem_task'] = 'series_unarchive';
+                Factory::$post['matemate_task'] = 'series_unarchive';
                 $adminController->display();
                 return $listed(false) && !$listed(true);
             } finally {
@@ -832,6 +837,7 @@ PY;
             S::savePlayer(['rapid_elo'=>2010]+$data,$pid);
             return S::player($pid)->chess960_elo==1910 && S::player($pid)->rapid_elo==2010;
         });
+        require __DIR__.'/fixtures/catalog-refresh.php';
         require __DIR__.'/fixtures/registration-ratings.php';
         require __DIR__.'/fixtures/modern-ratings.php';
         check('New rated tandem and Chess960 events choose independent engines',function(){

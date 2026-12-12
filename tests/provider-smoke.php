@@ -35,20 +35,20 @@ namespace Joomla\CMS\MVC\Factory { interface MVCFactoryInterface {} }
 namespace Joomla\Database { interface DatabaseInterface {} }
 namespace {
     define('_JEXEC', true);
-    $provider = require __DIR__ . '/../com_tandem/admin/services/provider.php';
+    $provider = require __DIR__ . '/../com_matemate/admin/services/provider.php';
     $container = new \Joomla\DI\Container();
     $provider->register($container);
     $actual = array_map(static fn($factory) => $factory->namespace, $container->providers);
-    $expected = ['\\Tandem\\Component\\Tandem', '\\Tandem\\Component\\Tandem'];
+    $expected = ['\\MateMate\\Component\\MateMate', '\\MateMate\\Component\\MateMate'];
     if ($actual !== $expected) {
         fwrite(STDERR, 'Expected both Joomla factories to receive the base component namespace; got: ' . json_encode($actual) . PHP_EOL);
         exit(1);
     }
     echo "PASS: Joomla component factories receive the base component namespace.\n";
-    require __DIR__.'/../com_tandem/admin/src/Extension/TandemComponent.php';
-    require __DIR__.'/../com_tandem/site/src/Service/Router.php';
+    require __DIR__.'/../com_matemate/admin/src/Extension/MateMateComponent.php';
+    require __DIR__.'/../com_matemate/site/src/Service/Router.php';
     $component=$container->get(\Joomla\CMS\Extension\ComponentInterface::class);
-    if (!$component instanceof \Joomla\CMS\Component\Router\RouterServiceInterface || !($component->createRouter(new class implements \Joomla\CMS\Application\CMSApplicationInterface {},new \Joomla\CMS\Menu\AbstractMenu()) instanceof \Tandem\Component\Tandem\Site\Service\Router)) {
+    if (!$component instanceof \Joomla\CMS\Component\Router\RouterServiceInterface || !($component->createRouter(new class implements \Joomla\CMS\Application\CMSApplicationInterface {},new \Joomla\CMS\Menu\AbstractMenu()) instanceof \MateMate\Component\MateMate\Site\Service\Router)) {
         echo "FAIL: Joomla component does not supply the site router.\n";exit(1);
     }
     echo "PASS: Joomla component supplies the registered site router.\n";

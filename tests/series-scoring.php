@@ -1,8 +1,8 @@
 <?php
 define('_JEXEC', 1);
-require __DIR__.'/../com_tandem/admin/src/Shared/SeriesScoring.php';
+require __DIR__.'/../com_matemate/admin/src/Shared/SeriesScoring.php';
 
-use Tandem\Component\Tandem\Administrator\Shared\SeriesScoring as Scoring;
+use MateMate\Component\MateMate\Administrator\Shared\SeriesScoring as Scoring;
 
 function expectSame($expected, $actual): void
 {

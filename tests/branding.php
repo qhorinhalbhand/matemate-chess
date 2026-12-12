@@ -16,13 +16,13 @@ namespace Joomla\CMS\Uri { class Uri { public static function root($pathOnly = f
 namespace {
     use Joomla\CMS\Component\ComponentHelper as Config;
     use Joomla\CMS\Language\Text;
-    use Tandem\Component\Tandem\Administrator\Shared\Branding;
+    use MateMate\Component\MateMate\Administrator\Shared\Branding;
 
     function checkBrand(bool $ok, string $message): void {
         if (!$ok) throw new RuntimeException($message);
     }
 
-    $base = dirname(__DIR__) . '/com_tandem';
+    $base = dirname(__DIR__) . '/com_matemate';
     require $base . '/admin/src/Shared/Branding.php';
     $xml = simplexml_load_file($base . '/admin/config.xml');
     foreach (['show_organizer'=>'0', 'product_logo'=>'icon', 'product_position'=>'footer', 'show_powered_by'=>'1'] as $name=>$default) {
@@ -30,14 +30,14 @@ namespace {
         checkBrand(count($field) === 1 && (string)$field[0]['default'] === $default, "Default for $name");
     }
     foreach (['en-GB', 'de-DE'] as $lang) {
-        foreach (["admin/language/$lang/com_tandem.sys.ini", "admin/language/$lang/com_tandem.ini", "language/$lang/com_tandem.ini"] as $file) {
+        foreach (["admin/language/$lang/com_matemate.sys.ini", "admin/language/$lang/com_matemate.ini", "language/$lang/com_matemate.ini"] as $file) {
             Text::$strings = parse_ini_file("$base/$file", false, INI_SCANNER_RAW);
-            checkBrand(Text::$strings['COM_TANDEM'] === 'MateMate Chess', $file);
-            if ($file === "admin/language/$lang/com_tandem.ini") {
+            checkBrand(Text::$strings['COM_MATEMATE'] === 'MateMate Chess', $file);
+            if ($file === "admin/language/$lang/com_matemate.ini") {
                 $fields = $xml->xpath('//fieldset[@name="branding"]');
                 checkBrand(count($fields) === 1, 'Branding fieldset');
                 foreach ($fields[0]->xpath('.//@label|.//@description|.//option') as $key) {
-                    if (str_starts_with((string)$key, 'COM_TANDEM_')) checkBrand(isset(Text::$strings[(string)$key]), (string)$key);
+                    if (str_starts_with((string)$key, 'COM_MATEMATE_')) checkBrand(isset(Text::$strings[(string)$key]), (string)$key);
                 }
                 checkBrand(str_contains(Branding::admin(true), 'matemate-chess-wordmark.png') && str_contains(Branding::admin(true), 'Good games. Great mates.'), 'dashboard');
                 checkBrand(str_contains(Branding::admin(false), 'icon-64.png') && !str_contains(Branding::admin(false), 'wordmark'), 'compact');
@@ -45,14 +45,14 @@ namespace {
         }
         checkBrand(Branding::frontend('header') === '', 'empty header');
         $default = Branding::frontend('footer');
-        checkBrand(str_contains($default, '/chess/media/com_tandem/images/branding/matemate-chess-icon-64.png') && str_contains($default, 'Powered by MateMate Chess'), 'defaults');
+        checkBrand(str_contains($default, '/chess/media/com_matemate/images/branding/matemate-chess-icon-64.png') && str_contains($default, 'Powered by MateMate Chess'), 'defaults');
     }
 
     Config::$params = ['product_logo'=>'none', 'show_powered_by'=>'0', 'organizer_name'=>'Secret', 'organizer_logo'=>'images/logo.png'];
     checkBrand(Branding::frontend('header') . Branding::frontend('footer') === '', 'fully disabled');
     Config::$params['show_powered_by'] = '1';
     checkBrand(!str_contains(Branding::frontend('footer'), '<img') && str_contains(Branding::frontend('footer'), 'Powered by'), 'text alone');
-    define('JPATH_ROOT', sys_get_temp_dir() . '/tandem-' . bin2hex(random_bytes(6)));
+    define('JPATH_ROOT', sys_get_temp_dir() . '/matemate-' . bin2hex(random_bytes(6)));
     mkdir(JPATH_ROOT . '/images', 0700, true);
     $file = JPATH_ROOT . '/images/Club logo.png';
     try {
@@ -76,7 +76,7 @@ namespace {
                             $selected = $slot === $position;
                             checkBrand(substr_count($html, 'Club%20logo.png') === ($slot === 'header' ? $club : 0), 'club position');
                             checkBrand(substr_count($html, 'Powered by') === ($selected ? $powered : 0), 'attribution position');
-                            checkBrand(substr_count($html, '<img class="tandem-brand-') === (int) ($selected && $mode !== 'none'), 'logo position');
+                            checkBrand(substr_count($html, '<img class="matemate-brand-') === (int) ($selected && $mode !== 'none'), 'logo position');
                         }
                     }
                 }

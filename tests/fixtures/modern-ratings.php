@@ -1,8 +1,8 @@
 <?php
 // Included by rating-service.php. Exercise the service with real transactions in SQLite.
 use Joomla\CMS\Component\ComponentHelper;
-use Tandem\Component\Tandem\Administrator\Shared\ModernRatings as M;
-use Tandem\Component\Tandem\Administrator\Shared\TandemService as S;
+use MateMate\Component\MateMate\Administrator\Shared\ModernRatings as M;
+use MateMate\Component\MateMate\Administrator\Shared\MateMateService as S;
 
 (static function () use ($db): void {
     $previous = ComponentHelper::$params;
@@ -49,20 +49,15 @@ use Tandem\Component\Tandem\Administrator\Shared\TandemService as S;
         }
     };
 
-    check('Migration backfills missing models once and keeps legacy results and manual ratings', static function () use ($players, $db, $edit) {
-        $pool = $players(4);
-        $id = $pool[0];
-        $legacy = oldEvent($pool, [true, false]);
-        $db->sql('DELETE FROM #__tandem_ratings WHERE player_id=?', [$id]);
-        $db->sql('UPDATE #__tandem_players SET tandem_elo=1680, chess960_elo=1730 WHERE id=?', [$id]);
-        M::initialize(S::player($id), true);
+    check('New models keep independent manual ratings and provisional thresholds', static function () use ($players, $edit) {
+        $id = $players(1)[0];
+        $edit($id, ['tandem_elo' => 1680, 'chess960_elo' => 1730]);
         $team = M::state($id, 'openskill');
-        if ($team['rating'] != 1680 || $team['played'] != 2 || M::state($id, 'glicko2')['rating'] != 1730) return false;
+        if ($team['rating'] != 1680 || $team['played'] != 0 || M::state($id, 'glicko2')['rating'] != 1730) return false;
         $edit($id, ['tandem_elo' => 1740]);
-        M::initialize(S::player($id), true);
         ComponentHelper::$params = ['os_threshold' => 350, 'g2_threshold' => 110];
         return M::state($id, 'openskill')['rating'] == 1740 && !M::state($id, 'openskill')['provisional']
-            && M::state($id, 'glicko2')['provisional'] && count(S::matches($legacy)) === 2;
+            && M::state($id, 'glicko2')['provisional'] && M::state($id, 'glicko2')['rating'] == 1730;
     });
 
     check('OpenSkill fixed teams publish once, ignore penalties and preserve independent ratings', static function () use ($players, $event, $edit, $rejects) {
@@ -113,7 +108,7 @@ use Tandem\Component\Tandem\Administrator\Shared\TandemService as S;
             foreach ([$m->t1p1, $m->t1p2, $m->t2p1, $m->t2p2] as $id) ++$counts[$id];
             S::setMatchResult((int) $m->id, (int) $m->team1_id, 1, true, $tid);
         }
-        $db->sql('CREATE TRIGGER fail_second BEFORE INSERT ON #__tandem_predictions WHEN NEW.match_id = ' . $matches[1]
+        $db->sql('CREATE TRIGGER fail_second BEFORE INSERT ON #__matemate_predictions WHEN NEW.match_id = ' . $matches[1]
             . " BEGIN SELECT RAISE(ABORT, 'prediction failure'); END");
         try {
             S::finalizeTournament($tid);
@@ -123,7 +118,7 @@ use Tandem\Component\Tandem\Administrator\Shared\TandemService as S;
         } finally {
             $db->sql('DROP TRIGGER fail_second');
         }
-        $predictions = fn() => $db->sql('SELECT * FROM #__tandem_predictions WHERE tournament_id=? ORDER BY match_id', [$tid])['rows'];
+        $predictions = fn() => $db->sql('SELECT * FROM #__matemate_predictions WHERE tournament_id=? ORDER BY match_id', [$tid])['rows'];
         if ($predictions() || S::tournament($tid)->status !== 'active') return false;
         foreach ($pool as $id) {
             if (M::state($id, 'openskill')['played'] || M::history($id, false)) return false;
@@ -161,7 +156,7 @@ use Tandem\Component\Tandem\Administrator\Shared\TandemService as S;
             || M::history($d, false) || M::history($b, false)[0]->games != 2) return false;
         $after = M::state($a, 'glicko2');
         if ($after['rd'] >= 350 || $after['rating'] <= 1500) return false;
-        $site = new \Tandem\Component\Tandem\Site\Service\SiteRenderer();
+        $site = new \MateMate\Component\MateMate\Site\Service\SiteRenderer();
         $change = 'Chess960-ELO: 1500 → '.round($after['rating']).' (+'.round($after['rating']-1500).')';
         if (str_contains($site->render('player',$a),$change)) return false;
         S::setTournamentFlag($tid,'published',1);
@@ -199,7 +194,7 @@ use Tandem\Component\Tandem\Administrator\Shared\TandemService as S;
         $tid = $event($pool, 'single_swiss');
         S::nextRound($tid);
         foreach (S::singleGames($tid) as $g) S::setSingleResult($tid, (int) $g->id, 'white', '', 1, true);
-        $db->sql("UPDATE #__tandem_ratings SET revision = revision + 1 WHERE player_id=? AND system='glicko2'", [$pool[3]]);
+        $db->sql("UPDATE #__matemate_ratings SET revision = revision + 1 WHERE player_id=? AND system='glicko2'", [$pool[3]]);
         if (!$rejects(fn() => S::finalizeTournament($tid)) || S::tournament($tid)->status !== 'active') return false;
         foreach ($pool as $id) {
             if (M::state($id, 'glicko2')['played'] || M::history($id, false)) return false;
@@ -265,7 +260,7 @@ use Tandem\Component\Tandem\Administrator\Shared\TandemService as S;
         unset($s['provisional']);
         $s['rd']=$s['uncertainty']=100;
         $s['last_played']=$s['anchor']='2026-06-09 12:00:00';
-        $db->sql("UPDATE #__tandem_ratings SET model=? WHERE player_id=? AND system='glicko2'",[json_encode($s),$pid]);
+        $db->sql("UPDATE #__matemate_ratings SET model=? WHERE player_id=? AND system='glicko2'",[json_encode($s),$pid]);
         $tid=$event($ids,'single_swiss');
         ComponentHelper::$params=['g2_tau'=>0.45];
         S::nextRound($tid);

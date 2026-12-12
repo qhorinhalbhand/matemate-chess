@@ -1,9 +1,9 @@
 <?php
 /** Pure individual Swiss pairing tests, independent of Joomla DB. */
-require __DIR__.'/../com_tandem/admin/src/Shared/PairingEngine.php';
-require __DIR__.'/../com_tandem/admin/src/Shared/SingleEngine.php';
-use Tandem\Component\Tandem\Administrator\Shared\SingleEngine as E;
-use Tandem\Component\Tandem\Administrator\Shared\PairingEngine as P;
+require __DIR__.'/../com_matemate/admin/src/Shared/PairingEngine.php';
+require __DIR__.'/../com_matemate/admin/src/Shared/SingleEngine.php';
+use MateMate\Component\MateMate\Administrator\Shared\SingleEngine as E;
+use MateMate\Component\MateMate\Administrator\Shared\PairingEngine as P;
 $failed=0;
 function check($name,$fn){global $failed;try{if(!$fn())throw new RuntimeException('unexpected result');echo "PASS: $name\n";}catch(Throwable $e){echo "FAIL: $name: {$e->getMessage()}\n";$failed++;}}
 function participants($n){$out=[];for($i=1;$i<=$n;$i++)$out[]=(object)['player_id'=>$i,'entry_dwz'=>2400-100*$i,'tournament_active'=>1];return $out;}
