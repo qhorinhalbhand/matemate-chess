@@ -701,6 +701,16 @@ PY;
             S::nextRound($tid,false,2,'manual',[[$c,$d]]);$all=S::singleGames($tid);$g=end($all);S::setSingleResult($tid,(int)$g->id,'white','',1,true);
             S::finalizeTournament($tid);return (int)S::standings($tid)[0]->player->player_id===$c;
         });
+        check('Age prize preference defaults on, survives edits and can be restored',function(){
+            $data=['first_name'=>'Fixture','last_name'=>'AgePreference','active'=>1];
+            $id=S::savePlayer($data);
+            if ((int)S::player($id)->age_prizes!==1) return false;
+            S::savePlayer($data+['age_prizes'=>0],$id);
+            S::savePlayer($data,$id);
+            if ((int)S::player($id)->age_prizes!==0) return false;
+            S::savePlayer($data+['age_prizes'=>1],$id);
+            return (int)S::player($id)->age_prizes===1;
+        });
         check('Role-specific frontend management is guarded and supports existing tournament actions',function()use($ids,$controller,$renderer,$adminController){
             $tid=S::createTournament(['title'=>'Role management','format'=>'single_swiss','rounds'=>1,'published'=>0],1);[$a,$b]=array_slice($ids,0,2);
             $post=function($task,$extra=[])use($controller,$tid){Factory::$messages=[];Factory::$post=['matemate_task'=>$task,'return_view'=>'tournaments','return_id'=>$tid,'tournament_id'=>$tid]+$extra;$controller->display();Factory::$post=[];return end(Factory::$messages)[1]??'';};
@@ -713,6 +723,8 @@ PY;
             if($post('generate_round',['expected_rounds'=>0])!=='message')return false;
             $g=S::singleGames($tid)[0];if($post('single_result',['game_id'=>(int)$g->id,'result'=>'white'])!=='message')return false;
             if($post('finalize_tournament')!=='message'||S::tournament($tid)->status!=='completed')return false;
+            if (str_contains($renderer->render('manage',0),'Role management')
+                || str_contains($renderer->render('manage',$tid),'Role management')) return false;
             try{$adminController->display();return false;}catch(RuntimeException $e){if($e->getCode()!==403)return false;}
             Factory::$rights=['core.manage','matemate.organize'];Factory::$request=['view'=>'players'];try{$adminController->display();return false;}catch(RuntimeException $e){if($e->getCode()!==403)return false;}finally{Factory::$request=[];Factory::$rights=['*'];}
             return true;

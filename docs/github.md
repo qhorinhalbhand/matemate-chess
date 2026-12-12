@@ -39,3 +39,10 @@
 Eine Prüfsumme erkennt beschädigte Downloads. Wer Paket und Prüfsumme kontrolliert, kann beide ersetzen. Auch das interne Inventar allein beweist keine Herkunft. Deshalb Releases und Tags schützen und nur offizielle Downloads nutzen. Für eine spätere zusätzliche Absicherung kommen signierte Prüfsummen mit getrennt verwaltetem Schlüssel und dokumentiertem Schlüsselwechsel oder verifizierbare Build-Attestierungen infrage. RC1 bringt keine eigene Signaturprüfung mit. Bei Fehlern Installationen aussetzen, Betreiber informieren und das [Wiederherstellungsverfahren](guide.md) anwenden.
 
 Grundlagen sind [GitHub Releases](https://docs.github.com/en/repositories/releasing-projects-on-github/managing-releases-in-a-repository), [Workflow-Auslöser](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/trigger-a-workflow) und [GitHub Pages](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages).
+
+
+## Übergabe RC1
+
+Der Sicherungstag v1.0.0-beta19 wurde lokal auf 0f1fa3e38d568cddfec696d9be2bbab7b0f32501 gesetzt. Im authentifizierten Checkout mit git show v1.0.0-beta19 prüfen und mit git push origin refs/tags/v1.0.0-beta19 übertragen. Bei Konflikt nicht überschreiben. Dieser historische Tag startet keinen RC-Release.
+
+Der Entwicklungsbranch und [PR 14](https://github.com/qhorinhalbhand/matemate-chess/pull/14) wurden angelegt. CI lief auf GitHub. Der Release-Workflow arbeitet erst nach Review und Integration auf main. Nach Prüfung des freigegebenen Commits „Prepare draft“ mit 1.0.0-rc.1 ausführen. Die Freigabe des Entwurfs bleibt eine separate Entscheidung. Ohne Zugang zu den Repository-Einstellungen konnten Schutzregeln, Pages und Kategorien nicht abschließend bestätigt werden.

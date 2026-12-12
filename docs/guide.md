@@ -1,0 +1,44 @@
+# MateMate Chess · Vereinshandbuch / User guide
+
+[English below](#english). MateMate verwaltet Schachturniere und Serien als Joomla-Komponente. Für die Durchführung vor Ort sind weder Python noch ein GitHub-Konto erforderlich.
+
+## Inbetriebnahme
+
+1. Auf einer eigenen Joomla-Installation mit eigener leerer Datenbank beginnen. Joomla 5.4.7 und 6.2.2 wurden mit PHP 8.3.20 und MariaDB 11.4.8 geprüft. Mindeststände der Komponente sind PHP 8.3, MariaDB 10.6 oder MySQL 8.0.13 mit InnoDB. Zusätzlich die Anforderungen der Joomla-Version beachten. Für Kataloge ZIP, XMLReader, Zeichensatzunterstützung, temporären Speicher und HTTPS prüfen.
+2. Installations-ZIP und zugehörige .sha256-Datei aus derselben vertrauenswürdigen Veröffentlichung beziehen. Unter Windows Get-FileHash mit SHA256 verwenden und alle 64 Stellen vergleichen. Keine Beta darüberinstallieren. In Joomla unter System → Installieren → Erweiterungen das ZIP hochladen. Unter Komponenten → MateMate Chess die Version prüfen.
+3. In Optionen → Berechtigungen den effektiven Zugriff mit getrennten Konten testen. Die Schaltfläche für Benutzergruppen erstellt Rollen, weist niemanden automatisch zu. Backend-Zugriff erfordert zusätzlich Joomla-Administratoranmeldung und Komponentenverwaltung. Spielleiter erhalten je nach Aufgabe Pflege- und Organisationsrechte. Jugendwarte benötigen für Turniere keine generellen Schreibrechte am Spielerbestand. Turnierleiter können über das Recht zur Durchführung im Frontend arbeiten. Melden, Paaren und Korrigieren getrennt prüfen. Löschen und Konfiguration nur bei Bedarf freigeben.
+4. Über Menüs → Neuer Eintrag die Turnierübersicht wählen, Zugriffsgruppe zuweisen und veröffentlichen. Unveröffentlichte Turniere mit einem Gastkonto kontrollieren. Für reine Vereinsnutzung die Joomla-Zugriffsrechte der Komponente und direkte URLs prüfen. Ein versteckter Menüpunkt ist kein Zugriffsschutz.
+5. Unter Darstellung & Branding eigenes Logo aus der lokalen Medienverwaltung und Vereinsnamen einrichten, Vereinsbranding einschalten. Das Softwarelogo kann oben oder unten, klein, vollständig oder gar nicht erscheinen. Für eine neutrale Darstellung auch „Powered by“ abwählen.
+
+## Ein Turnier durchführen
+
+Unter Spieler einen Stammsatz pro Person pflegen. Geburtsdatum und Geschlecht nur bei Bedarf erfassen, für Jahrgangspreise genügt der Jahrgang. Die Teilnahme an Altersklassen ist standardmäßig aktiv. Für Minderjährige Veröffentlichungsumfang, Namen, Kampfnamen und Serienansicht vorab prüfen. Eine Serie kann Klarnamen zeigen. Öffentliche Ranglisten und Profile vor dem ersten echten Einsatz kontrollieren. [Externe Daten übernehmen](katalog.md) nur nach ID-Prüfung. Bei FIDE ersetzt auch ein einzelner Verband den ganzen FIDE-Katalog.
+
+Unter Turniere die Disziplin, das Format, Datum, Ortszeit, Bedenkzeit und [Spieltage und Preise](turnierangaben.md) wählen. Veröffentlichung und Wertung getrennt entscheiden. Die Teilnehmer aus dem Bestand hinzufügen, Anmeldewertung und Setzliste kontrollieren.
+
+- **Schweizer Vereinsmodus** paart nach bestehendem Stand und berücksichtigt bisherige Begegnungen. Es besteht keine FIDE-Zertifizierung. Automatische Methode vor dem ersten automatischen Los bewusst wählen. Manuell alle aktiven Personen zuordnen und Freilos prüfen.
+- **Rundenturnier** mit festen Startnummern oder zufälliger Reihenfolge auslosen. Alle Runden entstehen zusammen. Bei ungerader Zahl pausiert je Runde ein Teilnehmer. Im Doppelrundenturnier wechseln die Farben. Nach der Auslosung keine Nachmeldungen. Ausgefallene Spiele als kampflos erfassen.
+- **K.-o.** lässt die Sieger weiterkommen. Bei Varianten mit zwei Partien beide Ergebnisse und gegebenenfalls die Entscheidung prüfen.
+- **Tandem** mit festen oder ausgelosten Zweierteams spielen. In Monster-DYP wechseln Partner. Das Mannschaftsergebnis einmal erfassen, keine Einzelbrettwertung.
+
+Vor jeder neuen Runde Ergebnisse, Freilose und Pausen kontrollieren. Ältere Resultate nur mit Korrekturrecht bearbeiten. Administrative Tabellenkorrekturen sind keine Partien. Erst abschließen, wenn alle Ergebnisse stimmen. Dieser Schritt schreibt gewertete Begegnungen und Historien verbindlich fest. Die Frontend-Turnierleitung zeigt anschließend nur noch offene Turniere. Die öffentliche Ergebnisansicht bleibt bei Veröffentlichung erreichbar.
+
+Tandem-ELO beruht auf OpenSkill Bradley-Terry Full, Chess960-ELO auf Glicko-2. Ein Fragezeichen signalisiert hohe Unsicherheit. DWZ sowie klassische, Rapid- und Blitz-ELO werden eingetragen oder übernommen. Sie werden bei Turnierabschluss nicht berechnet. [Mathematische Details](wertungsmodelle.md).
+
+Unter Turnierserien die geplante Turnierzahl, Wertungsanzahl, Punkte und Bonus angeben. Bestehende Turniere zuordnen oder entfernen. Wertung, Streicher und veröffentlichte Einzelergebnisse kontrollieren. Das Archiv der Serie unabhängig von Einzelturnieren verwalten.
+
+## Betrieb und Wiederherstellung
+
+Test und Produktion immer mit unterschiedlichen Datenbanken, Benutzern, Sitzungen und Sicherungszielen betreiben. Vor Beginn, zwischen Runden und nach Abschluss einen nachvollziehbaren Stand sichern. Vor Updates Schreibzugriffe stoppen, Dateien, Medien, Konfiguration und konsistenten Datenbankdump zusammen sichern. Sicherung verschlüsselt und zugriffsbeschränkt außerhalb des Webroots aufbewahren. Bei Fehlern Seite offline lassen, zusammengehörige Dateien und Datenbank auf isoliertem Ziel wiederherstellen, Konfiguration auf dessen Datenbank ändern, Cache leeren, Anmeldungen, Spielstände, Rechte, Historien und Medien kontrollieren. Erst dann wieder öffnen. Deinstallation behält Datenbanktabellen. [Updateanleitung](updates.md).
+
+Fehler mit Version, Modus und anonymisiertem Ablauf über Issues melden. Keine echten Personendaten, Logs mit Zugangsdaten oder Datenbankkopien einstellen. [Sicherheit vertraulich melden](../SECURITY.md). [Lizenz](../LICENSE.txt) und [Beiträge](../CONTRIBUTING.md).
+
+## English
+
+MateMate Chess is an open source tournament manager for clubs. Start with a separate empty Joomla installation. Tested with Joomla 5.4.7 and 6.2.2, PHP 8.3.20 and MariaDB 11.4.8. The component requires PHP 8.3+, MariaDB 10.6+ or MySQL 8.0.13+ with InnoDB. Verify the SHA-256 digest and upload the release ZIP in System → Install → Extensions. Beta databases are separate. Add a public menu item and check component permissions using a guest and a restricted director account. Grant backend access, organisation, results, pairing and correction rights by task. Review Appearance & Branding to select local club artwork or hide both the software logo and attribution.
+
+Create player records and verify federation IDs before importing ratings. A FIDE federation filter replaces the entire FIDE catalogue. Minimise personal data and review public names, series and histories, especially for children. Age prizes are optional per player. Select a tournament type, publication, rating mode, local start, time control and prizes. For multiple days enter one line per day, for example 09-01-2027 2 09:00 11:30. Use a dash for unknown times.
+
+Add players, verify seeds and choose club Swiss, round robin, knockout or tandem. Round robin locks the roster and draws all rounds at once. Monster-DYP rotates partners. Record unplayed games separately. Review results before finalising. Finalisation publishes applicable OpenSkill or Glicko-2 changes. A question mark denotes uncertainty. External ratings are maintained separately. Link completed events to a series, choose counting results and participation bonus, check totals and archive as needed.
+
+Keep production on Stable and testing on RC. Install manually after approval. Before maintenance stop writes and back up the entire site and database together. Practise restoring both into a separate environment and verify access, results, histories and media before reopening. Uninstallation retains tables. Use anonymised examples in Issues and private security reporting for vulnerabilities.

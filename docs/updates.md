@@ -1,0 +1,34 @@
+# MateMate Chess aktualisieren
+
+## Vor jedem Update
+
+- Ein Wartungsfenster außerhalb des Spielbetriebs wählen. Änderungen anhalten, Dateien und vollständige Datenbank gemeinsam sichern, etwa mit der vorhandenen Joomla-Backup-Lösung des Vereins. Wiederherstellung vorab auf einem getrennten Testsystem prüfen. Datenbankzugang und Sicherungen geschützt aufbewahren.
+- Release Notes und Systemvoraussetzungen prüfen. RC1 benötigt PHP ab 8.3, Joomla ab 5.4.7 innerhalb der Reihen 5 und 6, MySQL ab 8.0.13 oder MariaDB ab 10.6. Zusätzlich gelten die Anforderungen der installierten Joomla-Version.
+- Im Joomla-Backend mit Verwaltungsrecht für MateMate, Konfigurationsrecht `core.admin` für MateMate und `core.manage` für den Joomla-Installer anmelden. Für den ZIP-Upload verlangt Joomla Super-User-Rechte. Eine Rolle für die Turnierleitung allein genügt nicht.
+
+## Kanal, Suche und Installation
+
+Unter **Komponenten → MateMate Chess → Softwareupdates** zeigt das Dashboard den lokalen Joomla-Cache und die letzte Prüfung in UTC. Ein leerer Cache belegt keine erfolgreiche Verbindung. Fehler der manuellen Suche sind in der aktuellen Sitzung und in Joomla-Meldungen sichtbar. Ab Joomla 6.2 erscheint die von Joomla übernommene Sicherheitsstufe. Bei älteren Versionen die Release Notes lesen.
+
+Jede Neuinstallation einschließlich RC1 verwendet Stable. Dieser Kanal führt von RC1 zu 1.0.0 und späteren stabilen Versionen. Release Candidate enthält zusätzlich veröffentlichte RCs. Bei Bedarf unter **System → Verwalten → Erweiterungen → Optionen** die Mindeststabilität für Erweiterungen auf Release Candidate setzen. Das betrifft alle Erweiterungen und erfordert eine bewusste Entscheidung. MateMate verändert diese Einstellung nie. Nach einem Kanalwechsel speichern und **Nach Updates suchen** wählen. Dabei wird nur die zugehörige Joomla-Updatequelle umgestellt und ihr Cache verworfen. Nach dem Neuaufbau der Updatequellen in Joomla Kanal und Prüfmodus kontrollieren.
+
+Die regelmäßige Prüfung erfolgt über Joomla und dessen Cache-Intervall. Für rein manuelle Prüfungen das Häkchen entfernen und speichern. Die Quelle bleibt dann bis auf die ausdrückliche Suche deaktiviert. Bei abgebrochenen PHP-Prozessen den Zustand unter **System → Update-Quellen** überprüfen. Die manuelle Suche kann bis zum Joomla-Netzwerktimeout dauern. Sie hält keine Sperre für den Turnierbetrieb.
+
+1. Sicherung wie oben beschrieben durchführen. **Joomla-Updateverwaltung öffnen**, MateMate auswählen und ausdrücklich aktualisieren. Es gibt keine automatische Installation durch MateMate. Updates über CLI oder Hintergrundjobs werden vom Installer-Skript abgewiesen.
+2. Alternativ ein offizielles Installations-ZIP von [GitHub Releases](https://github.com/qhorinhalbhand/matemate-chess/releases) beziehen. SHA-256 mit der veröffentlichten Prüfsumme vergleichen, etwa mit `Get-FileHash -Algorithm SHA256 <Datei>` oder `sha256sum <Datei>`. Bei Abweichung abbrechen. Über **System → Installieren → Erweiterungen** hochladen. Niemals ein Quellarchiv oder einen Entwicklungsbranch installieren. Die Komponente vor einem Update installiert lassen.
+3. Bei laufenden Turnieren bricht der Installer standardmäßig ab. Nur bei zwingendem Bedarf im Dashboard die betroffenen Turniere prüfen, exakte Zielversion eintragen, Warnung bestätigen und die einmalige Freigabe erteilen. Danach innerhalb von fünf Minuten im selben Browser als derselbe Benutzer installieren. Die Freigabe ist an Ausgangsversion, Zielversion und aktive Turnier-IDs gebunden und wird beim autorisierten Updateversuch verbraucht. Neue aktive Turniere erfordern eine erneute Bestätigung. Sie umgeht weder Integritäts- noch Plattform- oder Sperrprüfungen.
+4. Version, Turniere, Spielerdaten, Wertungen und Rollen prüfen. Unter dem Joomla-Protokollpfad enthält `matemate-updates.php` Beginn, Abweisung, Freigabenutzung und Abschluss der Installer-Skriptphase mit Benutzer-ID, Version und gegebenenfalls Turnier-IDs. Zugriff und Aufbewahrung nach Vereinsvorgaben begrenzen. Fehler vor Aufruf des Skripts, etwa beim Download oder Entpacken, sowie Fehler nach dem Skript anhand der Joomla-Meldungen und Serverprotokolle prüfen.
+
+## Schutz und Grenzen
+
+Während der Installation schützen verbindungsgebundene MySQL-Sperren die Schreibzugriffe beider MateMate-Controller einschließlich Wertungsberechnungen und die Updateverwaltung. Bei Konflikten den laufenden Vorgang beenden lassen und erneut versuchen. Direkte SQL-Zugriffe und externe Werkzeuge müssen separat angehalten werden. Gleiche oder ältere Versionen werden beim Update zurückgewiesen.
+
+Der [Joomla-Updateserver](https://manual.joomla.org/docs/building-extensions/install-update/update-server/) liefert Metadaten über HTTPS. Joomla prüft den Paket-Hash des Feeds. Das Installationsskript prüft beim Update außerdem alle entpackten Dateien anhand der eingebetteten SHA-256-Liste. Diese Liste schützt gegen Beschädigung. Wer das Paket manipulieren kann, kann auch die Liste und das Installer-Skript ersetzen. Gleiches gilt für gemeinsam kompromittierte Downloads und veröffentlichte Prüfsummen. Eine spätere Verbesserung wäre ein separat verankerter öffentlicher Schlüssel mit Signaturprüfung vor Ausführung des Pakets, Schlüsselwechsel und Widerrufsverfahren. RC1 enthält keine solche Signaturprüfung.
+
+## Wiederherstellung
+
+Bei einem Fehler die Website in Wartung lassen, Dateistand und Datenbank für die Diagnose sichern und Protokolle prüfen. SQL-Schemaänderungen können implizit Transaktionen abschließen. Es gibt keinen verlässlichen automatischen Rollback. Die vollständigen Joomla-Dateien einschließlich PHP, Medien, Erweiterungen und Konfiguration sowie den passenden Datenbankdump aus derselben Sicherung auf einer leeren, isolierten Umgebung wiederherstellen. Datenbankverbindung und Pfade prüfen, Joomla- und PHP-Cache leeren, Version und Datenbankstruktur vergleichen und die oben genannten Funktionstests ausführen. Erst danach die geprüfte Kombination zurück in Betrieb nehmen. Eine Deinstallation behält die MateMate-Tabellen, ersetzt jedoch keine Sicherung.
+
+## Datenschutz und Offlinebetrieb
+
+Die Joomla-Prüfung ruft abhängig vom Kanal [stable.xml](https://qhorinhalbhand.github.io/matemate-chess/updates/stable.xml) oder [rc.xml](https://qhorinhalbhand.github.io/matemate-chess/updates/rc.xml) über GitHub Pages ab. Änderungen, Dokumentation und Downloads können weitere HTTPS-Anfragen an GitHub und dessen Auslieferungsdienste auslösen. Dabei fallen technisch übliche Daten wie IP-Adresse, Zeitpunkt, angeforderter Pfad und HTTP-Header an. Externe Links im Browser können zusätzlich Referrer übertragen. MateMate fügt keine Vereins-, Spieler-, Turnier- oder Wertungsdaten hinzu. Der Turnierbetrieb benötigt keine Verbindung zum Updateserver, Registrierung, Lizenzaktivierung, Telemetrie oder Token.
