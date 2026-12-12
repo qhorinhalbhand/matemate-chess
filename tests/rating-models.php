@@ -1,10 +1,10 @@
 <?php
 declare(strict_types=1);
 
-use Tandem\Component\Tandem\Administrator\Shared\{Glicko2, OpenSkill};
+use MateMate\Component\MateMate\Administrator\Shared\{Glicko2, OpenSkill};
 
-require __DIR__ . '/../com_tandem/admin/src/Shared/OpenSkill.php';
-require __DIR__ . '/../com_tandem/admin/src/Shared/Glicko2.php';
+require __DIR__ . '/../com_matemate/admin/src/Shared/OpenSkill.php';
+require __DIR__ . '/../com_matemate/admin/src/Shared/Glicko2.php';
 
 function near(float $actual, float $expected, float $epsilon = 1e-10): void
 {

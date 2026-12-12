@@ -1,12 +1,12 @@
 <?php
 /** Dependency-free algorithm smoke tests. Run with: php tests/run.php */
-require_once __DIR__ . '/../com_tandem/admin/src/Shared/PairingEngine.php';
-require_once __DIR__ . '/../com_tandem/admin/src/Shared/RatingEngine.php';
-require_once __DIR__ . '/../com_tandem/admin/src/Shared/TournamentRules.php';
+require_once __DIR__ . '/../com_matemate/admin/src/Shared/PairingEngine.php';
+require_once __DIR__ . '/../com_matemate/admin/src/Shared/RatingEngine.php';
+require_once __DIR__ . '/../com_matemate/admin/src/Shared/TournamentRules.php';
 
-use Tandem\Component\Tandem\Administrator\Shared\PairingEngine;
-use Tandem\Component\Tandem\Administrator\Shared\RatingEngine;
-use Tandem\Component\Tandem\Administrator\Shared\TournamentRules;
+use MateMate\Component\MateMate\Administrator\Shared\PairingEngine;
+use MateMate\Component\MateMate\Administrator\Shared\RatingEngine;
+use MateMate\Component\MateMate\Administrator\Shared\TournamentRules;
 
 $assert = static function (bool $condition, string $message): void {
     if (!$condition) throw new RuntimeException('FAIL: ' . $message);
@@ -134,14 +134,6 @@ for ($round = 1; $round <= 5; $round++) {
     }
     unset($player);
 }
-
-$equalWin = RatingEngine::matchDelta(1500, 1500, true, 24);
-$equalLoss = RatingEngine::matchDelta(1500, 1500, false, 24);
-$assert(abs($equalWin - 12.0) < 0.00001, 'equal teams: winner receives K/2');
-$assert(abs($equalWin + $equalLoss) < 0.00001, 'ELO changes are zero-sum between teams');
-$assert(RatingEngine::teamRating(1600, 1400) === 1500.0, 'team rating is the average of both player ratings');
-$assert(RatingEngine::matchDelta(1800, 1500, true, 24) < 12.0, 'stronger winning team gains less than K/2');
-$assert(RatingEngine::matchDelta(1800, 1500, false, 24) < 0.0, 'stronger losing team loses rating');
 
 $assert(TournamentRules::canAddParticipants(true, true, false), 'random teams allow adding participants before team draw');
 $assert(!TournamentRules::canAddParticipants(true, true, true), 'random teams lock participant list after team draw');

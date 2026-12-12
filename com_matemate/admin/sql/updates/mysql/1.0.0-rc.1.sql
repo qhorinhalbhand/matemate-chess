@@ -1,0 +1,1 @@
+-- RC1 baseline. New installations use install.mysql.utf8.sql.

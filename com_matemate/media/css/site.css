@@ -1,0 +1,70 @@
+.matemate-public{max-width:1180px;margin:2rem auto 4rem;color:var(--body-color,#20252b)}
+.matemate-head{display:flex;justify-content:space-between;align-items:end;gap:2rem;padding:1.5rem 0 2rem;border-bottom:1px solid #dfe4ea;margin-bottom:1.5rem}
+.matemate-head h1{font-size:clamp(2rem,4vw,3rem);margin:.1rem 0}.matemate-head p{margin:0;color:#697586}.matemate-head nav{display:flex;gap:1rem;flex-wrap:wrap}.matemate-head a,.matemate-public a{color:inherit;text-decoration:none}.matemate-head a:hover,.matemate-public a:hover{text-decoration:underline}
+.matemate-kicker,.matemate-card-meta{font-size:.82rem;text-transform:uppercase;letter-spacing:.08em;color:#687789;font-weight:650}
+.matemate-tabs{display:flex;flex-wrap:wrap;gap:.5rem;border-bottom:1px solid #dfe4ea;margin-bottom:1.4rem}.matemate-tabs a{padding:.7rem 1rem;text-decoration:none;border-bottom:3px solid transparent}.matemate-tabs .is-active{border-color:#3478c8;font-weight:700}
+.matemate-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:1rem}.matemate-card{border:1px solid #dce2e9;border-radius:12px;padding:1.25rem;background:#fff;box-shadow:0 3px 14px #1522380a}.matemate-card h2{font-size:1.35rem;margin:.5rem 0 1.5rem}.matemate-card-foot{display:flex;justify-content:space-between;gap:1rem;align-items:center;color:#687789;font-size:.9rem}
+.matemate-empty{padding:1.5rem;border:1px dashed #cbd4df;border-radius:12px;color:#667085;background:#f8fafc}.matemate-back{margin:1rem 0}.matemate-back a{color:#326fb3}.matemate-title{padding:1rem 0 1.5rem}.matemate-title h2{font-size:2rem;margin:.35rem 0}.matemate-title p{color:#687789}
+.matemate-section{margin:2rem 0}.matemate-section h3{font-size:1.35rem;margin-bottom:1rem}.matemate-table-wrap{overflow-x:auto;border:1px solid #dce2e9;border-radius:10px}.matemate-table{width:100%;border-collapse:collapse;min-width:650px;background:#fff}.matemate-table th,.matemate-table td{padding:.75rem .9rem;text-align:left;border-bottom:1px solid #edf0f3}.matemate-table th{background:#f5f7fa;font-size:.85rem;color:#596579}.matemate-table tr:last-child td{border-bottom:0}.matemate-table a{font-weight:650;text-decoration:underline;text-decoration-color:#c4d2e3;text-underline-offset:3px}
+.matemate-round{margin:1rem 0 1.5rem}.matemate-round h4{font-size:1rem;border-bottom:1px solid #dfe4ea;padding-bottom:.6rem}.matemate-match{display:flex;justify-content:space-between;align-items:center;gap:1rem;padding:1rem;border:1px solid #e0e5eb;border-radius:10px;margin:.7rem 0;background:#fff}.matemate-match-main{display:flex;gap:.8rem;align-items:flex-start;min-width:230px}.matemate-match-no{background:#eef3f8;border-radius:7px;padding:.3rem .55rem;font-weight:700}.matemate-match-main div{display:grid;gap:.2rem}.matemate-match-main small{color:#657386;margin-top:.25rem}.matemate-vs{font-size:.75rem;color:#8993a2;text-transform:uppercase;letter-spacing:.05em}.matemate-report{display:flex;align-items:end;gap:.45rem;flex-wrap:wrap}.matemate-report label{display:grid;gap:.2rem;font-size:.75rem;color:#5e6978}.matemate-report select{border:1px solid #cbd4df;border-radius:6px;padding:.42rem;background:white}.matemate-report button{border:0;border-radius:7px;padding:.52rem .8rem;background:#245f9f;color:white;font-weight:650}.matemate-login{font-size:.85rem;color:#526174}.matemate-login a{color:#2367a8;text-decoration:underline}
+.matemate-profile{border:1px solid #dfe4ea;border-radius:14px;padding:1.4rem;background:#fff}.matemate-profile-head{display:flex;gap:1rem;align-items:center}.matemate-profile-head h2{margin:.25rem 0;font-size:1.8rem}.matemate-profile-head p{margin:0;color:#687789}.matemate-avatar{width:58px;height:58px;border-radius:50%;display:grid;place-items:center;background:#e8eff7;color:#244f7b;font-weight:800;font-size:1.1rem}.matemate-ratings{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.8rem;margin-top:1.2rem}.matemate-ratings div{padding:1rem;border-radius:10px;background:#f4f7fa;display:grid;gap:.2rem}.matemate-ratings span{font-size:.8rem;color:#667386}.matemate-ratings strong{font-size:1.6rem;font-variant-numeric:tabular-nums}.matemate-chart{border:1px solid #e1e6ec;border-radius:10px;padding:.7rem;background:#fff}.matemate-chart svg{display:block;width:100%;height:130px;color:#2d6ca8}.matemate-footnote{font-size:.82rem;color:#6b7584;margin-top:.7rem}
+@media(max-width:720px){.matemate-head{display:block}.matemate-head nav{margin-top:1.2rem}.matemate-match{display:block}.matemate-report{margin:1rem 0 0}.matemate-ratings{grid-template-columns:1fr}}
+.matemate-boards{display:flex;flex-direction:column;gap:.2rem;margin-top:.35rem}.matemate-boards span{display:block;color:#697586}.matemate-team-name{font-weight:750}.matemate-bye{padding:.75rem 1rem;margin:.5rem 0;border:1px dashed #c5ced8;border-radius:8px;background:#f8fafc;color:#566477}.matemate-bye a{font-weight:650;text-decoration:underline;text-underline-offset:3px}
+
+.matemate-seat-rule{padding:.75rem 1rem;border-left:3px solid #3478c8;background:#f4f7fa;color:#334155}.matemate-match{flex-wrap:wrap}.matemate-match-main{flex:1 1 100%;min-width:0}.matemate-match-body{flex:1;min-width:0}.matemate-match-main .matemate-team-pair{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:1rem}.matemate-team-side{overflow-wrap:anywhere;min-width:0}.matemate-team-side small{font-weight:600}.matemate-report{margin-left:2.5rem}.matemate-match .matemate-report select{max-width:100%}
+@media(max-width:720px){.matemate-match-main .matemate-team-pair{grid-template-columns:minmax(0,1fr);gap:.5rem}.matemate-report{margin:1rem 0 0}}
+
+.matemate-result-buttons{align-items:stretch;gap:.65rem}.matemate-result-buttons .matemate-winner-button{min-width:9rem;min-height:44px}.matemate-result-buttons .matemate-correction{background:transparent;color:#245f9f;border:1px solid #245f9f;min-height:44px}.matemate-result-buttons button:hover{filter:brightness(.90)}.matemate-result-buttons button:focus-visible{outline:2px solid #245f9f;outline-offset:3px}@media(max-width:720px){.matemate-result-buttons{width:100%;margin-left:0}.matemate-result-buttons .matemate-winner-button{flex:1 1 9rem}}
+
+.matemate-round > summary { cursor:pointer; font-weight:700; font-size:1.15rem; padding:.75rem .4rem; }
+.matemate-round > summary:focus-visible { outline:2px solid currentColor; outline-offset:3px; }
+
+.matemate-section details:has(select[name^="manual_pairs"]) {border:1px solid #dce2e9;border-radius:8px;padding:.8rem;margin:.75rem 0;}
+.matemate-section details:has(select[name^="manual_pairs"]) summary {cursor:pointer;font-weight:650;}
+.matemate-section form:has(select[name="pairing_mode"]) {display:flex;align-items:end;gap:.65rem;flex-wrap:wrap;margin:.75rem 0;}
+.matemate-section select[name^="manual_pairs"] {min-width:9rem;}
+
+/* The administration template owns its foreground/background palette. Inherit
+   it rather than combining the public light cards with Atum's dark text colors. */
+.matemate-admin .matemate-card,
+.matemate-admin .matemate-bye,
+.matemate-admin .matemate-table,
+.matemate-admin .matemate-table th,
+.matemate-admin .matemate-table td,
+.matemate-admin .matemate-seat-rule,
+.matemate-admin .matemate-match,
+.matemate-admin .matemate-match-no,
+.matemate-admin .matemate-empty {
+    background: transparent;
+    color: inherit;
+    border-color: var(--bs-border-color, currentColor);
+    box-shadow: none;
+}
+.matemate-admin .matemate-table { min-width: 0; }
+.matemate-admin .matemate-table-wrap,
+.matemate-admin .matemate-round h4,
+.matemate-admin .matemate-section details:has(select[name^="manual_pairs"]) {
+    border-color: var(--bs-border-color, currentColor);
+}
+.matemate-admin .matemate-single-game { margin: .5rem 0; padding: .8rem 1rem; }
+.matemate-admin .matemate-single-game p { margin: .35rem 0; }
+.matemate-single-game .matemate-result-buttons { display: flex; flex-wrap: wrap; gap: .35rem; }
+.matemate-admin .matemate-player-editor {
+    margin-bottom: 1rem;
+    border: 1px solid var(--bs-border-color, currentColor);
+    border-radius: .5rem;
+    padding: .65rem .85rem;
+}
+.matemate-admin .matemate-player-editor > summary,
+.matemate-manual-pairing > summary { cursor: pointer; font-weight: 650; }
+.matemate-admin .matemate-player-fields {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+    gap: .5rem 1rem;
+}
+.matemate-admin .matemate-player-fields > .mb-3 { margin-bottom: .35rem !important; min-width: 0; }
+.matemate-admin .matemate-player-list table { width: 100%; }
+.matemate-admin .matemate-player-list td, .matemate-admin .matemate-player-list th { padding: .35rem .5rem; vertical-align: middle; }
+.matemate-admin .matemate-player-list td:first-child { overflow-wrap: anywhere; }
+.matemate-admin .matemate-player-list td:last-child { white-space: nowrap; }
+.matemate-admin .matemate-player-list .btn { padding: .2rem .45rem; }

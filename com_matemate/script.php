@@ -1,0 +1,131 @@
+<?php
+\defined('_JEXEC') or die;
+
+use Joomla\CMS\Factory;
+use Joomla\CMS\Installer\InstallerAdapter;
+use Joomla\CMS\Installer\InstallerScriptInterface;
+use Joomla\CMS\Language\Text;
+use Joomla\CMS\Log\Log;
+use Joomla\CMS\Session\Session;
+use Joomla\Database\DatabaseInterface;
+use MateMate\Component\MateMate\Administrator\Shared\UpdateGuard as Guard;
+
+return new class implements InstallerScriptInterface {
+    private bool $pending = false;
+    private bool $forced = false;
+    private string $details = '';
+    private ?string $location = null;
+    private array $locks = [];
+
+    public function preflight(string $type, InstallerAdapter $adapter): bool
+    {
+        if ($type === 'uninstall') return true;
+        $app = Factory::getApplication();
+        $source = $adapter->getParent()->getPath('source');
+        $app->getLanguage()->load('com_matemate.sys', $source.'/admin', null, true);
+        $manifest = $adapter->getManifest();
+        $to = (string)$manifest->version;
+        $db = Factory::getContainer()->get(DatabaseInterface::class);
+        $this->details = 'operation='.$type.' user='.(int)($app->getIdentity()->id ?? 0);
+        Log::addLogger(['text_file'=>'matemate-updates.php'], Log::ALL, ['matemate.update']);
+        try {
+            if (!in_array($type, ['install','update'], true)) throw new DomainException('PACKAGE');
+            require_once $source.'/admin/src/Shared/UpdateGuard.php';
+            if ($adapter->getElement() !== 'com_matemate' || (string)$manifest->element !== 'com_matemate'
+                || (string)$manifest['type'] !== 'component' || !Guard::release($to)
+                || (string)$manifest->updateservers->server !== Guard::CHANNELS['stable']) {
+                throw new DomainException('PACKAGE');
+            }
+            $this->details .= ' target='.$to;
+            if (version_compare(PHP_VERSION, '8.3.0', '<') || version_compare(JVERSION, '5.4.7', '<')
+                || version_compare(JVERSION, '7.0.0-dev', '>=')
+                || $db->getServerType() !== 'mysql'
+                || !preg_match('/^\d+\.\d+\.\d+/', $db->getVersion(), $v)
+                || version_compare($v[0], $db->isMariaDb() ? '10.6.0' : '8.0.13', '<')) {
+                throw new DomainException('PLATFORM');
+            }
+            if ($type === 'update') {
+                $user = $app->getIdentity();
+                if (!$app->isClient('administrator') || !Guard::allowed($user)
+                    || $app->getInput()->getCmd('option') !== 'com_installer'
+                    || !Session::checkToken('post')) throw new DomainException('AUTH');
+                $session = $app->getSession();
+                $grant = $session->get(Guard::SESSION);
+                $session->remove(Guard::SESSION);
+            }
+            foreach (['site','write'] as $scope) {
+                Guard::lock($db, $scope);
+                $this->locks[] = $scope;
+            }
+            register_shutdown_function(function () use ($db) {
+                if ($this->pending) $this->audit('aborted before postflight', Log::ERROR);
+                $this->release($db);
+            });
+            $installed = $db->setQuery("SELECT extension_id,manifest_cache FROM #__extensions WHERE type='component' AND element='com_matemate' AND state=0")->loadObject();
+            if (($type === 'update') !== (bool)$installed) throw new DomainException('PACKAGE');
+            if ($installed || is_file($source.'/SHA256SUMS.json')) {
+                if (!Guard::intact($source)) throw new DomainException('HASH');
+                $meta = json_decode(file_get_contents($source.'/release.json'), true);
+                if (($meta['version'] ?? '') !== $to) throw new DomainException('PACKAGE');
+            }
+            if ($installed) {
+                $from = json_decode($installed->manifest_cache, true)['version'] ?? '';
+                if (!Guard::upgrade($from, $to)) throw new DomainException('VERSION');
+                $this->details .= ' from='.$from;
+                $this->location = $db->setQuery('SELECT s.location FROM #__update_sites s JOIN #__update_sites_extensions x ON x.update_site_id=s.update_site_id WHERE x.extension_id='.(int)$installed->extension_id)->loadResult();
+                $events = Guard::active($db);
+                if ($events) {
+                    $this->details .= ' events='.implode(',',array_keys($events));
+                    if (!Guard::valid($grant,(int)$user->id,$from,$to,array_keys($events),time())) {
+                        throw new DomainException('ACTIVE');
+                    }
+                    $this->forced = true;
+                }
+                $app->enqueueMessage(Text::_('COM_MATEMATE_UPDATE_BACKUP'),'warning');
+            }
+            $this->audit('started');
+            $this->pending = true;
+            return true;
+        } catch (Throwable $e) {
+            $this->release($db);
+            $code = $e instanceof DomainException ? $e->getMessage() : 'FAILED';
+            if (!preg_match('/^[A-Z]+$/D',$code)) $code = 'BUSY';
+            $this->audit('rejected '.$code,Log::ERROR);
+            $app->enqueueMessage(Text::_('COM_MATEMATE_UPDATE_'.$code), 'error');
+            return false;
+        }
+    }
+
+    private function audit(string $result, int $priority = Log::INFO): void
+    {
+        Log::add($this->details.' forced='.(int)$this->forced.' '.$result, $priority, 'matemate.update');
+    }
+
+    private function release(DatabaseInterface $db): void
+    {
+        while ($scope = array_pop($this->locks)) Guard::unlock($db, $scope);
+    }
+
+    public function install(InstallerAdapter $adapter): bool { return true; }
+    public function update(InstallerAdapter $adapter): bool { return true; }
+
+    public function uninstall(InstallerAdapter $adapter): bool
+    {
+        Factory::getApplication()->enqueueMessage(Text::_('COM_MATEMATE_UPDATE_RETAINED'),'message');
+        return true;
+    }
+
+    public function postflight(string $type, InstallerAdapter $adapter): bool
+    {
+        if (!$this->pending) return true;
+        $db = Factory::getContainer()->get(DatabaseInterface::class);
+        // Joomla's Extension plugin reads this in-memory manifest after postflight.
+        if ($this->location === Guard::CHANNELS['rc']) {
+            $adapter->getParent()->getManifest()->updateservers->server[0] = $this->location;
+        }
+        $this->audit('postflight complete');
+        $this->pending = false;
+        $this->release($db);
+        return true;
+    }
+};

@@ -2,8 +2,8 @@
 /** CLI smoke test. Writes synthetic records to a disposable local Joomla database. */
 use Joomla\CMS\Factory;
 use Joomla\Database\DatabaseInterface;
-use Tandem\Component\Tandem\Administrator\Shared\TandemService as S;
-use Tandem\Component\Tandem\Administrator\Shared\ModernRatings as M;
+use MateMate\Component\MateMate\Administrator\Shared\MateMateService as S;
+use MateMate\Component\MateMate\Administrator\Shared\ModernRatings as M;
 
 if (PHP_SAPI !== 'cli' || ($argv[2] ?? '') !== '--synthetic-local-test' || !is_file($argv[1].'/configuration.php')) exit(2);
 define('_JEXEC',1);
@@ -14,14 +14,14 @@ $container = Factory::getContainer();
 $container->alias('session','session.cli')->alias(Joomla\CMS\Session\Session::class,'session.cli')
     ->alias(Joomla\Session\SessionInterface::class,'session.cli');
 Factory::$application = $container->get(Joomla\Console\Application::class);
-require JPATH_ADMINISTRATOR.'/components/com_tandem/src/Shared/TandemService.php';
+require JPATH_ADMINISTRATOR.'/components/com_matemate/src/Shared/MateMateService.php';
 $db = $container->get(DatabaseInterface::class);
 function verify(bool $ok,string $label): void
 {
     if (!$ok) throw new RuntimeException($label);
     echo "PASS: $label\n";
 }
-verify((int)$db->setQuery('SELECT COUNT(*) FROM #__tandem_ratings')->loadResult()===2*count(S::players()),'Two states per existing player');
+verify((int)$db->setQuery('SELECT COUNT(*) FROM #__matemate_ratings')->loadResult()===2*count(S::players()),'Two states per existing player');
 $pool = [];
 foreach (range(1,4) as $i) {
     $pool[] = S::savePlayer(['first_name'=>'Synthetic'.$i,'last_name'=>'Model','active'=>1,'dwz'=>1600,'elo'=>1700]);
@@ -51,7 +51,7 @@ foreach (['monster_dyp'=>'openskill','single_swiss'=>'glicko2'] as $format=>$sys
             && S::player($pid)->dwz==1600 && M::history($pid,true)[0]->system===$system,'Final state '.$system.' '.$pid);
     }
     if ($system==='openskill') {
-        $row=$db->setQuery("SELECT * FROM #__tandem_predictions WHERE tournament_id=$tid")->loadObject();
+        $row=$db->setQuery("SELECT * FROM #__matemate_predictions WHERE tournament_id=$tid")->loadObject();
         verify($row->probability_a==0.5 && count(json_decode($row->details,true)['before'])===4,'Pre-match prediction');
     }
     $rejected=false;

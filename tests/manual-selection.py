@@ -3,7 +3,7 @@ from pathlib import Path
 from shutil import which
 import re
 from playwright.sync_api import sync_playwright
-src=(Path(__file__).resolve().parents[1]/'com_tandem/admin/src/Shared/SingleRenderer.php').read_text()
+src=(Path(__file__).resolve().parents[1]/'com_matemate/admin/src/Shared/SingleRenderer.php').read_text()
 script=re.search(r"return '(<script>\(function\(\).*?</script>)';",src).group(1)
 opts='<option value="">Bitte wählen</option>'+''.join(f'<option value="{i}">Person {i}</option>' for i in range(1,4))
 with sync_playwright() as p:

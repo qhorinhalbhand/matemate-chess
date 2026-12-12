@@ -4,7 +4,7 @@
  * output from the component dispatcher. Controller HTML must therefore be
  * emitted, not merely assigned to the document buffer.
  */
-$root = __DIR__ . '/../com_tandem';
+$root = __DIR__ . '/../com_matemate';
 $controllers = [
     $root . '/admin/src/Controller/DisplayController.php',
     $root . '/site/src/Controller/DisplayController.php',

@@ -1,7 +1,7 @@
 <?php
-use Tandem\Component\Tandem\Administrator\Service\AdminRenderer;
-use Tandem\Component\Tandem\Administrator\Shared\TandemService as S;
-use Tandem\Component\Tandem\Site\Service\SiteRenderer;
+use MateMate\Component\MateMate\Administrator\Service\AdminRenderer;
+use MateMate\Component\MateMate\Administrator\Shared\MateMateService as S;
+use MateMate\Component\MateMate\Site\Service\SiteRenderer;
 
 foreach ([
     ['classic','dwz','DWZ',1210], ['classic','elo','Klassik-ELO',1320],
@@ -18,7 +18,7 @@ foreach ([
         }
         $top=S::savePlayer($profile);
         $under=S::savePlayer(['last_name'=>'Alpha']+[$targetField=>1010]+$profile);
-        $db->sql('UPDATE #__tandem_players SET chess960_elo=0 WHERE id=?',[$top]);
+        $db->sql('UPDATE #__matemate_players SET chess960_elo=0 WHERE id=?',[$top]);
         $tid=S::createTournament(['title'=>'Entry '.$label,'format'=>$discipline==='tandem'?'monster_dyp':'single_swiss',
             'discipline'=>$discipline,'pairing_source'=>$source,'published'=>1,'rounds'=>1,'rating_mode'=>'unrated','nickname_only'=>2,
             'prizes'=>['rating1'=>14,'rating1_limit'=>$value,'rating_source'=>$source]],1);

@@ -1,6 +1,6 @@
 <?php
-use Tandem\Component\Tandem\Administrator\Shared\Overview;
-require __DIR__.'/../com_tandem/admin/src/Shared/Overview.php';
+use MateMate\Component\MateMate\Administrator\Shared\Overview;
+require __DIR__.'/../com_matemate/admin/src/Shared/Overview.php';
 function event(int $id, string $status, string $date, string $discipline='rapid'): object {
     return (object)['id'=>$id,'status'=>$status,'event_date'=>$date,'discipline'=>$discipline,'archived'=>0,'format'=>'single_swiss'];
 }

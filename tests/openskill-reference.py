@@ -28,9 +28,9 @@ for index in range(512):
     expected.append([probability] + [v for team in updated for p in team for v in (p.mu, p.sigma)])
 
 driver = r"""
-require 'com_tandem/admin/src/Shared/OpenSkill.php';
+require 'com_matemate/admin/src/Shared/OpenSkill.php';
 foreach (json_decode(stream_get_contents(STDIN), true, 512, JSON_THROW_ON_ERROR) as $case) {
-    $out = \Tandem\Component\Tandem\Administrator\Shared\OpenSkill::rate(...$case);
+    $out = \MateMate\Component\MateMate\Administrator\Shared\OpenSkill::rate(...$case);
     $row = [$out['probability']];
     foreach (array_merge($out['a'], $out['b']) as $player) {
         array_push($row, $player['mu'], $player['sigma']);

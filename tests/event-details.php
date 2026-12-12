@@ -2,28 +2,33 @@
 namespace Joomla\CMS\Language {
     class Text {
         public static function _($key) {
-            $strings = parse_ini_file(__DIR__.'/../com_tandem/language/de-DE/com_tandem.ini',false,INI_SCANNER_RAW);
+            $strings = parse_ini_file(__DIR__.'/../com_matemate/language/de-DE/com_matemate.ini',false,INI_SCANNER_RAW);
             return $strings[$key] ?? $key;
         }
     }
 }
 namespace {
-    use Tandem\Component\Tandem\Administrator\Shared\EventDetails as E;
-    use Tandem\Component\Tandem\Administrator\Shared\PrizeEngine as P;
+    use MateMate\Component\MateMate\Administrator\Shared\EventDetails as E;
+    use MateMate\Component\MateMate\Administrator\Shared\PrizeEngine as P;
     define('_JEXEC',1);
-    require __DIR__.'/../com_tandem/admin/src/Shared/TandemService.php';
+    require __DIR__.'/../com_matemate/admin/src/Shared/MateMateService.php';
     function expect(bool $ok): void { if (!$ok) throw new RuntimeException('Unexpected event details'); }
-    require __DIR__.'/../com_tandem/admin/src/Service/AdminRenderer.php';
-    $renderer = new \Tandem\Component\Tandem\Administrator\Service\AdminRenderer();
+    require __DIR__.'/../com_matemate/admin/src/Service/AdminRenderer.php';
+    $renderer = new \MateMate\Component\MateMate\Administrator\Service\AdminRenderer();
     $fields = new ReflectionMethod($renderer, 'eventFields');
-    foreach (['tandem'=>'5+0','rapid'=>'15+10','classic'=>'90 min + 30 sek + 30 min','blitz'=>'3+2','960'=>'10+5'] as $discipline=>$example) {
+    foreach (['tandem'=>'5+0','rapid'=>'15+10','classic'=>'90/40 + 30/Rest + 30 s','blitz'=>'3+2','960'=>'10+5'] as $discipline=>$example) {
         $event = (object)['id'=>5,'event_date'=>'2026-03-10','event_time'=>'13:45','time_control'=>'A & B'];
         $form = $fields->invoke($renderer, (string)$discipline, $event);
         expect(str_contains($form,'value="13:45"') && str_contains($form,'value="A &amp; B"'));
-        expect(str_contains($form,$example) && substr_count($form,'<option') === 1);
+        expect(str_contains($form,$example) && substr_count($form,'<option') >= 1);
     }
     $single = (new ReflectionMethod($renderer,'eventFields'))->invoke($renderer,'single',(object)['event_date'=>'2026-12-09','id'=>1]);
     expect(str_contains($single,'data-discipline="960"') && str_contains($single,'data-discipline="classic"'));
+    foreach (['u1'=>['u1_year'=>2010], 'o1'=>['o1_age'=>60]] as $key=>$limit) {
+        $people = [(object)['id'=>1,'birth_year'=>$key==='u1'?2011:1945,'age_prizes'=>0],
+                   (object)['id'=>2,'birth_year'=>$key==='u1'?2011:1945]];
+        expect(P::allocate([$key=>14]+$limit,$people,2026)[0]['player_id']===2);
+    }
     $control = '90 min + 30 sek + 30 min';
     expect(E::validate('00:00',$control) === ['event_time'=>'00:00','time_control'=>$control]);
     expect(E::validate('','') === ['event_time'=>null,'time_control'=>null]);

@@ -1,11 +1,11 @@
 <?php
 /** Regression tests for Beta 4 review, independent of Joomla. */
-require_once __DIR__ . '/../com_tandem/admin/src/Shared/RatingEngine.php';
-require_once __DIR__ . '/../com_tandem/admin/src/Shared/TournamentRules.php';
-require_once __DIR__ . '/../com_tandem/admin/src/Shared/PairingEngine.php';
-use Tandem\Component\Tandem\Administrator\Shared\RatingEngine as R;
-use Tandem\Component\Tandem\Administrator\Shared\TournamentRules as T;
-use Tandem\Component\Tandem\Administrator\Shared\PairingEngine as P;
+require_once __DIR__ . '/../com_matemate/admin/src/Shared/RatingEngine.php';
+require_once __DIR__ . '/../com_matemate/admin/src/Shared/TournamentRules.php';
+require_once __DIR__ . '/../com_matemate/admin/src/Shared/PairingEngine.php';
+use MateMate\Component\MateMate\Administrator\Shared\RatingEngine as R;
+use MateMate\Component\MateMate\Administrator\Shared\TournamentRules as T;
+use MateMate\Component\MateMate\Administrator\Shared\PairingEngine as P;
 $failures=0;
 function check(string $label, callable $test): void {
     global $failures;
