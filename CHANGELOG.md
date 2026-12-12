@@ -1,3 +1,13 @@
+# MateMate Chess
+
+## 1.0.0-rc.1 · 12.12.2026 · zur Prüfung
+
+- Eigene Joomla-Komponente und konsolidiertes Installationsschema. Keine Beta-Migration. Historische K-Faktor-Berechnung entfernt.
+- Spieltage für alle Bedenkzeiten, individuelle Rundenzeiten, zusätzliche Vorschläge und freie Eingabe.
+- Optionaler Verzicht auf U- und Ü-Preise. Abgeschlossene Turniere verlassen die öffentliche Turnierleitung.
+- FIDE-Verbandsfilter, Verein, Geburtsdatum und Sammelaktualisierung verknüpfter Profile.
+- Joomla-Updatekanäle, Schutz laufender Turniere und reproduzierbare Release-Pakete.
+
 # Changelog
 
 ## 1.0.0-beta19 · 10. Dezember 2026

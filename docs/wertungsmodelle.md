@@ -1,10 +1,10 @@
 # Wertungsmodelle für Tandem und Chess960
 
-Die reinen PHP-Klassen OpenSkill und Glicko2 unter com_tandem/admin/src/Shared benötigen weder Datenbankzugriff noch Joomla, Python oder externe Dienste. Sie erwarten validierte Spielerdaten und Konfigurationen. Alle Berechnungen verwenden Fließkommazahlen doppelter Genauigkeit. Die Ausgabe in ganzen Punkten ist kein zulässiger Ersatz für diese Zustände. Beide Modelle sind unabhängig von DWZ, klassischer, Rapid- und Blitz-ELO.
+Die reinen PHP-Klassen OpenSkill und Glicko2 unter com_matemate/admin/src/Shared benötigen weder Datenbankzugriff noch Joomla, Python oder externe Dienste. Sie erwarten validierte Spielerdaten und Konfigurationen. Alle Berechnungen verwenden Fließkommazahlen doppelter Genauigkeit. Die Ausgabe in ganzen Punkten ist kein zulässiger Ersatz für diese Zustände. Beide Modelle sind unabhängig von DWZ, klassischer, Rapid- und Blitz-ELO.
 
 ## Tandem-ELO
 
-Grundlage sind [Weng und Lin (2011)](https://www.jmlr.org/papers/v12/weng11a.html) und [OpenSkill.py 6.2.0](https://pypi.org/project/openskill/6.2.0/), dort [BradleyTerryFull](https://openskill.me/en/stable/_modules/openskill/models/weng_lin/bradley_terry_full.html). Die PHP-Portierung beschränkt sich auf zwei Zweierteams ohne individuelle Gewichte, ohne Balance-Modifikation und ohne Unentschieden. Die MIT-Lizenz von Vivek Joshy ist als [LICENSE-OpenSkill.txt](../com_tandem/LICENSE-OpenSkill.txt) beigefügt. Python dient ausschließlich dem Vergleichstest.
+Grundlage sind [Weng und Lin (2011)](https://www.jmlr.org/papers/v12/weng11a.html) und [OpenSkill.py 6.2.0](https://pypi.org/project/openskill/6.2.0/), dort [BradleyTerryFull](https://openskill.me/en/stable/_modules/openskill/models/weng_lin/bradley_terry_full.html). Die PHP-Portierung beschränkt sich auf zwei Zweierteams ohne individuelle Gewichte, ohne Balance-Modifikation und ohne Unentschieden. Die MIT-Lizenz von Vivek Joshy ist als [LICENSE-OpenSkill.txt](../com_matemate/LICENSE-OpenSkill.txt) beigefügt. Python dient ausschließlich dem Vergleichstest.
 
 Die öffentliche Skala lautet R = 1500 + 40 (μ − 25), invers μ = 25 + (R − 1500)/40. Der Faktor 40 multipliziert auch die Standardabweichung. Für 350 Punkte Anfangsunsicherheit ergibt sich σ = 8,75 statt 25/3 in der Bibliothek. Der additive Offset fällt im Vergleich gleich großer Teams weg. Die Modellkonstanten bleiben unabhängig von dieser Wahl bei β = 25/6, τ = 25/300 und κ = 0,0001. Eine Differenz von 40 Punkten entspricht einer Einheit μ. Die Skala liefert keine Gleichsetzung mit einer offiziellen FIDE-Wertung.
 
