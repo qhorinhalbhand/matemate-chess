@@ -16,12 +16,12 @@ if (BergerSchedule::rounds(range(1,4),true)!==array_merge($first,$return)) throw
 require __DIR__.'/../com_matemate/admin/src/Shared/PlayingDays.php';
 $days="09-01-2027 2 09:00 10:30\n10-01-2027 1\n17-01-2027 1";
 foreach ([['3+2',''],['60 Minuten',''],['90 Minuten plus 30 Sekunden je Zug',''],['40 Züge, danach 30 Minuten','60']] as [$control,$base]) {
-    $record=\MateMate\Component\MateMate\Administrator\Shared\PlayingDays::validate('2027-01-09',$days,4);
+    $record=\MateMate\Component\MateMate\Administrator\Shared\PlayingDays::validate('2027-01-09',$days);
     if (json_decode($record['round_times'],true)['2027-01-09']!==['09:00','10:30']) throw new RuntimeException('Times');
     if (array_sum(json_decode($record['round_days'],true))!==4) throw new RuntimeException('Calendar');
 }
-foreach ([['3+0','','09-01-2027 4 25:00'],['3+2','','09-01-2027 4 09:00 08:00'],['60','','2027-02-31 4'],['60','','09-01-2027 3']] as [$control,$base,$input]) {
-    try { \MateMate\Component\MateMate\Administrator\Shared\PlayingDays::validate('2027-01-09',$input,4); }
+foreach ([['3+0','','09-01-2027 4 25:00'],['3+2','','09-01-2027 4 09:00 08:00'],['60','','2027-02-31 4'],['60','','09-01-2027 1 10:00 11:30']] as [$control,$base,$input]) {
+    try { \MateMate\Component\MateMate\Administrator\Shared\PlayingDays::validate('2027-01-09',$input); }
     catch (InvalidArgumentException $expected) { continue; }
     throw new RuntimeException('Invalid calendar accepted');
 }
