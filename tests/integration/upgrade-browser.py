@@ -1,6 +1,4 @@
-"""Only for disposable Joomla QA sites. Installs an artificial successor in memory."""
-import hashlib
-import io
+"""Only for disposable Joomla QA sites. Test a real RC1 to RC2 update on synthetic data."""
 import json
 import os
 import sys
@@ -16,16 +14,9 @@ admin = base + "/administrator/index.php"
 dashboard = admin + "?option=com_matemate&view=dashboard"
 old, new = '1.0.0-rc.1', '1.0.0-rc.2'
 with zipfile.ZipFile(path) as source:
-    files = {n: source.read(n) for n in source.namelist() if n != 'SHA256SUMS.json'}
-for name in ['matemate.xml', 'release.json', 'admin/src/Shared/ReleaseInfo.php']:
-    assert old.encode() in files[name]
-    files[name] = files[name].replace(old.encode(), new.encode())
-files['admin/sql/updates/mysql/'+new+'.sql'] = b'ALTER TABLE #__matemate_players ADD qa_marker INT DEFAULT 1;\n'
-files['SHA256SUMS.json'] = json.dumps({n: hashlib.sha256(b).hexdigest() for n,b in files.items()}).encode()
-buf = io.BytesIO()
-with zipfile.ZipFile(buf,'w',zipfile.ZIP_DEFLATED) as z:
-    for n,b in files.items():
-        z.writestr(n,b)
+    assert json.loads(source.read('release.json'))['version']==new
+    assert source.testzip() is None
+package=Path(path).read_bytes()
 
 with sync_playwright() as pw:
     browser = pw.chromium.launch(headless=True)
@@ -44,7 +35,7 @@ with sync_playwright() as pw:
     def upload():
         form = settings()
         form.pop('matemate_task')
-        form.update(installtype='upload',install_package=dict(name='fixture.zip',mimeType='application/zip',buffer=buf.getvalue()))
+        form.update(installtype='upload',install_package=dict(name=Path(path).name,mimeType='application/zip',buffer=package))
         res = page.request.post(admin+'?option=com_installer&task=install.install',multipart=form,max_redirects=0,timeout=90000)
         assert res.status in (200,302,303), res.status
         page.goto(dashboard)

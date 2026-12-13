@@ -14,6 +14,17 @@ with sync_playwright() as pw:
     page = browser.new_page(viewport={"width": 1920, "height": 1080})
     page.set_default_timeout(90000)
     page.goto(admin, wait_until="domcontentloaded")
+    if os.environ.get("MM_QA_OPENING_ID"):
+        event = int(os.environ["MM_QA_OPENING_ID"])
+        front = args.base + "/index.php?option=com_matemate&view="
+        page.goto(front + "runningseries")
+        assert "Thematic League" in page.locator(".matemate-public").inner_text()
+        page.goto(front + f"tournament&id={event}")
+        content = page.locator(".matemate-public").text_content()
+        for expected_text in ("Public & safe", "Gambit", "Defence 1. d4 d5", "Fixture1"):
+            assert expected_text in content, expected_text
+        assert "Fixture0" not in content
+        page.goto(admin,wait_until="domcontentloaded")
     login = page.locator("form:has(#mod-login-username)")
     fields = login.locator("input[type=hidden]").evaluate_all(
         "els=>Object.fromEntries(els.map(e=>[e.name,e.value]))")
@@ -21,7 +32,22 @@ with sync_playwright() as pw:
     page.request.post(admin, form=fields, max_redirects=0, timeout=90000)
     page.goto(admin + "?option=com_matemate&view=tournaments&kind=single")
     assert page.locator('[name=event_time]').first.input_value() == "00:00"
-    for kind, count in (("rapid",9),("classic",7),("blitz",5),("960",1)):
+    form = page.locator('form:has(select[name=format])').first
+    expected = form.locator('input[name=expected_entries]')
+    form.locator('select[name=discipline]').select_option('classic')
+    form.locator('select[name=format]').select_option('single_ko')
+    form.locator('details:has(input[name=expected_entries])').evaluate('el => {el.open = true}')
+    expected.fill('153')
+    dates = '09-01-2027 2 09:00 10:30\n16-01-2027 1'
+    form.locator('[name=round_days]').fill(dates)
+    assert '8 · ' in form.locator('[data-calendar-preview]').inner_text()
+    form.locator('select[name=format]').select_option('single_rr_double')
+    expected.fill('6')
+    assert '10 · ' in form.locator('[data-calendar-preview]').inner_text()
+    form.locator('select[name=format]').select_option('single_swiss')
+    assert expected.is_disabled() and form.locator('[name=round_days]').input_value() == dates
+    form.locator('details:has(input[name=expected_entries])').evaluate('el => {el.open = false}')
+    for kind, count in (("rapid",9),("classic",7),("blitz",5),("960",1),("opening",7)):
         page.locator('select[name=discipline]').first.select_option(kind)
         assert page.locator('#event-new option').count()==count, kind
     filters = page.locator("form:has(select[name=status])")
@@ -44,12 +70,34 @@ with sync_playwright() as pw:
     if not roadmap.evaluate("element=>element.open"):
         roadmap.locator("summary").click()
     roadmap.locator("li").first.wait_for(state="visible")
-    assert "1.0.0-rc.1" in roadmap.inner_text() and "RC2" in roadmap.inner_text(), roadmap.inner_text()
+    assert "1.0.0-rc.2" in roadmap.inner_text() and "rc.1" not in roadmap.inner_text(), roadmap.inner_text()
     assert "Beta 16" not in roadmap.inner_text()
     page.goto(admin + "?option=com_matemate&view=series")
     assert page.locator("select[name=status]").input_value() == "current"
     page.goto(args.base + "/index.php?option=com_matemate&view=archive")
     tabs = page.locator(".matemate-public nav")
     assert tabs.locator('a[href*="archive"]').count() >= 2
+    if os.environ.get("MM_QA_OPENING_ID"):
+        # Administrator and site have separate Joomla sessions.
+        page.goto(args.base + "/index.php?option=com_users&view=login")
+        login = page.locator('form:has(input[name="username"])').first
+        data = login.locator("input[type=hidden]").evaluate_all(
+            "els=>Object.fromEntries(els.map(e=>[e.name,e.value]))")
+        data.update(username=os.environ["MM_QA_USER"], password=os.environ["MM_QA_PASSWORD"],
+                    task="user.login",option="com_users")
+        page.request.post(args.base + "/index.php?option=com_users&task=user.login",form=data,max_redirects=0)
+        page.goto(args.base + f"/index.php?option=com_matemate&view=manage&id={event}")
+        assert page.locator("details.matemate-round[open]").count()==1, page.locator("body").inner_text()[:250]
+        assert "2" in page.locator("details.matemate-round[open] > summary").inner_text()
+        assert "Fixture0" in page.locator(".matemate-admin").text_content()
+        correction = page.locator('details.matemate-round[open] form:has(select[name^="correct_pairs"])').first
+        choices = correction.locator("select")
+        assert choices.count()==4
+        assigned = choices.nth(0).input_value()
+        peer = choices.nth(1).locator(f'option[value="{assigned}"]')
+        assert peer.evaluate('o=>o.hidden && o.disabled')
+        choices.nth(0).evaluate("s=>{s.value='';s.dispatchEvent(new Event('change'))}")
+        assert peer.evaluate('o=>!o.hidden && !o.disabled')
+        print("PASS: active series, public and manager identities, frozen openings, collapsed rounds and correction selections")
     browser.close()
     print("PASS: Joomla dashboard, creation time, list filters, columns at two desktop widths and public navigation")

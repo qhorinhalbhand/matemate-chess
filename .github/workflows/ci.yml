@@ -45,6 +45,7 @@ jobs:
           playwright install chromium
           python tests/openskill-reference.py
           python tests/admin-theme.py
+          python tests/privacy-layout.py
           python tests/manual-selection.py
       - name: Fresh install, schema and tournament integration
         run: bash tools/joomla-ci.sh ${{ matrix.joomla }}

@@ -6,8 +6,11 @@ use MateMate\Component\MateMate\Administrator\Shared\Overview;
 use MateMate\Component\MateMate\Administrator\Shared\Branding;
 use MateMate\Component\MateMate\Administrator\Shared\CatalogPanel;
 require_once __DIR__.'/../Shared/Branding.php';
+use MateMate\Component\MateMate\Administrator\Shared\PublicIdentity;
+require_once __DIR__.'/../Shared/PublicIdentity.php';
 use Joomla\CMS\HTML\HTMLHelper;
 use Joomla\CMS\Language\Text;
+use MateMate\Component\MateMate\Administrator\Shared\OpeningBook;
 use MateMate\Component\MateMate\Administrator\Shared\BergerSchedule;
 use MateMate\Component\MateMate\Administrator\Shared\PlayingDays;
 use MateMate\Component\MateMate\Administrator\Shared\EventDetails;
@@ -52,6 +55,24 @@ class AdminRenderer
     private function form(string $task,string $view,int $id=0): string { return '<input type="hidden" name="matemate_task" value="'.S::h($task).'"><input type="hidden" name="return_view" value="'.S::h($view).'"><input type="hidden" name="return_id" value="'.$id.'">'.HTMLHelper::_('form.token'); }
     private function field(string $label,string $name,$value,string $type='text',bool $required=false,string $extra=''): string { return '<div class="mb-3"><label class="form-label" for="f_'.$name.'">'.S::h($label).'</label><input class="form-control" id="f_'.$name.'" name="'.$name.'" type="'.$type.'" value="'.S::h($value).'" '.($required?'required ':'').$extra.'></div>'; }
 
+    private function playerFlag(string $field, string $label, bool $checked): string
+    {
+        return '<div class="form-check mb-3"><input class="form-check-input" type="checkbox" name="'.$field
+            .'" value="1" id="'.$field.'"'.($checked ? ' checked' : '').'><label class="form-check-label" for="'.$field.'">'
+            .S::h(Text::_($label)).'</label></div>';
+    }
+
+    private function visibilityField(string $selected): string
+    {
+        $html = '<label class="d-block mb-3">'.S::h(Text::_('COM_MATEMATE_VISIBILITY'))
+            .'<select class="form-select" name="public_visibility">';
+        foreach (PublicIdentity::OPTIONS as $value) {
+            $html .= '<option value="'.$value.'"'.($selected === $value ? ' selected' : '').'>'
+                .S::h(Text::_('COM_MATEMATE_VISIBILITY_'.strtoupper($value))).'</option>';
+        }
+        return $html.'</select></label>';
+    }
+
     private function nameMode(int $mode=0,string $prefix='new'): string
     {
         $html='<div class="mb-3"><label class="form-label" for="'.$prefix.'_nickname_only">Namensanzeige im Frontend</label><select class="form-select" id="'.$prefix.'_nickname_only" name="nickname_only">';
@@ -82,11 +103,11 @@ class AdminRenderer
                 .'<div class="col-12"><label class="d-block small">'.S::h($amountLabel).'<input class="form-control" maxlength="60" name="prizes['.$key.'_amount]" value="'.S::h($c[$key.'_amount']??'').'" aria-label="'.S::h($amountLabel.' '.$label).'"></label></div></div>';
         }
         $discipline = $t->discipline ?? (!$t && $kind==='single' ? 'classic' : 'tandem');
-        if ($discipline==='classic') {
+        if (in_array($discipline,['classic','opening'],true)) {
             $html.='<label data-rating-discipline="classic">Wertungspreis im klassischen Schach <select class="form-select" name="prizes[rating_source]"><option value="dwz"'.(($c['rating_source']??'dwz')==='dwz'?' selected':'').'>DWZ</option><option value="elo"'.(($c['rating_source']??'dwz')==='elo'?' selected':'').'>Klassik-ELO</option></select></label>';
         }
         foreach ((!$t && $kind==='single' ? ['rapid','blitz','960'] : [$discipline]) as $source) {
-            if ($source==='classic') continue;
+            if (in_array($source,['classic','opening'],true)) continue;
             $html.='<p data-rating-discipline="'.S::h($source).'"'.($source===$discipline?'':' hidden').'>Wertungspreis · '.Ratings::seedLabel((object)['discipline'=>$source]).'</p>';
         }
         return $html.'</fieldset>';
@@ -100,6 +121,7 @@ class AdminRenderer
             '960'=>['10+5'],
             'tandem'=>['3+0','3+2','5+0','5+2'],
         ];
+        $examples['opening']=$examples['classic'];
         $list = $t ? 'event-edit-'.$t->id : 'event-new';
         $html = '<label class="d-block mb-3">'.Text::_('COM_MATEMATE_EVENT_DATE')
             .'<input class="form-control" type="date" name="event_date" required value="'.S::h($t->event_date ?? Factory::getDate()->format('Y-m-d')).'"></label>'
@@ -117,8 +139,12 @@ class AdminRenderer
 
     private function eventControls(object $t): string
     {
-        $id=(int)$t->id;$user=Factory::getApplication()->getIdentity();$html=PlayingDays::summary($t);
+        $id=(int)$t->id;$user=Factory::getApplication()->getIdentity();$html=OpeningBook::commentHtml($t).PlayingDays::summary($t,true);
         if (!$this->frontend && $t->status !== 'completed' && $this->canEdit()) {
+            $html .= '<details class="mb-3"'.($t->discipline==='opening'?' open':'').'><summary>'.Text::_('COM_MATEMATE_COMMENT_EDIT').'</summary><form method="post">'
+                .$this->form('change_comment','tournaments',$id).'<input type="hidden" name="tournament_id" value="'.$id.'">'
+                .OpeningBook::commentField($t).OpeningBook::planFields($t,count(S::rounds($id)))
+                .'<button class="btn btn-primary my-2">'.Text::_('JSAVE').'</button></form></details>';
             $html .= '<details class="mb-3"><summary>'.Text::_('COM_MATEMATE_EVENT_EDIT').'</summary><form method="post">'
                 .$this->form('change_event_details','tournaments',$id).'<input type="hidden" name="tournament_id" value="'.$id.'">'
                 .$this->eventFields($t->discipline ?? 'tandem', $t)
@@ -279,8 +305,11 @@ class AdminRenderer
         $list=S::players(false); $p=$editId?S::player($editId):null;
         $states = ModernRatings::states(array_column($list, 'id'));
         $current = $p ? $states[$p->id] : null;
-        $html='<details class="matemate-player-editor"'.($p?' open':'').'><summary>'.($p?'Spieler/-in bearbeiten':'Spieler/-in anlegen').'</summary><div class="card-body"><form method="post">'.$this->form('save_player','players').'<input type="hidden" name="id" value="'.(int)($p->id??0).'"><div class="matemate-player-fields">'.$this->field('Vorname','first_name',$p->first_name??'','text',true).$this->field('Nachname','last_name',$p->last_name??'','text',true).$this->field('Kampfname','nickname',$p->nickname??'').$this->field(Text::_('COM_MATEMATE_CATALOG_CLUB'),'club',$p->club??'','text',false,'maxlength="190"').$this->field('Geburtsdatum (optional)','birth_date',$p->birth_date??'','date',false,'min="1900-01-01" max="'.date('Y-m-d').'"').$this->field('Geburtsjahr (falls Datum unbekannt)','birth_year',((int)($p->birth_year??0)?:''),'number',false,'min="1900" max="'.date('Y').'"').$this->genderField((string)($p->gender??'')).$this->field('DWZ','dwz',$p->dwz??0,'number').$this->field('ELO klassisch','elo',$p->elo??0,'number',false,'min="0" max="5000"').$this->field('Rapid-ELO','rapid_elo',$p->rapid_elo??0,'number',false,'min="0" max="5000"').$this->field('Blitz-ELO','blitz_elo',$p->blitz_elo??0,'number',false,'min="0" max="5000"').$this->ratingFields($current).'</div><div class="form-check mb-3"><input class="form-check-input" type="checkbox" name="active" value="1" id="active"'.((!$p||(int)$p->active)?' checked':'').'><label class="form-check-label" for="active">Für neue Turniere verfügbar</label></div>'
-            .'<label class="d-block mb-3"><input type="checkbox" name="age_prizes" value="1"'.((int)($p->age_prizes??1)?' checked':'').'> '.Text::_('COM_MATEMATE_AGE_PRIZES').'</label><button class="btn btn-primary">Speichern</button></form>';
+        $html='<details class="matemate-player-editor"'.($p?' open':'').'><summary>'.($p?'Spieler/-in bearbeiten':'Spieler/-in anlegen').'</summary><div class="card-body"><form method="post">'.$this->form('save_player','players').'<input type="hidden" name="id" value="'.(int)($p->id??0).'"><div class="matemate-player-fields">'.$this->field('Vorname','first_name',$p->first_name??'','text',true).$this->field('Nachname','last_name',$p->last_name??'','text',true).$this->field('Kampfname','nickname',$p->nickname??'').$this->field(Text::_('COM_MATEMATE_CATALOG_CLUB'),'club',$p->club??'','text',false,'maxlength="190"').$this->field('Geburtsdatum (optional)','birth_date',$p->birth_date??'','date',false,'min="1900-01-01" max="'.date('Y-m-d').'"').$this->field('Geburtsjahr (falls Datum unbekannt)','birth_year',((int)($p->birth_year??0)?:''),'number',false,'min="1900" max="'.date('Y').'"').$this->genderField((string)($p->gender??'')).$this->field('DWZ','dwz',$p->dwz??0,'number').$this->field('ELO klassisch','elo',$p->elo??0,'number',false,'min="0" max="5000"').$this->field('Rapid-ELO','rapid_elo',$p->rapid_elo??0,'number',false,'min="0" max="5000"').$this->field('Blitz-ELO','blitz_elo',$p->blitz_elo??0,'number',false,'min="0" max="5000"').$this->ratingFields($current).'</div>'
+            .$this->visibilityField($p->public_visibility ?? 'full')
+            .$this->playerFlag('active', 'COM_MATEMATE_AVAILABLE', (bool)($p->active ?? true))
+            .$this->playerFlag('age_prizes', 'COM_MATEMATE_AGE_PRIZES', (bool)($p->age_prizes ?? true))
+            .'<button class="btn btn-primary">Speichern</button></form>';
         if ($p) {
             $stats = S::playerRatingStats($p);
             $summary = '<div class="border-top mt-3 pt-3"><h3 class="h6">Tandem-ELO-Statistik</h3><dl class="row mb-0">';
@@ -341,18 +370,19 @@ class AdminRenderer
             foreach(SingleEngine::DISCIPLINES as $key=>$name)$html.='<option value="'.$key.'">'.S::h($name).'</option>';
             $html.='</select></div><div class="mb-3"><label class="form-label">Turniersystem</label><select class="form-select" name="format"><option value="single_swiss">Schweizer System (Vereinsmodus)</option><option value="single_swiss_double">Schweizer System mit Doppelpartien (Farbwechsel)</option><option value="single_ko">KO-System</option><option value="single_ko_double">KO-System mit Doppelpartien</option><option value="single_rr">Rundenturnier</option><option value="single_rr_double">Doppelrundenturnier (Farbwechsel)</option></select><small>'.Text::_('COM_MATEMATE_SEED_HELP').'</small></div>';
             $html.='<label class="mb-3" data-rating-discipline="classic">'.Text::_('COM_MATEMATE_CLASSIC_SEED').'<select class="form-select" name="pairing_source"><option value="dwz">DWZ</option><option value="elo">Klassik-ELO</option></select></label>'
-                .'<p>'.Text::_('COM_MATEMATE_ONLY_960').'</p>'.$this->ratingModeField();
+                .'<p hidden data-opening-hint>'.Text::_('COM_MATEMATE_OPENING_CREATE').'</p><p>'.Text::_('COM_MATEMATE_ONLY_960').'</p>'.$this->ratingModeField();
         }else{
             $html.='<div class="mb-3"><label class="form-label">2. Tandem-Modus</label><select class="form-select" name="format">';
             foreach(S::formats() as $key=>$name)if(!S::isSingle((object)['format'=>$key]))$html.='<option value="'.S::h($key).'">'.S::h($name).'</option>';
             $html.='</select></div>'.$this->ratingModeField();
         }
-        $html.=$this->field('Runden (Schweizer System / MonsterDYP)','rounds',5,'number',true,'min="1" max="30"').$this->nameMode($kind==='tandem'?1:2).$this->prizeFields(null,$kind).'<div class="form-check mb-3"><input class="form-check-input" type="checkbox" name="published" id="pub" value="1"><label class="form-check-label" for="pub">Auf Webseite anzeigen</label></div><button class="btn btn-primary">Turnier anlegen</button></form></div></div></div>';
+        $html.=$this->field('Runden (Schweizer System / MonsterDYP)','rounds',5,'number',true,'min="1" max="30"').$this->nameMode($kind==='tandem'?1:2).OpeningBook::commentField(null).$this->prizeFields(null,$kind).'<div class="form-check mb-3"><input class="form-check-input" type="checkbox" name="published" id="pub" value="1"><label class="form-check-label" for="pub">Auf Webseite anzeigen</label></div><button class="btn btn-primary">Turnier anlegen</button></form></div></div></div>';
         $html.='<div class="col-lg-8"><div class="card"><div class="card-header">Turnierübersicht</div>'.$this->overviewFilters('tournaments').'<div class="table-responsive"><table class="table table-striped mb-0"><thead><tr><th>Turnier</th><th>Datum</th><th>Modus</th><th>Status</th><th></th></tr></thead><tbody>';
         foreach($list as $x)$html.='<tr><td>'.S::h($x->title).'</td><td>'.S::h(EventDetails::overviewSummary($x)).'</td><td>'.S::h(S::formatLabel($x)).'<br><small>'.S::h(R::modeLabel($x->rating_mode)).'</small></td><td>'.S::h(Text::_('COM_MATEMATE_FILTER_'.strtoupper($x->status))).((int)$x->archived?' · Archiv':'').'</td><td><a class="btn btn-sm btn-primary" href="'.$this->url('tournaments',(int)$x->id).'">Öffnen</a></td></tr>';
         if(!$list)$html.='<tr><td colspan="5">Noch keine Turniere vorhanden.</td></tr>';
         $html.='</tbody></table></div></div></div></div>';
-        if($t)$html.=$this->tournamentDetail($t);
+        if ($t) $html.=$this->tournamentDetail($t);
+        else $html=OpeningBook::library(fn($task)=>$this->form($task,'tournaments'),Factory::getApplication()->getIdentity()).$html;
         return $html;
     }
     /** Private metadata for administrative roster and selection only. */
@@ -419,8 +449,8 @@ class AdminRenderer
             $html.='</td><td>'.Ratings::seedValue($t,$p).'</td></tr>';
         }
         $html.='</tbody></table></div>';
-        if($edit&&!$canChange&&$t->status!=='completed'&&!S::isSingleRoundRobin($t))$html.='<p>Nachmeldungen und Pausen sind zwischen den Runden möglich.</p>';
-        return $html.SingleRenderer::games($t,$name,$action,true,$edit,$correct,$edit,$edit).'</div></div>';
+        if($edit&&!$canChange&&$t->status!=='completed'&&!S::isSingleRoundRobin($t)&&empty($t->ko_plan))$html.='<p>Nachmeldungen und Pausen sind zwischen den Runden möglich.</p>';
+        return $html.SingleRenderer::games($t,$name,$action,true,$edit,$correct,$edit,$edit,$this->frontend).'</div></div>';
     }
 
     private function tournamentDetail(object $t): string
@@ -490,8 +520,13 @@ class AdminRenderer
         $reportRound=BergerSchedule::reportRound($t,$rounds);
         $startProblem = !$rounds ? S::startProblem($t,count(S::activeParticipants($tid)),count(S::activeTeams($tid))) : null;
         if ($startProblem !== null && $t->status !== 'completed') $html .= '<div class="alert alert-warning">'.S::h($startProblem).'</div>';
-        if($startProblem===null&&$t->status!=='completed'&&(count($rounds)<(int)$t->rounds||(!$rounds&&S::isRoundRobin($t))))$html.='<form method="post" class="mb-3">'.$this->form('generate_round','tournaments',$tid).'<input type="hidden" name="tournament_id" value="'.$tid.'"><button class="btn btn-primary">'.(count($rounds)?'Nächste Runde erzeugen':(S::isRoundRobin($t)?Text::_('COM_MATEMATE_RR_DRAW'):'1. Runde erzeugen')).'</button></form>';
-        foreach($rounds as $r){$html.='<h4 class="h6 mt-3">Runde '.(int)$r->round_no.' – '.S::h($r->status).'</h4>';if($rest=BergerSchedule::rest($t,(int)$r->round_no)) $html.='<p>'.Text::_('COM_MATEMATE_RR_REST').' · '.S::h(implode(' / ',array_map([S::class,'formatName'],S::teamPlayers($rest)))).' · '.Text::_('COM_MATEMATE_RR_ZERO').'</p>';if(S::isDyp($t)) foreach(S::individualByes((int)$r->id) as $bye){$html.='<div class="alert alert-info py-2"><b>Freilos:</b> '.S::h(trim($bye->snapshot_first.' '.$bye->snapshot_last)).' – erhält einen Punkt.</div>';}foreach(S::byes((int)$r->id) as $bye){$byeNames=implode(' / ',array_map([S::class,'formatName'],S::teamPlayers((int)$bye->team_id)));$html.='<div class="alert alert-info py-2"><b>Freilos:</b> '.S::h($byeNames).' – erhält einen Punkt.</div>';}$html.='<div class="table-responsive"><table class="table table-sm table-bordered"><tbody>';foreach($matches as $m){if((int)$m->round_id!==(int)$r->id)continue;$a=implode(' / ',array_map([S::class,'formatName'],S::teamPlayers((int)$m->team1_id)));$b=implode(' / ',array_map([S::class,'formatName'],S::teamPlayers((int)$m->team2_id)));$res=$m->winner_team_id?'Sieger/-in: '.(((int)$m->winner_team_id===(int)$m->team1_id)?S::h($a):S::h($b)):'Noch offen';$editable = $canEdit && \MateMate\Component\MateMate\Administrator\Shared\PairingEngine::isResultEditable((int) $r->round_no, $reportRound, $t->status === 'completed');
+        if($startProblem===null&&$t->status!=='completed'&&(count($rounds)<(int)$t->rounds||(!$rounds&&S::isRoundRobin($t))))$html.='<form method="post" class="mb-3">'.$this->form('generate_round','tournaments',$tid).PlayingDays::confirmation($t).'<input type="hidden" name="tournament_id" value="'.$tid.'"><button class="btn btn-primary">'.(count($rounds)?'Nächste Runde erzeugen':(S::isRoundRobin($t)?Text::_('COM_MATEMATE_RR_DRAW'):'1. Runde erzeugen')).'</button></form>';
+        foreach($rounds as $r){
+            $title='Runde '.(int)$r->round_no.' – '.S::h($r->status);
+            $html.=$this->frontend
+                ? '<details class="matemate-round"'.((int)$r->round_no===$reportRound?' open':'').'><summary>'.$title.'</summary>'
+                : '<h4 class="h6 mt-3">'.$title.'</h4>';
+            if($rest=BergerSchedule::rest($t,(int)$r->round_no)) $html.='<p>'.Text::_('COM_MATEMATE_RR_REST').' · '.S::h(implode(' / ',array_map([S::class,'formatName'],S::teamPlayers($rest)))).' · '.Text::_('COM_MATEMATE_RR_ZERO').'</p>';if(S::isDyp($t)) foreach(S::individualByes((int)$r->id) as $bye){$html.='<div class="alert alert-info py-2"><b>Freilos:</b> '.S::h(trim($bye->snapshot_first.' '.$bye->snapshot_last)).' – erhält einen Punkt.</div>';}foreach(S::byes((int)$r->id) as $bye){$byeNames=implode(' / ',array_map([S::class,'formatName'],S::teamPlayers((int)$bye->team_id)));$html.='<div class="alert alert-info py-2"><b>Freilos:</b> '.S::h($byeNames).' – erhält einen Punkt.</div>';}$html.='<div class="table-responsive"><table class="table table-sm table-bordered"><tbody>';foreach($matches as $m){if((int)$m->round_id!==(int)$r->id)continue;$a=implode(' / ',array_map([S::class,'formatName'],S::teamPlayers((int)$m->team1_id)));$b=implode(' / ',array_map([S::class,'formatName'],S::teamPlayers((int)$m->team2_id)));$res=$m->winner_team_id?'Sieger/-in: '.(((int)$m->winner_team_id===(int)$m->team1_id)?S::h($a):S::h($b)):'Noch offen';$editable = $canEdit && \MateMate\Component\MateMate\Administrator\Shared\PairingEngine::isResultEditable((int) $r->round_no, $reportRound, $t->status === 'completed');
             if ($m->forfeit) $res.=' ('.Text::_('COM_MATEMATE_RR_FORFEIT').')';
             $historical = !$editable && $canCorrect && (int)$m->winner_team_id > 0;
             $resultForm = '';
@@ -512,7 +547,7 @@ class AdminRenderer
             $html .= '<tr><td>' . (int) $m->match_no . '. ' . S::h($a) . ' <b>–</b> ' . S::h($b)
                 . '<div class="text-muted small">Sitzplatzwahl: Team 2 wählt zuerst (rechts), Team 1 wählt danach (links). Partner spielen an verschiedenen Brettern mit entgegengesetzten Farben.</div>'
                 . '<div class="text-muted small">' . $res . '</div></td><td>' . $resultForm . '</td></tr>';
-}$html.='</tbody></table></div>';}
+}$html.='</tbody></table></div>'.($this->frontend?'</details>':'');}
         if($rounds&&count($rounds)>=(int)$t->rounds&&!array_filter($rounds,static fn($r)=>$r->status!=='completed')&&$t->status!=='completed')$html.='<form method="post" class="mt-3">'.$this->form('finalize_tournament','tournaments',$tid).'<input type="hidden" name="tournament_id" value="'.$tid.'"><button class="btn btn-success" onclick="return confirm(\'Turnier endgültig abschließen? Danach können auch Administratoren keine Ergebnisse mehr korrigieren.\')">'.($t->rating_mode==='unrated'?'Turnier abschließen':'Turnier abschließen &amp; ELO berechnen').'</button></form>';
         if($t->status==='completed')$html.='<div class="alert alert-success">'.($t->rating_mode==='unrated'?'Abgeschlossen – ungewertet. Ergebnisse endgültig gesperrt.':'Abgeschlossen – Tandem-ELO wurde aktualisiert. Ergebnisse endgültig gesperrt.').'</div>';
         return $html.'</div></div></div></div></div>';

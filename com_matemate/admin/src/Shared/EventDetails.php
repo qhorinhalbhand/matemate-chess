@@ -65,7 +65,7 @@ final class EventDetails
                 $key[0] === 'u' => Text::_('COM_MATEMATE_EVENT_YOUTH').' '.$config[$key.'_year'],
                 $key[0] === 'o' => Text::_('COM_MATEMATE_EVENT_SENIOR').' '.$config[$key.'_age'],
                 default => Text::_('COM_MATEMATE_EVENT_RATING').' '.$config[$key.'_limit'].' '.match ($t->discipline ?? 'tandem') {
-                    'classic' => strtoupper($config['rating_source']),
+                    'classic','opening' => strtoupper($config['rating_source']),
                     'rapid' => 'Rapid-ELO', 'blitz' => 'Blitz-ELO', '960' => 'Chess960-ELO', default => 'Tandem-ELO',
                 },
             };

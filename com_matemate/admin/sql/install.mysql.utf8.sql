@@ -1,4 +1,5 @@
 CREATE TABLE IF NOT EXISTS `#__matemate_players` (
+  `public_visibility` VARCHAR(12) NOT NULL DEFAULT 'full',
   `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
   `first_name` VARCHAR(120) NOT NULL,
   `last_name` VARCHAR(120) NOT NULL,
@@ -23,6 +24,10 @@ CREATE TABLE IF NOT EXISTS `#__matemate_players` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS `#__matemate_tournaments` (
+  `expected_entries` INT UNSIGNED NOT NULL DEFAULT 0,
+  `ko_plan` MEDIUMTEXT NULL,
+  `event_comment` TEXT NULL,
+  `opening_plan` TEXT NULL,
   `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
   `title` VARCHAR(190) NOT NULL,
   `event_date` DATE NOT NULL,
@@ -76,6 +81,7 @@ CREATE TABLE IF NOT EXISTS `#__matemate_tournament_players` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS `#__matemate_rounds` (
+  `opening_text` TEXT NULL,
   `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
   `tournament_id` INT UNSIGNED NOT NULL,
   `round_no` TINYINT UNSIGNED NOT NULL,
@@ -279,3 +285,10 @@ CREATE TABLE IF NOT EXISTS `#__matemate_catalog_links` (
   UNIQUE KEY `idx_catalog_link` (`source`,`external_id`),
   FOREIGN KEY (`player_id`) REFERENCES `#__matemate_players` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `#__matemate_openings` (
+  `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `name` VARCHAR(160) NOT NULL,
+  `moves` TEXT NOT NULL,
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

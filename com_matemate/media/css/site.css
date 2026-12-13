@@ -68,3 +68,21 @@
 .matemate-admin .matemate-player-list td:first-child { overflow-wrap: anywhere; }
 .matemate-admin .matemate-player-list td:last-child { white-space: nowrap; }
 .matemate-admin .matemate-player-list .btn { padding: .2rem .45rem; }
+
+/* Scroll the bracket locally on desktop, stack rounds on narrow screens. */
+.matemate-bracket {display:flex;gap:1rem;overflow:auto;max-width:100%;padding-bottom:.5rem;}
+.matemate-bracket > section {flex:1 0 15rem;min-width:0;display:flex;flex-direction:column;}
+.matemate-bracket ol {display:flex;flex:1;flex-direction:column;justify-content:space-around;gap:.55rem;list-style:none;padding:0;margin:0;}
+.matemate-bracket li {border:1px solid currentColor;border-radius:.5rem;padding:.45rem .7rem;overflow-wrap:anywhere;position:relative;}
+.matemate-bracket > section:not(:last-child) li::after {content:"";position:absolute;top:50%;left:100%;width:1rem;border-top:1px solid currentColor;}
+.matemate-bracket small {font-variant-numeric:tabular-nums;}
+.matemate-ko-seeds {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr));gap:.5rem;flex:1 0 100%;}
+.matemate-ko-seeds label {display:flex;align-items:center;justify-content:space-between;gap:.5rem;}
+.matemate-ko-seeds input {max-width:6rem;}
+@media(max-width: 700px) {
+  .matemate-bracket {display:block;}
+  .matemate-bracket > section:not(:last-child) li::after {display:none;}
+  .matemate-bracket h4 {margin-top:1rem;}
+}
+
+.matemate-event-comment { overflow-wrap: anywhere; }

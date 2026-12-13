@@ -5,7 +5,7 @@ namespace MateMate\Component\MateMate\Administrator\Shared;
 final class SingleEngine
 {
     public const RESULTS = ['white'=>'1:0', 'draw'=>'½:½', 'black'=>'0:1', 'white_forfeit'=>'+:−', 'black_forfeit'=>'−:+', 'double_forfeit'=>'−:−'];
-    public const DISCIPLINES = ['classic'=>'Klassisches Schach', 'rapid'=>'Rapid / Schnellschach', 'blitz'=>'Blitzschach', '960'=>'Chess960'];
+    public const DISCIPLINES = ['classic'=>'Klassisches Schach', 'opening'=>'Vorgabeturnier', 'rapid'=>'Rapid / Schnellschach', 'blitz'=>'Blitzschach', '960'=>'Chess960'];
 
     public static function scores(string $result): array
     {

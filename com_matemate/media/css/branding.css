@@ -62,7 +62,16 @@
     .matemate-brand-dashboard { gap: .65rem; margin-block-end: .5rem; }
 }
 .matemate-public .matemate-brand-product { color: inherit; }
-.matemate-public .matemate-head h1 { overflow-wrap: anywhere; min-width: 0; }
+/* Let navigation move below the title before breaking the heading itself. */
+.matemate-public .matemate-head { flex-wrap: wrap; row-gap: 1rem; container-type: inline-size; }
+.matemate-public .matemate-head nav { flex: 1 1 24rem; min-width: 0; overflow-wrap: anywhere; }
+.matemate-public .matemate-head h1 {
+    flex: 0 0 auto;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    hyphens: none;
+    font-size: min(clamp(2rem, 4vw, 3rem), 11cqi);
+}
 .matemate-public .matemate-card-meta { overflow-wrap: anywhere; }
 .matemate-public .matemate-grid { grid-template-columns: repeat(auto-fit,minmax(min(100%,260px),1fr)); }
 

@@ -8,10 +8,11 @@ Umsetzungsfolge für RC1 war zunächst der Vergleich des letzten Beta-Baums mit 
 
 ## Datenbank
 
-Maßgeblich ist [install.mysql.utf8.sql](../com_matemate/admin/sql/install.mysql.utf8.sql). Alle 20 InnoDB-Tabellen erhalten das Joomla-Präfix und matemate_. IDs verbinden Stammdaten mit Turnierständen. Constraints und Indizes stehen an den jeweiligen Tabellen. Nicht jede fachliche Referenz ist ein Fremdschlüssel. Keine manuellen Löschungen im laufenden Betrieb.
+Maßgeblich ist [install.mysql.utf8.sql](../com_matemate/admin/sql/install.mysql.utf8.sql). Alle 21 InnoDB-Tabellen erhalten das Joomla-Präfix und matemate_. IDs verbinden Stammdaten mit Turnierständen. Constraints und Indizes stehen an den jeweiligen Tabellen. Nicht jede fachliche Referenz ist ein Fremdschlüssel. Keine manuellen Löschungen im laufenden Betrieb.
 
 | Tabellen | Zweck |
 | --- | --- |
+| openings | Editierbare Eröffnungsnamen und Zugfolgen. Die gezogene Vorgabe bleibt unabhängig vom Katalog in der Runde erhalten. |
 | players | Stammdaten, Altersklassenwahl, externe Werte und Anzeigeinformationen |
 | tournaments, tournament_players | Format, Publikation, Termine, Preise, Teilnehmerstatus und Anmeldewerte |
 | rounds, teams, matches, byes, individual_byes, single_games | Paarungen, Teams, Einzelpartien, Ergebnisse und Pausen |
@@ -21,6 +22,15 @@ Maßgeblich ist [install.mysql.utf8.sql](../com_matemate/admin/sql/install.mysql
 | catalog, catalog_status, catalog_links | Externe Datensätze, Importzustand und Zuordnung über Verbandskennungen |
 
 Spieltage werden als ISO-Datum → Anzahl und optional als ISO-Datum → Liste lokaler Uhrzeiten in round_days und round_times abgelegt. Das Eingabeformat bleibt TT-MM-JJJJ. Ergebnis- und Wertungsänderungen über die Services ausführen. Veraltete Modellstände verhindern den Abschluss. Bei Konflikten weder Snapshots überschreiben noch den Abschluss per SQL erzwingen. Vorher sichern und Ursache anhand der beiden Turnierverläufe klären. Überschneidende gewertete Turniere derselben Disziplin mit gleichen Personen bis dahin vermeiden.
+
+## RC2 – Update von RC1
+
+Die Neuinstallation enthält alle Spalten und Tabellen. Bei einem Upgrade erzeugt das [versionierte SQL-Skript](../com_matemate/admin/sql/updates/mysql/1.0.0-rc.2.sql) die Eröffnungsliste. Die [Joomla-Installationsroutine](../com_matemate/script.php) prüft in update() je Tabelle die Spalten über getTableColumns und ergänzt nur fehlende Spalten. Damit ist der Ablauf auch bei erneuter Ausführung der DDL-Schritte auf MySQL und MariaDB möglich. Die Upgradeprüfung selbst verlangt weiterhin eine höhere Version. Es gibt keine Rückmigration.
+
+- players.public_visibility übernimmt für Bestandsdaten full. first und hidden werden bei der öffentlichen Ausgabe auch auf alte Turnierteilnahmen angewandt. Gespeicherte Namen bleiben für die berechtigte Verwaltung erhalten. Nach dem Update bestehende Seiten- und Proxy-Caches leeren.
+- tournaments.expected_entries speichert die Prognose. Der Bedarf wird unabhängig von round_days und round_times berechnet.
+- tournaments.ko_plan speichert Anfangsreihenfolge, Methode und Neusetzung. Vor RC2 begonnene K.-o.-Wettbewerbe ohne Plan werden weiter mit ihren bisherigen Regeln geführt. Die Zuordnung von Freilosen und Begegnungen wird aus der gespeicherten Reihenfolge und den Ergebnissen rekonstruiert.
+- tournaments.event_comment enthält den öffentlichen Hinweis. opening_plan ist ein nach Rundennummer indiziertes JSON-Objekt mit manuellen Vorgaben. rounds.opening_text wird beim Losen für die ganze Runde geschrieben, auch bei Doppelpartien. Katalogänderungen ersetzen diesen Text nicht.
 
 ## Migrationen und Pakete
 
@@ -32,4 +42,4 @@ Python 3 führt im Projektstamm python tools/build.py aus. dist enthält ZIP und
 
 Die Schutzgrenzen sind Joomla-Identität, Komponenten-ACL, POST-Token und serverseitige Statusprüfung. Parameter typisieren, erlaubte Aufgaben, Werte und Kennungen explizit prüfen, SQL über Joomla mit quotierten Bezeichnern und Werten oder typisierten IDs ausführen. Benutzereingaben am Ausgabekontext maskieren. Kataloge als unvertrauenswürdige Eingaben behandeln, Größenlimits und feste Quellen beibehalten. Die Medienauswahl ersetzt keine Rechteprüfung der Medienverwaltung. Kein eigener Benutzer- oder Kennwortspeicher. Rechte möglichst eng setzen. Direkte URLs, Veröffentlichung, Exporte und Listen vor jeder Freigabe mit Gast und Jugendrolle kontrollieren. Updateprotokoll und Joomla-Logs vor öffentlichem Zugriff schützen und begrenzt aufbewahren. [Meldeweg](../SECURITY.md).
 
-Die Testmatrix und verbleibenden Grenzen stehen im [Prüfbericht](tests-rc1.md). Nur isolierte Kopien ohne produktive Daten verwenden. tests/integration/joomla-matemate.php ersetzt Katalogdaten. tests/integration/upgrade-browser.py installiert ausschließlich in einem lokalen Wegwerfsystem ein künstliches Paket und verändert dessen Schema. Niemals echte Zugangsdaten an Tests übergeben.
+Die Testmatrix und verbleibenden Grenzen stehen im [Prüfbericht](tests-rc2.md). Nur isolierte Kopien ohne produktive Daten verwenden. tests/integration/joomla-matemate.php ersetzt Katalogdaten. tests/integration/upgrade-browser.py installiert ausschließlich in einem lokalen Wegwerfsystem das RC2-Paket über RC1 und verändert dessen Schema. Niemals echte Zugangsdaten an Tests übergeben.

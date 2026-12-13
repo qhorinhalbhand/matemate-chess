@@ -21,7 +21,10 @@ final class SingleRenderer
     /** Both front and back use the same validated POST contract. */
     private static function drawControls(int $tid,int $latest,string $action,bool $admin,array $participants,callable $name,object $t): array
     {
-        $hidden='<input type="hidden" name="expected_rounds" value="'.$latest.'">';
+        $hidden='<input type="hidden" name="expected_rounds" value="'.$latest.'">'.PlayingDays::confirmation($t);
+        if (MateMateService::isSingleKnockout($t) && (!$latest || !empty($t->ko_plan))) {
+            return KnockoutRenderer::controls($t,$latest,$action,$admin,$hidden,$participants,$name);
+        }
         $modes=MateMateService::automaticPairingModes($t);
         $modeOptions='';
         foreach($modes as $value=>$label) $modeOptions.='<option value="'.$value.'">'.MateMateService::h($label).'</option>';
@@ -54,31 +57,41 @@ final class SingleRenderer
     {
         return '<script>(function(){const root=document.currentScript.previousElementSibling;if(!root)return;const fields=Array.from(root.querySelectorAll("select"));function refresh(){const used=new Set(fields.map(f=>f.value).filter(Boolean));for(const f of fields)for(const o of f.options){o.hidden=!!o.value&&o.value!==f.value&&used.has(o.value);o.disabled=o.hidden;}}for(const f of fields)f.addEventListener("change",refresh);refresh();})();</script>';
     }
-    private static function correctionForm(object $round,array $games,array $byes,callable $name,int $tid,string $action,bool $double=false,bool $ko=false): string
+    private static function correctionForm(object $round,array $games,array $byes,callable $name,int $tid,string $action,bool $double=false,bool $ko=false,bool $fixedKo=false): string
     {
         $revision=MateMateService::pairingRevision($games,(int)($byes[0]->player_id??0));
         if($double)$games=array_values(array_filter($games,static fn($g)=>(int)$g->board_no%2===1));
         if($ko)$games=array_map(static fn($group)=>$group[0],SingleEngine::knockoutGroups($games));
         $ids=[];foreach($games as $g){$ids[]=(int)$g->white_id;$ids[]=(int)$g->black_id;}$bye=(int)($byes[0]->player_id??0);if($bye)$ids[]=$bye;
-        $select=static function(string $field,int $selected)use($ids,$name):string{$html='<select class="form-select form-select-sm" name="'.$field.'">';foreach($ids as $id)$html.='<option value="'.$id.'"'.($id===$selected?' selected':'').'>'.MateMateService::h(html_entity_decode(strip_tags($name($id)),ENT_QUOTES|ENT_HTML5,'UTF-8')).'</option>';return $html.'</select>';};
-        $html='<details><summary>Paarungen dieser Runde korrigieren</summary><p>Alle bisherigen Personen genau einmal zuordnen. Ergebnisse bleiben am jeweiligen Brett und an der Farbe. '.($ko?'Eindeutige Änderungen der Qualifizierten werden auf spätere KO-Runden übertragen.':'Andere Runden bleiben unverändert.').'</p>'.self::form('correct_single_pairings',$tid,$action,true).'<input type="hidden" name="round_id" value="'.(int)$round->id.'"><input type="hidden" name="revision" value="'.$revision.'"><table class="table table-sm"><thead><tr><th>Brett</th><th>Weiß</th><th>Schwarz</th></tr></thead><tbody>';
+        $allowed=[];
+        if ($fixedKo) {
+            foreach ($games as $g) {
+                $white=(int)$g->white_id;
+                $black=(int)$g->black_id;
+                $allowed[$white]=$allowed[$black]=[$white,$black];
+            }
+        }
+        $select=static function(string $field,int $selected)use($ids,$name,$allowed):string{$html='<select class="form-select form-select-sm" required name="'.$field.'"><option value="">–</option>';foreach(($allowed[$selected]??$ids) as $id)$html.='<option value="'.$id.'"'.($id===$selected?' selected':'').'>'.MateMateService::h(html_entity_decode(strip_tags($name($id)),ENT_QUOTES|ENT_HTML5,'UTF-8')).'</option>';return $html.'</select>';};
+        $html='<details><summary>Paarungen dieser Runde korrigieren</summary><p>Zum Tauschen zuerst beide Felder mit „–“ freigeben. Alle bisherigen Personen genau einmal zuordnen. Ergebnisse bleiben am jeweiligen Brett und an der Farbe. '.($fixedKo?'Im gesetzten K.-o.-Baum können nur die Farben pro Brett getauscht werden.':($ko?'Eindeutige Änderungen der Qualifizierten werden auf spätere KO-Runden übertragen.':'Andere Runden bleiben unverändert.')).'</p>'.self::form('correct_single_pairings',$tid,$action,true).'<input type="hidden" name="round_id" value="'.(int)$round->id.'"><input type="hidden" name="revision" value="'.$revision.'"><table class="table table-sm"><thead><tr><th>Brett</th><th>Weiß</th><th>Schwarz</th></tr></thead><tbody>';
         foreach($games as $g)$html.='<tr><td>'.(int)$g->board_no.'</td><td>'.$select('correct_pairs['.(int)$g->id.'][0]',(int)$g->white_id).'</td><td>'.$select('correct_pairs['.(int)$g->id.'][1]',(int)$g->black_id).'</td></tr>';
-        $html.='</tbody></table>';if($bye)$html.='<label>Freilos '.$select('correct_bye',$bye).'</label>';
-        return $html.'<button class="btn btn-warning" type="submit" onclick="return confirm(\'Paarungen korrigieren? Ergebnisse bleiben an Brett und Farbe.\')">Paarungen korrigieren</button></form></details>';
+        $html.='</tbody></table>';
+        if ($fixedKo && $bye) $html.='<input type="hidden" name="correct_bye" value="'.$bye.'">';
+        elseif ($bye) $html.='<label>Freilos '.$select('correct_bye',$bye).'</label>';
+        return $html.'<button class="btn btn-warning" type="submit" onclick="return confirm(\'Paarungen korrigieren? Ergebnisse bleiben an Brett und Farbe.\')">Paarungen korrigieren</button></form></details>'.self::uniqueSelectionsScript();
     }
 
-    public static function games(object $t,callable $name,string $action,bool $admin,bool $canReport,bool $canCorrect,bool $canPair,bool $canFinalize): string
+    public static function games(object $t,callable $name,string $action,bool $admin,bool $canReport,bool $canCorrect,bool $canPair,bool $canFinalize,bool $management=false): string
     {
         $tid=(int)$t->id; $rounds=MateMateService::rounds($tid); $games=MateMateService::singleGames($tid);
         $reportRound=BergerSchedule::reportRound($t,$rounds);
         $closed=$t->status==='completed'; $latest=count($rounds); $ready=!$rounds||end($rounds)->status==='completed';
-        $html=BergerSchedule::numbers($t,$name).'<section class="matemate-section"><h3>Tabelle</h3><div class="matemate-table-wrap table-responsive"><table class="matemate-table table"><thead><tr><th>Platz</th><th>Spieler/-in</th><th>Punkte</th><th>Buchholz</th><th>Sonneborn-Berger</th></tr></thead><tbody>';
+        $html=KnockoutRenderer::tree($t,$rounds,$games,$name).BergerSchedule::numbers($t,$name).'<section class="matemate-section"><h3>Tabelle</h3><div class="matemate-table-wrap table-responsive"><table class="matemate-table table"><thead><tr><th>Platz</th><th>Spieler/-in</th><th>Punkte</th><th>Buchholz</th><th>Sonneborn-Berger</th></tr></thead><tbody>';
         foreach(MateMateService::standings($tid) as $r) {
-            $html.='<tr><td>'.$r->rank.'</td><td>'.$name((int)$r->player->player_id).(!(int)$r->player->tournament_active?' <small>(pausiert)</small>':'').'</td><td>'.MateMateService::h($r->points).(MateMateService::adjustmentList($r->player)?'<br><small>Punktkorrektur: '.MateMateService::h(MateMateService::adjustmentText($r->player)).'</small>':'').'</td><td>'.number_format($r->buchholz,2,',','.').'</td><td>'.number_format($r->sb,2,',','.').'</td></tr>';
+            $html.='<tr><td>'.$r->rank.'</td><td>'.$name((int)$r->player->player_id).(!(int)$r->player->tournament_active?' <small>(pausiert)</small>':'').'</td><td>'.MateMateService::h($r->points).(MateMateService::adjustmentList($r->player)?'<br><small>Punktkorrektur: '.MateMateService::h(MateMateService::adjustmentText($r->player, !$admin)).'</small>':'').'</td><td>'.number_format($r->buchholz,2,',','.').'</td><td>'.number_format($r->sb,2,',','.').'</td></tr>';
         }
         $html.='</tbody></table></div></section><section class="matemate-section"><h3>Runden und Ergebnisse</h3><p class="small">Vereinsmodus: keine FIDE-zertifizierte Paarung. Freilose und kampflose Partien tragen nicht direkt zu Buchholz oder Sonneborn-Berger bei.</p>';
         if(MateMateService::isSingleDoubleSwiss($t))$html.='<p>Doppelpartien: zwei Partien je Begegnung mit Farbwechsel; jede Partie zählt einzeln, Freilos zwei Punkte.</p>';
-        if(MateMateService::isSingleKnockout($t))$html.='<p>KO: Remis bzw. Gleichstand nach Doppelpartien führt zum Stichkampf mit Farbwechsel. Nur Gewinner und Freilos-Empfänger erreichen die nächste Runde; neue Anmeldungen sind zwischen den Runden möglich. Eindeutige Siegerkorrekturen werden in späteren Runden fortgeschrieben.</p>';
+        if(MateMateService::isSingleKnockout($t))$html.='<p>KO: Remis bzw. Gleichstand nach Doppelpartien führt zum Stichkampf mit Farbwechsel. Nur Gewinner und Freilos-Empfänger erreichen die nächste Runde.</p>';
         $pairButton='';
         if (!$closed && $canPair) {
             $active=MateMateService::singleEligibleParticipants($t);
@@ -88,8 +101,11 @@ final class SingleRenderer
             elseif (MateMateService::singleCanDraw($t)) {[$pairButton,$manual]=self::drawControls($tid,$latest,$action,$admin,$active,$name,$t);$html.=$pairButton.$manual;}
         }
         foreach ($rounds as $round) {
-            $html.=$admin?'<div class="matemate-round"><h4>Runde '.(int)$round->round_no.'</h4>':'<details class="matemate-round"'.(BergerSchedule::fixed($t)||(int)$round->round_no===$reportRound?' open':'').'><summary>Runde '.(int)$round->round_no.'</summary>';
-            if($admin&&!$closed&&$canCorrect&&!BergerSchedule::fixed($t)){$roundGames=array_values(array_filter($games,static fn($g)=>(int)$g->round_id===(int)$round->id));if($roundGames)$html.=self::correctionForm($round,$roundGames,MateMateService::individualByes((int)$round->id),$name,$tid,$action,MateMateService::isSingleDoubleSwiss($t),MateMateService::isSingleKnockout($t));}
+            $html.=$admin&&!$management?'<div class="matemate-round"><h4>Runde '.(int)$round->round_no.'</h4>':'<details class="matemate-round"'.((!$management&&BergerSchedule::fixed($t))||(int)$round->round_no===$reportRound?' open':'').'><summary>Runde '.(int)$round->round_no.'</summary>';
+            if (!empty($round->opening_text)) {
+                $html.='<p class="matemate-event-comment"><strong>'.Text::_('COM_MATEMATE_OPENING').'</strong> '.MateMateService::h($round->opening_text).'</p>';
+            }
+            if($admin&&!$closed&&$canCorrect&&!BergerSchedule::fixed($t)){$roundGames=array_values(array_filter($games,static fn($g)=>(int)$g->round_id===(int)$round->id));if($roundGames)$html.=self::correctionForm($round,$roundGames,MateMateService::individualByes((int)$round->id),$name,$tid,$action,MateMateService::isSingleDoubleSwiss($t),MateMateService::isSingleKnockout($t),!empty($t->ko_plan));}
             $rest=BergerSchedule::rest($t,(int)$round->round_no);
             if ($rest) $html.='<p>'.Text::_('COM_MATEMATE_RR_REST').' · '.$name($rest).' · '.Text::_('COM_MATEMATE_RR_ZERO').'</p>';
             $labels=[];
@@ -114,9 +130,9 @@ final class SingleRenderer
                 $html.='</article>';
             }
             foreach(MateMateService::individualByes((int)$round->id) as $bye) $html.='<div class="matemate-bye">Freilos: '.$name((int)$bye->player_id).' – '.(MateMateService::isSingleDoubleSwiss($t)?'2 Punkte':'1 Punkt').'</div>';
-            $html.=$admin?'</div>':'</details>';
+            $html.=$admin&&!$management?'</div>':'</details>';
         }
-        if(!$admin&&$rounds&&$pairButton!=='')$html.=$pairButton.(MateMateService::isSingleRoundRobin($t)?'':'<a class="btn btn-outline-secondary" href="#matemate-manual-'.$tid.'">Zur manuellen Paarung</a>');
+        if(!$admin&&$rounds&&$pairButton!=='')$html.=$pairButton.(MateMateService::isSingleRoundRobin($t)||!empty($t->ko_plan)?'':'<a class="btn btn-outline-secondary" href="#matemate-manual-'.$tid.'">Zur manuellen Paarung</a>');
         if ($canFinalize&&!$closed&&$latest>0&&!MateMateService::singleCanDraw($t)&&$ready&&(!MateMateService::isSingleKnockout($t)||count(MateMateService::singleEligibleParticipants($t))===1)) $html.=self::form('finalize_tournament',$tid,$action,true).'<button class="btn btn-success" onclick="return confirm(\'Turnier endgültig abschließen?\')">Turnier abschließen</button></form>';
         if ($closed) $html.='<p>Abgeschlossen – Ergebnisse endgültig gesperrt.</p>';
         return $html.'</section>';

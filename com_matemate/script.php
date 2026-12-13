@@ -107,7 +107,35 @@ return new class implements InstallerScriptInterface {
     }
 
     public function install(InstallerAdapter $adapter): bool { return true; }
-    public function update(InstallerAdapter $adapter): bool { return true; }
+    public function update(InstallerAdapter $adapter): bool
+    {
+        // MySQL lacks portable ADD COLUMN IF NOT EXISTS. Recheck each table on retry.
+        $db = Factory::getContainer()->get(DatabaseInterface::class);
+        $additions = [
+            'players'=>[
+                'public_visibility' => "VARCHAR(12) NOT NULL DEFAULT 'full'",
+            ],
+            'tournaments'=>[
+                'expected_entries' => "INT UNSIGNED NOT NULL DEFAULT 0",
+                'ko_plan' => "MEDIUMTEXT NULL",
+                'event_comment' => "TEXT NULL",
+                'opening_plan' => "TEXT NULL",
+            ],
+            'rounds'=>[
+                'opening_text' => "TEXT NULL",
+            ],
+        ];
+        foreach ($additions as $suffix => $fields) {
+            $table = $db->getPrefix().'matemate_'.$suffix;
+            $existing = $db->getTableColumns($table);
+            $clauses = [];
+            foreach (array_diff_key($fields, $existing) as $column => $type) {
+                $clauses[] = 'ADD COLUMN '.$db->quoteName($column).' '.$type;
+            }
+            if ($clauses) $db->setQuery('ALTER TABLE '.$db->quoteName($table).' '.implode(', ', $clauses))->execute();
+        }
+        return true;
+    }
 
     public function uninstall(InstallerAdapter $adapter): bool
     {

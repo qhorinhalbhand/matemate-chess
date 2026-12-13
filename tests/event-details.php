@@ -22,6 +22,7 @@ namespace {
         expect(str_contains($form,'value="13:45"') && str_contains($form,'value="A &amp; B"'));
         expect(str_contains($form,$example) && substr_count($form,'<option') >= 1);
     }
+    expect(str_contains($fields->invoke($renderer,"opening",$event),"90+30"));
     $single = (new ReflectionMethod($renderer,'eventFields'))->invoke($renderer,'single',(object)['event_date'=>'2026-12-09','id'=>1]);
     expect(str_contains($single,'data-discipline="960"') && str_contains($single,'data-discipline="classic"'));
     foreach (['u1'=>['u1_year'=>2010], 'o1'=>['o1_age'=>60]] as $key=>$limit) {
