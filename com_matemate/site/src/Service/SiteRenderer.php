@@ -6,9 +6,11 @@ namespace MateMate\Component\MateMate\Site\Service;
 use MateMate\Component\MateMate\Administrator\Shared\BergerSchedule;
 use MateMate\Component\MateMate\Administrator\Shared\PlayingDays;
 use Joomla\CMS\Factory;
+use MateMate\Component\MateMate\Administrator\Shared\PublicIdentity;
 use MateMate\Component\MateMate\Administrator\Shared\Overview;
 use MateMate\Component\MateMate\Administrator\Shared\Branding;
 use Joomla\CMS\Language\Text;
+use MateMate\Component\MateMate\Administrator\Shared\OpeningBook;
 use MateMate\Component\MateMate\Administrator\Shared\EventDetails;
 use MateMate\Component\MateMate\Administrator\Shared\SeriesService;
 use Joomla\CMS\HTML\HTMLHelper;
@@ -48,10 +50,25 @@ class SiteRenderer
 
     private function eventPlayer(int $id, string $first, string $last, string $nickname): string
     {
+        $participant = $this->participantIndex[$id] ?? null;
+        if (!$participant) return '–';
+        $restricted = PublicIdentity::restrictedLabel($participant);
+        if ($restricted !== null) return S::h($restricted);
         if ($this->nameOnly) return $this->playerAnchor($id, trim($first.' '.$last));
         $nickname = $this->eventAliases[$id] ?? trim($nickname);
         if ($this->nicknameOnly) return S::h($nickname !== '' ? $nickname : 'Spieler/-in #' . $id);
         return $this->playerAnchor($id, trim($first.' '.$last).($nickname !== '' ? ' ('.$nickname.')' : ''));
+    }
+
+    /** A team label can contain members' full names. */
+    private function showTeamName(array $ids): bool
+    {
+        if ($this->nicknameOnly || $this->nameOnly) return false;
+        foreach ($ids as $id) {
+            $p = $this->participantIndex[$id] ?? null;
+            if (!$p || PublicIdentity::restrictedLabel($p) !== null) return false;
+        }
+        return true;
     }
 
     private function teamLabel(object $match, bool $first): string
@@ -69,7 +86,7 @@ class SiteRenderer
             $labels[] = $this->eventPlayer($id, $p->snapshot_first, $p->snapshot_last, $p->snapshot_nickname);
         }
         $teamName = trim((string) ($first ? ($match->team1_name ?? '') : ($match->team2_name ?? '')));
-        return (!$this->nicknameOnly && !$this->nameOnly && $teamName !== '' ? '<span class="matemate-team-name">' . S::h($teamName) . ' · </span>' : '') . implode(' + ', $labels);
+        return ($this->showTeamName($ids) && $teamName !== '' ? '<span class="matemate-team-name">' . S::h($teamName) . ' · </span>' : '') . implode(' + ', $labels);
     }
 
     private function playerListForTeam(int $teamId): string
@@ -87,10 +104,11 @@ class SiteRenderer
         Factory::getApplication()->getDocument()->getWebAssetManager()->registerAndUseStyle('com_matemate.branding', 'com_matemate/branding.css', ['version' => 'auto']);
         $this->nicknameOnly = false; $this->nameOnly = false;
         $this->eventAliases = [];
+        $this->participantIndex = [];
         $body = match ($view) {
             'tournament' => $this->tournament($id),
             'series' => $this->series($id),
-            'serieslist', 'seriesarchive' => $this->seriesList($view),
+            'serieslist', 'seriesarchive', 'runningseries' => $this->seriesList($view),
             'manage' => (new \MateMate\Component\MateMate\Administrator\Service\AdminRenderer())->renderManagement($id),
             'player' => $this->player($id),
             'players' => $this->directory(false),
@@ -119,6 +137,10 @@ class SiteRenderer
         $archived = $view === 'seriesarchive';
         $html = $this->overviewTabs($view);
         $list = SeriesService::publishedList($archived);
+        if ($view === 'runningseries') {
+            $list = array_filter($list, static fn($series) => $series->status === 'active');
+            $html .= '<h2>'.Text::_('COM_MATEMATE_RUNNING_SERIES').'</h2>';
+        }
         if (!$list) {
             return $html.'<p class="matemate-empty">'.S::h(Text::_('COM_MATEMATE_SERIES_LIST_EMPTY')).'</p>';
         }
@@ -222,7 +244,7 @@ class SiteRenderer
                 $p=$this->participantIndex[$pid]??null;
                 return $p?$this->eventPlayer($pid,$p->snapshot_first,$p->snapshot_last,$p->snapshot_nickname):'Unbekannt';
             };
-        $offers=PlayingDays::summary($t).EventDetails::offers($t);
+        $offers=OpeningBook::commentHtml($t).PlayingDays::summary($t).EventDetails::offers($t);
         $prizes=\MateMate\Component\MateMate\Administrator\Shared\PrizeEngine::render($t,$name,false);
         if (S::isSingle($t)) {
             $html='<div class="matemate-back"><a href="'.$this->url('tournaments').'">Zur Turnierübersicht</a></div><section class="matemate-title"><h2>'.S::h($t->title).'</h2><p>'.S::h(S::formatLabel($t)).' · '.S::h(EventDetails::summary($t)).' · '.S::h(R::modeLabel($t->rating_mode)).'</p></section>'.$offers.'<h3>Teilnehmer ('.count($participants).')</h3><div class="matemate-table-wrap"><table class="matemate-table"><thead><tr><th>Spieler/-in</th><th>'.Ratings::seedLabel($t).' bei Anmeldung</th></tr></thead><tbody>';
@@ -255,7 +277,7 @@ class SiteRenderer
             if ($startProblem !== null) $html .= '<p>'.S::h($startProblem).'</p>';
             elseif ($open) $html .= '<p>Die laufende Runde muss zuerst vollständig gemeldet werden.</p>';
             elseif ($latest >= (int) $t->rounds && !(!$rounds && S::isRoundRobin($t))) $html .= '<p>Alle vorgesehenen Runden wurden ausgelost. Der Turnierabschluss erfolgt im Backend.</p>';
-            else $html .= $pairButton = '<form class="matemate-report" method="post" action="' . $this->url('tournament', '&id=' . $id) . '">' . $this->token() . '<input type="hidden" name="matemate_task" value="generate_round"><input type="hidden" name="tournament_id" value="' . $id . '"><input type="hidden" name="expected_rounds" value="' . count($rounds) . '"><button type="submit">' . ($rounds ? 'Nächste Runde auslosen' : (S::isRoundRobin($t)?Text::_('COM_MATEMATE_RR_DRAW'):'Erste Runde auslosen')) . '</button></form>';
+            else $html .= $pairButton = '<form class="matemate-report" method="post" action="' . $this->url('tournament', '&id=' . $id) . '">' . $this->token() . PlayingDays::confirmation($t) . '<input type="hidden" name="matemate_task" value="generate_round"><input type="hidden" name="tournament_id" value="' . $id . '"><input type="hidden" name="expected_rounds" value="' . count($rounds) . '"><button type="submit">' . ($rounds ? 'Nächste Runde auslosen' : (S::isRoundRobin($t)?Text::_('COM_MATEMATE_RR_DRAW'):'Erste Runde auslosen')) . '</button></form>';
             $html .= '</section>';
         }
 
@@ -270,9 +292,9 @@ class SiteRenderer
                 foreach ($row->players as $p) {
                     $names[] = $this->eventPlayer((int)$p->id, $p->first_name, $p->last_name, $p->nickname);
                 }
-                $label = (!$this->nicknameOnly && !$this->nameOnly && $row->team_name ? '<span class="matemate-team-name">' . S::h($row->team_name) . ' · </span>' : '') . implode(' + ', $names);
+                $label = ($this->showTeamName(array_column($row->players, 'id')) && $row->team_name ? '<span class="matemate-team-name">' . S::h($row->team_name) . ' · </span>' : '') . implode(' + ', $names);
             }
-            $adjust=[];foreach($isDyp?[(int)$row->player->player_id]:array_map(static fn($p)=>(int)$p->id,$row->players) as $pid){$p=$this->participantIndex[$pid]??null;if($p&&S::adjustmentList($p))$adjust[]=$name($pid).': '.S::h(S::adjustmentText($p));}
+            $adjust=[];foreach($isDyp?[(int)$row->player->player_id]:array_map(static fn($p)=>(int)$p->id,$row->players) as $pid){$p=$this->participantIndex[$pid]??null;if($p&&S::adjustmentList($p))$adjust[]=$name($pid).': '.S::h(S::adjustmentText($p, true));}
             $html .= '<tr><td>' . (int) $row->rank . '</td><td>' . $label . '</td><td>' . S::h($row->points) . ($adjust?'<br><small>Punktkorrektur: '.implode('; ',$adjust).'</small>':'').' </td><td>' . number_format((float) $row->buchholz, 2, ',', '.') . '</td><td>' . number_format((float) $row->sb, 2, ',', '.') . '</td></tr>';
         }
         if (!$standings) {
@@ -341,7 +363,7 @@ class SiteRenderer
 
     private function directory(bool $ranking): string
     {
-        $players = S::players();
+        $players = array_values(array_filter(S::players(), [PublicIdentity::class, 'listed']));
         $states = ModernRatings::states(array_column($players, 'id'));
         $html = '<p class="matemate-footnote">'.Text::_('COM_MATEMATE_PROVISIONAL_HINT').'</p>';
         foreach (($ranking ? array_keys(Ratings::LABELS) : ['openskill']) as $system) {
@@ -360,8 +382,12 @@ class SiteRenderer
                 $state = $states[$p->id][$system];
                 if ($previous === null || (float)$state['rating'] !== $previous) $rank = $i + 1;
                 $previous = (float)$state['rating'];
-                $html .= '<tr>'.($ranking ? '<td>'.$rank.'</td>' : '').'<td>'.$this->playerAnchor((int)$p->id, trim($p->first_name.' '.$p->last_name))
-                    .'</td><td>'.S::h($p->nickname).'</td><td>'.(int)$p->dwz.'</td><td>'.Ratings::number($state)
+                $restricted = PublicIdentity::restrictedLabel($p);
+                $label = $restricted === null
+                    ? $this->playerAnchor((int)$p->id, trim($p->first_name.' '.$p->last_name))
+                    : S::h($restricted);
+                $html .= '<tr>'.($ranking ? '<td>'.$rank.'</td>' : '').'<td>'.$label
+                    .'</td><td>'.($restricted === null ? S::h($p->nickname) : '–').'</td><td>'.(int)$p->dwz.'</td><td>'.Ratings::number($state)
                     .'</td><td>'.($ranking ? (int)$state['played'] : Ratings::number($states[$p->id]['glicko2']))
                     .'</td><td>'.((int)$p->active ? 'Aktiv' : 'Inaktiv').'</td></tr>';
             }
@@ -374,7 +400,7 @@ class SiteRenderer
     private function player(int $id): string
     {
         $p = S::player($id);
-        if (!$p) {
+        if (!$p || PublicIdentity::restrictedLabel($p) !== null) {
             return '<div class="matemate-empty">Spieler/-in nicht gefunden.</div>';
         }
         $history = S::playerTournamentHistory($id, true);
@@ -422,7 +448,9 @@ class SiteRenderer
         $html .= '<section class="matemate-section"><h3>Turnierhistorie</h3><div class="matemate-table-wrap"><table class="matemate-table"><thead><tr><th>Turnier</th><th>Datum</th><th>Disziplin</th><th>Platzierung</th><th>Punkte</th><th>Interne ELO-Änderung</th><th>Mitspieler</th><th>Status</th></tr></thead><tbody>';
         foreach ($history as $h) {
             $this->nicknameOnly = (int)$h->nickname_only===1; $this->nameOnly = (int)$h->nickname_only===2;
-            $this->eventAliases = Rules::eventAliases((int) $h->tournament_id, S::tournamentPlayers((int) $h->tournament_id));
+            $participants = S::tournamentPlayers((int) $h->tournament_id);
+            $this->participantIndex = array_column($participants, null, 'player_id');
+            $this->eventAliases = Rules::eventAliases((int) $h->tournament_id, $participants);
             $single=S::isSingle($h);
             $discipline=$single?(SingleEngine::DISCIPLINES[$h->discipline??'classic']??'Schach'):'Tandem';
             if ($single && ($h->discipline??'')!=='960') {

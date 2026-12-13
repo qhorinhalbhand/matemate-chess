@@ -21,7 +21,22 @@ with sync_playwright() as pw:
     page.request.post(admin, form=fields, max_redirects=0, timeout=90000)
     page.goto(admin + "?option=com_matemate&view=tournaments&kind=single")
     assert page.locator('[name=event_time]').first.input_value() == "00:00"
-    for kind, count in (("rapid",9),("classic",7),("blitz",5),("960",1)):
+    form = page.locator('form:has(select[name=format])').first
+    expected = form.locator('input[name=expected_entries]')
+    form.locator('select[name=discipline]').select_option('classic')
+    form.locator('select[name=format]').select_option('single_ko')
+    form.locator('details:has(input[name=expected_entries])').evaluate('el => {el.open = true}')
+    expected.fill('153')
+    dates = '09-01-2027 2 09:00 10:30\n16-01-2027 1'
+    form.locator('[name=round_days]').fill(dates)
+    assert '8 · ' in form.locator('[data-calendar-preview]').inner_text()
+    form.locator('select[name=format]').select_option('single_rr_double')
+    expected.fill('6')
+    assert '10 · ' in form.locator('[data-calendar-preview]').inner_text()
+    form.locator('select[name=format]').select_option('single_swiss')
+    assert expected.is_disabled() and form.locator('[name=round_days]').input_value() == dates
+    form.locator('details:has(input[name=expected_entries])').evaluate('el => {el.open = false}')
+    for kind, count in (("rapid",9),("classic",7),("blitz",5),("960",1),("opening",7)):
         page.locator('select[name=discipline]').first.select_option(kind)
         assert page.locator('#event-new option').count()==count, kind
     filters = page.locator("form:has(select[name=status])")
@@ -44,7 +59,7 @@ with sync_playwright() as pw:
     if not roadmap.evaluate("element=>element.open"):
         roadmap.locator("summary").click()
     roadmap.locator("li").first.wait_for(state="visible")
-    assert "1.0.0-rc.1" in roadmap.inner_text() and "RC2" in roadmap.inner_text(), roadmap.inner_text()
+    assert "1.0.0-rc.2" in roadmap.inner_text() and "rc.1" not in roadmap.inner_text(), roadmap.inner_text()
     assert "Beta 16" not in roadmap.inner_text()
     page.goto(admin + "?option=com_matemate&view=series")
     assert page.locator("select[name=status]").input_value() == "current"

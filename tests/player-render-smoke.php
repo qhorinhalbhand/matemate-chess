@@ -28,7 +28,7 @@ namespace MateMate\Component\MateMate\Administrator\Shared {
     class MateMateService {
         public static function h($x){return htmlspecialchars((string)$x, ENT_QUOTES, 'UTF-8');}
         public static function players($active=false){return [(object)['id'=>1,'first_name'=>'Test','last_name'=>'Spieler','nickname'=>'<script>','dwz'=>1842,'tandem_elo'=>'2200.00','active'=>1]];}
-        public static function playerGameStats($id,$public){return array_fill_keys(['tandem','classic','rapid','blitz','960'],['events'=>0,'played'=>0,'wins'=>0,'draws'=>0,'losses'=>0]);}
+        public static function playerGameStats($id,$public){return array_fill_keys(['tandem','classic','rapid','blitz','960','opening'],['events'=>0,'played'=>0,'wins'=>0,'draws'=>0,'losses'=>0]);}
         public static function playerRatingStats($p){return ['peak'=>2400,'played'=>31,'wins'=>20,'losses'=>11,'k'=>24,'status'=>'Etabliert'];}
         public static function player($id){return self::players()[0];}
     }
@@ -43,6 +43,8 @@ namespace {
     $site=new \MateMate\Component\MateMate\Site\Service\SiteRenderer();
     $directory=(new ReflectionMethod($site,'directory'))->invoke($site,true);
     $checks=[
+        'aligned labelled player flags'=>str_contains($html,'class="form-check-input" type="checkbox" name="age_prizes"') && str_contains($html,'class="form-check-label" for="age_prizes"') && str_contains($html,'class="form-check-input" type="checkbox" name="active"'),
+        'privacy selector defaults full'=>str_contains($html,'name="public_visibility"') && str_contains($html,'value="full" selected'),
         'independent ranking tables and provisional marker'=>str_contains($directory,'Chess960-ELO') && str_contains($directory,'1655?') && !str_contains($directory,'2200?'),
         'deliberate uncertainty resets'=>str_contains($html,'name="reset_tandem"') && str_contains($html,'name="reset_chess960"') && !str_contains($html,'name="reset_tandem" checked'),
         'model details and escaped history'=>str_contains($html,'42.5') && str_contains($html,'0.06') && str_contains($html,'&lt;Private&gt;') && str_contains($html,'glicko-test'),

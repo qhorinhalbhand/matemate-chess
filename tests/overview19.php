@@ -25,6 +25,8 @@ verifyOverview(array_column($dated,'id'),[7,6]);
 verifyOverview($dated[1]->next_date,'2027-01-09');
 $series=Overview::series($s,[$multi,event(8,'planned','2027-01-12')]);
 verifyOverview(Overview::filter([$series],'current','','2027-01-07')[0]->next_date,'2027-01-09');
+$multi->rounds=2;
+verifyOverview(Overview::filter([$multi],'current','','2027-01-05')[0]->next_date,'');
 $multi->status='planned';
 verifyOverview(array_column(Overview::filter([$multi],'current','','2027-01-08'),'id'),[6]);
 verifyOverview(Overview::filter([$multi],'current','','2027-01-10'),[]);

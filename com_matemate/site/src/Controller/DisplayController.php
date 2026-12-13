@@ -52,7 +52,8 @@ class DisplayController extends BaseController
                     $expected = $input->post->getInt('expected_rounds', -1);
                     if ($expected < 0) throw new \RuntimeException('Ungültiger Rundenstand.');
                     $mode=$input->post->getCmd('pairing_mode','swiss');
-                    Service::nextRound($tid,true,$expected,$mode,$mode==='manual'?(array)$input->post->get('manual_pairs',[],'array'):[],$input->post->getInt('manual_bye',0));
+                    Service::nextRound($tid,true,$expected,$mode,$mode==='manual'?(array)$input->post->get('manual_pairs',[],'array'):[],$input->post->getInt('manual_bye',0),
+                    $input->post->getInt('confirm_schedule',0)===1);
                     $app->enqueueMessage('Runde wurde ausgelost.', 'message');
                 } elseif ($task==='single_result'||$task==='single_correct') {
                     Service::setSingleResult($tid,$input->post->getInt('game_id'),$input->post->getCmd('result'),$input->post->getCmd('expected_result',''),(int)$user->id,false,$task==='single_correct');
@@ -86,6 +87,17 @@ class DisplayController extends BaseController
         $view = $input->getCmd('view', 'tournaments');
         $id = $input->getInt('id', 0);
         $renderer = new \MateMate\Component\MateMate\Site\Service\SiteRenderer();
+        if (in_array($view, ['player','players','ranking','tournament','series','manage'], true)) {
+            // Profile choices may change after a page is first requested.
+            if (method_exists($app, 'getDispatcher')) {
+                $app->getDispatcher()->addListener('onPageCacheIsExcluded', static function ($event): void {
+                    $event->addResult(true);
+                });
+            }
+            if (method_exists($app, 'setHeader')) {
+                $app->setHeader('Cache-Control', 'private, no-store', true);
+            }
+        }
         $html = $renderer->render($view, $id);
         // Joomla's ComponentHelper captures echoed dispatcher output.
         echo $html;

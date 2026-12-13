@@ -38,15 +38,28 @@ final class TournamentActions
                     'reset_tandem'=>(bool)$input->post->getInt('reset_tandem',0),
                     'active' => $input->post->getInt('active', 0),
                     'age_prizes' => $input->post->getInt('age_prizes', 0),
+                    'public_visibility' => $input->post->getString('public_visibility', '') ?: null,
                 ], $input->post->getInt('id', 0));
                 break;
             case 'delete_player':
                 Service::deletePlayer($input->post->getInt('id'));
                 break;
+            case 'save_opening':
+                OpeningBook::save($input->post->getInt('id'),$input->post->getString('opening_name'),$input->post->getString('opening_moves'));
+                break;
+            case 'delete_opening':
+                OpeningBook::remove($input->post->getInt('id'));
+                break;
+            case 'change_comment':
+                Service::setComment($input->post->getInt('tournament_id'),$input->post->getString('event_comment',''),
+                    $input->post->get('opening_plan',[],'array'),$input->post->getInt('drawn',0));
+                break;
             case 'create_tournament':
                 $id = Service::createTournament([
+                    'event_comment'=>$input->post->getString('event_comment',''),
                     'pairing_source'=>$input->post->getCmd('pairing_source','dwz'),
                     'round_days'=>$input->post->getString('round_days',''),
+                    'expected_entries'=>$input->post->getInt('expected_entries',0),
                     'event_time'=>$input->post->getString('event_time',''), 'time_control'=>$input->post->getString('time_control',''),
                     'title'=>$input->post->getString('title'), 'event_date'=>$input->post->getString('event_date'),
                     'tournament_type'=>$input->post->getCmd('tournament_type','tandem'), 'prizes'=>(array)$input->post->get('prizes', [], 'array'), 'format'=>$input->post->getCmd('format','swiss_fixed'), 'discipline'=>$input->post->getCmd('discipline','classic'), 'rounds'=>$input->post->getInt('rounds',5),
@@ -94,7 +107,8 @@ final class TournamentActions
                 $mode=$input->post->getCmd('pairing_mode','swiss');
                 $expected=$input->post->getInt('expected_rounds',-1);
                 if($mode!=='swiss'&&$expected<0)throw new \RuntimeException('Ungültiger Rundenstand.');
-                Service::nextRound($input->post->getInt('tournament_id'),false,$expected>=0?$expected:null,$mode,$mode==='manual'?(array)$input->post->get('manual_pairs',[],'array'):[],$input->post->getInt('manual_bye',0));
+                Service::nextRound($input->post->getInt('tournament_id'),false,$expected>=0?$expected:null,$mode,$mode==='manual'?(array)$input->post->get('manual_pairs',[],'array'):[],$input->post->getInt('manual_bye',0),
+                    $input->post->getInt('confirm_schedule',0)===1);
                 break;
             case 'delete_tournament':
                 Service::deleteTournament($input->post->getInt('tournament_id'));
@@ -103,7 +117,8 @@ final class TournamentActions
                 break;
             case 'change_event_details':
                 Service::setEventDetails($input->post->getInt('tournament_id'), $input->post->getString('event_date'),
-                    $input->post->getString('event_time',''), $input->post->getString('time_control',''),$input->post->getString('round_days',''));
+                    $input->post->getString('event_time',''), $input->post->getString('time_control',''),$input->post->getString('round_days',''),
+                    $input->post->getInt('expected_entries',0));
                 break;
             case 'change_prizes':
                 Service::setPrizeConfig($input->post->getInt('tournament_id'),(array)$input->post->get('prizes',[],'array'));

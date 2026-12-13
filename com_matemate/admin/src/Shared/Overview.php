@@ -30,6 +30,17 @@ final class Overview
     {
         if (isset($event->playing_dates)) return $event->playing_dates;
         $days=json_decode($event->round_days??'[]',true) ?: [];
+        // After the draw, surplus dates remain available to staff but cannot advertise a playing day.
+        if ($days && ($event->status ?? '') !== 'planned' && ($event->rounds ?? 0)>0) {
+            $remaining = (int)$event->rounds;
+            $dates = [];
+            foreach ($days as $date=>$count) {
+                $dates[] = $date;
+                $remaining -= $count;
+                if ($remaining <= 0) break;
+            }
+            return $dates;
+        }
         return $days ? array_keys($days) : array_filter([$event->event_date]);
     }
 

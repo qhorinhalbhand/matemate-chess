@@ -1,6 +1,6 @@
 {
-  "version": "1.0.0-rc.1",
-  "summary": "First MateMate Chess release candidate. Fresh installation only. Includes multi-day schedules, rating catalog filters and optional club branding.",
+  "version": "1.0.0-rc.2",
+  "summary": "Privacy controls, seeded knockout brackets, flexible schedules, thematic Swiss tournaments and ongoing series. Back up files and data before upgrading RC1.",
   "security": 0,
   "php": "8.3.0",
   "mysql": "8.0.13",

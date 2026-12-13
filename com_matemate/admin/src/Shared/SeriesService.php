@@ -25,7 +25,7 @@ final class SeriesService
     {
         $db = MateMateService::db();
         $series = $db->setQuery(self::SELECT_SERIES.($public ? ' WHERE s.published = 1' : ''))->loadObjectList();
-        $query = 'SELECT e.series_id, t.status, t.event_date, t.round_days, t.discipline, t.format FROM #__matemate_series_events e'
+        $query = 'SELECT e.series_id, t.status, t.event_date, t.round_days, t.rounds, t.discipline, t.format FROM #__matemate_series_events e'
             .' JOIN #__matemate_tournaments t ON t.id = e.tournament_id'
             .' JOIN #__matemate_series s ON s.id = e.series_id'
             .($public ? ' WHERE s.published = 1 AND t.published = 1' : '');
@@ -174,7 +174,8 @@ final class SeriesService
                 if (!isset($placements[$eventId][$playerId])) {
                     continue;
                 }
-                $names[$playerId] = trim($player->snapshot_first.' '.$player->snapshot_last);
+                $restricted = $public ? PublicIdentity::restrictedLabel($player) : null;
+                $names[$playerId] = $restricted ?? trim($player->snapshot_first.' '.$player->snapshot_last);
             }
         }
         return ['series' => $series, 'events' => $events, 'rows' => SeriesScoring::standings($settings, $placements),

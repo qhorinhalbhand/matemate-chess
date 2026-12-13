@@ -180,7 +180,7 @@ PY;
         foreach(array_chunk($eight,2) as $team) S::createFixedTeam($public,$team[0],$team[1]);
         $renderer=new \MateMate\Component\MateMate\Site\Service\SiteRenderer();
         $controller=new \MateMate\Component\MateMate\Site\Controller\DisplayController();
-        $draw=function($expected)use($controller,$public){Factory::$messages=[];Factory::$post=['matemate_task'=>'generate_round','tournament_id'=>$public,'expected_rounds'=>$expected];$controller->display();Factory::$post=[];return end(Factory::$messages)[1]??'';};
+        $draw=function($expected)use($controller,$public){Factory::$messages=[];Factory::$post=['matemate_task'=>'generate_round','confirm_schedule'=>1,'tournament_id'=>$public,'expected_rounds'=>$expected];$controller->display();Factory::$post=[];return end(Factory::$messages)[1]??'';};
         Factory::$rights=['matemate.pair'];Factory::$guest=false;
         check('Unpublished event cannot be paired through public controller',fn()=>$draw(0)==='error'&&count(S::rounds($public))===0);
         S::setTournamentFlag($public,'published',1);
@@ -487,7 +487,7 @@ PY;
         check('Beta14 front manual draw needs pair ACL and token, renders controls and saves chosen colors',function()use($ids,$controller,$renderer){
             $tid=S::createTournament(['title'=>'Manual public','format'=>'single_swiss','rounds'=>1,'published'=>1],1);
             [$a,$b,$c,$d]=array_slice($ids,0,4);S::addParticipants($tid,[$a,$b,$c,$d]);
-            $post=function()use($controller,$tid,$a,$b,$c,$d){Factory::$messages=[];Factory::$post=['matemate_task'=>'generate_round','tournament_id'=>$tid,'expected_rounds'=>0,'pairing_mode'=>'manual','manual_pairs'=>[[$b,$a],[$d,$c]]];$controller->display();Factory::$post=[];return end(Factory::$messages)[1]??'';};
+            $post=function()use($controller,$tid,$a,$b,$c,$d){Factory::$messages=[];Factory::$post=['matemate_task'=>'generate_round','confirm_schedule'=>1,'tournament_id'=>$tid,'expected_rounds'=>0,'pairing_mode'=>'manual','manual_pairs'=>[[$b,$a],[$d,$c]]];$controller->display();Factory::$post=[];return end(Factory::$messages)[1]??'';};
             try{Factory::$guest=false;Factory::$rights=['matemate.report'];if($post()!=='error'||str_contains($renderer->render('tournament',$tid),'name="manual_pairs[0][0]"'))return false;
                 Factory::$rights=['matemate.pair'];$html=$renderer->render('tournament',$tid);if(!str_contains($html,'name="manual_pairs[0][0]"')||!str_contains($html,'value="random"'))return false;
                 \Joomla\CMS\Session\Session::$valid=false;if($post()!=='error')return false;\Joomla\CMS\Session\Session::$valid=true;
@@ -600,6 +600,26 @@ PY;
             Factory::$rights=['core.manage'];if($post()!=='error')return false;Factory::$rights=['*'];if($post()!=='message')return false;
             return str_contains($renderer->render('tournament',$tid),'Test &amp; Prüfung')&&(float)S::tournamentStandingForPlayer($tid,$a)->points===-0.5;
         });
+        check('Calendar follows entries until draw, preserves spare dates, and blocks an unconfirmed incomplete start', function() use ($ids){
+            $calendar = "09-01-2027 2 09:00 10:00\n16-01-2027 2 13:15 14:30";
+            $tid = S::createTournament(['title'=>'Planning fixture','format'=>'single_rr','event_date'=>'2027-01-09',
+                'expected_entries'=>6,'round_days'=>$calendar],1);
+            $plan = fn()=>\MateMate\Component\MateMate\Administrator\Shared\PlayingDays::plan(S::tournament($tid));
+            if ($plan()['forecast'] !== 5 || $plan()['actual'] !== 0) return false;
+            $players = array_slice($ids,0,5);
+            S::addParticipants($tid,$players);
+            if ($plan()['actual'] !== 5 || $plan()['missing'] !== 1) return false;
+            try { S::nextRound($tid,confirmSchedule:false); return false; }
+            catch (RuntimeException $e) { if (S::rounds($tid) || !str_contains($e->getMessage(),'DAYS_CONFIRM')) return false; }
+            S::removeParticipant($tid,end($players));
+            if ($plan()['actual'] !== 3 || $plan()['unused'] !== 1) return false;
+            S::nextRound($tid,confirmSchedule:false);
+            $t = S::tournament($tid);
+            $public = \MateMate\Component\MateMate\Administrator\Shared\PlayingDays::summary($t);
+            $staff = \MateMate\Component\MateMate\Administrator\Shared\PlayingDays::summary($t,true);
+            if ($plan()['provisional'] || count(S::rounds($tid)) !== 3 || str_contains($public,'14:30') || !str_contains($staff,'14:30')) return false;
+            return \MateMate\Component\MateMate\Administrator\Shared\PlayingDays::lines($t)===$calendar;
+        });
         check('Berger seed validation, fixed field, team rest, forfeit and multi-day public view',function()use($ids,$renderer){
             $tid=S::createTournament(['title'=>'Five weekends','format'=>'rr_fixed','published'=>1,'rating_mode'=>'unrated','event_date'=>'2027-01-09','time_control'=>'90 min + 30 sek','round_days'=>"09-01-2027 1\n10-01-2027 1\n17-01-2027 1"],1);
             if((int)S::tournament($tid)->rounds!==0)return false;
@@ -667,6 +687,29 @@ PY;
             S::correctSinglePairings($tid,$rid,$pairs,0,S::pairingRevision($games,0));$changed=S::singleGames($tid);
             foreach($changed as $g)if([(int)$g->white_id,(int)$g->black_id]!==$pairs[(int)$g->id])return false;return true;
         });
+        check('Seeded KOs freeze entries, give multiple byes and retain upset lanes',function()use($ids,$renderer){
+            $tid=S::createTournament(['title'=>'Five','format'=>'single_ko','published'=>1],1);
+            $field=array_slice($ids,0,5);
+            S::addParticipants($tid,$field);
+            $rid=S::nextRound($tid);
+            $t=S::tournament($tid);
+            $plan=json_decode($t->ko_plan,true);
+            $seeds=$plan['seeds'];
+            $g=S::singleGames($tid);
+            $byes=array_map('intval',array_column(S::individualByes($rid),'player_id'));
+            if((int)$t->rounds!==3 || count($byes)!==3 || array_diff(array_slice($seeds,0,3),$byes)
+                || count($g)!==1 || [(int)$g[0]->white_id,(int)$g[0]->black_id]!==[$seeds[3],$seeds[4]])return false;
+            S::setSingleResult($tid,(int)$g[0]->id,'black','',1,true);
+            try{S::addParticipants($tid,[$ids[5]],1);return false;}catch(RuntimeException $expected){}
+            S::nextRound($tid,false,1);
+            $g=S::singleGames($tid);
+            if([(int)$g[1]->white_id,(int)$g[1]->black_id]!==[$seeds[0],$seeds[4]])return false;
+            foreach(array_slice($g,1) as $game)S::setSingleResult($tid,(int)$game->id,'white','',1,true);
+            S::nextRound($tid,false,2);$g=S::singleGames($tid);$final=end($g);
+            S::setSingleResult($tid,(int)$final->id,'white','',1,true);
+            S::finalizeTournament($tid);
+            return count($g)===4 && str_contains($renderer->render('tournament',$tid),'matemate-bracket');
+        });
         check('KO rematch uses reversed colors and winner advances; loser never appears again',function()use($ids,$renderer){
             $tid=S::createTournament(['title'=>'KO','format'=>'single_ko','published'=>1],1);[$a,$b,$c,$d]=array_slice($ids,0,4);S::addParticipants($tid,[$a,$b,$c,$d]);
             $rid=S::nextRound($tid,false,0,'manual',[[$a,$b],[$c,$d]]);$g=S::singleGames($tid);
@@ -693,9 +736,12 @@ PY;
             try{S::setSingleResult($tid,(int)$g[0]->id,'draw','black',1,true,true);return false;}catch(RuntimeException $e){}
             S::finalizeTournament($tid);return (int)S::standings($tid)[0]->player->player_id===$d;
         });
-        check('KO odd field and late entry use only eligible players; eliminated players cannot reenter',function()use($ids,$renderer){
+        check('Existing RC1 KO with odd field and late entry still uses only eligible players',function()use($ids,$renderer,$db){
             [$a,$b,$c,$d]=array_slice($ids,0,4);$tid=S::createTournament(['title'=>'KO odd','format'=>'single_ko','published'=>1],1);S::addParticipants($tid,[$a,$b,$c]);
-            S::nextRound($tid,false,0,'manual',[[$a,$b]],$c);$g=S::singleGames($tid)[0];S::setSingleResult($tid,(int)$g->id,'white','',1,true);S::addParticipants($tid,[$d],1);
+            S::nextRound($tid,false,0,'manual',[[$a,$b]],$c);
+            // Simulate a draw already saved by RC1 before the new bracket existed.
+            $db->sql('UPDATE #__matemate_tournaments SET ko_plan=NULL WHERE id=?',[$tid]);
+            $g=S::singleGames($tid)[0];S::setSingleResult($tid,(int)$g->id,'white','',1,true);S::addParticipants($tid,[$d],1);
             $active=array_map('intval',array_column(S::singleEligibleParticipants(S::tournament($tid)),'player_id'));sort($active);$expect=[$a,$c,$d];sort($expect);if($active!==$expect)return false;
             S::nextRound($tid,false,1,'manual',[[$a,$c]],$d);$all=S::singleGames($tid);$g=end($all);S::setSingleResult($tid,(int)$g->id,'black','',1,true);
             S::nextRound($tid,false,2,'manual',[[$c,$d]]);$all=S::singleGames($tid);$g=end($all);S::setSingleResult($tid,(int)$g->id,'white','',1,true);
@@ -720,7 +766,9 @@ PY;
             if($post('save_player',['id'=>$a])!=='error'||$post('create_tournament')!=='error'||$post('delete_tournament')!=='error')return false;
             \Joomla\CMS\Session\Session::$valid=false;try{if($post('add_participants',['player_ids'=>[$a,$b]])!=='error')return false;}finally{\Joomla\CMS\Session\Session::$valid=true;}
             if($post('add_participants',['player_ids'=>[$a,$b],'expected_rounds'=>0])!=='message'||count(S::tournamentPlayers($tid))!==2)return false;
-            if($post('generate_round',['expected_rounds'=>0])!=='message')return false;
+            if(!str_contains($renderer->render('manage',$tid),'name="confirm_schedule"'))return false;
+            if($post('generate_round',['expected_rounds'=>0])!=='error'||S::rounds($tid))return false;
+            if($post('generate_round',['expected_rounds'=>0,'confirm_schedule'=>1])!=='message')return false;
             $g=S::singleGames($tid)[0];if($post('single_result',['game_id'=>(int)$g->id,'result'=>'white'])!=='message')return false;
             if($post('finalize_tournament')!=='message'||S::tournament($tid)->status!=='completed')return false;
             if (str_contains($renderer->render('manage',0),'Role management')
@@ -849,6 +897,8 @@ PY;
             S::savePlayer(['rapid_elo'=>2010]+$data,$pid);
             return S::player($pid)->chess960_elo==1910 && S::player($pid)->rapid_elo==2010;
         });
+        require __DIR__.'/fixtures/openings.php';
+        require __DIR__.'/fixtures/privacy.php';
         require __DIR__.'/fixtures/catalog-refresh.php';
         require __DIR__.'/fixtures/registration-ratings.php';
         require __DIR__.'/fixtures/modern-ratings.php';

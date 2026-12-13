@@ -13,7 +13,7 @@ namespace {
     }
     $router=new \MateMate\Component\MateMate\Site\Service\Router($menu);
     $checks=[];
-    foreach (['serieslist', 'seriesarchive'] as $view) {
+    foreach (['serieslist', 'seriesarchive','runningseries'] as $view) {
         $query = $router->preprocess(['option'=>'com_matemate', 'view'=>$view]);
         $segments = $router->build($query);
         $checks[$view.' roundtrips under the default menu'] = $router->parse($segments) === ['view'=>$view] && $segments === [];
@@ -36,7 +36,7 @@ namespace {
     $q=$router->preprocess(['option'=>'com_matemate','view'=>'series','id'=>12]);
     $segments=$router->build($q);
     $checks['series route without dedicated menu roundtrips']=$router->parse($segments)===['view'=>'series','id'=>12]&&$segments===[];
-    foreach(['tournaments','tournament','archive','players','ranking','series'] as $view)$checks['menu layout '.$view]=is_file(__DIR__.'/../com_matemate/site/tmpl/'.$view.'/default.xml');
+    foreach(['tournaments','tournament','archive','players','ranking','series','runningseries'] as $view)$checks['menu layout '.$view]=is_file(__DIR__.'/../com_matemate/site/tmpl/'.$view.'/default.xml');
     foreach($checks as $name=>$ok)echo ($ok?'PASS: ':'FAIL: ').$name."\n";
     exit(in_array(false,$checks,true)?1:0);
 }
