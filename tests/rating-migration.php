@@ -3,12 +3,13 @@
 $dir = __DIR__.'/../com_matemate/admin/sql/';
 $schema = file_get_contents($dir.'install.mysql.utf8.sql');
 $required = [
-    'players'=>['age_prizes','club','birth_date','tandem_elo','chess960_elo'],
-    'tournaments'=>['event_time','round_days','round_times','time_control'],
+    'openings'=>['name','moves'],
+    'players'=>['public_visibility','age_prizes','club','birth_date','tandem_elo','chess960_elo'],
+    'tournaments'=>['event_comment','opening_plan','ko_plan','expected_entries','event_time','round_days','round_times','time_control'],
     'catalog'=>['birth_date','club'], 'catalog_status'=>['country','skipped'],
     'ratings'=>[], 'model_history'=>[], 'predictions'=>[], 'rating_starts'=>[],
     'rating_history'=>[], 'catalog_links'=>[], 'teams'=>[], 'matches'=>[],
-    'tournament_players'=>[], 'rounds'=>[], 'byes'=>[], 'individual_byes'=>[],
+    'tournament_players'=>[], 'rounds'=>['opening_text'], 'byes'=>[], 'individual_byes'=>[],
     'single_games'=>[], 'series'=>[], 'series_events'=>[], 'series_archive'=>[]
 ];
 foreach ($required as $table=>$fields) {
@@ -18,7 +19,7 @@ foreach ($required as $table=>$fields) {
     foreach ($fields as $field) if (!str_contains($m[1],chr(96).$field.chr(96))) throw new RuntimeException("$table.$field");
 }
 if (str_contains($schema, '#__tandem_') || preg_match('/^\s*(DROP|DELETE|TRUNCATE)\b/im',$schema)
-    || glob($dir.'updates/mysql/*beta*') || !is_file($dir.'updates/mysql/1.0.0-rc.1.sql')) {
+    || !is_file($dir.'updates/mysql/1.0.0-rc.2.sql') || glob($dir.'updates/mysql/*beta*') || !is_file($dir.'updates/mysql/1.0.0-rc.1.sql')) {
     throw new RuntimeException('RC schema boundary');
 }
 echo "PASS RC1 standalone schema and version boundary\n";
