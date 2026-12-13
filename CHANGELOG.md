@@ -1,5 +1,15 @@
 # MateMate Chess
 
+## 1.0.0-rc.2 · 13.12.2026 · zur Prüfung
+
+- Namensschutz in Verzeichnis, Ranglisten, Serien, Paarungen, Ergebnissen und Spielerhistorien. Eingeschränkte Profile sind öffentlich nicht direkt abrufbar.
+- Eingeklappte Runden in der Turnierleitung, einheitliche Profiloptionen, gefilterte Paarungskorrekturen und responsive Überschrift.
+- Öffentliche Kommentare und eigener Joomla-Menütyp für laufende Serien.
+- Eröffnungsverwaltung und Vorgabeturnier mit Schweizer Paarung, optionalen Doppelpartien und gespeicherten Rundenvorgaben.
+- K.-o.-Baum mit Setzliste, Losentscheid bei Gleichstand, Freilosen, optional manueller oder zufälliger Setzung und Neusetzung.
+- Zeitfenster unabhängig von der Teilnehmerzahl planen und offene Termine beim Start ausdrücklich bestätigen.
+- Additives Update von RC1. Bereits ausgeloste RC1-K.-o.-Turniere behalten ihre bisherige Logik.
+
 ## 1.0.0-rc.1 · 12.12.2026 · zur Prüfung
 
 - Eigene Joomla-Komponente und konsolidiertes Installationsschema. Keine Beta-Migration. Historische K-Faktor-Berechnung entfernt.

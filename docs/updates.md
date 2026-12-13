@@ -1,5 +1,9 @@
 # MateMate Chess aktualisieren
 
+## RC1 auf RC2
+
+Das Upgrade zuerst auf einem separaten Testsystem mit synthetischen Daten durchführen. Vor offizieller Veröffentlichung steht RC2 nur als manuell geprüftes Testpaket zur Verfügung. Beim Wechsel von RC1 keine Deinstallation durchführen. Profilrechte und gespeicherte Spielstände vor und nach dem Update vergleichen. Joomla-Seitencache und vorgeschaltete Caches leeren. Danach öffentliche Verzeichnisse, Serien und Turniere als Gast prüfen und die gewünschte Sichtbarkeit pro Person setzen.
+
 ## Vor jedem Update
 
 - Ein Wartungsfenster außerhalb des Spielbetriebs wählen. Änderungen anhalten, Dateien und vollständige Datenbank gemeinsam sichern, etwa mit der vorhandenen Joomla-Backup-Lösung des Vereins. Wiederherstellung vorab auf einem getrennten Testsystem prüfen. Datenbankzugang und Sicherungen geschützt aufbewahren.

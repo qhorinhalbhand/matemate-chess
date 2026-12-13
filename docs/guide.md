@@ -10,6 +10,20 @@
 4. Über Menüs → Neuer Eintrag die Turnierübersicht wählen, Zugriffsgruppe zuweisen und veröffentlichen. Unveröffentlichte Turniere mit einem Gastkonto kontrollieren. Für reine Vereinsnutzung die Joomla-Zugriffsrechte der Komponente und direkte URLs prüfen. Ein versteckter Menüpunkt ist kein Zugriffsschutz.
 5. Unter Darstellung & Branding eigenes Logo aus der lokalen Medienverwaltung und Vereinsnamen einrichten, Vereinsbranding einschalten. Das Softwarelogo kann oben oder unten, klein, vollständig oder gar nicht erscheinen. Für eine neutrale Darstellung auch „Powered by“ abwählen.
 
+## Von RC1 aktualisieren
+
+Vor dem Update die [Sicherung und Wiederherstellung](updates.md) testen. Im Wartungsfenster das geprüfte RC2-Paket über Joomla installieren. Bestehende Konten behalten ihre bisherige Namensdarstellung. Joomla-Seitencache und zwischengeschaltete Caches leeren und anschließend eingeschränkte Konten als Gast prüfen. Auf dem Testserver für künftige Vorabversionen den RC-Kanal wählen. Bis Stable keine Tests auf dem Produktivserver.
+
+## Neue Bedienung ab RC2
+
+- **Spieler bearbeiten** · Die öffentliche Namensanzeige pro Spieler wählen. Bei „nur Vorname“ bleibt der Vorname in den Listen. Bei „ausgeblendet“ entfällt der Eintrag in Spielerübersicht und allgemeiner Rangliste. Für Turniere, Paarungen und Serien bleibt dort die Initiale. Beide Einstellungen sperren öffentliche Detailprofile. Die berechtigte Turnierleitung sieht die vollständigen Daten. Freitexte, Kommentare und Titel vor Veröffentlichung auf Namen prüfen. Auch eine Initiale kann in einem kleinen Verein erkennbar sein.
+- **Turniere → Eröffnungsliste** · Name und Zugfolge eintragen. Im Einzelturnier „Vorgabeturnier“ mit einfachem oder doppeltem Schweizer System auswählen. Unter „Kommentar und Rundenvorgaben“ je ungespielter Runde eine Vorgabe samt Zugfolge eintragen oder leer lassen. Das Los zieht beim Erzeugen der Runde aus noch verfügbaren Einträgen. Eine gezogene Vorgabe bleibt für alle Bretter und beide Farben erhalten. Ist keine passende Eröffnung übrig, eine weitere erfassen oder die Runde manuell vorgeben. Die Software prüft keine Schachnotation.
+- **Kommentar** · Der allgemeine Turnierkommentar ist auf der öffentlichen Turnierseite sichtbar. Nach dem Abschluss bleibt er gesperrt.
+- **Turnierleitung** · Frühere Runden aufklappen, um Ergebnisse zu prüfen. Beim Tauschen zweier Personen zunächst beide Plätze über „–“ freigeben. Nur freie Personen stehen zur Neuzuordnung bereit. Vor dem Bestätigen die Zuordnung der Ergebnisse zu Brett und Farbe prüfen.
+- **K.-o.** · [Setzung und Turnierbaum](knockout.md) vor dem Start kontrollieren. Bei Gleichstand wird einmal gelost. Fehlt die Wertung, erfolgt die Setzung nach den gewerteten Spielern. Wer eine bestimmte Reihenfolge benötigt, verwendet die manuelle Setzung.
+- **Spieltage** · [Zeitplan](turnierangaben.md) mit erwarteter Feldgröße vorbereiten. Nicht benötigte Termine bleiben gespeichert. Offene Termine oder Zeiten beim ersten Auslosen ausdrücklich bestätigen.
+- **Menüs → Neuer Eintrag → MateMate Chess → Laufende Turnierserien** · Die Liste zeigt nur begonnene, veröffentlichte und noch offene Serien. Das bestehende Menü für eine einzelne Serie bleibt verfügbar.
+
 ## Ein Turnier durchführen
 
 Unter Spieler einen Stammsatz pro Person pflegen. Geburtsdatum und Geschlecht nur bei Bedarf erfassen, für Jahrgangspreise genügt der Jahrgang. Die Teilnahme an Altersklassen ist standardmäßig aktiv. Für Minderjährige Veröffentlichungsumfang, Namen, Kampfnamen und Serienansicht vorab prüfen. Eine Serie kann Klarnamen zeigen. Öffentliche Ranglisten und Profile vor dem ersten echten Einsatz kontrollieren. [Externe Daten übernehmen](katalog.md) nur nach ID-Prüfung. Bei FIDE ersetzt auch ein einzelner Verband den ganzen FIDE-Katalog.
@@ -34,6 +48,10 @@ Test und Produktion immer mit unterschiedlichen Datenbanken, Benutzern, Sitzunge
 Fehler mit Version, Modus und anonymisiertem Ablauf über Issues melden. Keine echten Personendaten, Logs mit Zugangsdaten oder Datenbankkopien einstellen. [Sicherheit vertraulich melden](../SECURITY.md). [Lizenz](../LICENSE.txt) und [Beiträge](../CONTRIBUTING.md).
 
 ## English
+
+For RC2 upgrades, back up RC1, install during a maintenance window, clear page and proxy caches and test as a guest. Profiles can show the full name, first name only or be hidden from directories. Hidden players appear by initial in competitions. Neither restricted option exposes a public profile. Check free text for identifying details.
+
+Choose thematic Swiss for a shared opening per round, with optional reversed colours. Enter round instructions separately from the public comment. Blank entries draw from the opening library without replacement. Add an opening if the library runs out. Seeded knockout resolves equal ratings by lot and places unrated players last. Manual order, random seeding and reseeding are optional. Schedule dates in advance and confirm incomplete plans at the first draw. The ongoing series menu excludes future and finished series.
 
 MateMate Chess is an open source tournament manager for clubs. Start with a separate empty Joomla installation. Tested with Joomla 5.4.7 and 6.2.2, PHP 8.3.20 and MariaDB 11.4.8. The component requires PHP 8.3+, MariaDB 10.6+ or MySQL 8.0.13+ with InnoDB. Verify the SHA-256 digest and upload the release ZIP in System → Install → Extensions. Beta databases are separate. Add a public menu item and check component permissions using a guest and a restricted director account. Grant backend access, organisation, results, pairing and correction rights by task. Review Appearance & Branding to select local club artwork or hide both the software logo and attribution.
 

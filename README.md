@@ -4,9 +4,13 @@
 
 **Good games. Great mates.** Open-Source-Schachturnierverwaltung für Vereine und Veranstalter · Open Source Chess Tournament Manager.
 
-## 1.0.0-rc.1
+## 1.0.0-rc.2 · zur Prüfung
 
-Prüfstand für eine Neuinstallation. Keine Übernahme oder Aktualisierung von Beta-Installationen. Neue technische Kennung **com_matemate**. Bitte vor einem Einsatz den [Testbericht](docs/tests-rc1.md) und die [Betriebsanleitung](docs/guide.md) lesen.
+RC2 unterstützt die Neuinstallation und das Update von RC1. Vor dem Update Datenbank und Dateien gemeinsam sichern. Das Paket zuerst auf dem getrennten Testsystem installieren. Für Betas gibt es keinen automatischen Migrationspfad.
+
+Neu sind die öffentliche Namensanzeige je Spieler, [gesetzte K.-o.-Bäume](docs/knockout.md), Vorgabeturniere, ein Eröffnungskatalog und [flexible Termine](docs/turnierangaben.md). Dazu kommen öffentliche Turnierkommentare, der Joomla-Menütyp „Laufende Turnierserien“ und Verbesserungen der Turnierleitung.
+
+[Alle elf Punkte](docs/rc2-aufgaben.md) · [Testbericht](docs/tests-rc2.md) · [Anleitung](docs/guide.md) · [Release Notes](docs/releases/1.0.0-rc.2.md)
 
 ### Turnierbetrieb
 
@@ -19,7 +23,7 @@ Prüfstand für eine Neuinstallation. Keine Übernahme oder Aktualisierung von B
 
 ### Installation
 
-Joomla 5.4.7 oder getestetes Joomla 6.x, PHP ab 8.3, MariaDB ab 10.6 oder MySQL ab 8.0.13 mit InnoDB. Das Installationspaket MateMate_Chess_1.0.0-rc.1.zip anhand der separaten SHA-256-Datei prüfen. In Joomla unter System → Installieren → Erweiterungen hochladen. Für öffentliche Seiten einen Menüeintrag anlegen. Der Quellcode-Download von GitHub ist kein Joomla-Paket.
+Joomla 5.4.7 oder getestetes Joomla 6.x, PHP ab 8.3, MariaDB ab 10.6 oder MySQL ab 8.0.13 mit InnoDB. Das Installationspaket MateMate_Chess_1.0.0-rc.2.zip anhand der separaten SHA-256-Datei prüfen. In Joomla unter System → Installieren → Erweiterungen hochladen. Für öffentliche Seiten einen Menüeintrag anlegen. Der Quellcode-Download von GitHub ist kein Joomla-Paket.
 
 [User guide / Anleitung](docs/guide.md) · [Kataloge](docs/katalog.md) · [Updates](docs/updates.md) · [Architektur und Schema](docs/technical.md) · [Roadmap](docs/roadmap.md) · [GitHub und Freigabe](docs/github.md) · [Changelog](CHANGELOG.md) · [Mitwirken](CONTRIBUTING.md) · [Sicherheitsmeldungen](SECURITY.md)
 

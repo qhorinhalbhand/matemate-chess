@@ -1,18 +1,18 @@
 # MateMate Chess 1.0.0 RC2 – Aufgabenliste
 
-Stand 13.12.2026 · Nur Planung. Die Umsetzung wartet auf ausdrückliche Beauftragung. RC1 ist laut Betreiber auf beiden Servern installiert. Bis zur stabilen Version finden Vereinstests ausschließlich auf dem Testserver statt.
+Stand 13.12.2026 · Umgesetzt auf dem RC2-Prüfbranch. [Tests und Einschränkungen](tests-rc2.md). RC1 ist laut Betreiber auf beiden Servern installiert. Bis zur stabilen Version finden Vereinstests ausschließlich auf dem Testserver statt.
 
-- [ ] **1. Öffentliche Spielerdaten je Profil einschränken.** Bisherige Anzeige, nur Vorname oder Ausblenden im öffentlichen Spielerverzeichnis und in allgemeinen Ranglisten ermöglichen. Bei ausgeblendeten Personen in Turnierranglisten nur den ersten Buchstaben des Vornamens zeigen. Backend und berechtigte Turnierleitung behalten die vollständige Ansicht. Direkte Profilaufrufe, Links, Paarungen, Serien, Archive, gespeicherte Namen und Cache auf unbeabsichtigte Offenlegung prüfen.
-- [ ] **2. Runden in der Frontend-Turnierleitung einklappen.** Beim Öffnen nur die aktuelle beziehungsweise letzte Runde ausklappen. Frühere Runden bleiben aufklappbar. Ergebnis- und Korrekturrechte erhalten.
-- [ ] **3. Checkboxen vereinheitlichen.** „Für neue Turniere verfügbar“ und „Für U- und Ü-Preise berücksichtigen“ im Backend mit gleichem Stil, gleicher Ausrichtung und klickbaren Beschriftungen darstellen. Beide Optionen unabhängig speichern. Hell- und Dunkelmodus prüfen.
-- [ ] **4. Turnierkommentar ergänzen.** Optionalen Kommentar in jeder Disziplin und jedem Modus beim Anlegen und Bearbeiten ermöglichen. Sicher ausgeben, leere Bestandswerte unterstützen.
-- [ ] **5. Automatische Paarungen korrigieren.** Beim Bearbeiten dieselbe Auswahl wie bei manueller Paarung verwenden. Bereits zugeteilte Personen aus anderen Auswahlfeldern entfernen, bei Aufhebung wieder anbieten und aktuelle Zuordnung im eigenen Feld sichtbar lassen. Doppelbelegung auch beim Speichern verhindern. Freilose und Pausen mitprüfen.
-- [ ] **6. Joomla-Menüeintrag für laufende Turnierserien.** Eigener Menüeintragstyp für die Liste aller laufenden veröffentlichten Serien. Geplante, abgeschlossene, archivierte und unveröffentlichte Serien ausschließen. Leere Liste, Direktaufruf und Menüführung prüfen.
-- [ ] **7. Eröffnungsliste pflegen.** Pro Eintrag zwei Felder für Name und Zugfolge variabler Länge. Beispiel „Evans-Gambit“ mit „1. e2–e4 e7–e5 2. Sg1–f3 Sb8–c6 3. Lf1–c4 Lf8–c5 4. b2–b4“. Sonderzeichen und längere Varianten unverändert erhalten.
-- [ ] **8. Disziplin Vorgabeturnier.** Schweizer System mit klassischen Bedenkzeitvorschlägen und Setzliste nach DWZ oder klassischer ELO. Optional zwei unmittelbar aufeinanderfolgende Partien mit vertauschten Farben. Je Runde gilt eine neue gemeinsame Eröffnung für alle Bretter. Die Vorgabe im Kommentarfeld hat Vorrang. Bei leerer Vorgabe zufällig aus der Liste unter Punkt 7 wählen. Die gewählte Eröffnung je Runde festhalten, damit Neuladen, Änderungen der Liste und Farbwechsel die Vorgabe nicht ändern.
-- [ ] **9. K.-o. mit festem Setzbaum überarbeiten.** Einzelheiten und Testfälle unten.
-- [ ] **10. Rundenzahl und Zeitplanung entkoppeln.** Einzelheiten und Testfälle unten.
-- [ ] **11. „Schachturniere“ auf Notebookbreiten.** Frontend-Überschrift ohne störenden Umbruch darstellen. Auf schmalen Ansichten weder Text abschneiden noch horizontales Scrollen verursachen. Mit Seitenleiste, Vereinslogo und vergrößerter Schrift prüfen.
+- [x] **1. Öffentliche Spielerdaten je Profil einschränken.** Bisherige Anzeige, nur Vorname oder Ausblenden im öffentlichen Spielerverzeichnis und in allgemeinen Ranglisten ermöglichen. Bei ausgeblendeten Personen in Turnierranglisten nur den ersten Buchstaben des Vornamens zeigen. Backend und berechtigte Turnierleitung behalten die vollständige Ansicht. Direkte Profilaufrufe, Links, Paarungen, Serien, Archive, gespeicherte Namen und Cache auf unbeabsichtigte Offenlegung prüfen.
+- [x] **2. Runden in der Frontend-Turnierleitung einklappen.** Beim Öffnen nur die aktuelle beziehungsweise letzte Runde ausklappen. Frühere Runden bleiben aufklappbar. Ergebnis- und Korrekturrechte erhalten.
+- [x] **3. Checkboxen vereinheitlichen.** „Für neue Turniere verfügbar“ und „Für U- und Ü-Preise berücksichtigen“ im Backend mit gleichem Stil, gleicher Ausrichtung und klickbaren Beschriftungen darstellen. Beide Optionen unabhängig speichern. Hell- und Dunkelmodus prüfen.
+- [x] **4. Turnierkommentar ergänzen.** Optionalen Kommentar in jeder Disziplin und jedem Modus beim Anlegen und Bearbeiten ermöglichen. Sicher ausgeben, leere Bestandswerte unterstützen.
+- [x] **5. Automatische Paarungen korrigieren.** Beim Bearbeiten dieselbe Auswahl wie bei manueller Paarung verwenden. Bereits zugeteilte Personen aus anderen Auswahlfeldern entfernen, bei Aufhebung wieder anbieten und aktuelle Zuordnung im eigenen Feld sichtbar lassen. Doppelbelegung auch beim Speichern verhindern. Freilose und Pausen mitprüfen.
+- [x] **6. Joomla-Menüeintrag für laufende Turnierserien.** Eigener Menüeintragstyp für die Liste aller laufenden veröffentlichten Serien. Geplante, abgeschlossene, archivierte und unveröffentlichte Serien ausschließen. Leere Liste, Direktaufruf und Menüführung prüfen.
+- [x] **7. Eröffnungsliste pflegen.** Pro Eintrag zwei Felder für Name und Zugfolge variabler Länge. Beispiel „Evans-Gambit“ mit „1. e2–e4 e7–e5 2. Sg1–f3 Sb8–c6 3. Lf1–c4 Lf8–c5 4. b2–b4“. Sonderzeichen und längere Varianten unverändert erhalten.
+- [x] **8. Disziplin Vorgabeturnier.** Schweizer System mit klassischen Bedenkzeitvorschlägen und Setzliste nach DWZ oder klassischer ELO. Optional zwei unmittelbar aufeinanderfolgende Partien mit vertauschten Farben. Je Runde gilt eine neue gemeinsame Eröffnung für alle Bretter. Die Vorgabe im Kommentarfeld hat Vorrang. Bei leerer Vorgabe zufällig aus der Liste unter Punkt 7 wählen. Die gewählte Eröffnung je Runde festhalten, damit Neuladen, Änderungen der Liste und Farbwechsel die Vorgabe nicht ändern.
+- [x] **9. K.-o. mit festem Setzbaum überarbeiten.** Einzelheiten und Testfälle unten.
+- [x] **10. Rundenzahl und Zeitplanung entkoppeln.** Einzelheiten und Testfälle unten.
+- [x] **11. „Schachturniere“ auf Notebookbreiten.** Frontend-Überschrift ohne störenden Umbruch darstellen. Auf schmalen Ansichten weder Text abschneiden noch horizontales Scrollen verursachen. Mit Seitenleiste, Vereinslogo und vergrößerter Schrift prüfen.
 
 ## 9. Gesetztes K.-o.-System
 
@@ -32,11 +32,11 @@ Automatisiert unter anderem 2, 3, 5, 7, 8, 9, 15, 16, 17 und 153 Personen prüfe
 - Im Frontend vorläufigen und endgültigen Plan unterscheiden und offene Termine kennzeichnen. Vor dem Start bei Lücken warnen und nach ausdrücklicher Bestätigung den Start ermöglichen. Nach endgültiger Auslosung oder Turnierbeginn die Rundenstruktur vor unkontrollierten automatischen Änderungen schützen.
 - Bestehende RC1-Termine einschließlich mehrerer Runden pro Tag, getrennter Spieltage und optionaler Uhrzeiten verlustfrei übernehmen. Alle Einzel- und Tandemmodi sowie bestehende Regeln für Nachmeldungen und Pausen berücksichtigen.
 
-## Vor der Umsetzung fachlich klären
+## Festgelegte Regeln
 
-1. Gilt die Initiale in Turniertabellen auch bei der Option „nur Vorname“? Welche öffentliche Darstellung gilt jeweils in Serien, Paarungen und Profilen?
-2. Wer darf Turnierkommentare lesen? Wie werden allgemeiner Kommentar und Vorgabe für einzelne Runden getrennt? Was geschieht bei leerer oder ausgeschöpfter Eröffnungsliste?
-3. Welches Zweitkriterium gilt bei gleicher oder fehlender Setzlistenwertung? Wie werden manuelle Startsetzung und dynamische Neusetzung kombiniert?
+1. Im öffentlichen Verzeichnis und der allgemeinen Rangliste zeigt „nur Vorname“ den Vornamen. „Ausgeblendet“ entfernt den Eintrag. In Wettbewerben, Paarungen und Serien erscheint im ersten Fall der Vorname, im zweiten nur die Initiale. Beide eingeschränkten Profile haben keine öffentliche Detailseite.
+2. Der Turnierkommentar ist öffentlich. Jede Runde hat ein separates Vorgabefeld. Ohne Vorgabe wird ohne Wiederholung aus der Eröffnungsliste gezogen. Ist die Liste erschöpft oder leer, muss die Turnierleitung eine Vorgabe eintragen oder die Liste ergänzen.
+3. Bei gleicher K.-o.-Wertung entscheidet einmalig das Los. Personen ohne Wertung folgen zuletzt. Die optionale Neusetzung verwendet die ursprünglichen Setznummern.
 
 ## Bereits geplante Abnahme
 
