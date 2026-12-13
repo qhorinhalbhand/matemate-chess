@@ -1,7 +1,7 @@
 # MateMate Chess – Entwicklungsplan
 
 - **1.0.0-rc.1** · Neuinstallation, konsolidiertes Schema, Turnierzeiten, Kataloge und Updateverfahren. [Abnahme](tests-rc1.md).
-- **1.0.0-rc.2** · Befunde aus dem Vereinsbetrieb auswerten, Installation über beide Kanäle, Migration von RC1 und Wiederherstellung auf dem Testserver prüfen. Keine automatische Umstellung auf dem Vereinsserver.
+- **1.0.0-rc.2** · [Elf vorgemerkte Aufgaben und Abnahmekriterien](rc2-aufgaben.md). Befunde aus dem Vereinsbetrieb auswerten, beide Updatekanäle, Migration von RC1 und Wiederherstellung auf dem Testserver prüfen. Umsetzung erst nach ausdrücklichem Startsignal. Bis zur stabilen Version keine Tests auf dem Produktivserver.
 - **Weitere RCs bei Bedarf** · Stabilität, Bedienung und Sicherheit nach erneutem Test.
 - **1.0.0** · Freigabe erst nach erfolgreicher Abnahme. Bestehende RC-Daten erhalten.
 - **1.0.x** · Kompatible Fehler- und Sicherheitskorrekturen mit versionierten Migrationen.
