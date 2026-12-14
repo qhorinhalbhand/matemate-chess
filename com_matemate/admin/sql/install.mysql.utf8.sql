@@ -24,6 +24,8 @@ CREATE TABLE IF NOT EXISTS `#__matemate_players` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS `#__matemate_tournaments` (
+  `ko_rules` MEDIUMTEXT NULL,
+  `ranking_config` MEDIUMTEXT NULL,
   `expected_entries` INT UNSIGNED NOT NULL DEFAULT 0,
   `ko_plan` MEDIUMTEXT NULL,
   `event_comment` TEXT NULL,
@@ -158,6 +160,8 @@ CREATE TABLE IF NOT EXISTS `#__matemate_individual_byes` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS `#__matemate_single_games` (
+  `ko_meta` TEXT NULL,
+  `ko_winner` INT UNSIGNED NULL,
   `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
   `tournament_id` INT UNSIGNED NOT NULL,
   `round_id` INT UNSIGNED NOT NULL,
@@ -173,6 +177,7 @@ CREATE TABLE IF NOT EXISTS `#__matemate_single_games` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS `#__matemate_series` (
+  `ranking_order` VARCHAR(80) NULL,
   `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
   `title` VARCHAR(190) NOT NULL,
   `planned` SMALLINT UNSIGNED NOT NULL,
