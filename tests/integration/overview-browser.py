@@ -12,6 +12,7 @@ admin = args.base + "/administrator/index.php"
 with sync_playwright() as pw:
     browser = pw.chromium.launch(headless=True)
     page = browser.new_page(viewport={"width": 1920, "height": 1080})
+    page.on("pageerror", lambda e: print("Browser error", e, flush=True))
     page.set_default_timeout(90000)
     page.goto(admin, wait_until="domcontentloaded")
     if os.environ.get("MM_QA_OPENING_ID"):
@@ -38,12 +39,16 @@ with sync_playwright() as pw:
     form.locator('select[name=format]').select_option('single_ko')
     form.locator('details:has(input[name=expected_entries])').evaluate('el => {el.open = true}')
     expected.fill('153')
-    dates = '09-01-2027 2 09:00 10:30\n16-01-2027 1'
-    form.locator('[name=round_days]').fill(dates)
-    assert '8 · ' in form.locator('[data-calendar-preview]').inner_text()
+    assert form.locator('[data-cal="mode"]').count(), page.evaluate("[document.querySelectorAll('[data-schedule]').length,Array.from(document.scripts,s=>s.src).filter(s=>s.includes('matemate'))]")
+    form.locator('[data-cal="mode"]').select_option('individual')
+    form.locator('[data-cal="add"]').click()
+    form.locator('[data-cal="rounds"]').first.fill('2')
+    form.locator('[data-cal="time"]').first.fill('09:00')
+    dates = form.locator('[name=round_days]').input_value()
+    assert '8 · ' in form.locator('[data-schedule] output').inner_text()
     form.locator('select[name=format]').select_option('single_rr_double')
     expected.fill('6')
-    assert '10 · ' in form.locator('[data-calendar-preview]').inner_text()
+    assert '10 · ' in form.locator('[data-schedule] output').inner_text()
     form.locator('select[name=format]').select_option('single_swiss')
     assert expected.is_disabled() and form.locator('[name=round_days]').input_value() == dates
     form.locator('details:has(input[name=expected_entries])').evaluate('el => {el.open = false}')
@@ -70,7 +75,7 @@ with sync_playwright() as pw:
     if not roadmap.evaluate("element=>element.open"):
         roadmap.locator("summary").click()
     roadmap.locator("li").first.wait_for(state="visible")
-    assert "1.0.0-rc.2" in roadmap.inner_text() and "rc.1" not in roadmap.inner_text(), roadmap.inner_text()
+    assert "1.0.0-rc.3" in roadmap.inner_text() and "rc.1" not in roadmap.inner_text(), roadmap.inner_text()
     assert "Beta 16" not in roadmap.inner_text()
     page.goto(admin + "?option=com_matemate&view=series")
     assert page.locator("select[name=status]").input_value() == "current"

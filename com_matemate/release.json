@@ -1,6 +1,6 @@
 {
-  "version": "1.0.0-rc.2",
-  "summary": "Privacy controls, seeded knockout brackets, flexible schedules, thematic Swiss tournaments and ongoing series. Back up files and data before upgrading RC1.",
+  "version": "1.0.0-rc.3",
+  "summary": "Configurable rankings, graphical scheduling and new knockout formats. Back up files and data first. Existing RC1/RC2 knockout events cannot be migrated and block installation.",
   "security": 0,
   "php": "8.3.0",
   "mysql": "8.0.13",

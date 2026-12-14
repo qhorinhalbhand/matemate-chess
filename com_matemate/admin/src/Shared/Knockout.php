@@ -6,6 +6,44 @@ namespace MateMate\Component\MateMate\Administrator\Shared;
 /** Player IDs, not registration numbers. Zero denotes a vacant slot, never a game. */
 final class Knockout
 {
+    public static function roundKey(int $round,int $total,int $players): string
+    {
+        if ($round<1 || $round>$total || $total>31) throw new \InvalidArgumentException('Invalid bracket depth');
+        if ($round===1 && $players>1 && $players<(1<<$total)) return 'PRELIMINARY';
+        return (string)(1<<($total-$round+1));
+    }
+
+    public static function roundName(int $round,int $total,int $players=0): string
+    {
+        $key=self::roundKey($round,$total,$players);
+        $large=(int)$key>256;
+        $label=\Joomla\CMS\Language\Text::_('COM_MATEMATE_KO_STAGE_'.($large?'LARGE':$key));
+        return $large?sprintf($label,(int)$key):$label;
+    }
+
+    /** Active players share first. Each loss cohort starts after all later survivors.
+     * Within a cohort only placement matches may create a new rank. */
+    public static function rank(array $rows,array $eliminated,array $placements=[]): array
+    {
+        $sub=[];
+        foreach ($placements as $place=>$ids) foreach ($ids as $id) $sub[$id]=(int)$place;
+        foreach ($rows as $row) {
+            $id=(int)($row->team_id??$row->player->player_id);
+            $row->ko_progress=$eliminated[$id]??PHP_INT_MAX;
+        }
+        $key=static fn($r)=>[-$r->ko_progress,$sub[(int)($r->team_id??$r->player->player_id)]??0];
+        usort($rows,static fn($a,$b)=>($key($a)<=>$key($b))?:((int)($a->team_id??$a->player->player_id)<=>(int)($b->team_id??$b->player->player_id)));
+        for ($i=0,$n=count($rows);$i<$n;$i=$end) {
+            $end=$i+1;
+            while ($end<$n && $key($rows[$i])===$key($rows[$end])) ++$end;
+            for ($j=$i;$j<$end;++$j) {
+                $rows[$j]->rank=$i+1;
+                $rows[$j]->rank_end=$end;
+            }
+        }
+        return $rows;
+    }
+
     /** Stable order for editable defaults only. No drawing of lots while rendering a form. */
     public static function manualDefaults(array $players, string $field): array
     {
@@ -128,7 +166,7 @@ final class Knockout
         $seeds=$plan['seeds'];
         $slots=self::slots($seeds);
         $frames=$byRound=[];
-        foreach ($games as $game) $byRound[(int)$game->round_no][]=$game;
+        foreach ($games as $game) if (KnockoutDuel::meta($game)['place']===1) $byRound[(int)$game->round_no][]=$game;
         while (count($slots)>1) {
             $round=count($frames)+1;
             $groups=SingleEngine::knockoutGroups($byRound[$round]??[]);

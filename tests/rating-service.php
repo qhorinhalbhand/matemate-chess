@@ -413,7 +413,8 @@ PY;
             if(str_contains($renderer->render('tournament',$tid),'Preisträger'))return false;
             S::finalizeTournament($tid);$t=S::tournament($tid);$saved=$t->prize_results;
             $a=array_column(json_decode($saved,true),'player_id','key');
-            if(count(array_filter($a))!==3||$a['u1']!==null||$a['female']!==null)return false;
+            // RC3 shares the top prize among all four tied players, without an ID tiebreak.
+            if(json_decode($saved,true)[0]['player_ids']!==$ids||$a['u1']!==null||$a['female']!==null)return false;
             $p=S::player($ids[1]);S::savePlayer(['first_name'=>$p->first_name,'last_name'=>$p->last_name,'nickname'=>$p->nickname,'birth_year'=>1970,'gender'=>'m','dwz'=>1600,'active'=>1],$ids[1]);
             try{S::setPrizeConfig($tid,['rank1'=>1,'rank2'=>2,'rank3'=>3]);return false;}catch(RuntimeException $e){}
             try{S::deleteTournament($tid);return false;}catch(RuntimeException $e){}
@@ -512,7 +513,13 @@ PY;
                 foreach($games as $g)S::setSingleResult($tid,(int)$g->id,'draw','',1,true);
                 if((S::tournament($tid)->automatic_pairing??'')!==$mode)return false;
                 $front=$renderer->render('tournament',$tid);$admin=(new \MateMate\Component\MateMate\Administrator\Service\AdminRenderer())->render('tournaments',$tid);
-                foreach([$front,$admin] as $html)if(!str_contains($html,'name="manual_pairs[0][0]"')||str_contains($html,'<option value="'.$other.'">'))return false;
+                foreach ([$front,$admin] as $html) {
+                    // Independent qualification/template selectors may offer Swiss or random.
+                    if (!str_contains($html,'name="manual_pairs[0][0]"')
+                        || !preg_match('/<select[^>]*name="pairing_mode"[^>]*>(.*?)<\/select>/s',$html,$choices)
+                        || !str_contains($choices[1],'<option value="'.$mode.'">')
+                        || str_contains($choices[1],'<option value="'.$other.'">')) return false;
+                }
                 try{S::nextRound($tid,false,1,$other);return false;}catch(RuntimeException $e){}
                 if(count(S::rounds($tid))!==1)return false;
                 $a=(int)$games[0]->white_id;$b=(int)$games[0]->black_id;$c=(int)$games[1]->white_id;$d=(int)$games[1]->black_id;
@@ -703,7 +710,7 @@ PY;
             try{S::addParticipants($tid,[$ids[5]],1);return false;}catch(RuntimeException $expected){}
             S::nextRound($tid,false,1);
             $g=S::singleGames($tid);
-            if([(int)$g[1]->white_id,(int)$g[1]->black_id]!==[$seeds[0],$seeds[4]])return false;
+            if([(int)$g[1]->white_id,(int)$g[1]->black_id]!==[$seeds[4],$seeds[0]])return false;
             foreach(array_slice($g,1) as $game)S::setSingleResult($tid,(int)$game->id,'white','',1,true);
             S::nextRound($tid,false,2);$g=S::singleGames($tid);$final=end($g);
             S::setSingleResult($tid,(int)$final->id,'white','',1,true);
@@ -718,7 +725,7 @@ PY;
             S::setSingleResult($tid,(int)$games[2]->id,'black','',1,true);
             S::nextRound($tid,false,1,'manual',[[$c,$a]]);$all=S::singleGames($tid);$last=end($all);S::setSingleResult($tid,(int)$last->id,'white','',1,true);
             if(S::singleCanDraw(S::tournament($tid)))return false;S::finalizeTournament($tid);$table=S::standings($tid);
-            return (int)$table[0]->player->player_id===$c&&$table[0]->rank===1&&str_contains($renderer->render('tournament',$tid),'Stichkampf');
+            return (int)$table[0]->player->player_id===$c&&$table[0]->rank===1&&str_contains($renderer->render('tournament',$tid),'COM_MATEMATE_DUEL_STAGE');
         });
         check('Double KO sums two regulation games, then alternates tiebreak colors on a tie',function()use($ids){
             [$a,$b]=array_slice($ids,0,2);$tid=S::createTournament(['title'=>'Double KO','format'=>'single_ko_double'],1);S::addParticipants($tid,[$a,$b]);S::nextRound($tid,false,0,'manual',[[$a,$b]]);$g=S::singleGames($tid);
@@ -726,26 +733,75 @@ PY;
             S::setSingleResult($tid,(int)$g[2]->id,'draw','',1,true);$g=S::singleGames($tid);if(count($g)!==4||(int)$g[3]->white_id!==$b)return false;S::setSingleResult($tid,(int)$g[3]->id,'white','',1,true);S::finalizeTournament($tid);
             return (int)S::standings($tid)[0]->player->player_id===$b;
         });
-        check('KO historical pairing correction propagates multiple changed winner slots without changing subsequent results',function()use($ids){
-            [$a,$b,$c,$d]=array_slice($ids,0,4);$tid=S::createTournament(['title'=>'KO corrections','format'=>'single_ko'],1);S::addParticipants($tid,[$a,$b,$c,$d]);$rid=S::nextRound($tid,false,0,'manual',[[$a,$b],[$c,$d]]);$g=S::singleGames($tid);
-            foreach($g as $x)S::setSingleResult($tid,(int)$x->id,'white','',1,true);$g=S::singleGames($tid);S::nextRound($tid,false,1,'manual',[[$a,$c]]);$all=S::singleGames($tid);$last=end($all);S::setSingleResult($tid,(int)$last->id,'black','',1,true);
-            S::correctSinglePairings($tid,$rid,[(int)$g[0]->id=>[$b,$a],(int)$g[1]->id=>[$d,$c]],0,S::pairingRevision($g,0));$all=S::singleGames($tid);$last=end($all);
-            if([(int)$last->white_id,(int)$last->black_id]!==[$b,$d]||$last->result!=='black')return false;
-            S::setSingleResult($tid,(int)$g[0]->id,'black','white',1,true,true);$all=S::singleGames($tid);$last=end($all);
-            if([(int)$last->white_id,(int)$last->black_id]!==[$a,$d])return false;
-            try{S::setSingleResult($tid,(int)$g[0]->id,'draw','black',1,true,true);return false;}catch(RuntimeException $e){}
-            S::finalizeTournament($tid);return (int)S::standings($tid)[0]->player->player_id===$d;
+        require __DIR__.'/fixtures/consolation.php';
+        check('KO protects played downstream games, including pairing corrections',function()use($ids){
+            [$a,$b,$c,$d]=array_slice($ids,0,4);
+            $tid=S::createTournament(['title'=>'KO corrections','format'=>'single_ko'],1);
+            S::addParticipants($tid,[$a,$b,$c,$d]);
+            $rid=S::nextRound($tid,false,0,'manual',[[$a,$b],[$c,$d]]);
+            foreach(S::singleGames($tid) as $x)S::setSingleResult($tid,(int)$x->id,'white','',1,true);
+            $g=S::singleGames($tid);
+            S::nextRound($tid,false,1,'manual',[[$a,$c]]);
+            $all=S::singleGames($tid);$last=end($all);
+            S::setSingleResult($tid,(int)$last->id,'black','',1,true);
+            try {S::correctSinglePairings($tid,$rid,[(int)$g[0]->id=>[$b,$a],(int)$g[1]->id=>[$d,$c]],0,S::pairingRevision($g,0));return false;}
+            catch (RuntimeException $expected) {}
+            try {S::setSingleResult($tid,(int)$g[0]->id,'black','white',1,true,true,['confirm'=>1]);return false;}
+            catch (RuntimeException $expected) {}
+            $all=S::singleGames($tid);$last=end($all);
+            return [(int)$last->white_id,(int)$last->black_id,$last->result,$all[0]->result]===[$a,$c,'black','white'];
         });
-        check('Existing RC1 KO with odd field and late entry still uses only eligible players',function()use($ids,$renderer,$db){
-            [$a,$b,$c,$d]=array_slice($ids,0,4);$tid=S::createTournament(['title'=>'KO odd','format'=>'single_ko','published'=>1],1);S::addParticipants($tid,[$a,$b,$c]);
-            S::nextRound($tid,false,0,'manual',[[$a,$b]],$c);
-            // Simulate a draw already saved by RC1 before the new bracket existed.
-            $db->sql('UPDATE #__matemate_tournaments SET ko_plan=NULL WHERE id=?',[$tid]);
-            $g=S::singleGames($tid)[0];S::setSingleResult($tid,(int)$g->id,'white','',1,true);S::addParticipants($tid,[$d],1);
-            $active=array_map('intval',array_column(S::singleEligibleParticipants(S::tournament($tid)),'player_id'));sort($active);$expect=[$a,$c,$d];sort($expect);if($active!==$expect)return false;
-            S::nextRound($tid,false,1,'manual',[[$a,$c]],$d);$all=S::singleGames($tid);$g=end($all);S::setSingleResult($tid,(int)$g->id,'black','',1,true);
-            S::nextRound($tid,false,2,'manual',[[$c,$d]]);$all=S::singleGames($tid);$g=end($all);S::setSingleResult($tid,(int)$g->id,'white','',1,true);
-            S::finalizeTournament($tid);return (int)S::standings($tid)[0]->player->player_id===$c;
+        check('KO correction requires confirmation and replaces only unplayed follow-up pairings',function()use($ids){
+            [$a,$b,$c,$d]=array_slice($ids,0,4);
+            $tid=S::createTournament(['title'=>'KO correction','format'=>'single_ko','ko_rules'=>['placements'=>'3']],1);
+            S::addParticipants($tid,[$a,$b,$c,$d]);
+            S::nextRound($tid,false,0,'manual',[[$a,$b],[$c,$d]]);
+            foreach (S::singleGames($tid) as $x) S::setSingleResult($tid,(int)$x->id,'white','',1,true);
+            S::nextRound($tid,false,1);
+            $g=S::singleGames($tid);
+            try {S::setSingleResult($tid,(int)$g[0]->id,'black','white',1,true,true);return false;}
+            catch (RuntimeException $expected) {}
+            S::setSingleResult($tid,(int)$g[0]->id,'black','white',1,true,true,['confirm'=>1]);
+            $after=S::singleGames($tid);
+            return count($after)===4 && $after[2]->id!==$g[2]->id && $after[3]->id!==$g[3]->id
+                && in_array($b,[$after[2]->white_id,$after[2]->black_id]) && in_array($a,[$after[3]->white_id,$after[3]->black_id]);
+        });
+        check('KO bidding is single-use and Glicko-2 excludes Armageddon draws',function()use($ids,$db){
+            $tid=S::createTournament(['title'=>'KO bid','format'=>'single_ko','discipline'=>'960','ko_rules'=>['stages'=>[['mode'=>'armageddon','color'=>'bid']]]],1);
+            $players=[];
+            foreach (['One','Two'] as $name) $players[]=S::savePlayer(['first_name'=>$name,'last_name'=>'BidTest','active'=>1]);
+            S::addParticipants($tid,$players);
+            S::nextRound($tid);
+            $main=S::singleGames($tid)[0];
+            S::setSingleResult($tid,(int)$main->id,'draw','',1,true);
+            $arm=S::singleGames($tid)[1];
+            try {S::setSingleResult($tid,(int)$arm->id,'draw','',1,true);return false;}
+            catch (RuntimeException $expected) {}
+            S::setSingleResult($tid,(int)$arm->id,'assign','',1,true,false,['a'=>180,'b'=>205]);
+            try {S::setSingleResult($tid,(int)$arm->id,'assign','',1,true,false,['a'=>190,'b'=>155]);return false;}
+            catch (RuntimeException $expected) {}
+            S::setSingleResult($tid,(int)$arm->id,'draw','',1,true);
+            $after=S::singleGames($tid)[1];
+            if ((int)$after->ko_winner!==(int)$arm->white_id || (int)$after->black_id!==(int)$arm->white_id) return false;
+            S::finalizeTournament($tid);
+            $rows=$db->sql("SELECT games FROM #__matemate_model_history WHERE system='glicko2' AND tournament_id=?",[$tid])['rows'];
+            return count($rows)===2 && array_sum(array_column($rows,'games'))===2;
+        });
+        check('KO bronze inherits final override and Armageddon draws store the Black winner',function()use($ids){
+            $tid=S::createTournament(['title'=>'Bronze','format'=>'single_ko','ko_rules'=>['placements'=>'3','overrides'=>['final'=>['games'=>2]],'stages'=>[['mode'=>'armageddon','color'=>'alternate']]]],1);
+            S::addParticipants($tid,array_slice($ids,0,4));
+            S::nextRound($tid);
+            foreach(S::singleGames($tid) as $x)S::setSingleResult($tid,(int)$x->id,'white','',1,true);
+            S::nextRound($tid,false,1);
+            $all=S::singleGames($tid);
+            if(count($all)!==6) return false;
+            foreach(array_slice($all,2) as $g)S::setSingleResult($tid,(int)$g->id,'draw','',1,true);
+            $all=S::singleGames($tid);
+            if(count($all)!==8) return false;
+            foreach(array_slice($all,6) as $g)S::setSingleResult($tid,(int)$g->id,'draw','',1,true);
+            foreach(array_slice(S::singleGames($tid),6) as $g)if ($g->result!=='draw'||(int)$g->ko_winner!==(int)$g->black_id) return false;
+            S::finalizeTournament($tid);
+            return true;
         });
         check('Age prize preference defaults on, survives edits and can be restored',function(){
             $data=['first_name'=>'Fixture','last_name'=>'AgePreference','active'=>1];
@@ -897,6 +953,7 @@ PY;
             S::savePlayer(['rapid_elo'=>2010]+$data,$pid);
             return S::player($pid)->chess960_elo==1910 && S::player($pid)->rapid_elo==2010;
         });
+        require __DIR__.'/fixtures/rankings.php';
         require __DIR__.'/fixtures/openings.php';
         require __DIR__.'/fixtures/privacy.php';
         require __DIR__.'/fixtures/catalog-refresh.php';

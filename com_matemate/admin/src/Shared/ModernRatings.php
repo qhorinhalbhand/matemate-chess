@@ -249,6 +249,7 @@ final class ModernRatings
         $games = [];
         $after = $start;
         foreach (MateMateService::singleGames($tid) as $game) {
+            if (!empty($game->ko_meta) && KnockoutDuel::meta($game)['rating']!=='960') continue;
             $score = match($game->result) {'white'=>1.0,'black'=>0.0,'draw'=>0.5,default=>null};
             if ($score===null) continue;
             $white = (int)$game->white_id;
@@ -269,7 +270,9 @@ final class ModernRatings
     {
         $tid = (int)$t->id;
         $seen = [];
+        $legs=$t->format==='team_ko' ? (int)json_decode($t->ko_plan,true,32,JSON_THROW_ON_ERROR)['games'] : 1;
         foreach (MateMateService::matches($tid) as $m) {
+            $slot=$m->round_no.':'.(((int)$m->match_no-1)%$legs);
             if ($m->forfeit) continue;
             $a = [(int)$m->t1p1,(int)$m->t1p2];
             $b = [(int)$m->t2p1,(int)$m->t2p2];
@@ -277,8 +280,8 @@ final class ModernRatings
             if (!in_array($winner,[(int)$m->team1_id,(int)$m->team2_id],true)) throw new \RuntimeException('Ungültiger Sieger.');
             $before = $after = [];
             foreach (array_merge($a,$b) as $pid) {
-                if (!isset($states[$pid]) || isset($seen[$m->round_no][$pid])) throw new \RuntimeException('Ungültige oder doppelte Tandembesetzung.');
-                $seen[$m->round_no][$pid] = true;
+                if (!isset($states[$pid]) || isset($seen[$slot][$pid])) throw new \RuntimeException('Ungültige oder doppelte Tandembesetzung.');
+                $seen[$slot][$pid] = true;
                 $before[$pid] = $states[$pid];
             }
             $won = $winner===(int)$m->team1_id;

@@ -1,4 +1,4 @@
-"""Only for disposable Joomla QA sites. Test a real RC1 to RC2 update on synthetic data."""
+"""Only for disposable Joomla QA sites. Test a real RC2 to RC3 update on synthetic data."""
 import json
 import os
 import sys
@@ -12,7 +12,7 @@ if consent != '--synthetic-local-test' or urlparse(base).hostname != "127.0.0.1"
     raise ValueError("Isolated, local fixtures only")
 admin = base + "/administrator/index.php"
 dashboard = admin + "?option=com_matemate&view=dashboard"
-old, new = '1.0.0-rc.1', '1.0.0-rc.2'
+old, new = '1.0.0-rc.2', '1.0.0-rc.3'
 with zipfile.ZipFile(path) as source:
     assert json.loads(source.read('release.json'))['version']==new
     assert source.testzip() is None
@@ -45,10 +45,15 @@ with sync_playwright() as pw:
     assert page.locator('select[name=channel]').input_value()=='rc'
     upload()
     assert old in page.locator('.matemate-release').text_content()
-    print('PASS: channel switch, active tournament still on RC1',flush=True)
+    print('PASS: channel switch, active tournament still on RC2',flush=True)
     approval=fields('form:has(input[name=target])')
     page.request.post(dashboard,form=dict(approval,target=new,confirm='1'),max_redirects=0)
     upload()
+    if os.environ.get('MM_QA_BLOCK_KO'):
+        assert old in page.locator('.matemate-release').text_content()
+        print('PASS: forced update refused with legacy knockout')
+        browser.close()
+        sys.exit(0)
     assert new in page.locator('.matemate-release').text_content()
     assert page.locator('select[name=channel]').input_value()=='rc'
     assert not page.locator('input[name=automatic]').is_checked()

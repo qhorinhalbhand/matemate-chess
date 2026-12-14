@@ -51,7 +51,7 @@ class DisplayController extends BaseController
                         case 'series_save':
                             $seriesId = SeriesService::save($seriesId, $post->getString('title'),
                                 $post->getString('planned'), $post->getString('drops'), $post->getString('bonus'),
-                                $post->getString('placement_points'), $post->getInt('published') === 1);
+                                $post->getString('placement_points'), $post->getInt('published') === 1, $post->get('ranking_order',null,'array'));
                             break;
                         case 'series_archive':
                         case 'series_unarchive':
@@ -77,6 +77,7 @@ class DisplayController extends BaseController
                 }
             } catch (\Throwable $e) {
                 $message = $e->getMessage();
+                if (str_starts_with($message,'COM_MATEMATE_RANK_')) $message = Text::_($message);
                 if (str_starts_with($task,'catalog_') && str_starts_with($message,'COM_MATEMATE_CATALOG_')) {
                     $message = Text::_($message);
                 }

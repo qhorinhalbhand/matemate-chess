@@ -56,7 +56,7 @@ class DisplayController extends BaseController
                     $input->post->getInt('confirm_schedule',0)===1);
                     $app->enqueueMessage('Runde wurde ausgelost.', 'message');
                 } elseif ($task==='single_result'||$task==='single_correct') {
-                    Service::setSingleResult($tid,$input->post->getInt('game_id'),$input->post->getCmd('result'),$input->post->getCmd('expected_result',''),(int)$user->id,false,$task==='single_correct');
+                    Service::setSingleResult($tid,$input->post->getInt('game_id'),$input->post->getCmd('result'),$input->post->getCmd('expected_result',''),(int)$user->id,false,$task==='single_correct',(array)$input->post->get('duel',[],'array'));
                     $app->enqueueMessage('Ergebnis wurde gespeichert.', 'message');
                 } else {
                     Service::setMatchResult(
@@ -71,7 +71,8 @@ class DisplayController extends BaseController
                     $app->enqueueMessage('Ergebnis wurde gespeichert.', 'message');
                 }
             } catch (\Throwable $e) {
-                $app->enqueueMessage($e->getMessage(), 'error');
+                $message = $e->getMessage();
+                $app->enqueueMessage(str_starts_with($message,'COM_MATEMATE_RANK_') ? \Joomla\CMS\Language\Text::_($message) : $message, 'error');
             } finally {
                 if ($locked ?? false) UpdateGuard::unlock(Service::db());
             }
