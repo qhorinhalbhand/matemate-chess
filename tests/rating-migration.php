@@ -5,12 +5,12 @@ $schema = file_get_contents($dir.'install.mysql.utf8.sql');
 $required = [
     'openings'=>['name','moves'],
     'players'=>['public_visibility','age_prizes','club','birth_date','tandem_elo','chess960_elo'],
-    'tournaments'=>['event_comment','opening_plan','ko_plan','expected_entries','event_time','round_days','round_times','time_control'],
+    'tournaments'=>['event_comment','opening_plan','ko_plan','ko_rules','ranking_config','expected_entries','event_time','round_days','round_times','time_control'],
     'catalog'=>['birth_date','club'], 'catalog_status'=>['country','skipped'],
     'ratings'=>[], 'model_history'=>[], 'predictions'=>[], 'rating_starts'=>[],
     'rating_history'=>[], 'catalog_links'=>[], 'teams'=>[], 'matches'=>[],
     'tournament_players'=>[], 'rounds'=>['opening_text'], 'byes'=>[], 'individual_byes'=>[],
-    'single_games'=>[], 'series'=>[], 'series_events'=>[], 'series_archive'=>[]
+    'single_games'=>['ko_meta','ko_winner'], 'series'=>['ranking_order'], 'series_events'=>[], 'series_archive'=>[]
 ];
 foreach ($required as $table=>$fields) {
     if (!preg_match('/CREATE TABLE IF NOT EXISTS \x60#__matemate_'.$table.'\x60\s*\((.*?)\)\s*ENGINE=InnoDB/is',$schema,$m)) {

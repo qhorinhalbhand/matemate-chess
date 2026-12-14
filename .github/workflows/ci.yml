@@ -47,5 +47,8 @@ jobs:
           python tests/admin-theme.py
           python tests/privacy-layout.py
           python tests/manual-selection.py
+          python tests/duel-editor.py
+          python tests/rankings.py
+          python tests/schedule.py
       - name: Fresh install, schema and tournament integration
         run: bash tools/joomla-ci.sh ${{ matrix.joomla }}

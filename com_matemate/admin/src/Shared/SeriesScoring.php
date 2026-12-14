@@ -7,6 +7,22 @@ final class SeriesScoring
 {
     public const DEFAULT_POINTS = '15,14,13,12,11,10,9,8,7,6,5,4,3,2,1';
 
+    public const CRITERIA = ['total','first','second','third'];
+
+    public static function order(array $input): array
+    {
+        $keys = [];
+        foreach ($input as $key) {
+            if ($key==='') continue;
+            if (!in_array($key,self::CRITERIA,true) || in_array($key,$keys,true)) {
+                throw new \InvalidArgumentException('COM_MATEMATE_RANK_INVALID');
+            }
+            $keys[] = $key;
+        }
+        if (!$keys) throw new \InvalidArgumentException('COM_MATEMATE_RANK_INVALID');
+        return $keys;
+    }
+
     public static function settings(mixed $planned, mixed $drops, mixed $bonus, string $points): array
     {
         $planned = self::integer($planned, 1, 65535);
@@ -57,22 +73,26 @@ final class SeriesScoring
             $ordered = $player['events'];
             uasort($ordered, static fn(array $a, array $b): int => $b['points'] <=> $a['points']);
             $player['placement'] = 0;
+            $player['first'] = $player['second'] = $player['third'] = 0;
             foreach (array_slice($ordered, 0, $settings['planned'] - $settings['drops'], true) as $eventId => $event) {
                 $player['events'][$eventId]['counted'] = true;
                 $player['placement'] += $event['points'];
+                if ($event['rank']<=3) $player[self::CRITERIA[$event['rank']]]++;
             }
             $player['attendance'] = count($ordered) * $settings['bonus'];
             $player['total'] = $player['placement'] + $player['attendance'];
         }
         unset($player);
-        uasort($players, static fn(array $a, array $b): int => $b['total'] <=> $a['total']);
+        $order = self::order($settings['order'] ?? ['total']);
+        $key = static fn(array $player): array => array_map(static fn($field)=>$player[$field],$order);
+        uasort($players, static fn(array $a, array $b): int => $key($b) <=> $key($a));
         $previous = null;
         $position = 0;
         foreach ($players as &$player) {
             $position++;
-            if ($player['total'] !== $previous) {
+            if ($key($player) !== $previous) {
                 $rank = $position;
-                $previous = $player['total'];
+                $previous = $key($player);
             }
             $player['rank'] = $rank;
         }

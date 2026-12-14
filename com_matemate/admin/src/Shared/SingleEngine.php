@@ -1,6 +1,8 @@
 <?php
 namespace MateMate\Component\MateMate\Administrator\Shared;
 
+require_once __DIR__.'/Ranking.php';
+
 /** Club-level individual results and standings. No external rating writes. */
 final class SingleEngine
 {
@@ -23,13 +25,16 @@ final class SingleEngine
         $stats=[];
         foreach ($participants as $p) {
             $id=(int)$p->player_id;
-            $stats[$id]=(object)['player'=>$p,'points'=>(float)($byes[$id]??0)+(float)array_sum(array_column(json_decode((string)($p->point_adjustments??''),true)?:[],'points')),'buchholz'=>0.0,'sb'=>0.0,'played'=>0,'wins'=>0,'rating'=>(float)$p->entry_dwz];
+            $stats[$id]=(object)['player'=>$p,'points'=>(float)($byes[$id]??0)+(float)array_sum(array_column(json_decode((string)($p->point_adjustments??''),true)?:[],'points')),'buchholz'=>0.0,'sb'=>0.0,'played'=>0,'wins'=>0,'played_wins'=>0,'all_wins'=>0,'black_wins'=>0,'rating'=>(float)$p->entry_dwz];
         }
         foreach ($games as $g) {
             if ($g->result===null) continue;
             $w=(int)$g->white_id; $b=(int)$g->black_id;
             [$a,$z]=self::scores($g->result);
             $stats[$w]->points+=$a; $stats[$b]->points+=$z;
+            $stats[$w]->all_wins+=(int)($a===1.0);
+            $stats[$b]->all_wins+=(int)($z===1.0);
+            if ($g->result==='black') $stats[$b]->black_wins++;
             if (in_array($g->result,['white','draw','black'],true)) {
                 $stats[$w]->played++; $stats[$b]->played++;
                 $stats[$w]->wins+=(int)($a===1.0); $stats[$b]->wins+=(int)($z===1.0);
@@ -42,15 +47,8 @@ final class SingleEngine
             $stats[$w]->buchholz+=$stats[$b]->points; $stats[$b]->buchholz+=$stats[$w]->points;
             $stats[$w]->sb+=$a*$stats[$b]->points; $stats[$b]->sb+=$z*$stats[$w]->points;
         }
-        $list=array_values($stats);
-        usort($list,static fn($a,$b)=>($b->points<=>$a->points)?:($b->buchholz<=>$a->buchholz)?:($b->sb<=>$a->sb)?:((int)$a->player->player_id<=>(int)$b->player->player_id));
-        $prev=null; $rank=0;
-        foreach ($list as $i=>$row) {
-            $key=[$row->points,$row->buchholz,$row->sb];
-            if ($key!==$prev) $rank=$i+1;
-            $row->rank=$rank; $prev=$key;
-        }
-        return $list;
+        foreach ($stats as $row) $row->played_wins = $row->wins;
+        return Ranking::sort($stats,Ranking::STANDARD);
     }
 
     public static function knockoutGroups(array $games): array
@@ -59,24 +57,16 @@ final class SingleEngine
         return array_values($groups);
     }
 
-    /** Regulation games are summed; further games are individual sudden-death tiebreaks. */
+    /** Placement games never advance players in the championship bracket. */
     public static function knockoutState(array $games,int $legs): array
     {
-        $out=['winners'=>[],'slots'=>[],'replays'=>[],'open'=>false,'obsolete'=>[]];
-        foreach(self::knockoutGroups($games) as $group){
-            $a=(int)$group[0]->white_id;$b=(int)$group[0]->black_id;$score=[$a=>0.0,$b=>0.0];$winner=0;$decided=false;
-            if(count($group)<$legs)throw new \RuntimeException('Unvollständige KO-Begegnung.');
-            foreach(array_slice($group,0,$legs) as $g){if($g->result===null){$out['open']=true;continue 2;}[$w,$s]=self::scores($g->result);$score[(int)$g->white_id]+=$w;$score[(int)$g->black_id]+=$s;}
-            if($score[$a]!==$score[$b]){$winner=$score[$a]>$score[$b]?$a:$b;$decided=true;}
-            elseif($score[$a]===0.0)$decided=true;
-            foreach(array_slice($group,$legs) as $g){
-                if($decided){if($g->result===null)$out['obsolete'][]=(int)$g->id;continue;}
-                if($g->result===null){$out['open']=true;continue 2;}
-                [$w,$s]=self::scores($g->result);
-                if($g->result!=='draw'){$winner=$w>$s?(int)$g->white_id:($s>$w?(int)$g->black_id:0);$decided=true;}
-            }
-            if($winner){$out['winners'][]=$winner;$out['slots']['game:'.(int)$group[0]->id]=$winner;}
-            if(!$decided){$last=end($group);$out['replays'][]=[(int)$last->black_id,(int)$last->white_id];}
+        $out=['winners'=>[],'slots'=>[],'open'=>false];
+        foreach(self::knockoutGroups($games) as $group) {
+            $winner=KnockoutDuel::state($group,$legs)['winner'];
+            if (!$winner) {$out['open']=true;continue;}
+            if (KnockoutDuel::meta($group[0])['place']!==1) continue;
+            $out['winners'][]=$winner;
+            $out['slots']['game:'.(int)$group[0]->id]=$winner;
         }
         return $out;
     }

@@ -6,6 +6,8 @@ namespace MateMate\Component\MateMate\Site\Service;
 use MateMate\Component\MateMate\Administrator\Shared\BergerSchedule;
 use MateMate\Component\MateMate\Administrator\Shared\PlayingDays;
 use Joomla\CMS\Factory;
+use MateMate\Component\MateMate\Administrator\Shared\Ranking;
+use MateMate\Component\MateMate\Administrator\Shared\RankingView;
 use MateMate\Component\MateMate\Administrator\Shared\PublicIdentity;
 use MateMate\Component\MateMate\Administrator\Shared\Overview;
 use MateMate\Component\MateMate\Administrator\Shared\Branding;
@@ -200,14 +202,17 @@ class SiteRenderer
             return $html.'<p>'.$text('EMPTY').'</p></section>';
         }
         $html .= '<div class="matemate-table-wrap"><table class="table matemate-table"><thead><tr>';
-        foreach (['RANK', 'PLAYER', 'PLACEMENT', 'BONUS', 'TOTAL', 'BREAKDOWN'] as $label) {
+        $criteria = explode(',',$series->ranking_order??'total');
+        foreach (['RANK', 'PLAYER', 'PLACEMENT', 'BONUS'] as $label) {
             $html .= '<th scope="col">'.$text($label).'</th>';
         }
-        $html .= '</tr></thead><tbody>';
+        foreach ($criteria as $key) $html .= '<th scope="col">'.S::h(Text::_('COM_MATEMATE_RANK_'.strtoupper($key))).'</th>';
+        $html .= '<th scope="col">'.$text('BREAKDOWN').'</th></tr></thead><tbody>';
         foreach ($results['rows'] as $playerId => $row) {
             $html .= '<tr><td>'.$row['rank'].'</td><th scope="row">'.S::h($results['names'][$playerId] ?? Text::_('COM_MATEMATE_SERIES_PLAYER'))
-                .'</th><td>'.$row['placement'].'</td><td>'.$row['attendance'].'</td><td>'.$row['total'].'</td>'
-                .'<td><details><summary>'.$text('BREAKDOWN').'</summary><ul>';
+                .'</th><td>'.$row['placement'].'</td><td>'.$row['attendance'].'</td>';
+            foreach ($criteria as $key) $html .= '<td>'.(int)$row[$key].'</td>';
+            $html .= '<td><details><summary>'.$text('BREAKDOWN').'</summary><ul>';
             foreach ($results['events'] as $eventId => $event) {
                 $result = $row['events'][$eventId] ?? null;
                 $line = $result
@@ -270,6 +275,13 @@ class SiteRenderer
         $open = false;
         foreach ($matches as $m) if (!$m->winner_team_id) $open = true;
         $canPair = (bool) $t->published && !(int) $t->archived && $t->status !== 'completed' && !$user->guest && $user->authorise('matemate.pair', 'com_matemate');
+        $teamLabels=[];
+        if ($t->format==='team_ko') foreach ($standings as $row) {
+            $names=[];
+            foreach ($row->players as $p) $names[]=$this->eventPlayer((int)$p->id,$p->first_name,$p->last_name,$p->nickname);
+            $teamLabels[(int)$row->team_id]=implode(' + ',$names);
+        }
+        $html.=S::teamTree($t,$rounds,$teamLabels);
         $pairButton='';
         if ($canPair) {
             $html .= '<section class="matemate-section"><h3>Turnierleitung</h3>';
@@ -277,12 +289,13 @@ class SiteRenderer
             if ($startProblem !== null) $html .= '<p>'.S::h($startProblem).'</p>';
             elseif ($open) $html .= '<p>Die laufende Runde muss zuerst vollständig gemeldet werden.</p>';
             elseif ($latest >= (int) $t->rounds && !(!$rounds && S::isRoundRobin($t))) $html .= '<p>Alle vorgesehenen Runden wurden ausgelost. Der Turnierabschluss erfolgt im Backend.</p>';
-            else $html .= $pairButton = '<form class="matemate-report" method="post" action="' . $this->url('tournament', '&id=' . $id) . '">' . $this->token() . PlayingDays::confirmation($t) . '<input type="hidden" name="matemate_task" value="generate_round"><input type="hidden" name="tournament_id" value="' . $id . '"><input type="hidden" name="expected_rounds" value="' . count($rounds) . '"><button type="submit">' . ($rounds ? 'Nächste Runde auslosen' : (S::isRoundRobin($t)?Text::_('COM_MATEMATE_RR_DRAW'):'Erste Runde auslosen')) . '</button></form>';
+            else $html .= $pairButton = '<form class="matemate-report" method="post" action="' . $this->url('tournament', '&id=' . $id) . '">' . $this->token() . PlayingDays::confirmation($t) . S::teamControls($t,$rounds,$teamLabels) . '<input type="hidden" name="matemate_task" value="generate_round"><input type="hidden" name="tournament_id" value="' . $id . '"><input type="hidden" name="expected_rounds" value="' . count($rounds) . '"><button type="submit">' . ($rounds ? 'Nächste Runde auslosen' : (S::isRoundRobin($t)?Text::_('COM_MATEMATE_RR_DRAW'):'Erste Runde auslosen')) . '</button></form>';
             $html .= '</section>';
         }
 
         $html .= $prizes;
-        $html .= '<section class="matemate-section"><h3>Tabelle</h3><div class="matemate-table-wrap"><table class="matemate-table"><thead><tr><th>Platz</th><th>' . ($isDyp ? 'Spieler/-in' : 'Team') . '</th><th>Punkte</th><th>Buchholz</th><th>Sonneborn-Berger</th></tr></thead><tbody>';
+        $html .= RankingView::header($t);
+        $config = Ranking::config($t);
         foreach ($standings as $row) {
             if ($isDyp) {
                 $p = $row->player;
@@ -295,17 +308,13 @@ class SiteRenderer
                 $label = ($this->showTeamName(array_column($row->players, 'id')) && $row->team_name ? '<span class="matemate-team-name">' . S::h($row->team_name) . ' · </span>' : '') . implode(' + ', $names);
             }
             $adjust=[];foreach($isDyp?[(int)$row->player->player_id]:array_map(static fn($p)=>(int)$p->id,$row->players) as $pid){$p=$this->participantIndex[$pid]??null;if($p&&S::adjustmentList($p))$adjust[]=$name($pid).': '.S::h(S::adjustmentText($p, true));}
-            $html .= '<tr><td>' . (int) $row->rank . '</td><td>' . $label . '</td><td>' . S::h($row->points) . ($adjust?'<br><small>Punktkorrektur: '.implode('; ',$adjust).'</small>':'').' </td><td>' . number_format((float) $row->buchholz, 2, ',', '.') . '</td><td>' . number_format((float) $row->sb, 2, ',', '.') . '</td></tr>';
+            $html .= RankingView::row($config,$row,$label,$adjust?'<br><small>Punktkorrektur: '.implode('; ',$adjust).'</small>':'');
         }
-        if (!$standings) {
-            $html .= '<tr><td colspan="5">Die Tabelle wird angezeigt, sobald die ersten Ergebnisse vorliegen.</td></tr>';
-        }
-
         $html .= '</tbody></table></div></section><section class="matemate-section"><h3>Paarungen und Ergebnisse</h3><p class="matemate-seat-rule"><strong>Sitzplatzwahl:</strong> Team 2 wählt zuerst (rechts), Team 1 wählt danach (links). Die Partner spielen an verschiedenen Brettern mit entgegengesetzten Farben. Die Reihenfolge der Namen legt keine Sitzplätze fest.</p>';
         $canReport = (bool) $t->published && $t->status !== 'completed' && !$user->guest && $user->authorise('matemate.report', 'com_matemate');
         $canCorrect = (bool)$t->published && $t->status !== 'completed' && !$user->guest && $user->authorise('matemate.correct','com_matemate');
         foreach ($rounds as $round) {
-            $html .= '<details class="matemate-round"'.(BergerSchedule::fixed($t)||(int)$round->round_no===$latest?' open':'').'><summary>Runde ' . (int) $round->round_no . '</summary>';
+            $html .= '<details class="matemate-round"'.(BergerSchedule::fixed($t)||(int)$round->round_no===$latest?' open':'').'><summary>' . S::teamRoundLabel($t,(int)$round->round_no) . '</summary>';
             foreach ($matches as $m) {
                 if ((int) $m->round_id !== (int) $round->id) {
                     continue;

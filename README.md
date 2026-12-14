@@ -4,13 +4,13 @@
 
 **Good games. Great mates.** Open-Source-Schachturnierverwaltung für Vereine und Veranstalter · Open Source Chess Tournament Manager.
 
-## 1.0.0-rc.2 · zur Prüfung
+## 1.0.0-rc.3 · Release Candidate
 
-RC2 unterstützt die Neuinstallation und das Update von RC1. Vor dem Update Datenbank und Dateien gemeinsam sichern. Das Paket zuerst auf dem getrennten Testsystem installieren. Für Betas gibt es keinen automatischen Migrationspfad.
+RC3 führt [K.-o.-Duelle](docs/duels-rc3.md), [Qualifikation, Team-K.-o. und Doppel-K.-o.](docs/knockout.md), [Trostrunden](docs/trostrunden.md), [konfigurierbare Tabellenwertungen](docs/rankings-rc3.md) und einen [grafischen Spielplan](docs/schedule-rc3.md) ein.
 
-Neu sind die öffentliche Namensanzeige je Spieler, [gesetzte K.-o.-Bäume](docs/knockout.md), Vorgabeturniere, ein Eröffnungskatalog und [flexible Termine](docs/turnierangaben.md). Dazu kommen öffentliche Turnierkommentare, der Joomla-Menütyp „Laufende Turnierserien“ und Verbesserungen der Turnierleitung.
+**Vor dem Update von RC2** Dateien und Datenbank zusammen sichern und die Wiederherstellung testen. Vorhandene K.-o.-Turniere aus früheren Versionen können nicht übernommen werden und sperren das Update auch bei einer Ausnahmegenehmigung. Der Installer löscht keine Turniere. Zuerst eine getrennte Testinstallation verwenden.
 
-[Alle elf Punkte](docs/rc2-aufgaben.md) · [Testbericht](docs/tests-rc2.md) · [Anleitung](docs/guide.md) · [Release Notes](docs/releases/1.0.0-rc.2.md)
+[Testbericht und Grenzen](docs/tests-rc3.md) · [Anleitung](docs/guide.md) · [Release Notes](docs/releases/1.0.0-rc.3.md)
 
 ### Turnierbetrieb
 
@@ -23,7 +23,7 @@ Neu sind die öffentliche Namensanzeige je Spieler, [gesetzte K.-o.-Bäume](docs
 
 ### Installation
 
-Joomla 5.4.7 oder getestetes Joomla 6.x, PHP ab 8.3, MariaDB ab 10.6 oder MySQL ab 8.0.13 mit InnoDB. Das Installationspaket MateMate_Chess_1.0.0-rc.2.zip anhand der separaten SHA-256-Datei prüfen. In Joomla unter System → Installieren → Erweiterungen hochladen. Für öffentliche Seiten einen Menüeintrag anlegen. Der Quellcode-Download von GitHub ist kein Joomla-Paket.
+Joomla 5.4.7 oder getestetes Joomla 6.x, PHP ab 8.3, MariaDB ab 10.6 oder MySQL ab 8.0.13 mit InnoDB. Das Installationspaket MateMate_Chess_1.0.0-rc.3.zip anhand der separaten SHA-256-Datei prüfen. In Joomla unter System → Installieren → Erweiterungen hochladen. Für öffentliche Seiten einen Menüeintrag anlegen. Der Quellcode-Download von GitHub ist kein Joomla-Paket.
 
 [User guide / Anleitung](docs/guide.md) · [Kataloge](docs/katalog.md) · [Updates](docs/updates.md) · [Architektur und Schema](docs/technical.md) · [Roadmap](docs/roadmap.md) · [GitHub und Freigabe](docs/github.md) · [Changelog](CHANGELOG.md) · [Mitwirken](CONTRIBUTING.md) · [Sicherheitsmeldungen](SECURITY.md)
 

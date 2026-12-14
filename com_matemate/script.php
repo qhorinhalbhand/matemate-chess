@@ -68,9 +68,22 @@ return new class implements InstallerScriptInterface {
                 $meta = json_decode(file_get_contents($source.'/release.json'), true);
                 if (($meta['version'] ?? '') !== $to) throw new DomainException('PACKAGE');
             }
+            // Uninstallation deliberately retains data. A reinstall may therefore
+            // encounter the same pre-RC3 schema as a regular upgrade.
+            $table=$db->getPrefix().'matemate_tournaments';
+            if (!$installed && in_array($table,$db->getTableList(),true)
+                && !isset($db->getTableColumns($table)['ko_rules'])
+                && $db->setQuery("SELECT 1 FROM #__matemate_tournaments WHERE format IN ('single_ko','single_ko_double') LIMIT 1")->loadResult()) {
+                throw new DomainException('OLDKO');
+            }
             if ($installed) {
                 $from = json_decode($installed->manifest_cache, true)['version'] ?? '';
                 if (!Guard::upgrade($from, $to)) throw new DomainException('VERSION');
+                // Even a forced update must never reinterpret an old bracket.
+                if (version_compare($from, '1.0.0-rc.3', '<')
+                    && $db->setQuery("SELECT 1 FROM #__matemate_tournaments WHERE format IN ('single_ko','single_ko_double') LIMIT 1")->loadResult()) {
+                    throw new DomainException('OLDKO');
+                }
                 $this->details .= ' from='.$from;
                 $this->location = $db->setQuery('SELECT s.location FROM #__update_sites s JOIN #__update_sites_extensions x ON x.update_site_id=s.update_site_id WHERE x.extension_id='.(int)$installed->extension_id)->loadResult();
                 $events = Guard::active($db);
@@ -106,7 +119,7 @@ return new class implements InstallerScriptInterface {
         while ($scope = array_pop($this->locks)) Guard::unlock($db, $scope);
     }
 
-    public function install(InstallerAdapter $adapter): bool { return true; }
+    public function install(InstallerAdapter $adapter): bool { return $this->update($adapter); }
     public function update(InstallerAdapter $adapter): bool
     {
         // MySQL lacks portable ADD COLUMN IF NOT EXISTS. Recheck each table on retry.
@@ -115,7 +128,16 @@ return new class implements InstallerScriptInterface {
             'players'=>[
                 'public_visibility' => "VARCHAR(12) NOT NULL DEFAULT 'full'",
             ],
+            'single_games'=>[
+                'ko_meta' => "TEXT NULL",
+                'ko_winner' => "INT UNSIGNED NULL",
+            ],
+            'series'=>[
+                'ranking_order' => "VARCHAR(80) NULL",
+            ],
             'tournaments'=>[
+                'ko_rules' => "MEDIUMTEXT NULL",
+                'ranking_config' => "MEDIUMTEXT NULL",
                 'expected_entries' => "INT UNSIGNED NOT NULL DEFAULT 0",
                 'ko_plan' => "MEDIUMTEXT NULL",
                 'event_comment' => "TEXT NULL",

@@ -14,6 +14,7 @@ final class PrizeEngine
         $out=[]; $used=[]; $groups=[];
         // User clarified U means born in or after the cutoff year. Old direction flags are ignored.
         $out['u_direction']='after';
+        if (!empty($input['share_ties'])) $out['share_ties']=1;
         foreach(self::KEYS as $key){
             $required=str_starts_with($key,'rank');
             $raw=$input[$key]??($required?self::DEFAULTS[$key]:0);
@@ -22,6 +23,9 @@ final class PrizeEngine
             if(!$required && $value===0) continue;
             if($value<1||$value>14||isset($used[$value])) throw new \InvalidArgumentException('Preis-Punktwerte müssen eindeutig sein und zwischen 1 und 14 liegen.');
             $used[$value]=true; $out[$key]=$value;
+            $choice = $input[$key.'_choice'] ?? 0;
+            if (!is_scalar($choice) || !ctype_digit((string)$choice)) throw new \InvalidArgumentException('COM_MATEMATE_RANK_INVALID');
+            if ($choice) $out[$key.'_choice'] = (int)$choice;
             $amount = EventDetails::plain($input[$key.'_amount'] ?? '', 60);
             if ($amount !== '') $out[$key.'_amount'] = $amount;
             if(str_starts_with($key,'rating')){
@@ -75,8 +79,11 @@ final class PrizeEngine
         foreach(self::KEYS as $key)if(isset($config[$key]))$prizes[$key]=$config[$key];
         arsort($prizes,SORT_NUMERIC);
         foreach($prizes as $key=>$value){
-            $winner=null;
+            $tied=[]; $bestRank=null;
             $start=str_starts_with($key,'rank')?(int)substr($key,4)-1:0;
+            // Never cut a tied group in half at the nominal prize boundary.
+            while ($start>0 && isset($people[$start]->prize_rank)
+                && $people[$start-1]->prize_rank===$people[$start]->prize_rank) $start--;
             foreach(array_slice($people,$start) as $p){
                 $id=(int)$p->id;if(isset($awarded[$id]))continue;
                 if (in_array($key[0], ['u','o'], true) && !(int)($p->age_prizes ?? 1)) continue;
@@ -97,10 +104,18 @@ final class PrizeEngine
                     $age=$year-$birth-(substr($eventDate,5)<$birthday?1:0);
                     if($age<$config[$key.'_age'])continue;
                 }
-                $winner=$id;$awarded[$id]=true;break;
+                $rank=$p->prize_rank??$id;
+                if ($bestRank!==null && $rank!==$bestRank) break;
+                $bestRank=$rank;
+                $tied[]=$id;
             }
-            $out[]=['key'=>$key,'label'=>self::label($key,$config),'value'=>$value,'player_id'=>$winner]
-                + (isset($config[$key.'_amount']) ? ['amount'=>$config[$key.'_amount']] : []);
+            $choice=$config[$key.'_choice']??0;
+            if (in_array($choice,$tied,true)) $tied=[$choice];
+            foreach ($tied as $id) $awarded[$id]=true;
+            $award=['key'=>$key,'label'=>self::label($key,$config),'value'=>$value,'player_id'=>count($tied)===1?$tied[0]:null];
+            if (count($tied)>1) $award['player_ids']=$tied;
+            if (isset($config[$key.'_amount'])) $award['amount']=$config[$key.'_amount'];
+            $out[]=$award;
         }
         return $out;
     }
@@ -111,7 +126,7 @@ final class PrizeEngine
         if(!is_array($rows)||!$rows)return '';
         usort($rows,static fn($a,$b)=>(int)$b['value']<=>(int)$a['value']);
         $html='<section class="matemate-section"><h3>Preisträger</h3><div class="matemate-table-wrap"><table class="matemate-table table"><thead><tr><th>Preis</th>'.($showValue?'<th>Preis-Punktwert</th>':'').'<th>Preisträger/-in</th></tr></thead><tbody>';
-        foreach($rows as $r)$html.='<tr><td>'.MateMateService::h($r['label'].(isset($r['amount'])?' · '.$r['amount']:'')).'</td>'.($showValue?'<td>'.(int)$r['value'].'</td>':'').'<td>'.($r['player_id']===null?'Nicht vergeben':$name((int)$r['player_id'])).'</td></tr>';
+        foreach($rows as $r)$html.='<tr><td>'.MateMateService::h($r['label'].(isset($r['amount'])?' · '.$r['amount']:'')).'</td>'.($showValue?'<td>'.(int)$r['value'].'</td>':'').'<td>'.(isset($r['player_ids']) ? implode(' / ',array_map($name,$r['player_ids'])) : ($r['player_id']===null?'Nicht vergeben':$name((int)$r['player_id']))).'</td></tr>';
         return $html.'</tbody></table></div></section>';
     }
 }

@@ -6,8 +6,19 @@ require __DIR__.'/../com_matemate/admin/src/Shared/Knockout.php';
 function verify(bool $ok, string $test): void {
     if (!$ok) throw new RuntimeException($test);
 }
-foreach (array_merge(range(2,33),[63,64,65,127,128,129,153,257,513,1025]) as $count) {
+foreach (array_merge(range(2,33),[63,64,65,127,128,129,153,206,256,257,512,513,1025]) as $count) {
     $seeds=range(1,$count);
+    $depth=(int)ceil(log($count,2));
+    verify(K::roundKey(1,$depth,$count)===($count===2**$depth ? (string)$count : 'PRELIMINARY'),"opening $count");
+    verify(K::roundKey($depth,$depth,$count)==='2',"final $count");
+    $rows=array_map(fn($id)=>(object)['player'=>(object)['player_id'=>$id],'points'=>$id,'sb'=>100-$id],array_reverse($seeds));
+    $lost=[];
+    foreach($seeds as $id) if($id>1)$lost[$id]=$depth-(int)floor(log($id-1,2));
+    $rows=K::rank($rows,$lost);
+    foreach($rows as $j=>$row){
+        $rank=$j ? 1+2**(int)floor(log($j,2)):1;
+        verify($row->rank===$rank && $row->rank_end===min($count,max(1,2*($rank-1))),"shared $count $j");
+    }
     $slots=K::slots($seeds);
     $size=count($slots);
     verify($size===2**(int)ceil(log($count,2)),"size $count");

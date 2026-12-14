@@ -7,6 +7,11 @@ use Joomla\CMS\Language\Text;
 
 final class KnockoutRenderer
 {
+    public static function stage(array $frame,int $number): string
+    {
+        return self::label($frame['kind']).' · '.self::label('ROUND').' '.$number;
+    }
+
     private static function label(string $key): string
     {
         return MateMateService::h(Text::_('COM_MATEMATE_KO_'.$key));
@@ -40,6 +45,31 @@ final class KnockoutRenderer
     {
         if (empty($t->ko_plan)) return '';
         $plan=json_decode($t->ko_plan,true,512,JSON_THROW_ON_ERROR);
+        if (!empty($plan['double'])) {
+            $de=DoubleElimination::state($plan,$games);
+            $frames=$de['frames'];
+            if (count($rounds)>count($frames)) $frames[]=$de;
+            $html='<section class="matemate-section"><h3>'.self::label('DE').'</h3>';
+            foreach ([['UPPER'],['LOWER'],['GRAND','RESET']] as $lane) {
+                $html.='<div class="matemate-bracket">';
+                foreach ($frames as $i=>$frame) {
+                    if (!in_array($frame['kind'],$lane,true)) continue;
+                    $html.='<section><h4>'.self::stage($frame,$i+1).'</h4><ol>';
+                    foreach ($frame['pairs'] as $j=>[$a,$b]) {
+                        $winner=$frame['winners'][$j]??0;
+                        $html.='<li>'.($a===$winner?'✓ ':'').$name($a).' – '.($b===$winner?'✓ ':'').$name($b).'</li>';
+                    }
+                    foreach ($frame['byes'] as $pid) $html.='<li>'.$name($pid).' · '.self::label('BYE').'</li>';
+                    $html.='</ol></section>';
+                }
+                $html.='</div>';
+            }
+            return $html.'</section>';
+        }
+        if (!empty($plan['offset'])) {
+            $rounds=array_slice($rounds,$plan['offset']);
+            $games=Qualification::bracket($games,$plan['offset']);
+        }
         $legs=$t->format===MateMateService::FORMAT_SINGLE_KO_DOUBLE ? 2 : 1;
         $frames=Knockout::frames($plan,$games,$legs);
         $rank=array_flip($plan['seeds']);
@@ -48,7 +78,7 @@ final class KnockoutRenderer
             .self::label(strtoupper($plan['method'])).' · '.self::label($plan['reseed']?'RESEED':'FIXED').'</p>'
             .'<div class="matemate-bracket">';
         foreach ($frames as $r=>$frame) {
-            $html.='<section><h4>'.self::label('ROUND').' '.($r+1).'</h4><ol>';
+            $html.='<section><h4>'.Knockout::roundName($r+1,count($frames),count($rank)).'</h4><ol>';
             $board=0;
             $arranged=isset($rounds[$r]) || ($r>0 && ($rounds[$r-1]->status??'')==='completed');
             foreach(array_chunk($frame['slots'],2) as $i=>$pair) {

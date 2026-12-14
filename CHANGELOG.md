@@ -1,5 +1,13 @@
 # MateMate Chess
 
+## 1.0.0-rc.3 · 15.12.2026 · Vorabversion
+
+- K.-o. mit wechselnden Farben, mehreren Hauptpartien, Stufen, Armageddon, Platzierungsspielen und geschützter Ergebniskorrektur. Rang nach Ausscheidungsrunde, aufklappbare Platzbereiche und zweisprachige Rundennamen.
+- Schweizer oder Rundenturnier-Qualifikation, feste Tandemteams, getrennte Trostturniere und Double Elimination im Einzel.
+- Tabellenkriterien mit Prioritäten, Serienreihenfolge und geteilten Preisen. Standard bleibt Punkte, Buchholz, Sonneborn-Berger.
+- Grafischer Spielplan, Terminassistent, Verschiebungen und öffentlicher iCalendar-Download.
+- Update von RC2 mit Erhalt der unterstützten Daten. **Keine Übernahme bestehender K.-o.-Turniere.** Der Installer bricht in diesem Fall vor Datenänderungen ab.
+
 ## 1.0.0-rc.2 · 13.12.2026 · zur Prüfung
 
 - Namensschutz in Verzeichnis, Ranglisten, Serien, Paarungen, Ergebnissen und Spielerhistorien. Eingeschränkte Profile sind öffentlich nicht direkt abrufbar.

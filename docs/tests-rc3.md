@@ -1,0 +1,31 @@
+# RC3 · Prüfbericht vom 15. Dezember 2026
+
+Ausgangspunkt war der zusammengeführte RC2-Stand a4f3660. Alle lokalen Installationen verwenden getrennte Testdatenbanken und künstliche Spieler. Keine Installation oder Änderung auf einem Vereinsserver.
+
+## Funktionsumfang und Befunde
+
+| Abschnitte | Umsetzung und Prüfnachweis |
+| --- | --- |
+| 1–4, 13, 15 | [K.-o.-Duelle](duels-rc3.md) mit Standardbaum, manueller und zufälliger Setzung, Neusetzung, Hauptpartien, früher Entscheidung, Stufen und Armageddon. tests/duels.php, tests/duel-editor.py, tests/rating-service.php. Das Armageddon-Remis bleibt ein Remis. Glicko-2 wertet nur entsprechend markierte Chess960-Partien aus. |
+| 5–8 | [Ranggruppen und Rundennamen](knockout.md), Bronze und weitere Platzierungsgruppen. tests/knockout.php und tests/duels.php decken Felder bis 1.025 ab. Auf Joomla wurde ein Feld mit 153 Personen bis zum Abschluss gespielt, mit 103 Freilosen und 152 Begegnungen. |
+| 9–12 | Qualifikation im Schweizer System oder Rundenturnier, Team-K.-o., [Trostrunden](trostrunden.md) sowie Doppel-K.-o. im Einzel. tests/qualification.php, tests/double-elimination.php, tests/fixtures/consolation.php, tests/integration/joomla-knockout.php und joomla-team-ko.php. Ausgeschiedene Personen, Gleichstand am Schnitt, zwei Finalverläufe, Pausen und Farbwechsel geprüft. |
+| 14–19 | [Schema und Update](technical.md), Transaktionen, bestehende ACL und Datenschutzpfade. Korrekturtests verhindern den Austausch bereits gespielter Gegner. Bei Farbtausch wird eine neue Spiel-ID erzeugt, damit ein altes Formular kein Ergebnis für die falsche Farbe einträgt. |
+| 20 | [Tabellen, Preise und Serien](rankings-rc3.md). Standard, veränderte Reihenfolgen, Direktvergleich, Gleichstand, unveränderte Schweizer Paarungen, Unveränderlichkeit nach Abschluss, bestehende Preislogik und Editorbedienung wurden getestet. |
+| 21 | [Spielplanung](schedule-rc3.md). PHP prüft gespeicherte RC2-Daten und Validierung. Chromium prüft Kalenderfelder, Kopieren, Löschen, Verteilung, Verschieben, Wiederholungen und Zeitumstellung. Keine automatische Kalender-Synchronisation. |
+
+## Durchführung
+
+- RC2 als separater Export mit 27 PHP-Skripten vor den Änderungen. RC3 mit 32 Skripten über `foreach ($f in Get-ChildItem tests/*.php) { php $f.FullName; if ($LASTEXITCODE) { break } }`. Der alte Test der Paarungsmodus-Sperre prüft jetzt die Auswahl des Paarungsmodus statt aller unabhängigen Auswahlfelder der gesamten Seite.
+- Alle acht Python-Skripte im Stamm von tests über `foreach ($f in Get-ChildItem tests/*.py) { python $f.FullName }`. Drei Offline-Release-Tests, Chromium für Kontrast, Breiten, Datenschutzlayout, manuelle Auswahl und die drei neuen Editoren. OpenSkill.py 6.2.0 mit 512 Begegnungen und neun Vergleichswerten pro Begegnung, maximale absolute Abweichung 7,11 × 10⁻¹⁵.
+- PHP-Lint über 103 Dateien unter com_matemate und tests, XML-Parser, gleichartige DE/EN-Schlüsselsätze, Prüfung auf doppelte Schlüssel, `python tools/build.py ../artifacts`, 91 ZIP-Einträge mit CRC und internem SHA-256-Inventar. Die separate .sha256-Datei gehört zum jeweiligen Paket.
+- Lokal Joomla 5.4.7 und 6.2.2, PHP 8.3.20 und MariaDB 11.4.8. Installation über `php cli/joomla.php extension:install --path=PAKET`. CLI-Integration mit `php tests/integration/joomla-SUITE.php TESTPFAD --synthetic-local-test` für matemate, ratings, rounds, registration, update-lock, openings, knockout und team-ko. Erstinstallationen mit demselben Funktionsstand vor Entfernen einer Leerzeile am Ende von schedule.js. GitHub Actions prüft das Commit-Paket mit MySQL.
+- Update einer lokalen RC2-Installation per `python tests/integration/upgrade-browser.py BASISURL PAKET --synthetic-local-test` mit einem RC3-Zwischenbuild auf beiden Versionen. Jeweils Ablehnung bei bestehendem K.-o. auch mit Ausnahme, separate Ablehnung bei laufendem Turnier, Erfolg nach bewusster versionsgebundener Ausnahme ohne K.-o. Der RC-Kanal und der manuelle Suchmodus blieben erhalten. Verglichen wurden Prüfsummen von Spielern, Anmeldungen, Runden, Ratings, Modellhistorien und Joomla-Assets sowie Einzelpartien, Termine und gespeicherte Preise. Keine Differenz. Die erste Anmeldung bei Joomla 6 überschritt das lokale PHP-Zeitlimit, der Wiederholungslauf mit höherem Limit war erfolgreich.
+- `python tests/integration/overview-browser.py BASISURL` prüft auf beiden Joomla-Versionen die Oberfläche mit synthetischem Administrator. Im PHP-Testserver wurde die lokale Basisadresse explizit konfiguriert, da Joomla sonst Skripte fälschlich unter /administrator/media anforderte.
+
+## Grenzen und manuelle Abnahme
+
+1. Keine Migration von K.-o.-Turnieren aus RC1 oder RC2. Vor dem Update sichern, Wiederherstellung testen und die beiden entbehrlichen Testturniere selbst prüfen. Der Installer löscht nichts. Die erneute Installation über Tabellen einer früher deinstallierten Version wurde statisch geprüft, nicht als eigener Live-Test durchgeführt.
+2. Die Qualifikation bietet Los oder bestätigte Reihenfolge bei Gleichstand. Ein eigenständig ausgeloster Stichkampf am Schnitt fehlt. Rundenspezifische Duellregeln werden als JSON eingegeben. Die Zeitplanung übernimmt keine automatische Schätzung der Dauer von Platzierungsspielen und synchronisiert bedingte Termine nicht mit Ergebnissen.
+3. Im Tandem sind nur ungerade Matchlängen vorgesehen. Doppel-K.-o. gilt für Einzel ohne Qualifikation und ohne Platzierungsspiele. Eine fortlaufende Trostrunde erfordert die Auswahl der nachrückenden Spieler. Die allgemeine Spielerhistorie gruppiert nach Turnierdisziplin. Verbandswertungen werden nicht verändert.
+4. Keine vollständige FIDE-Auswertung ungespielter Runden. Cut, Median und Gegnerschnitt wurden deshalb zurückgestellt. Keine eigenen gespeicherten Wertungsvorlagen oder separaten Turnierexporte. Weitere Einschränkungen stehen in den verlinkten Teilberichten.
+5. Vor Vereinseinsatz zwei gleichzeitig meldende Konten, Jugend- und Gastansichten, lokale Template-Overrides, Sprachumschaltung, Kalenderimport, Termine in der Zeitumstellung und Preisentscheidungen mit den realen Vereinsregeln prüfen. Die automatisierten Sperr- und Formularprüfungen ersetzen keinen Lasttest oder externen Sicherheitstest. Nicht alle Kombinationen aus Teilnehmerzahl, Modus und Gerät wurden in Joomla durchgespielt.

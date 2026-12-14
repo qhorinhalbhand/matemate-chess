@@ -10,7 +10,16 @@
 4. Über Menüs → Neuer Eintrag die Turnierübersicht wählen, Zugriffsgruppe zuweisen und veröffentlichen. Unveröffentlichte Turniere mit einem Gastkonto kontrollieren. Für reine Vereinsnutzung die Joomla-Zugriffsrechte der Komponente und direkte URLs prüfen. Ein versteckter Menüpunkt ist kein Zugriffsschutz.
 5. Unter Darstellung & Branding eigenes Logo aus der lokalen Medienverwaltung und Vereinsnamen einrichten, Vereinsbranding einschalten. Das Softwarelogo kann oben oder unten, klein, vollständig oder gar nicht erscheinen. Für eine neutrale Darstellung auch „Powered by“ abwählen.
 
-## Von RC1 aktualisieren
+## RC3 installieren und einrichten
+
+Vor dem Update von RC2 eine vollständige Sicherung anlegen und die Wiederherstellung auf einer getrennten Installation prüfen. Bei vorhandenen K.-o.-Turnieren anhalten. RC3 kann diese Daten nicht übernehmen. Auch eine erzwungene Aktualisierung kann diese Sperre nicht umgehen. Die Entscheidung über entbehrliche Testturniere liegt beim Betreiber. Die Komponente nicht zum Aktualisieren deinstallieren.
+
+1. In der Turnierverwaltung Einzel oder Tandem wählen. Für K.-o. beim Anlegen die [Duellregeln](duels-rc3.md) festlegen, gegebenenfalls [Qualifikation oder Doppel-K.-o.](knockout.md) wählen. Bei Tandem zuerst die festen Teams bilden.
+2. Unter Spieltage Kalender und Ortszeiten eintragen oder einen Vorschlag erzeugen. Vorschau, Reserve und fehlende Zeitfenster prüfen. [Spielplan und Kalenderexport](schedule-rc3.md).
+3. Für Tabellen vor der ersten Runde die [Wertungskriterien](rankings-rc3.md) ordnen. Die Schweizer Paarungen bleiben davon unabhängig. Vor einem Phasenwechsel alle Ergebnisse kontrollieren. Für ausgeschiedene Spieler kann die Leitung ein [Trostturnier](trostrunden.md) anlegen.
+4. Vor Abschluss offene Partien, geteilte Plätze und Preisentscheidungen prüfen. Der Abschluss sperrt Ergebnisse und veröffentlicht gegebenenfalls interne Wertungen.
+
+## Von RC1 auf RC2 aktualisieren
 
 Vor dem Update die [Sicherung und Wiederherstellung](updates.md) testen. Im Wartungsfenster das geprüfte RC2-Paket über Joomla installieren. Bestehende Konten behalten ihre bisherige Namensdarstellung. Joomla-Seitencache und zwischengeschaltete Caches leeren und anschließend eingeschränkte Konten als Gast prüfen. Auf dem Testserver für künftige Vorabversionen den RC-Kanal wählen. Bis Stable keine Tests auf dem Produktivserver.
 

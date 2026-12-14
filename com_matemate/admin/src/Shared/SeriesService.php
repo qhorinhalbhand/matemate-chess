@@ -71,7 +71,7 @@ final class SeriesService
         )->loadObjectList();
     }
 
-    public static function save(int $id, string $title, mixed $planned, mixed $drops, mixed $bonus, string $points, bool $published): int
+    public static function save(int $id, string $title, mixed $planned, mixed $drops, mixed $bonus, string $points, bool $published, ?array $order=null): int
     {
         $title = trim($title);
         if ($id < 0 || !preg_match('/\A.{1,190}\z/us', $title)) {
@@ -83,6 +83,7 @@ final class SeriesService
             'bonus' => $settings['bonus'], 'placement_points' => implode(',', $settings['points']),
             'published' => (int) $published,
         ];
+        if ($order!==null) $row->ranking_order = implode(',',SeriesScoring::order($order));
         if ($id === 0) {
             MateMateService::db()->insertObject('#__matemate_series', $row, 'id');
             return (int) $row->id;
@@ -147,6 +148,7 @@ final class SeriesService
             return null;
         }
         $settings = SeriesScoring::settings($series->planned, $series->drops, $series->bonus, $series->placement_points);
+        $settings['order'] = explode(',',$series->ranking_order??'total');
         $events = $upcoming = $placements = $names = [];
         foreach (self::events($id, $public) as $event) {
             if ($event->status !== 'completed') {

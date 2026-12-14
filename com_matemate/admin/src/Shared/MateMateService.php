@@ -21,7 +21,13 @@ require_once __DIR__ . '/PlayingDays.php';
 require_once __DIR__ . '/BergerSchedule.php';
 require_once __DIR__ . '/SingleEngine.php';
 require_once __DIR__ . '/Knockout.php';
+require_once __DIR__ . '/DoubleElimination.php';
+require_once __DIR__ . '/Qualification.php';
+require_once __DIR__ . '/KnockoutDuel.php';
+require_once __DIR__ . '/KnockoutDuelRenderer.php';
 require_once __DIR__ . '/KnockoutRenderer.php';
+require_once __DIR__ . '/Consolation.php';
+require_once __DIR__ . '/RankingView.php';
 require_once __DIR__ . '/SingleRenderer.php';
 require_once __DIR__ . '/EventDetails.php';
 require_once __DIR__ . '/OpeningBook.php';
@@ -32,8 +38,12 @@ require_once __DIR__ . '/RoleSetup.php';
 require_once __DIR__ . '/PlayerStatsRenderer.php';
 require_once __DIR__ . '/SeriesService.php';
 
+require_once __DIR__ . '/TeamKnockout.php';
+
 final class MateMateService
 {
+    use TeamKnockout;
+    use Consolation;
     public const FORMAT_SWISS_FIXED = 'swiss_fixed';
     public const FORMAT_RR_FIXED = 'rr_fixed';
     public const FORMAT_SWISS_RANDOM = 'swiss_random';
@@ -194,6 +204,7 @@ final class MateMateService
     public static function formats(): array
     {
         return [
+            'team_ko' => 'Tandem – K.-o.',
             self::FORMAT_SWISS_FIXED => 'Schweizer System – feste Teams',
             self::FORMAT_RR_FIXED => 'Rundenturnier – feste Teams',
             self::FORMAT_SWISS_RANDOM => 'Schweizer System – zufällige Teams',
@@ -417,14 +428,18 @@ final class MateMateService
         }
         return self::insert('tournaments', (object) ([
             'event_comment'=>OpeningBook::comment($data['event_comment']??''),
+            'ko_rules'=>self::isSingleKnockout((object)['format'=>$format])
+                ? json_encode(KnockoutDuel::config((array)($data['ko_rules']??[]),self::koLegs((object)['format'=>$format]),$discipline),JSON_THROW_ON_ERROR)
+                : ($format==='team_ko'?self::teamRules((array)($data['ko_rules']??[])):null),
             'title' => $title, 'event_date' => $date, 'format' => $format, 'discipline'=>$discipline,
             'expected_entries' => PlayingDays::expectation((object)['format'=>$format], (int)($data['expected_entries'] ?? 0)),
             'rounds' => $rounds,
             'published' => !empty($data['published']) ? 1 : 0,
+            'ranking_config'=>json_encode(Ranking::config((object)['format'=>$format]),JSON_THROW_ON_ERROR),
             'nickname_only' => $nameMode, 'prize_config'=>json_encode($prizes, JSON_THROW_ON_ERROR),
             'archived' => 0, 'status' => 'planned', 'created_by' => $userId,
             'created' => Factory::getDate()->toSql(), 'modified' => Factory::getDate()->toSql(),
-        ] + $rating + PlayingDays::validate($date,(string)($data['round_days']??'')) + EventDetails::validate($data['event_time'] ?? '', $data['time_control'] ?? '')));
+        ] + $rating + PlayingDays::validate($date,(string)($data['round_days']??''),(object)['format'=>$format]) + EventDetails::validate($data['event_time'] ?? '', $data['time_control'] ?? '')));
     }
 
     public static function setTournamentFlag(int $id, string $field, int $value): void
@@ -474,13 +489,54 @@ final class MateMateService
             }
             $row = ['id'=>$id, 'event_date'=>$date, 'modified'=>Factory::getDate()->toSql()]
                 + EventDetails::validate($time, $control);
-            $row += PlayingDays::validate($date, $roundDays ?? PlayingDays::lines($t));
+            if ($roundDays !== null) {
+                $row += PlayingDays::validate($date,$roundDays,$t);
+                $old=Schedule::read($t);
+                $new=Schedule::read((object)$row);
+                if ($old!==$new) {
+                    Schedule::protect($old,$new,Schedule::states($t));
+                    $request=json_decode($roundDays,true);
+                    if ($old && (($request['confirmed']??false)!==true || ($request['revision']??null)!==Schedule::revision($t))) {
+                        throw new \InvalidArgumentException(\Joomla\CMS\Language\Text::_('COM_MATEMATE_CAL_CONFIRM'));
+                    }
+                }
+            }
             if ($t->status === 'planned' && $expectedEntries !== null) {
                 $row['expected_entries'] = PlayingDays::expectation($t, $expectedEntries);
             }
             // Joomla skips nulls by default. Allow the organizer to clear either optional field.
             $record = (object)$row;
             self::db()->updateObject('#__matemate_tournaments', $record, 'id', true);
+        });
+    }
+
+    public static function setRanking(int $id, array $modes, bool $confirmed, int $userId, string $revision): void
+    {
+        self::transactional(static function() use ($id,$modes,$confirmed,$userId,$revision): void {
+            $t = self::lockTournament($id);
+            if ($t->status==='completed' || $t->archived || $t->format==='team_ko' || self::isSingleKnockout($t)) {
+                throw new \RuntimeException('COM_MATEMATE_RANK_LOCKED');
+            }
+            if (!hash_equals(hash('sha256',(string)($t->ranking_config??'')),$revision)) {
+                throw new \RuntimeException('COM_MATEMATE_RANK_STALE');
+            }
+            $active = $info = [];
+            foreach ($modes as $key=>$mode) {
+                if (!in_array($key,Ranking::available($t),true) || !in_array($mode,['active','info','off'],true)) {
+                    throw new \InvalidArgumentException('COM_MATEMATE_RANK_INVALID');
+                }
+                if ($mode==='active') $active[] = $key;
+                if ($mode==='info') $info[] = $key;
+            }
+            $new = Ranking::validate($t,$active,$info);
+            $old = Ranking::config($t);
+            if ($old===$new) return;
+            if (!$confirmed && ($t->status!=='planned' || self::rounds($id))) {
+                throw new \RuntimeException('COM_MATEMATE_RANK_CONFIRM');
+            }
+            $log = json_decode((string)($t->ranking_config??''),true)['log'] ?? [];
+            $log[] = ['user'=>$userId,'time'=>Factory::getDate()->toSql(),'old'=>$old,'new'=>$new];
+            self::update('tournaments',(object)['id'=>$id,'ranking_config'=>json_encode($new+['log'=>$log],JSON_THROW_ON_ERROR)]);
         });
     }
 
@@ -499,6 +555,7 @@ final class MateMateService
     {
         self::transactional(static function()use($id):void{
             $t=self::lockTournament($id);$db=self::db();
+            if (self::isSingleKnockout($t) && self::consolationChild($id)) throw new \RuntimeException('Das Hauptturnier besitzt ein Trostturnier.');
             if($t->status==='completed')throw new \RuntimeException('Abgeschlossene Turniere können nicht gelöscht werden.');
             $db->setQuery('SELECT COUNT(*) FROM '.$db->quoteName('#__matemate_rating_history').' WHERE tournament_id = '.$id);
             if((int)$db->loadResult()>0)throw new \RuntimeException('Turnier besitzt bereits Wertungshistorie.');
@@ -522,7 +579,16 @@ final class MateMateService
         foreach(self::standings($id) as $row){
             $ids=isset($row->player)?[(int)$row->player->player_id]:array_map(static fn($p)=>(int)$p->id,$row->players??[]);
             sort($ids,SORT_NUMERIC);
-            foreach($ids as $pid){if(isset($seen[$pid]))continue;$seen[$pid]=true;$p=self::player($pid);if($p){$p->prize_rating=(float)($snapshots[$pid]->$ratingField??0);$people[]=$p;}}
+            foreach ($ids as $pid) {
+                if (isset($seen[$pid])) continue;
+                $seen[$pid]=true;
+                $p=self::player($pid);
+                if (!$p) continue;
+                // Unconfigured RC2 events retain the original one-winner allocation until opt-in.
+                if (isset($t->ranking_config) || !empty($config['share_ties'])) $p->prize_rank=(int)$row->rank;
+                $p->prize_rating=(float)($snapshots[$pid]->$ratingField??0);
+                $people[]=$p;
+            }
         }
         $rows=PrizeEngine::allocate($config,$people,(string)$t->event_date);
         $label=match($ratingField){'entry_classic_elo'=>'ELO','entry_dwz'=>'DWZ','entry_rapid_elo'=>'Rapid-ELO','entry_blitz_elo'=>'Blitz-ELO','entry_chess960_elo'=>'Chess960-ELO',default=>'Tandem-ELO'};
@@ -546,6 +612,10 @@ final class MateMateService
     {
         return self::transactional(static function () use ($tournamentId, $playerIds, $expectedRounds): int {
             $t = self::lockTournament($tournamentId);
+            $pool=self::consolationRoster($t,true);
+            if ($pool!==null && array_diff(array_map('intval',$playerIds),$pool)) {
+                throw new \RuntimeException('Nur endgültig ausgeschiedene Spieler des Hauptturniers können teilnehmen.');
+            }
             $teamsAlreadyDrawn = (bool) self::fixedTeams($tournamentId);
             $rounds=self::rounds($tournamentId);
             if($expectedRounds!==null&&$expectedRounds!==count($rounds))throw new \RuntimeException('Rundenstand geändert. Bitte neu laden.');
@@ -582,7 +652,7 @@ final class MateMateService
     /** Participant state is local to the event, never the global player flag. */
     public static function participantWindow(object $t,array $rounds): bool
     {
-        return empty($t->ko_plan)&&!BergerSchedule::fixed($t)&&$t->status!=='completed'&&!(int)$t->archived&&(self::isRoundRobin($t)||self::isSingleRoundRobin($t)||self::isSingleKnockout($t)||count($rounds)<(int)$t->rounds)&&(!$rounds||end($rounds)->status==='completed');
+        return (!$rounds||(!self::isSingleKnockout($t)&&$t->format!=='team_ko'))&&empty($t->ko_plan)&&!BergerSchedule::fixed($t)&&$t->status!=='completed'&&!(int)$t->archived&&(self::isRoundRobin($t)||self::isSingleRoundRobin($t)||self::isSingleKnockout($t)||count($rounds)<(int)$t->rounds)&&(!$rounds||end($rounds)->status==='completed');
     }
     private static function assertParticipantWindow(object $t,array $rounds): void
     {
@@ -787,7 +857,7 @@ final class MateMateService
     {
         self::transactional(static function () use ($tournamentId, $newCount): void {
             $t = self::lockTournament($tournamentId);
-            if (!TournamentRules::canChangeRoundCount($newCount, count(self::rounds($tournamentId)), $t->status === 'completed', self::isRoundRobin($t)||self::isSingleRoundRobin($t)||self::isSingleKnockout($t))) {
+            if (!TournamentRules::canChangeRoundCount($newCount, count(self::rounds($tournamentId)), $t->status === 'completed', self::isRoundRobin($t)||self::isSingleRoundRobin($t)||self::isSingleKnockout($t)||$t->format==='team_ko')) {
                 throw new \RuntimeException('Die Rundenzahl kann nur bei offenen Schweizer oder MonsterDYP-Turnieren geändert werden, zwischen der bereits erzeugten Rundenzahl (mindestens 1) und 30.');
             }
             self::update('tournaments', (object)['id'=>$tournamentId,'rounds'=>$newCount,'modified'=>Factory::getDate()->toSql()]);
@@ -800,6 +870,8 @@ final class MateMateService
         if (self::isSingle($t)) {
             if ($players < 2) return 'Mindestens zwei Teilnehmer werden benötigt.';
             if(self::isSingleRoundRobin($t)||self::isSingleKnockout($t))return null;
+            // A rolling consolation field grows after each completed knockout round.
+            if ((self::consolationLink($t)['mode']??'')==='rolling') return null;
             $max = TournamentRules::maxRematchFreeRounds($players,false);
             return (int)$t->rounds > $max ? 'Zu wenige Spieler für die geplanten Runden (höchstens '.$max.').' : null;
         }
@@ -808,7 +880,7 @@ final class MateMateService
             if ($players % 2 !== 0) return 'Für feste Tandemteams ist eine gerade Teilnehmerzahl erforderlich.';
             if ((!self::isRandom($t) || $teams > 0) && $teams * 2 !== $players) return 'Bitte alle Teilnehmer vollständigen Teams zuordnen.';
             $teams = intdiv($players,2);
-            if (self::isRoundRobin($t)) return null;
+            if (self::isRoundRobin($t)||$t->format==='team_ko') return null;
         }
         $upperBound = TournamentRules::maxRematchFreeRounds(self::isDyp($t) ? $players : $teams,self::isDyp($t));
         return (int)$t->rounds > $upperBound
@@ -895,6 +967,7 @@ final class MateMateService
             if ($mode!=='swiss'||$manual||$manualBye) throw new \InvalidArgumentException('Ungültiger Rundenturniermodus.');
             return self::drawBergerSchedule($t);
         }
+        if ($t->format==='team_ko') return self::teamDraw($t,$rounds,$mode,$manual);
         if (self::isSingle($t)) return self::buildSingleRound($t,$rounds,$mode,$manual,$manualBye);
         if($mode!=='swiss'||$manual||$manualBye)throw new \RuntimeException('Diese Paarungsoption ist nur für Einzelturniere verfügbar.');
         if ($rounds) {
@@ -1057,19 +1130,43 @@ final class MateMateService
     private static function singleStandings(object $t,array $participants,array $games,array $byes): array
     {
         if(self::isSingleDoubleSwiss($t))$byes=array_map(static fn($n)=>2*$n,$byes);
+        if (self::isSingleKnockout($t)) {
+            $participants=array_filter($participants,static fn($p)=>(int)$p->tournament_active===1);
+        }
         $rows=SingleEngine::standings($participants,$games,$byes);
         if(!self::isSingleKnockout($t))return $rows;
-        $progress=[];$rounds=self::rounds((int)$t->id);
-        foreach($rounds as $r){
-            $rn=(int)$r->round_no;$rg=array_values(array_filter($games,static fn($g)=>(int)$g->round_id===(int)$r->id));
-            foreach($rg as $g)foreach([(int)$g->white_id,(int)$g->black_id] as $pid)$progress[$pid]=$rn;
-            foreach(self::koRoundWinners($t,(int)$r->id,$rg) as $pid)$progress[$pid]=$rn+1;
+        $plan=json_decode($t->ko_plan??'{}',true,512,JSON_THROW_ON_ERROR);
+        $q=json_decode($t->ko_rules??'{}',true)['qual']??[];
+        if ($q && !$plan) return Ranking::sort($rows,$q['criteria'],$games);
+        $tail=[];
+        if ($q) {
+            $games=Qualification::bracket($games,$plan['offset']);
+            $rows=array_values(array_filter($rows,static function($row) use($plan,&$tail) {
+                $id=(int)$row->player->player_id;
+                if (!isset($plan['tail'][$id])) return true;
+                $row->rank=$plan['tail'][$id];
+                $tail[]=$row;
+                return false;
+            }));
+            usort($tail,static fn($a,$b)=>$a->rank<=>$b->rank);
         }
-        $eligible=self::singleEligibleParticipants($t);$champion=$rounds&&end($rounds)->status==='completed'&&count($eligible)===1?(int)$eligible[0]->player_id:0;
-        foreach($rows as $r){$pid=(int)$r->player->player_id;$r->ko_progress=$pid===$champion?PHP_INT_MAX:($progress[$pid]??0);}
-        usort($rows,static fn($a,$b)=>($b->ko_progress<=>$a->ko_progress)?:($b->points<=>$a->points)?:($b->buchholz<=>$a->buchholz)?:($b->sb<=>$a->sb)?:((int)$a->player->player_id<=>(int)$b->player->player_id));
-        $prev=null;$rank=0;foreach($rows as $i=>$r){$key=[$r->ko_progress,$r->points,$r->buchholz,$r->sb];if($key!==$prev)$rank=$i+1;$r->rank=$rank;$prev=$key;}
-        return $rows;
+        if (!empty($plan['double'])) return Knockout::rank($rows,DoubleElimination::state($plan,$games)['out']);
+        $lost=[];
+        $byRound=[];
+        foreach ($games as $g) $byRound[(int)$g->round_no][]=$g;
+        $legs=self::koLegs($t);
+        foreach ($byRound as $number=>$boards) {
+            foreach (SingleEngine::knockoutGroups($boards) as $group) {
+                if ((KnockoutDuel::meta($group[0])['place']??1)!==1) continue;
+                $winner=KnockoutDuel::state($group,$legs)['winner'];
+                if (!$winner) continue;
+                $a=(int)$group[0]->white_id;
+                $b=(int)$group[0]->black_id;
+                $lost[$winner===$a?$b:$a]=$number;
+            }
+        }
+        $extra=empty($plan['placements'])?[]:KnockoutDuel::places($plan,$games,count($byRound)+1);
+        return array_merge(Knockout::rank($rows,$lost,$extra),$tail);
     }
 
     private static function koLegs(object $t): int
@@ -1090,6 +1187,12 @@ final class MateMateService
         if(!self::isSingleKnockout($t))return $active;
         $rounds=self::rounds((int)$t->id);if(!$rounds)return $active;
         $last=end($rounds);$games=array_values(array_filter(self::singleGames((int)$t->id),static fn($g)=>(int)$g->round_id===(int)$last->id));
+        $plan=json_decode($t->ko_plan??'{}',true,512,JSON_THROW_ON_ERROR);
+        if (!$plan) return $active;
+        if (!empty($plan['double'])) {
+            $state=DoubleElimination::state($plan,self::singleGames((int)$t->id));
+            return array_values(array_filter($active,static fn($p)=>!isset($state['out'][(int)$p->player_id])));
+        }
         $ids=self::koRoundWinners($t,(int)$last->id,$games);$next=count($rounds)+1;
         return array_values(array_filter($active,static fn($p)=>in_array((int)$p->player_id,$ids,true)||(int)$p->entry_round===$next));
     }
@@ -1132,15 +1235,43 @@ final class MateMateService
         $active=array_filter($participants,static fn($p)=>(int)$p->tournament_active===1);
         if (!$rounds && ($error=self::startProblem($t,count($active),0))!==null) throw new \RuntimeException($error);
         $games=self::singleGames($tid); $byes=self::individualByeCounts($tid);
-        // Running RC1 events have no frozen plan. Keep their established draw policy.
         $plan=null;
-        if (self::isSingleKnockout($t) && (!$rounds || !empty($t->ko_plan))) {
-            $plan=$rounds ? json_decode($t->ko_plan,true,512,JSON_THROW_ON_ERROR)
-                : Knockout::plan($active,RatingRenderer::seedField($t),$mode,$manual,$manualBye);
-            $frames=Knockout::frames($plan,$games,self::koLegs($t));
-            if (!isset($frames[$n-1])) throw new \RuntimeException('Turnierbaum bereits vollständig.');
-            $draw=Knockout::draw($frames[$n-1]['slots']);
-            if ($rounds && ($mode==='manual' || $manual || $manualBye)) {
+        $rules=json_decode($t->ko_rules??'{}',true,32,JSON_THROW_ON_ERROR);
+        $q=$rules['qual']??[];
+        $offset=Qualification::rounds($q,count($active));
+        $local=$n-$offset;
+        if ($q && ($q['count']>count($active) || $offset>=count($active)+count($active)%2
+            || $offset+ceil(log($q['count'],2))>255)) throw new \RuntimeException('Teilnehmerzahl und Qualifikationsrunden prüfen.');
+        if ($local<=0) {
+            if ($mode!=='swiss'||$manual||$manualBye) throw new \RuntimeException('Automatische Qualifikationsauslosung erforderlich.');
+            if ($q['mode']==='rr') {
+                $draw=['pairs'=>SingleEngine::remainingRoundRobin(array_column($active,'player_id'),$games,false)[0]];
+            } else {
+                $rows=SingleEngine::standings($active,$games,$byes);
+                $field=RatingRenderer::seedField($t);
+                foreach ($rows as $row) $row->player->entry_dwz=(int)$row->player->$field;
+                $draw=SingleEngine::draw($rows,$games,$byes,$n,'swiss');
+            }
+        } elseif (self::isSingleKnockout($t)) {
+            if ($local>1) $plan=json_decode($t->ko_plan,true,512,JSON_THROW_ON_ERROR);
+            elseif ($q) {
+                $plan=Qualification::qualify(self::standings($tid),$q,$manual);
+                $plan['offset']=$offset;
+            } else $plan=Knockout::plan($active,RatingRenderer::seedField($t),$mode,$manual,$manualBye);
+            $games=Qualification::bracket($games,$offset);
+            $plan['placements']=$rules['placements'];
+            $plan['double']=$rules['double']??'';
+            if ($plan['double']) {
+                $draw=DoubleElimination::state($plan,$games);
+                $depth=DoubleElimination::length(count($plan['seeds']),$plan['double']);
+                if (!$draw['pairs']) throw new \RuntimeException('Turnierbaum bereits vollständig.');
+            } else {
+                $frames=Knockout::frames($plan,$games,self::koLegs($t));
+                $depth=count($frames);
+                if (!isset($frames[$local-1])) throw new \RuntimeException('Turnierbaum bereits vollständig.');
+                $draw=Knockout::draw($frames[$local-1]['slots']);
+            }
+            if ($local>1 && ($mode==='manual' || $manual || $manualBye)) {
                 // Older clients may explicitly choose colors, never other opponents.
                 if (count($manual)!==count($draw['pairs']) || $manualBye || $draw['byes']) {
                     throw new \RuntimeException('Der Turnierbaum ist bereits festgelegt.');
@@ -1170,12 +1301,31 @@ final class MateMateService
             }
             $draw=SingleEngine::draw($rows,$games,$byes,$n,$mode,$manual,$manualBye);
         }
-        if(self::isSingleDoubleSwiss($t)||$t->format===self::FORMAT_SINGLE_KO_DOUBLE){
+        if(self::isSingleDoubleSwiss($t)){
             $double=[];foreach($draw['pairs'] as $pair){$double[]=$pair;$double[]=array_reverse($pair);}$draw['pairs']=$double;
         }
         $opening=$t->discipline==='opening' ? OpeningBook::draw($t,$rounds) : null;
         $rid=self::insert('rounds',(object)['opening_text'=>$opening,'tournament_id'=>$tid,'round_no'=>$n,'status'=>'open','created'=>Factory::getDate()->toSql()]);
-        foreach ($draw['pairs'] as $i=>[$white,$black]) {
+        if ($plan) {
+            $draws=[1=>$draw['pairs']];
+            foreach (KnockoutDuel::places($plan,$games,$local) as $place=>$ids) {
+                if (count($ids)>1) $draws[$place]=Knockout::draw(Knockout::slots($ids))['pairs'];
+            }
+            $balance=[];
+            foreach ($games as $g) if (in_array($g->result,['white','black','draw'],true)) {
+                $balance[$g->white_id]=($balance[$g->white_id]??0)+1;
+                $balance[$g->black_id]=($balance[$g->black_id]??0)-1;
+            }
+            $board=0;
+            foreach ($draws as $place=>$pairs) {
+                $config=KnockoutDuel::forRound($rules,$local,$depth,$place);
+                if ($config['main']['time']==='') $config['main']['time']=$t->time_control??'';
+                foreach ($pairs as [$w,$b]) {
+                    if ($config['main']['games']%2 && ($place>1 || !$manual) && ($balance[$w]??0)>($balance[$b]??0)) [$w,$b]=[$b,$w];
+                    self::insertDuelGames($tid,$rid,$board,KnockoutDuel::start($w,$b,$place,$config));
+                }
+            }
+        } else foreach ($draw['pairs'] as $i=>[$white,$black]) {
             self::insert('single_games',(object)['tournament_id'=>$tid,'round_id'=>$rid,'board_no'=>$i+1,'white_id'=>$white,'black_id'=>$black]);
         }
         foreach ($draw['byes']??array_filter([$draw['bye']??0]) as $bye) {
@@ -1185,9 +1335,9 @@ final class MateMateService
         $update=(object)['id'=>$tid,'status'=>'active','modified'=>Factory::getDate()->toSql()];
         if(self::isSingleRoundRobin($t))$update->rounds=$n+count($remaining)-1;
         if ($plan) {
-            $update->rounds=count($frames);
-            if (!$rounds) $update->ko_plan=json_encode($plan,JSON_THROW_ON_ERROR);
-        } elseif(self::isSingleKnockout($t)) $update->rounds=$n;
+            $update->rounds=$depth+$offset;
+            if ($local===1) $update->ko_plan=json_encode($plan,JSON_THROW_ON_ERROR);
+        } elseif ($q) $update->rounds=$offset+(int)ceil(log($q['count'],2));
         if(!self::isSingleRoundRobin($t) && $mode!=='manual' && (string)($t->automatic_pairing??'')==='') $update->automatic_pairing=$mode;
         self::update('tournaments',$update);
         return $rid;
@@ -1200,10 +1350,11 @@ final class MateMateService
         self::transactional(static function()use($tid,$rid,$pairs,$bye,$revision):void{
             $t=self::lockTournament($tid);if(BergerSchedule::fixed($t)||!self::isSingle($t)||$t->status==='completed'||(int)$t->archived)throw new \RuntimeException('Paarungskorrektur gesperrt.');
             $games=array_values(array_filter(self::singleGames($tid),static fn($g)=>(int)$g->round_id===$rid));
+            if (self::isSingleKnockout($t) && empty($games[0]->ko_meta)) throw new \RuntimeException('Qualifikationspaarungen sind festgelegt.');
             $oldByes=self::individualByes($rid);$oldBye=(int)($oldByes[0]->player_id??0);
             if(!$games||!hash_equals(self::pairingRevision($games,$oldBye),$revision)||(!$oldBye!==!$bye))throw new \RuntimeException('Rundenstand geändert oder ungültig.');
             $double=self::isSingleDoubleSwiss($t);$ko=self::isSingleKnockout($t);$allGames=$games;
-            $oldWinners=$ko?self::koRoundWinnerSlots($t,$rid,$games):[];
+
             if($double)$games=array_values(array_filter($games,static fn($g)=>(int)$g->board_no%2===1));
             if($ko)$games=array_map(static fn($group)=>$group[0],SingleEngine::knockoutGroups($games));
             if(count($games)!==count($pairs))throw new \RuntimeException('Ungültige Zahl der Brettzuordnungen.');
@@ -1227,60 +1378,127 @@ final class MateMateService
                         }
                     }
                 }
+                foreach (SingleEngine::knockoutGroups($allGames) as $group) {
+                    $first=$group[0];
+                    if ((int)array_values($pairs[(int)$first->id])[0]!== (int)$first->white_id
+                        && array_filter($group,static fn($g)=>$g->result!==null)) {
+                        throw new \RuntimeException('Farbtausch nach dem ersten Ergebnis im Duell gesperrt.');
+                    }
+                }
                 $expanded=[];foreach(SingleEngine::knockoutGroups($allGames) as $group){$first=$group[0];$pair=array_values($pairs[(int)$first->id]);foreach($group as $g)$expanded[(int)$g->id]=(int)$g->white_id===(int)$first->white_id?$pair:array_reverse($pair);}$pairs=$expanded;$games=$allGames;
             }
             if($double){
                 $expanded=[];foreach($allGames as $i=>$g){$first=$allGames[$i-$i%2];$pair=array_values($pairs[(int)$first->id]);$expanded[(int)$g->id]=$i%2?array_reverse($pair):$pair;}$pairs=$expanded;$games=$allGames;
             }
-            foreach($games as $g){$pair=array_values($pairs[(int)$g->id]);self::update('single_games',(object)['id'=>(int)$g->id,'white_id'=>(int)$pair[0],'black_id'=>(int)$pair[1]]);}
+            foreach ($games as $g) {
+                [$white,$black]=array_map('intval',array_values($pairs[(int)$g->id]));
+                if ($ko) {
+                    if ($white===(int)$g->white_id) continue;
+                    // Invalidate all open result forms for the old colour assignment.
+                    self::removePendingGame((int)$g->id);
+                    $board=(int)$g->board_no-1;
+                    self::insertDuelGames($tid,$rid,$board,[[$white,$black,KnockoutDuel::meta($g)]]);
+                } else self::update('single_games',(object)['id'=>(int)$g->id,'white_id'=>$white,'black_id'=>$black]);
+            }
             if($oldBye&&$oldBye!==$bye)self::update('individual_byes',(object)['id'=>(int)$oldByes[0]->id,'player_id'=>$bye]);
-            if($ko)self::refreshKnockoutRound($t,$rid,$oldWinners);
+
         });
     }
 
-    private static function refreshKnockoutRound(object $t,int $rid,array $oldWinners): void
+    private static function insertDuelGames(int $tid,int $rid,int &$board,array $batch): void
     {
-        $tid=(int)$t->id;$all=self::singleGames($tid);$games=array_values(array_filter($all,static fn($g)=>(int)$g->round_id===$rid));
-        $rounds=self::rounds($tid);$rn=(int)$games[0]->round_no;$state=SingleEngine::knockoutState($games,self::koLegs($t));
-        if($rn<count($rounds)){
-            if($state['open']||$state['replays'])throw new \RuntimeException('Die Korrektur würde einen neuen Stichkampf vor einer bereits ausgelosten Runde erfordern.');
-            $new=self::koRoundWinnerSlots($t,$rid,$games);$removed=array_values(array_diff($oldWinners,$new));$added=array_values(array_diff($new,$oldWinners));
-            if ($removed && !empty($t->ko_plan) && json_decode($t->ko_plan,true,512,JSON_THROW_ON_ERROR)['reseed']) {
-                throw new \RuntimeException('Siegerwechsel nach dynamischer Neusetzung würde die Folgepaarungen verändern.');
-            }
-            if(count($removed)!==count($added))throw new \RuntimeException('Korrektur würde die Anzahl der KO-Qualifizierten ändern.');
-            $map=[];$links=[];foreach($oldWinners as $slot=>$pid)if(isset($new[$slot]))$links[$pid]=$new[$slot];
-            foreach($removed as $pid){$next=$pid;$seen=[];while(!in_array($next,$added,true)&&isset($links[$next])&&!isset($seen[$next])){$seen[$next]=true;$next=$links[$next];}
-                if(!in_array($next,$added,true)||in_array($next,$map,true))throw new \RuntimeException('Mehrdeutige Änderung des KO-Baums.');$map[$pid]=$next;}
-            if($map){
-                foreach($all as $g)if((int)$g->round_no>$rn){if(in_array((int)$g->white_id,$added,true)||in_array((int)$g->black_id,$added,true))throw new \RuntimeException('Neue Person ist bereits in einer späteren Runde vorhanden.');}
-                foreach($rounds as $r)if((int)$r->round_no>$rn)foreach(self::individualByes((int)$r->id) as $bye)if(in_array((int)$bye->player_id,$added,true))throw new \RuntimeException('Neue Person hat bereits ein späteres Freilos.');
-                foreach($all as $g)if((int)$g->round_no>$rn&&(isset($map[(int)$g->white_id])||isset($map[(int)$g->black_id])))self::update('single_games',(object)['id'=>(int)$g->id,'white_id'=>$map[(int)$g->white_id]??(int)$g->white_id,'black_id'=>$map[(int)$g->black_id]??(int)$g->black_id]);
-                foreach($rounds as $r)if((int)$r->round_no>$rn)foreach(self::individualByes((int)$r->id) as $bye)if(isset($map[(int)$bye->player_id]))self::update('individual_byes',(object)['id'=>(int)$bye->id,'player_id'=>$map[(int)$bye->player_id]]);
-            }
-            return;
+        foreach ($batch as [$w,$b,$meta]) {
+            self::insert('single_games',(object)['tournament_id'=>$tid,'round_id'=>$rid,'board_no'=>++$board,
+                'white_id'=>$w,'black_id'=>$b,'ko_meta'=>json_encode($meta,JSON_THROW_ON_ERROR)]);
         }
-        foreach($state['obsolete'] as $id){$db=self::db();$db->setQuery('DELETE FROM '.$db->quoteName('#__matemate_single_games').' WHERE id = '.(int)$id)->execute();}
-        if(!$state['open']&&$state['replays']){
-            $board=max(array_map('intval',array_column($games,'board_no')));
-            foreach($state['replays'] as [$w,$b])self::insert('single_games',(object)['tournament_id'=>$tid,'round_id'=>$rid,'board_no'=>++$board,'white_id'=>$w,'black_id'=>$b]);
-        }
-        self::update('rounds',(object)['id'=>$rid,'status'=>$state['open']||$state['replays']?'open':'completed']);
     }
 
-    public static function setSingleResult(int $tid,int $gameId,string $result,string $expected,int $userId,bool $admin=false,bool $historical=false): void
+    private static function removePendingGame(int $id): void
     {
-        if (!isset(SingleEngine::RESULTS[$result])) throw new \RuntimeException('Ungültiges Partieergebnis.');
-        self::transactional(static function () use ($tid,$gameId,$result,$expected,$userId,$admin,$historical): void {
+        $db=self::db();
+        $db->setQuery('DELETE FROM '.$db->quoteName('#__matemate_single_games').' WHERE id = '.$id.' AND result IS NULL')->execute();
+    }
+
+    /** Called under tournament lock. Never reassign a played result, even after confirmation. */
+    private static function refreshKnockoutRound(object $t,object $game,array $options): void
+    {
+        $tid=(int)$t->id;
+        $rid=(int)$game->round_id;
+        $rn=(int)$game->round_no;
+        $all=self::singleGames($tid);
+        $games=array_values(array_filter($all,static fn($g)=>(int)$g->round_id===$rid));
+        $rules=json_decode($t->ko_rules,true,32,JSON_THROW_ON_ERROR);
+        $plan=json_decode($t->ko_plan,true,32,JSON_THROW_ON_ERROR);
+        $board=max(array_column($games,'board_no'));
+        $open=false;
+        $future=array_filter($all,static fn($g)=>(int)$g->round_no>$rn);
+        foreach (SingleEngine::knockoutGroups($games) as $group) {
+            $state=KnockoutDuel::state($group);
+            if (!$state['winner']) $open=true;
+            if (!in_array((int)$game->id,array_map('intval',array_column($group,'id')),true)) continue;
+            $place=KnockoutDuel::meta($group[0])['place'];
+            $config=KnockoutDuel::forRound($rules,$rn-($plan['offset']??0),(int)$t->rounds-($plan['offset']??0),$place);
+            $config['main']['time']=KnockoutDuel::meta($group[0])['time'];
+            $winner=$state['winner'];
+            $old=max(array_map('intval',array_column($group,'ko_winner')));
+            if ($old && $old!==$winner && ($child=self::consolationChild($tid))
+                && array_intersect([(int)$game->white_id,(int)$game->black_id],array_column(self::tournamentPlayers((int)$child->id),'player_id'))) {
+                throw new \RuntimeException('Siegerwechsel wegen Teilnahme am Trostturnier gesperrt.');
+            }
+            if ($future && $old!==$winner) {
+                if (!$winner || !empty($plan['double']) || $plan['reseed'] || $place!==1 || max(array_column($future,'round_no'))>$rn+1) {
+                    throw new \RuntimeException('Die Korrektur würde bereits ausgeloste Folgerunden oder die Neusetzung verändern.');
+                }
+                $affected=[];
+                foreach ($future as $g) {
+                    if (!array_intersect([$old,$winner],[(int)$g->white_id,(int)$g->black_id])) continue;
+                    if ($g->result!==null) throw new \RuntimeException('Folgepartie an Brett '.(int)$g->board_no.' wurde bereits gespielt. Siegerwechsel gesperrt.');
+                    $affected[]=$g;
+                }
+                if (empty($options['confirm'])) throw new \RuntimeException('Folgepaarungen bestätigen. Betroffene Bretter: '.implode(', ',array_column($affected,'board_no')));
+                $swap=[$old=>$winner,$winner=>$old];
+                foreach ($affected as $g) {
+                    self::removePendingGame((int)$g->id);
+                    $number=(int)$g->board_no-1;
+                    self::insertDuelGames($tid,(int)$g->round_id,$number,[[$swap[$g->white_id]??(int)$g->white_id,
+                        $swap[$g->black_id]??(int)$g->black_id,KnockoutDuel::meta($g)]]);
+                }
+            }
+            foreach ($state['obsolete'] as $id) self::removePendingGame($id);
+            foreach ($group as $g) {
+                $cached=(int)$g->id===$state['deciding']?$winner:0;
+                if ((int)$g->ko_winner!==$cached) self::update('single_games',(object)['id'=>(int)$g->id,'ko_winner'=>$cached]);
+            }
+            self::insertDuelGames($tid,$rid,$board,KnockoutDuel::next($group,$config,$state));
+        }
+        self::update('rounds',(object)['id'=>$rid,'status'=>$open?'open':'completed']);
+    }
+
+    public static function setSingleResult(int $tid,int $gameId,string $result,string $expected,int $userId,bool $admin=false,bool $historical=false,array $options=[]): void
+    {
+        if ($result!=='assign' && !isset(SingleEngine::RESULTS[$result])) throw new \RuntimeException('Ungültiges Partieergebnis.');
+        self::transactional(static function () use ($tid,$gameId,$result,$expected,$userId,$admin,$historical,$options): void {
             $t=self::lockTournament($tid);
             if (!self::isSingle($t) || $t->status==='completed' || (!$admin && (!(int)$t->published || (int)$t->archived))) throw new \RuntimeException('Ergebnisänderung nicht erlaubt.');
             $game=null;
             foreach (self::singleGames($tid) as $g) if ((int)$g->id===$gameId) {$game=$g;break;}
             if (!$game || (string)$game->result!==$expected || ($historical && $expected==='')) throw new \RuntimeException('Partie oder Ergebnisstand ungültig. Bitte neu laden.');
             if (!$historical && (int)$game->round_no!==BergerSchedule::reportRound($t,self::rounds($tid))) throw new \RuntimeException('Ältere Ergebnisse sind gesperrt.');
-            $ko=self::isSingleKnockout($t);$oldWinners=$ko?self::koRoundWinnerSlots($t,(int)$game->round_id,array_values(array_filter(self::singleGames($tid),static fn($g)=>(int)$g->round_id===(int)$game->round_id))):[];
+            $ko=self::isSingleKnockout($t) && !empty($game->ko_meta);
+            if (!$ko && self::isSingleKnockout($t) && (!empty($t->ko_plan) || (int)$game->round_no!==count(self::rounds($tid)))) {
+                throw new \RuntimeException('Qualifikation nach Folgeauslosung gesperrt.');
+            }
+            if ($result==='assign') {
+                if (!$ko || $expected!=='') throw new \RuntimeException('Farbwahl gesperrt.');
+                [$w,$b,$meta]=KnockoutDuel::assign($game,$options);
+                self::update('single_games',(object)['id'=>$gameId,'white_id'=>$w,'black_id'=>$b,'ko_meta'=>json_encode($meta,JSON_THROW_ON_ERROR)]);
+                return;
+            }
+            if ($ko && (KnockoutDuel::pending(KnockoutDuel::meta($game)) || $result==='double_forfeit')) {
+                throw new \RuntimeException('Farbwahl abschließen und gültiges K.-o.-Ergebnis wählen.');
+            }
             self::update('single_games',(object)['id'=>$gameId,'result'=>$result,'reported_by'=>$userId,'reported_at'=>Factory::getDate()->toSql()]);
-            if($ko){self::refreshKnockoutRound($t,(int)$game->round_id,$oldWinners);return;}
+            if($ko){self::refreshKnockoutRound($t,$game,$options);return;}
             $open=false;
             foreach (self::singleGames($tid) as $g) if ((int)$g->round_id===(int)$game->round_id && $g->result===null) {$open=true;break;}
             if (!$open) self::update('rounds',(object)['id'=>(int)$game->round_id,'status'=>'completed']);
@@ -1413,7 +1631,7 @@ final class MateMateService
             ->where('id = ' . (int) $m->round_id));
         $allRounds = self::rounds((int) $m->tournament_id);
         $latestRoundNo = BergerSchedule::reportRound($tournament,$allRounds);
-        if (!$matchRound || (!$canCorrectHistory && !PairingEngine::isResultEditable((int) $matchRound->round_no, $latestRoundNo, false))) {
+        if (!$matchRound || (($tournament->format==='team_ko'||!$canCorrectHistory) && !PairingEngine::isResultEditable((int) $matchRound->round_no, $latestRoundNo, false))) {
             throw new \RuntimeException('Ergebnisse älterer Runden sind gesperrt, sobald eine spätere Runde erzeugt wurde.');
         }
         if (!in_array($winnerTeamId, [(int)$m->team1_id, (int)$m->team2_id], true)) throw new \RuntimeException('Das Gewinnerteam muss eines der beiden Teams sein.');
@@ -1464,6 +1682,9 @@ final class MateMateService
             if(self::isSingleKnockout($t)&&count(self::singleEligibleParticipants($t))!==1)throw new \RuntimeException('KO-Abschluss benötigt genau eine verbleibende Person.');
             foreach (self::singleGames($tournamentId) as $g) if ($g->result===null) throw new \RuntimeException('Nicht alle Partien haben ein Ergebnis.');
             if ($t->rating_mode==='glicko2') ModernRatings::finish($t);
+            if (!empty(json_decode($t->ko_plan??'{}',true)['double']) && count($rounds)<(int)$t->rounds) {
+                self::update('tournaments',(object)['id'=>$tournamentId,'rounds'=>count($rounds)]);
+            }
             self::update('tournaments',(object)['id'=>$tournamentId,'status'=>'completed','prize_results'=>self::finalizePrizes($t),'modified'=>Factory::getDate()->toSql()]);
             return;
         }
@@ -1534,12 +1755,12 @@ final class MateMateService
         return array_map(static fn($r) => (string)$r->signature, $rows);
     }
 
-    private static function teamStandings(int $tournamentId): array
+    private static function teamStandings(int $tournamentId, array $criteria=Ranking::STANDARD): array
     {
         $teams = self::fixedTeams($tournamentId);
         if (!$teams) return [];
         $stats=[];
-        foreach ($teams as $team) $stats[(int)$team->id]=(object)['team_id'=>(int)$team->id,'points'=>0.0,'buchholz'=>0.0,'sb'=>0.0,'rating'=>(float)$team->team_rating,'wins'=>0,'played'=>0];
+        foreach ($teams as $team) $stats[(int)$team->id]=(object)['team_id'=>(int)$team->id,'points'=>0.0,'buchholz'=>0.0,'sb'=>0.0,'rating'=>(float)$team->team_rating,'wins'=>0,'played_wins'=>0,'played'=>0];
         $byes = self::fetchAll(self::db()->getQuery(true)->select('team_id')->from(self::db()->quoteName('#__matemate_byes'))->where('tournament_id = ' . $tournamentId));
         foreach ($byes as $b) if (isset($stats[(int)$b->team_id])) $stats[(int)$b->team_id]->points++;
         $adjustments=[];foreach(self::tournamentPlayers($tournamentId) as $p)$adjustments[(int)$p->player_id]=self::adjustmentTotal($p);
@@ -1550,8 +1771,7 @@ final class MateMateService
             if (!isset($stats[$a],$stats[$b]) || !$m->winner_team_id) continue;
             $winner=(int)$m->winner_team_id; $loser=$winner===$a?$b:$a;
             $stats[$winner]->points++; $stats[$winner]->wins++; $stats[$winner]->played++; $stats[$loser]->played++;
-            // Tie-breaks use opponents' final tournament scores.
-            $stats[$winner]->sb += 0; // filled below once points are final
+            if (!$m->forfeit) $stats[$winner]->played_wins++;
         }
         foreach ($matches as $m) {
             $a=(int)$m->team1_id; $b=(int)$m->team2_id;
@@ -1562,20 +1782,8 @@ final class MateMateService
             if ($winner===$a) $stats[$a]->sb += $stats[$b]->points;
             else $stats[$b]->sb += $stats[$a]->points;
         }
-        $list=array_values($stats);
-        usort($list, static function($a,$b): int {
-            foreach (['points','buchholz','sb'] as $f) { $c=$b->$f <=> $a->$f; if ($c!==0) return $c; }
-            return $a->team_id <=> $b->team_id;
-        });
-        $rank = 0;
-        $previous = null;
-        foreach ($list as $i => $s) {
-            $key = [(float) $s->points, (float) $s->buchholz, (float) $s->sb];
-            if ($previous === null || $key !== $previous) $rank = $i + 1;
-            $s->rank = $rank;
-            $previous = $key;
-        }
-        return $list;
+        foreach ($stats as $row) $row->all_wins = $row->wins;
+        return Ranking::sort($stats,$criteria);
     }
 
     private static function playerPoints(int $tournamentId): array
@@ -1628,32 +1836,38 @@ final class MateMateService
     {
         $t=self::tournament($tournamentId);
         if (!$t) return [];
-        if (self::isSingle($t)) return self::singleStandings($t,self::tournamentPlayers($tournamentId),self::singleGames($tournamentId),self::individualByeCounts($tournamentId));
+        $criteria = Ranking::config($t)['active'];
+        if (self::isSingle($t)) {
+            $games = self::singleGames($tournamentId);
+            $rows = self::singleStandings($t,self::tournamentPlayers($tournamentId),$games,self::individualByeCounts($tournamentId));
+            if (self::isSingleKnockout($t) || $criteria===Ranking::STANDARD) return $rows;
+            $legs = self::isSingleDoubleSwiss($t) || $t->format===self::FORMAT_SINGLE_RR_DOUBLE ? 2 : 1;
+            return Ranking::sort($rows,$criteria,$games,$legs);
+        }
         if (!self::isDyp($t)) {
-            $teamStats=self::teamStandings($tournamentId);
+            $teamStats=self::teamStandings($tournamentId,$criteria);
+            if ($t->format==='team_ko') $teamStats=self::teamRanks($t,$teamStats);
             $out=[];
             foreach ($teamStats as $s) {
                 $team=self::fetchTeam((int)$s->team_id);
                 $players=self::teamPlayers((int)$s->team_id);
-                $out[]=(object)[
-                    'rank'=>$s->rank,'team_id'=>$s->team_id,'team_name'=>$team->team_name ?? '',
-                    'players'=>$players,'points'=>$s->points,'buchholz'=>$s->buchholz,
-                    'sb'=>$s->sb,'rating'=>$s->rating,'wins'=>$s->wins,'played'=>$s->played,
-                ];
+                $s->team_name = $team->team_name ?? '';
+                $s->players = $players;
+                $out[] = $s;
             }
             return $out;
         }
         $participant=self::tournamentPlayers($tournamentId);
         $stats=[];
         $byeCounts=self::individualByeCounts($tournamentId);
-        foreach ($participant as $p) $stats[(int)$p->player_id]=(object)['player'=>$p,'points'=>($byeCounts[(int)$p->player_id]??0)+self::adjustmentTotal($p),'buchholz'=>0.0,'sb'=>0.0,'played'=>0,'wins'=>0,'rating'=>(float)$p->entry_elo];
+        foreach ($participant as $p) $stats[(int)$p->player_id]=(object)['player'=>$p,'points'=>($byeCounts[(int)$p->player_id]??0)+self::adjustmentTotal($p),'buchholz'=>0.0,'sb'=>0.0,'played'=>0,'wins'=>0,'played_wins'=>0,'rating'=>(float)$p->entry_elo];
         $matches=self::matches($tournamentId);
         foreach ($matches as $m) {
             if (!$m->winner_team_id) continue;
             $a=[(int)$m->t1p1,(int)$m->t1p2]; $b=[(int)$m->t2p1,(int)$m->t2p2];
             $winner=(int)$m->winner_team_id;
-            foreach ($a as $pid) if (isset($stats[$pid])) { $stats[$pid]->played++; if($winner===(int)$m->team1_id){$stats[$pid]->points++;$stats[$pid]->wins++;} }
-            foreach ($b as $pid) if (isset($stats[$pid])) { $stats[$pid]->played++; if($winner===(int)$m->team2_id){$stats[$pid]->points++;$stats[$pid]->wins++;} }
+            foreach ($a as $pid) if (isset($stats[$pid])) { $stats[$pid]->played++; if($winner===(int)$m->team1_id){$stats[$pid]->points++;$stats[$pid]->wins++;if(!$m->forfeit)$stats[$pid]->played_wins++;} }
+            foreach ($b as $pid) if (isset($stats[$pid])) { $stats[$pid]->played++; if($winner===(int)$m->team2_id){$stats[$pid]->points++;$stats[$pid]->wins++;if(!$m->forfeit)$stats[$pid]->played_wins++;} }
         }
         foreach ($matches as $m) {
             if (!$m->winner_team_id) continue;
@@ -1664,19 +1878,12 @@ final class MateMateService
             foreach ($a as $pid) if (isset($stats[$pid])) { $stats[$pid]->buchholz += $oppA; if($winner===(int)$m->team1_id)$stats[$pid]->sb += $oppA; }
             foreach ($b as $pid) if (isset($stats[$pid])) { $stats[$pid]->buchholz += $oppB; if($winner===(int)$m->team2_id)$stats[$pid]->sb += $oppB; }
         }
-        $list=array_values($stats);
-        usort($list,static function($a,$b):int{ foreach(['points','buchholz','sb'] as $f){$c=$b->$f <=> $a->$f;if($c!==0)return $c;}return (int)$a->player->player_id <=>(int)$b->player->player_id;});
-        $rank = 0;
-        $previous = null;
-        foreach($list as $i=>$s){
-            $key = [(float)$s->points, (float)$s->buchholz, (float)$s->sb];
-            if ($previous === null || $key !== $previous) $rank = $i + 1;
-            $s->rank=$rank;
+        foreach ($stats as $s) {
+            $s->all_wins=$s->wins;
             $s->name=trim($s->player->snapshot_first.' '.$s->player->snapshot_last);
             $s->nickname=$s->player->snapshot_nickname;
-            $previous = $key;
         }
-        return $list;
+        return Ranking::sort($stats,$criteria);
     }
 
     public static function tournamentStandingForPlayer(int $tournamentId, int $playerId): ?object
