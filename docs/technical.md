@@ -23,6 +23,20 @@ Maßgeblich ist [install.mysql.utf8.sql](../com_matemate/admin/sql/install.mysql
 
 Spieltage werden als ISO-Datum → Anzahl und optional als ISO-Datum → Liste lokaler Uhrzeiten in round_days und round_times abgelegt. Das Eingabeformat bleibt TT-MM-JJJJ. Ergebnis- und Wertungsänderungen über die Services ausführen. Veraltete Modellstände verhindern den Abschluss. Bei Konflikten weder Snapshots überschreiben noch den Abschluss per SQL erzwingen. Vorher sichern und Ursache anhand der beiden Turnierverläufe klären. Überschneidende gewertete Turniere derselben Disziplin mit gleichen Personen bis dahin vermeiden.
 
+## RC3 – Update von RC2
+
+Das PHP-Installationsskript prüft unter den vorhandenen Sperren vor dem Kopieren, ob alte Einzel-K.-o.-Turniere bestehen. Dann bricht es auch bei expliziter Updatefreigabe ab. Die Prüfung umfasst archivierte Datensätze und aufbewahrte ältere Tabellen bei Neuinstallation. Die Migration 1.0.0-rc.3.sql markiert die Version. Die Spalten ergänzt script.php über getTableColumns und ALTER TABLE, damit ein erneuter Versuch keine Spalten doppelt anlegt. Neuinstallationen verwenden das vollständige Schema.
+
+| Tabelle | Neue nullable Spalten | Zweck |
+| --- | --- | --- |
+| tournaments | ko_rules, ranking_config jeweils MEDIUMTEXT | Duellregeln, Phasen oder Trostverknüpfung sowie Tabellenkonfiguration und Änderungen |
+| single_games | ko_meta TEXT, ko_winner INT UNSIGNED | Stufenparameter und Sieger auf der entscheidenden Partie |
+| series | ranking_order VARCHAR(80) | Reihenfolge der Serienkriterien |
+
+Das bestehende ko_plan enthält die eingefrorenen Setznummern und gegebenenfalls Qualifikationsergebnis, Phasenversatz und Platzierungsgruppen. Spieltage bleiben in round_days und round_times. Zusätzliche Angaben liegen unter _meta und _open. Leere Tabellenkonfigurationen bestehender Veranstaltungen verwenden die RC2-Logik. Die Migration berechnet weder Ergebnisse noch Wertungen neu. Für einen Rückweg immer den gemeinsamen Datenbank- und Dateistand wiederherstellen.
+
+[Abnahme](tests-rc3.md) · [Duellmodell](duels-rc3.md) · [Tabellen](rankings-rc3.md) · [Kalender](schedule-rc3.md)
+
 ## RC2 – Update von RC1
 
 Die Neuinstallation enthält alle Spalten und Tabellen. Bei einem Upgrade erzeugt das [versionierte SQL-Skript](../com_matemate/admin/sql/updates/mysql/1.0.0-rc.2.sql) die Eröffnungsliste. Die [Joomla-Installationsroutine](../com_matemate/script.php) prüft in update() je Tabelle die Spalten über getTableColumns und ergänzt nur fehlende Spalten. Damit ist der Ablauf auch bei erneuter Ausführung der DDL-Schritte auf MySQL und MariaDB möglich. Die Upgradeprüfung selbst verlangt weiterhin eine höhere Version. Es gibt keine Rückmigration.
@@ -42,4 +56,4 @@ Python 3 führt im Projektstamm python tools/build.py aus. dist enthält ZIP und
 
 Die Schutzgrenzen sind Joomla-Identität, Komponenten-ACL, POST-Token und serverseitige Statusprüfung. Parameter typisieren, erlaubte Aufgaben, Werte und Kennungen explizit prüfen, SQL über Joomla mit quotierten Bezeichnern und Werten oder typisierten IDs ausführen. Benutzereingaben am Ausgabekontext maskieren. Kataloge als unvertrauenswürdige Eingaben behandeln, Größenlimits und feste Quellen beibehalten. Die Medienauswahl ersetzt keine Rechteprüfung der Medienverwaltung. Kein eigener Benutzer- oder Kennwortspeicher. Rechte möglichst eng setzen. Direkte URLs, Veröffentlichung, Exporte und Listen vor jeder Freigabe mit Gast und Jugendrolle kontrollieren. Updateprotokoll und Joomla-Logs vor öffentlichem Zugriff schützen und begrenzt aufbewahren. [Meldeweg](../SECURITY.md).
 
-Die Testmatrix und verbleibenden Grenzen stehen im [Prüfbericht](tests-rc2.md). Nur isolierte Kopien ohne produktive Daten verwenden. tests/integration/joomla-matemate.php ersetzt Katalogdaten. tests/integration/upgrade-browser.py installiert ausschließlich in einem lokalen Wegwerfsystem das RC2-Paket über RC1 und verändert dessen Schema. Niemals echte Zugangsdaten an Tests übergeben.
+Die Testmatrix und verbleibenden Grenzen stehen im [Prüfbericht](tests-rc2.md). Nur isolierte Kopien ohne produktive Daten verwenden. tests/integration/joomla-matemate.php ersetzt Katalogdaten. tests/integration/upgrade-browser.py installiert ausschließlich in einem lokalen Wegwerfsystem das RC3-Paket über RC2 und verändert dessen Schema. Niemals echte Zugangsdaten an Tests übergeben.

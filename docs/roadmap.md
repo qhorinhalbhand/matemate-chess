@@ -2,6 +2,8 @@
 
 - **1.0.0-rc.1** · Neuinstallation, konsolidiertes Schema, Turnierzeiten, Kataloge und Updateverfahren. [Abnahme](tests-rc1.md).
 - **1.0.0-rc.2** · [Elf Aufgaben und Abnahmekriterien](rc2-aufgaben.md). Befunde aus dem Vereinsbetrieb auswerten, beide Updatekanäle, Migration von RC1 und Wiederherstellung auf dem Testserver prüfen. Auf dem [Prüfbranch umgesetzt](tests-rc2.md). Veröffentlichung nach separater Freigabe. Bis zur stabilen Version keine Tests auf dem Produktivserver.
+- **1.0.0-rc.3** · K.-o.-Formate und Qualifikation, Rangfolgen, Spielplaneditor. [Abnahme und offene Arbeiten](tests-rc3.md). RC2-Daten außer K.-o. übernehmen.
+- **Vor Stable** · Grenzen der Terminprüfung und der Turnierformate aus der RC3-Abnahme nachprüfen. Testserver mit Vereinsrollen und Sicherung durchspielen. Keine produktiven Testdaten verwenden.
 - **Weitere RCs bei Bedarf** · Stabilität, Bedienung und Sicherheit nach erneutem Test.
 - **1.0.0** · Freigabe erst nach erfolgreicher Abnahme. Bestehende RC-Daten erhalten.
 - **1.0.x** · Kompatible Fehler- und Sicherheitskorrekturen mit versionierten Migrationen.
