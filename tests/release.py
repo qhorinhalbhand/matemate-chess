@@ -15,6 +15,17 @@ TOOLS = ROOT / 'tools'
 
 
 class Release(unittest.TestCase):
+    def test_pages_metadata(self):
+        feeds = runpy.run_path(str(TOOLS / 'feeds.py'))
+        pages = [[dict(tag_name='v1.0.0-rc.4', draft=False)],
+                 [dict(tag_name='v1.0.0', draft=False), dict(tag_name='v1.1.0', draft=True)]]
+        seen = []
+        def verify(release):
+            seen.append(release['tag_name'])
+            return release['tag_name']
+        self.assertEqual(list(feeds['releases'](pages, verify)), ['v1.0.0-rc.4', 'v1.0.0'])
+        self.assertEqual(len(seen), 2)
+
     def test_build(self):
         with tempfile.TemporaryDirectory() as output:
             subprocess.run([sys.executable, TOOLS / 'build.py', output], check=True)
