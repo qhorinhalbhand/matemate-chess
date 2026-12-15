@@ -36,6 +36,11 @@ with sync_playwright() as pw:
     form = page.locator('form:has(select[name=format])').first
     expected = form.locator('input[name=expected_entries]')
     form.locator('select[name=discipline]').select_option('classic')
+    form.locator('[name=rule_mode]').select_option('strict')
+    assert form.locator('[name=format]').input_value() == 'single_rr'
+    assert form.locator('[name=format] option[value=single_swiss]').is_disabled()
+    assert form.locator('[name=rules_confirm]').is_visible()
+    form.locator('[name=rule_mode]').select_option('club')
     form.locator('select[name=format]').select_option('single_ko')
     form.locator('details:has(input[name=expected_entries])').evaluate('el => {el.open = true}')
     expected.fill('153')
@@ -75,7 +80,7 @@ with sync_playwright() as pw:
     if not roadmap.evaluate("element=>element.open"):
         roadmap.locator("summary").click()
     roadmap.locator("li").first.wait_for(state="visible")
-    assert "1.0.0-rc.3" in roadmap.inner_text() and "rc.1" not in roadmap.inner_text(), roadmap.inner_text()
+    assert "1.0.0-rc.4" in roadmap.inner_text() and "rc.1" not in roadmap.inner_text(), roadmap.inner_text()
     assert "Beta 16" not in roadmap.inner_text()
     page.goto(admin + "?option=com_matemate&view=series")
     assert page.locator("select[name=status]").input_value() == "current"

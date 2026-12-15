@@ -43,6 +43,16 @@ with sync_playwright() as pw:
     page.click('[data-ko-add]')
     page.locator('[data-ko-remove]').first.click()
     assert page.locator('[data-ko-stages] fieldset').count()==1
+    page.locator('details:has(> label > [data-ko-target]) > summary').click()
+    page.select_option('[data-ko-target]','semi')
+    page.click('[data-ko-copy]')
+    page.locator('[data-phase=semi] input[type=number]').first.fill('4')
+    page.select_option('[data-ko-source]','semi')
+    page.select_option('[data-ko-target]','final')
+    page.click('[data-ko-copy]')
+    page.locator('[data-phase=semi] button').last.click()
+    custom = json.loads(page.locator('input[name="ko_rules[overrides]"]').input_value())
+    assert list(custom)==['final'] and custom['final']['games']=='4'
     assert not errors,errors
     browser.close()
     print('PASS: KO presets, staged Armageddon, PHP submission')

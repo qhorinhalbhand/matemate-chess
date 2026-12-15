@@ -28,7 +28,7 @@ check('Swiss bye can move to another team if preferred bye blocks all matches', 
 });
 check('integer Elo in edit form without losing fractional ratings', fn()=>method_exists(R::class,'inputValue') && R::inputValue(2200.0)==='2200' && R::inputValue(2200.65)==='2200.65');
 check('Swiss round limit with even and odd teams', fn()=>method_exists(T::class,'maxRematchFreeRounds') && T::maxRematchFreeRounds(4,false)===3 && T::maxRematchFreeRounds(5,false)===5);
-check('strict DYP quartet rule allows only one round for four players', fn()=>method_exists(T::class,'maxRematchFreeRounds') && T::maxRematchFreeRounds(4,true)===1 && T::maxRematchFreeRounds(8,true)===7);
+check('Monster-DYP allows three team splits per quartet', fn()=>method_exists(T::class,'maxRematchFreeRounds') && T::maxRematchFreeRounds(4,true)===3 && T::maxRematchFreeRounds(8,true)===105);
 check('round count may be shortened to generated rounds but never below them', fn()=>method_exists(T::class,'canChangeRoundCount') && T::canChangeRoundCount(3,3,false,false) && !T::canChangeRoundCount(2,3,false,false) && !T::canChangeRoundCount(3,3,true,false) && !T::canChangeRoundCount(3,3,false,true));
 check('MonsterDYP tries alternative partners if the first combination blocks all opponents', function(){
     if(!method_exists(P::class,'dypRoundPartners')) return false;

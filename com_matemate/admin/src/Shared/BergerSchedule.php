@@ -66,13 +66,13 @@ final class BergerSchedule
     {
         $ids=json_decode($t->rr_start_order??'[]',true) ?: [];
         $n=count($ids);
-        if (!self::fixed($t) || $n%2===0) return 0;
+        if (isset($t->rotation_config) || !self::fixed($t) || $n%2===0) return 0;
         return (int)$ids[(($round-1)*intdiv($n+1,2))%$n];
     }
 
     public static function forfeitField(object $t,object $match): string
     {
-        if (!self::fixed($t)) return '';
+        if (!self::fixed($t) && !MateMateService::isDyp($t)) return '';
         return '<input type="hidden" name="expected_forfeit" value="'.(int)$match->forfeit.'">'
             .'<label><input type="checkbox" name="forfeit" value="1"'.($match->forfeit?' checked':'').'> '.Text::_('COM_MATEMATE_RR_FORFEIT').'</label>';
     }
@@ -83,7 +83,7 @@ final class BergerSchedule
         if (!$ids) return '';
         $html='<details><summary>'.Text::_('COM_MATEMATE_RR_NUMBERS').'</summary><ol>';
         foreach ($ids as $id) {
-            if (MateMateService::isSingle($t)) $label=$name((int)$id);
+            if (MateMateService::isSingle($t)||MateMateService::isDyp($t)) $label=$name((int)$id);
             else $label=implode(' / ',array_map(static fn($p)=>$name((int)$p->id),MateMateService::teamPlayers((int)$id)));
             $html.='<li>'.$label.'</li>';
         }
@@ -92,7 +92,7 @@ final class BergerSchedule
 
     public static function numberForm(object $t,array $names,string $action): string
     {
-        if (!$names || $t->status!=='planned') return '';
+        if (!empty($t->rule_profile) || !$names || $t->status!=='planned') return '';
         $order=array_flip(json_decode($t->rr_start_order??'[]',true) ?: []);
         $html='<details><summary>'.Text::_('COM_MATEMATE_RR_ASSIGN').'</summary>'.SingleRenderer::form('set_start_numbers',(int)$t->id,$action,true);
         $i=0;

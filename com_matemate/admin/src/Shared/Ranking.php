@@ -8,15 +8,20 @@ final class Ranking
 {
     public const STANDARD = ['points','buchholz','sb'];
 
+    public const MONSTER = ['points','played_wins','buchholz','partner_buchholz','sb','overperformance','partner_rating','opponent_rating','win_rate'];
+
     public static function available(object $t): array
     {
+        if (!empty($t->rule_profile)) return StrictRules::CRITERIA;
         if (($t->format??'')==='team_ko' || S::isSingleKnockout($t)) return [];
         $keys = [...self::STANDARD,'all_wins','played_wins'];
+        if (S::isDyp($t)) return array_values(array_unique([...$keys,...self::MONSTER]));
         return S::isSingle($t) ? [...$keys,'black_wins','direct'] : $keys;
     }
 
     public static function validate(object $t, array $active, array $info): array
     {
+        if (!empty($t->rule_profile) && ($active[0]??null)!=='points') throw new \InvalidArgumentException('COM_MATEMATE_RANK_INVALID');
         $allowed = self::available($t);
         $seen = [];
         foreach ([...$active,...$info] as $key) {
@@ -47,7 +52,7 @@ final class Ranking
         return (int)($row->team_id ?? $row->player->player_id);
     }
 
-    public static function sort(array $rows, array $criteria, array $games=[], int $legs=1): array
+    public static function sort(array $rows, array $criteria, array $games=[], int $legs=1,bool $predetermined=false): array
     {
         usort($rows,static fn($a,$b)=>self::id($a)<=>self::id($b));
         $groups = [$rows];
@@ -55,7 +60,7 @@ final class Ranking
         if (in_array('direct',$criteria,true)) {
             foreach ($rows as $row) $row->direct = null;
             foreach ($games as $g) {
-                if (!in_array($g->result,['white','black','draw'],true)) continue;
+                if ($g->result===null || (!$predetermined && !in_array($g->result,['white','black','draw'],true))) continue;
                 [$w,$b] = SingleEngine::scores($g->result);
                 $encounters[$g->white_id][$g->black_id][] = $w;
                 $encounters[$g->black_id][$g->white_id][] = $b;
@@ -98,11 +103,13 @@ final class Ranking
             }
             foreach ($group as $row) $row->direct = $scores[self::id($row)];
         }
-        usort($group,static fn($a,$b)=>$b->$key<=>$a->$key);
+        $inverse=in_array($key,['partner_buchholz','partner_rating'],true);
+        usort($group,static fn($a,$b)=>(($a->$key===null)<=>($b->$key===null))
+            ?: ($inverse ? $a->$key<=>$b->$key : $b->$key<=>$a->$key));
         $index = -1;
         $parts = [];
         foreach ($group as $row) {
-            $value = (float)$row->$key;
+            $value = $row->$key===null ? null : (float)$row->$key;
             if ($index<0 || $value!==$last) $index++;
             $parts[$index][] = $row;
             $last = $value;

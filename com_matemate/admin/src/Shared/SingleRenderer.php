@@ -103,7 +103,7 @@ final class SingleRenderer
         $qual=json_decode($t->ko_rules??'{}',true)['qual']??[];
         $offset=$plan['offset']??($qual?count($rounds):0);
         $fieldSize=count($plan['seeds']??[]);
-        $de=empty($plan['double'])?null:DoubleElimination::state($plan,$games);
+        $de=empty($plan['double'])?null:DoubleElimination::state($plan,Qualification::bracket($games,$offset));
         $reportRound=BergerSchedule::reportRound($t,$rounds);
         $closed=$t->status==='completed'; $latest=count($rounds); $ready=!$rounds||end($rounds)->status==='completed';
         $html=KnockoutRenderer::tree($t,$rounds,$games,$name).BergerSchedule::numbers($t,$name) . RankingView::header($t);
@@ -119,7 +119,8 @@ final class SingleRenderer
             $html .= RankingView::row($config,$r,$label,$adjust);
         }
         $html.='</tbody></table></div></section><section class="matemate-section"><h3>Runden und Ergebnisse</h3>';
-        if (!MateMateService::isSingleKnockout($t)) $html.='<p class="small">Vereinsmodus: keine FIDE-zertifizierte Paarung. Freilose und kampflose Partien tragen nicht direkt zu Buchholz oder Sonneborn-Berger bei.</p>';
+        if (!empty($t->rule_profile)) $html.='<p>'.Text::_('COM_MATEMATE_STRICT_SUMMARY').'</p>';
+        elseif (!MateMateService::isSingleKnockout($t)) $html.='<p class="small">Vereinsmodus: keine FIDE-zertifizierte Paarung. Freilose und kampflose Partien tragen nicht direkt zu Buchholz oder Sonneborn-Berger bei.</p>';
         if(MateMateService::isSingleDoubleSwiss($t))$html.='<p>Doppelpartien: zwei Partien je Begegnung mit Farbwechsel; jede Partie zählt einzeln, Freilos zwei Punkte.</p>';
         $ko=MateMateService::isSingleKnockout($t);
         $seeds=$ko && !empty($t->ko_plan)?json_decode($t->ko_plan,true,32,JSON_THROW_ON_ERROR)['seeds']:[];
@@ -136,7 +137,7 @@ final class SingleRenderer
             $qualification=$number<=$offset;
             $title=$qualification ? Text::_('COM_MATEMATE_KO_QUALIFICATION').' '.$number.' · '.MateMateService::h($qual['time'])
                 : (MateMateService::isSingleKnockout($t) && !empty($t->ko_plan)
-                ? ($de ? KnockoutRenderer::stage($de['frames'][$number-1]??$de,$number)
+                ? ($de ? KnockoutRenderer::stage($de['frames'][$number-$offset-1]??$de,$number-$offset)
                     : Knockout::roundName($number-$offset,(int)$t->rounds-$offset,$fieldSize)) : 'Runde '.$number);
             $html.=$admin&&!$management?'<div class="matemate-round"><h4>'.$title.'</h4>':'<details class="matemate-round"'.((!$management&&BergerSchedule::fixed($t))||(int)$round->round_no===$reportRound?' open':'').'><summary>'.$title.'</summary>';
             if (!empty($round->opening_text)) {
@@ -163,9 +164,14 @@ final class SingleRenderer
                 $assign=$ko && KnockoutDuel::pending(KnockoutDuel::meta($g));
                 $html.='<article class="matemate-card matemate-single-game"><div><strong>'.($labels[(int)$g->id]??('Brett '.(int)$g->board_no)).'</strong> · '.($assign?'':Text::_('COM_MATEMATE_DUEL_WHITE').' ').$name((int)$g->white_id).' – '.($assign?'':Text::_('COM_MATEMATE_DUEL_BLACK').' ').$name((int)$g->black_id).'</div><p>'.MateMateService::h(SingleEngine::RESULTS[$current]??'Ergebnis offen').'</p>';
                 $normal=!$closed&&$canReport&&(int)$round->round_no===$reportRound;
+                if (!empty($t->rule_profile) && $current!=='') $normal=false;
                 $history=!$qualification&&!$closed&&!$normal&&$canCorrect&&$current!=='';
                 if (($normal||$history) && !isset($blocked[(int)$g->id])) {
                     $html.=self::form($history?'single_correct':'single_result',$tid,$action,$admin).'<input type="hidden" name="game_id" value="'.(int)$g->id.'"><input type="hidden" name="expected_result" value="'.MateMateService::h($current).'">';
+                    if (!empty($t->rule_profile)) {
+                        $html.='<label>'.Text::_('COM_MATEMATE_STRICT_REASON').'<input class="form-control" name="duel[reason]" maxlength="500"'.($history?' required':'').'></label>';
+                        foreach (['white','black'] as $side) $html.='<label><input type="checkbox" name="duel[withdraw_'.$side.']" value="1"> '.Text::_('COM_MATEMATE_STRICT_WITHDRAW').' '.Text::_('COM_MATEMATE_DUEL_'.strtoupper($side)).'</label>';
+                    }
                     if ($ko && $history) {
                         $affected=[];
                         foreach ($games as $later) if ((int)$later->round_no>(int)$round->round_no

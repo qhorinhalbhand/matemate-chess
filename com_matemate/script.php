@@ -71,6 +71,14 @@ return new class implements InstallerScriptInterface {
             // Uninstallation deliberately retains data. A reinstall may therefore
             // encounter the same pre-RC3 schema as a regular upgrade.
             $table=$db->getPrefix().'matemate_tournaments';
+            $incompatible=0;
+            if (in_array($table,$db->getTableList(),true)) {
+                $columns=$db->getTableColumns($table);
+                // Old formats can survive uninstall or a partial migration.
+                $legacy=isset($columns['rotation_config'])?' AND rotation_config IS NULL':'';
+                $incompatible=(int)$db->setQuery("SELECT COUNT(*) FROM #__matemate_tournaments WHERE format IN ('monster_dyp','swiss_random','rr_random')".$legacy)->loadResult();
+                if ($incompatible) throw new DomainException('OLDDYP');
+            }
             if (!$installed && in_array($table,$db->getTableList(),true)
                 && !isset($db->getTableColumns($table)['ko_rules'])
                 && $db->setQuery("SELECT 1 FROM #__matemate_tournaments WHERE format IN ('single_ko','single_ko_double') LIMIT 1")->loadResult()) {
@@ -104,7 +112,9 @@ return new class implements InstallerScriptInterface {
             $code = $e instanceof DomainException ? $e->getMessage() : 'FAILED';
             if (!preg_match('/^[A-Z]+$/D',$code)) $code = 'BUSY';
             $this->audit('rejected '.$code,Log::ERROR);
-            $app->enqueueMessage(Text::_('COM_MATEMATE_UPDATE_'.$code), 'error');
+            $message=$code==='OLDDYP' ? Text::sprintf('COM_MATEMATE_UPDATE_OLDDYP',$incompatible)
+                : Text::_('COM_MATEMATE_UPDATE_'.$code);
+            $app->enqueueMessage($message, 'error');
             return false;
         }
     }
@@ -129,6 +139,7 @@ return new class implements InstallerScriptInterface {
                 'public_visibility' => "VARCHAR(12) NOT NULL DEFAULT 'full'",
             ],
             'single_games'=>[
+                'result_audit' => "MEDIUMTEXT NULL",
                 'ko_meta' => "TEXT NULL",
                 'ko_winner' => "INT UNSIGNED NULL",
             ],
@@ -136,6 +147,8 @@ return new class implements InstallerScriptInterface {
                 'ranking_order' => "VARCHAR(80) NULL",
             ],
             'tournaments'=>[
+                'rotation_config' => "MEDIUMTEXT NULL",
+                'rule_profile' => "MEDIUMTEXT NULL",
                 'ko_rules' => "MEDIUMTEXT NULL",
                 'ranking_config' => "MEDIUMTEXT NULL",
                 'expected_entries' => "INT UNSIGNED NOT NULL DEFAULT 0",
@@ -144,6 +157,7 @@ return new class implements InstallerScriptInterface {
                 'opening_plan' => "TEXT NULL",
             ],
             'rounds'=>[
+                'pairing_log' => "MEDIUMTEXT NULL",
                 'opening_text' => "TEXT NULL",
             ],
         ];

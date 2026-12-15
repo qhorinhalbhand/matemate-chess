@@ -6,9 +6,12 @@ use Joomla\CMS\Language\Text;
 \defined('_JEXEC') or die;
 
 /** Date and time strings are always local wall times. No browser or UTC conversion. */
+require_once __DIR__.'/ScheduleLinks.php';
+
 final class Schedule
 {
-    public const LABELS = 'invalid badtime baddate limit stale locked phase confirm script mode single individual consecutive recurring partial add day sort date copy remove name note internal tentative extra reserve game tie armageddon third placement qualifier consolation winners losers grand reset planned conditional after cancelled private event kind time end state done started drawn next before proposal apply cancel move fill wizard start until max duration pause lunch resume repeat daily weekly fortnight monthly ordinal days weeks interval generate shift delta minutes all change export locale';
+    use ScheduleLinks;
+    public const LABELS = 'invalid badtime baddate limit stale locked phase confirm script mode single individual consecutive recurring partial add day sort date copy remove name note internal tentative extra reserve game tie armageddon third placement qualifier consolation winners losers grand reset planned conditional after cancelled private event kind time end state done started drawn next before proposal apply cancel move fill wizard start until max duration pause lunch resume repeat daily weekly fortnight monthly ordinal days weeks interval generate shift delta minutes all change export locale required omitted playoff duel leg stage capacity merge replace keep daycount combine suggest risk';
 
     private static function check(bool $valid, string $key='invalid'): void
     {
@@ -26,6 +29,10 @@ final class Schedule
             $days[] = $day + ($times['_meta'][$date] ?? []);
         }
         foreach ($times['_open'] ?? [] as $index=>$day) array_splice($days,$index,0,[$day]);
+        foreach ($days as $i=>&$day) {
+            $day['uid']??='d'.$i;
+            foreach ($day['events']??[] as $j=>$e) $day['events'][$j]['uid']??="d$i-e$j";
+        }
         return $days;
     }
 
@@ -49,7 +56,7 @@ final class Schedule
         $counts=$times=[];
         $previous='';
         $total=0;
-        $matches=[];
+        $used=[];
         foreach ($days as $index=>$day) {
             $date=$day['date']??null;
             $slots=$day['times']??null;
@@ -72,7 +79,11 @@ final class Schedule
                 }
                 $values[]=$time ?: '-';
             }
-            $meta=[];
+            $meta=['uid'=>self::uid($day,$used)];
+            if (!empty($day['capacity'])) {
+                self::check(is_int($day['capacity']) && $day['capacity']>0 && $day['capacity']<=255);
+                $meta['capacity']=$day['capacity'];
+            }
             foreach (['name','note','internal'] as $field) {
                 $value=EventDetails::plain($day[$field]??'',500);
                 if ($value!=='') $meta[$field]=$value;
@@ -90,21 +101,24 @@ final class Schedule
                 $kind=$event['kind']??'extra';
                 $state=$event['state']??'planned';
                 $round=$event['round']??0;
-                self::check(in_array($kind,['extra','reserve','game','tie','armageddon','third','placement','qualifier','consolation','winners','losers','grand','reset'],true)
+                self::check(in_array($kind,['extra','reserve','game','tie','armageddon','third','placement','playoff','qualifier','consolation','winners','losers','grand','reset'],true)
                     && in_array($state,['planned','conditional','after','cancelled','tentative'],true)
                     && ($kind!=='extra'||$name!==''));
                 if (!in_array($kind,['extra','reserve'],true)) {
                     self::check($t && ($t->format==='team_ko'||MateMateService::isSingleKnockout($t)) && is_int($round) && $round>=1 && $round<=255,'phase');
-                    if (($t->status??'planned')!=='planned') self::check($round<=(int)$t->rounds,'phase');
-                    if ($kind==='game' && $date && $time && $state!=='cancelled') {
-                        self::check(($matches[$round]??'')<=$date.$time,'badtime');
-                        $matches[$round]=$date.($end ?: $time);
-                        if (!$end) $matches[$round].=':01';
-                    }
+                    if (($t->status??'planned')!=='planned' && !in_array($kind,['reset','consolation'],true)) self::check($round<=(int)$t->rounds,'phase');
+
                 } else $round=0;
                 $internal=$event['internal']??false;
                 self::check(is_bool($internal));
-                $meta['events'][]=compact('kind','state','round','name','note','time','end','internal');
+                $item=compact('kind','state','round','name','note','time','end','internal');
+                if ($round) foreach (['duel','stage','leg'] as $field) {
+                    if (empty($event[$field])) continue;
+                    self::check(is_int($event[$field]) && $event[$field]>0 && $event[$field]<=($field==='duel'?4294967295:255),'phase');
+                    $item[$field]=$event[$field];
+                }
+                $item['uid']=self::uid($event,$used);
+                $meta['events'][]=$item;
             }
             if (!$date) {
                 $times['_open'][$index]=compact('date')+['times'=>$slots]+$meta;
@@ -122,11 +136,12 @@ final class Schedule
         if ($t && self::read($t)===self::read((object)$record)) {
             return ['round_days'=>$t->round_days??null,'round_times'=>$t->round_times??null];
         }
+        self::conflicts(self::read((object)$record),$t);
         return $record;
     }
 
     /** Public-only iCalendar projection. Timed entries use the site's zone, never the PHP default. */
-    public static function calendar(object $t,int $target,callable $roundName,string $zone): string
+    public static function calendar(object $t,int $target,callable $roundName,string $zone,?array $projection=null): string
     {
         $tz=new \DateTimeZone($zone);
         $utc=new \DateTimeZone('UTC');
@@ -134,7 +149,7 @@ final class Schedule
         $lines=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//MateMate//Tournament//EN'];
         $n=0;
         $stamp=gmdate('Ymd\THis\Z');
-        foreach (self::read($t) as $index=>$day) {
+        foreach ($projection??self::linked($t,self::states($t)) as $index=>$day) {
             $date=$day['date'];
             $entries=[];
             foreach ($day['times'] as $time) {
@@ -142,10 +157,10 @@ final class Schedule
             }
             if (!$date) continue;
             foreach ($day['events']??[] as $i=>$event) {
-                if ($event['internal'] || $event['state']==='cancelled') continue;
+                if ($event['internal']) continue;
                 $name=$event['round'] ? $roundName($event['round']).' · ' : '';
                 if ($event['kind']!=='extra') $name.=Text::_('COM_MATEMATE_CAL_'.strtoupper($event['kind'])).' ';
-                $entries["d$index-e$i"]=[$event['time'],$event['end'],trim($name.$event['name']),$event['note'],$event['state']];
+                $entries[$event['uid']]=[$event['time'],$event['end'],trim($name.$event['name']),$event['note'],$event['state']];
             }
             foreach ($entries as $id=>[$time,$end,$name,$note,$state]) {
                 $start=new \DateTimeImmutable($date.' '.($time?:'00:00'),$tz);
@@ -153,11 +168,15 @@ final class Schedule
                 $lines[]='BEGIN:VEVENT';
                 $lines[]='UID:matemate-'.$t->id.'-'.$id.'@matemate.local';
                 $lines[]='DTSTAMP:'.$stamp;
+                $lines[]='SEQUENCE:'.max(0,(int)strtotime(($t->modified??$t->created??'2000-01-01').' UTC')-946684800);
+                $lines[]='X-MATEMATE-DAY:'.$day['uid'];
                 $lines[]=$time ? 'DTSTART:'.$start->setTimezone($utc)->format('Ymd\THis\Z') : 'DTSTART;VALUE=DATE:'.str_replace('-','',$date);
                 if ($time && $end) $lines[]='DTEND:'.(new \DateTimeImmutable("$date $end",$tz))->setTimezone($utc)->format('Ymd\THis\Z');
                 if (!$time) $name.=' · '.Text::_('COM_MATEMATE_DAYS_NO_TIME');
                 if ($state!=='planned') $name.=' · '.Text::_('COM_MATEMATE_CAL_'.strtoupper($state));
-                if (!empty($day['tentative']) || $state!=='planned' || !$time || $t->status==='planned') $lines[]='STATUS:TENTATIVE';
+                if (in_array($state,['cancelled','omitted'],true)) $lines[]='STATUS:CANCELLED';
+                elseif (!empty($day['tentative']) || in_array($state,['tentative','conditional','after'],true) || !$time || $t->status==='planned') $lines[]='STATUS:TENTATIVE';
+                else $lines[]='STATUS:CONFIRMED';
                 $lines[]='SUMMARY:'.$escape($t->title.' · '.$name);
                 $lines[]='DESCRIPTION:'.$escape(implode(' · ',array_filter([$day['name']??'',$day['note']??'',$note])));
                 if (!empty($t->location)) $lines[]='LOCATION:'.$escape($t->location);
@@ -168,8 +187,8 @@ final class Schedule
         $lines[]='END:VCALENDAR';
         $ics='';
         foreach ($lines as $line) {
-            while (strlen($line)>75) {
-                $cut=75;
+            while (strlen($line)>74) {
+                $cut=74;
                 while ((ord($line[$cut])&0xc0)===0x80) $cut--;
                 $ics.=substr($line,0,$cut)."\r\n ";
                 $line=substr($line,$cut);

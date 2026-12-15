@@ -37,6 +37,8 @@ final class RankingView
         $html = '<tr><td>'.$place.'</td><td>'.$name.$adjustment.'</td>';
         foreach ([...$config['active'],...$config['info']] as $key) {
             $value = $row->$key ?? null;
+            if ($value!==null && $key==='win_rate') $value=round(100*$value,2).'%';
+            if ($value!==null && in_array($key,['overperformance','partner_rating','opponent_rating'],true)) $value=round($value,3);
             $html .= '<td>'.($value===null?'–':S::h((string)$value)).'</td>';
         }
         return $html.'</tr>';
@@ -58,13 +60,14 @@ final class RankingView
 
     public static function editor(object $t, string $fields): string
     {
+        if (!empty($t->rule_profile) && $t->status!=='planned') return '';
         if ($t->format==='team_ko' || S::isSingleKnockout($t) || $t->archived || $t->status==='completed') return '';
         Factory::getApplication()->getDocument()->getWebAssetManager()->registerAndUseScript(
             'com_matemate.ranking','com_matemate/ranking.js',['version'=>'auto'],['defer'=>true]
         );
         $config = Ranking::config($t);
         $order = array_unique([...$config['active'],...$config['info'],...Ranking::available($t)]);
-        $html = '<details class="mb-3"><summary>'.self::label('order').'</summary><form method="post" data-ranking>'.$fields
+        $html = '<details class="mb-3"><summary>'.self::label('order').'</summary><form method="post" data-ranking'.(!empty($t->rule_profile)?' data-strict':'').' >'.$fields
             .'<input type="hidden" name="tournament_id" value="'.(int)$t->id.'">'
             .'<input type="hidden" name="ranking_revision" value="'.hash('sha256',(string)($t->ranking_config??'')).'">'
             .'<div data-criteria>';
@@ -85,7 +88,8 @@ final class RankingView
         if ($t->status!=='planned' || S::rounds((int)$t->id)) {
             $html .= '<label class="d-block mb-2"><input required type="checkbox" name="confirm_ranking" value="1"> '.self::label('confirm').'</label>';
         }
-        return $html.'<button type="button" class="btn btn-secondary" data-standard>'.self::label('reset').'</button> '
+        $html.=RankingTemplates::fields($t);
+        return $html.'<button type="button" class="btn btn-secondary" data-standard="'.implode(',',!empty($t->rule_profile)?StrictRules::DEFAULTS['active']:(str_starts_with($t->format,'monster_')?Ranking::MONSTER:Ranking::STANDARD)).'">'.self::label('reset').'</button> '
             .'<button type="button" class="btn btn-secondary" data-simple>'.self::label('simple').'</button> '
             .'<button class="btn btn-primary">'.Text::_('JSAVE').'</button></form></details>';
     }

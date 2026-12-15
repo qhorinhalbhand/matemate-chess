@@ -3,6 +3,13 @@ document.querySelectorAll('[data-ranking]').forEach(form => {
     const rows = [...list.children];
     let dragged;
     function refresh() {
+        if (form.hasAttribute('data-strict')) {
+            const points = list.querySelector('[data-key="points"]');
+            if (list.firstElementChild !== points) list.prepend(points);
+            points.querySelector('select').value = 'active';
+            points.draggable = false;
+            for (const o of points.querySelectorAll('option')) o.disabled = o.value !== 'active';
+        }
         let n = 0, first;
         for (const row of list.children) {
             const active = row.querySelector('select').value === 'active';
@@ -44,7 +51,7 @@ document.querySelectorAll('[data-ranking]').forEach(form => {
         });
     }
     list.addEventListener('change', refresh);
-    form.querySelector('[data-standard]').addEventListener('click', () => preset(['points','buchholz','sb']));
+    form.querySelector('[data-standard]').addEventListener('click', event => preset(event.currentTarget.dataset.standard.split(',')));
     form.querySelector('[data-simple]').addEventListener('click', () => preset(['points']));
     refresh();
 });

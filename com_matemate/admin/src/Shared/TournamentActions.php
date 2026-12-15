@@ -54,9 +54,18 @@ final class TournamentActions
                 Service::setComment($input->post->getInt('tournament_id'),$input->post->getString('event_comment',''),
                     $input->post->get('opening_plan',[],'array'),$input->post->getInt('drawn',0));
                 break;
+            case 'change_rule_profile':
+                Service::setRuleMode($input->post->getInt('tournament_id'),$input->post->getCmd('rule_mode'),
+                    $input->post->getInt('rules_confirm')===1,$input->post->getString('rules_revision'));
+                break;
             case 'create_tournament':
                 $id = Service::createTournament([
+                    'rule_mode'=>$input->post->getCmd('rule_mode','club'),'rules_confirm'=>$input->post->getInt('rules_confirm'),
+                    'official'=>$input->post->getCmd('official','none'),'acceleration'=>$input->post->getCmd('acceleration','none'),
                     'event_comment'=>$input->post->getString('event_comment',''),
+                    'bye_points'=>$input->post->getString('bye_points',''),
+                    'allow_repeats'=>$input->post->getInt('allow_repeats',0),
+                    'whist_short'=>$input->post->getInt('whist_short',0),
                     'ko_rules'=>(array)$input->post->get('ko_rules',[],'array'),
                     'pairing_source'=>$input->post->getCmd('pairing_source','dwz'),
                     'round_days'=>$input->post->get('round_days','','raw'),
@@ -68,6 +77,9 @@ final class TournamentActions
                 ], $userId);
                 $input->post->set('return_view', 'tournaments');
                 $input->post->set('return_id', $id);
+                break;
+            case 'playoff_result':
+                Service::playoffResult($input->post->getInt('tournament_id'),$input->post->getString('revision'),$input->post->getCmd('result'));
                 break;
             case 'create_consolation':
                 $id=Service::createConsolation($input->post->getInt('tournament_id'),
@@ -129,7 +141,8 @@ final class TournamentActions
                 break;
             case 'change_ranking':
                 Service::setRanking($input->post->getInt('tournament_id'),(array)$input->post->get('ranking',[],'array'),
-                    $input->post->getInt('confirm_ranking')===1,$userId,$input->post->getString('ranking_revision'));
+                    $input->post->getInt('confirm_ranking')===1,$userId,$input->post->getString('ranking_revision'),
+                    $input->post->getString('ranking_template'),$input->post->getString('ranking_title'));
                 break;
             case 'change_prizes':
                 Service::setPrizeConfig($input->post->getInt('tournament_id'),(array)$input->post->get('prizes',[],'array'));

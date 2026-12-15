@@ -57,16 +57,20 @@ final class PlayingDays
 
     private static function automatic(object $t): bool
     {
-        return MateMateService::isSingleRoundRobin($t) || MateMateService::isRoundRobin($t)
+        return ($t->format==='monster_whist' && empty(json_decode($t->rotation_config??'{}',true)['shortened'])) || MateMateService::isSingleRoundRobin($t) || MateMateService::isRoundRobin($t)
             || $t->format==='team_ko' || MateMateService::isSingleKnockout($t);
     }
 
     private static function rounds(object $t, int $entries): int
     {
         if ($entries < 2) return 0;
+        if ($t->format==='monster_whist') {
+            require_once __DIR__.'/Rotation.php';
+            return Rotation::whistRounds($entries);
+        }
         if ($t->format==='team_ko' || MateMateService::isSingleKnockout($t)) {
             $q=json_decode($t->ko_rules??'{}',true)['qual']??[];
-            if ($q) return Qualification::rounds($q,$entries)+(int)ceil(log($q['count'],2));
+            if ($q) return Qualification::rounds($q,$entries)+(!empty(json_decode($t->ko_rules,true)['double'])?DoubleElimination::length($q['count'],json_decode($t->ko_rules,true)['double']):(int)ceil(log($q['count'],2)));
             $policy=json_decode($t->ko_rules??'{}',true)['double']??'';
             if ($policy) return DoubleElimination::length($entries,$policy);
             return (int)ceil(log($entries, 2));
@@ -151,6 +155,7 @@ final class PlayingDays
         $labels['prelim']=Knockout::roundName(1,2,3);
         $settings=json_decode($t->ko_rules??'{}',true);
         $data=['labels'=>$labels,'qual'=>$settings['qual']??null,'double'=>$settings['double']??'','format'=>$t->format??'','actual'=>$plan['actual']??0,'players'=>$plan['entries']??0,
+            'rules'=>$settings,'shortened'=>!empty(json_decode($t->rotation_config??'{}',true)['shortened']),
             'states'=>Schedule::states($t),'revision'=>$t ? Schedule::revision($t) : null];
         $escape=static fn($value)=>MateMateService::h(json_encode($value,JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE));
         return '<details class="mb-3 mm-calendar"'.($days||!empty($t->expected_entries)?' open':'').'><summary>'.Text::_('COM_MATEMATE_DAYS_PLAN').'</summary>'
@@ -168,8 +173,8 @@ final class PlayingDays
     {
         $plan = self::plan($t);
         $target = $plan['target'];
-        $days=Schedule::read($t);
         $states=Schedule::states($t);
+        $days=Schedule::linked($t,$states);
         $rules=json_decode($t->ko_rules??'{}',true);
         $ko=($t->format==='team_ko'||MateMateService::isSingleKnockout($t)) && empty($rules['double']);
         $players=$plan['entries']>1 ? $plan['entries'] : (int)($t->expected_entries??0);
@@ -193,6 +198,7 @@ final class PlayingDays
         $first=1;
         $next=1;
         while (($states[$next]??'')==='done') $next++;
+        $downloads=!$management && !empty($t->id) && class_exists(\Joomla\CMS\Factory::class);
         foreach ($days as $day) {
             $entries=[];
             $date=$day['date'];
@@ -203,7 +209,7 @@ final class PlayingDays
                 $text=$n>$target ? Text::_('COM_MATEMATE_DAYS_UNUSED') : $roundName($n);
                 if (isset($states[$n])) $text.=' · '.$label($states[$n]);
                 if ($n===$next && $t->status==='active') $text='<strong>'.$text.' · '.$label('next').'</strong>';
-                $entries[]=[$time,$text];
+                $entries[]=[$time,$text,'','r'.$n];
             }
             foreach ($day['events']??[] as $event) {
                 if ($event['internal'] && !$management) continue;
@@ -214,7 +220,9 @@ final class PlayingDays
                 if ($event['name']!=='') $parts[]=$h($event['name']);
                 if ($event['state']!=='planned') $parts[]=$label($event['state']);
                 if ($event['note']!=='') $parts[]=$h($event['note']);
-                $entries[]=[$event['time'],implode(' · ',$parts),$event['end']];
+                if ($management && isset($event['manual']) && $event['manual']!==$event['state']) $parts[]=$label('state').' → '.$label($event['manual']);
+                foreach (['stage','leg'] as $k) if (!empty($event[$k])) $parts[]=$label($k).' '.$event[$k];
+                $entries[]=[$event['time'],implode(' · ',$parts),$event['end'],$event['uid']];
             }
             if (!$entries) continue;
             $heading=Text::_('COM_MATEMATE_DAYS_PENDING');
@@ -232,6 +240,7 @@ final class PlayingDays
             $from=$first-count($day['times']);
             if (!$ko && $last>$from) $heading.=' · '.self::range($from,$last);
             $html.='<h4>'.$heading.'</h4>';
+            if ($downloads && $date) $html.='<button hidden type="button" class="btn btn-link" data-ics-day="'.$day['uid'].'">'.$label('export').'</button>';
             if (!empty($day['note'])) $html.='<p>'.$h($day['note']).'</p>';
             if ($management && !empty($day['internal'])) $html.='<p>'.$label('private').' · '.$h($day['internal']).'</p>';
             usort($entries,static fn($a,$b)=>($a[0]?:'99')<=>($b[0]?:'99'));
@@ -239,7 +248,9 @@ final class PlayingDays
             foreach ($entries as $entry) {
                 $time=$entry[0] ?: Text::_('COM_MATEMATE_DAYS_NO_TIME');
                 if (!empty($entry[2])) $time.='–'.$entry[2];
-                $html.='<li>'.$h($time).' · '.$entry[1].'</li>';
+                $html.='<li>'.$h($time).' · ' . $entry[1];
+                if ($downloads && $date) $html.=' <button hidden type="button" class="btn btn-link" data-ics-entry="'.$entry[3].'">.ics</button>';
+                $html.='</li>';
             }
             $html.='</ul>';
         }
@@ -247,8 +258,13 @@ final class PlayingDays
         if (!$management && $days && !empty($t->id) && class_exists(\Joomla\CMS\Factory::class)) {
             $app=\Joomla\CMS\Factory::getApplication();
             if (method_exists($app,'get')) {
-                $ics=Schedule::calendar($t,$target,$roundName,(string)$app->get('offset','UTC'));
-                if ($ics!=='') $html.='<a download="matemate-'.(int)$t->id.'.ics" href="data:text/calendar;charset=utf-8;base64,'.base64_encode($ics).'">'.$label('export').'</a>';
+                $ics=Schedule::calendar($t,$target,$roundName,(string)$app->get('offset','UTC'),$days);
+                if ($ics!=='' && method_exists($app,'getDocument')) {
+                    $assets=$app->getDocument()->getWebAssetManager();
+                    if (!$assets->assetExists('script','com_matemate.schedule')) $assets->registerScript('com_matemate.schedule','com_matemate/schedule.js',['version'=>'auto'],['defer'=>true]);
+                    $assets->useScript('com_matemate.schedule');
+                }
+                if ($ics!=='') $html.='<a data-ics-all download="matemate-'.(int)$t->id.'.ics" href="data:text/calendar;charset=utf-8;base64,'.base64_encode($ics).'">'.$label('export').'</a>';
             }
         }
         return $html.'</section>';

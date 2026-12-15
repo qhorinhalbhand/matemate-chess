@@ -261,12 +261,11 @@ final class PairingEngine
      */
     public static function quartetKey(array $teamA, array $teamB): string
     {
-        $members = array_map('intval', array_merge($teamA, $teamB));
-        sort($members, SORT_NUMERIC);
-        return 'quartet:' . implode(',', $members);
+        $teams=[self::pairKey(...$teamA),self::pairKey(...$teamB)];
+        sort($teams,SORT_STRING);
+        return 'match:'.implode('/',$teams);
     }
 
-    /** Use quartet rematch checks for DYP items, regular team signatures otherwise. */
     private static function opponentKey(array $teamA, array $teamB): string
     {
         if (isset($teamA['members'], $teamB['members'])

@@ -22,16 +22,18 @@ final class Knockout
     }
 
     /** Active players share first. Each loss cohort starts after all later survivors.
-     * Within a cohort only placement matches may create a new rank. */
-    public static function rank(array $rows,array $eliminated,array $placements=[]): array
+     * Placement matches precede an optional initial seed tiebreak. */
+    public static function rank(array $rows,array $eliminated,array $placements=[],array $plan=[]): array
     {
+        $priority=($plan['cohort']??'shared')==='seed'?array_flip($plan['seeds']):[];
         $sub=[];
         foreach ($placements as $place=>$ids) foreach ($ids as $id) $sub[$id]=(int)$place;
         foreach ($rows as $row) {
             $id=(int)($row->team_id??$row->player->player_id);
             $row->ko_progress=$eliminated[$id]??PHP_INT_MAX;
         }
-        $key=static fn($r)=>[-$r->ko_progress,$sub[(int)($r->team_id??$r->player->player_id)]??0];
+        $key=static fn($r)=>[-$r->ko_progress,$sub[(int)($r->team_id??$r->player->player_id)]??0,
+            $priority[(int)($r->team_id??$r->player->player_id)]??0];
         usort($rows,static fn($a,$b)=>($key($a)<=>$key($b))?:((int)($a->team_id??$a->player->player_id)<=>(int)($b->team_id??$b->player->player_id)));
         for ($i=0,$n=count($rows);$i<$n;$i=$end) {
             $end=$i+1;

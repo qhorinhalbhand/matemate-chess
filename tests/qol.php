@@ -15,5 +15,5 @@ class ReleaseTestLanguage {
     }
 }
 class_alias(ReleaseTestLanguage::class, 'Joomla\\CMS\\Language\\Text');
-check('Release metadata has correct version and roadmap',function(){require __DIR__.'/../com_matemate/admin/src/Shared/ReleaseInfo.php';$r=\MateMate\Component\MateMate\Administrator\Shared\ReleaseInfo::class;return str_contains(file_get_contents(__DIR__.'/../com_matemate/matemate.xml'),'<version>'.$r::VERSION.'</version>')&&!str_contains($r::render(),'Beta 16')&&str_contains($r::render(),'1.0.0-rc.3')&&str_contains($r::render(),'Tabellenwertungen')&&str_contains($r::render(),'Spieltage');});
+check('Release metadata has correct version and roadmap',function(){require __DIR__.'/../com_matemate/admin/src/Shared/ReleaseInfo.php';$r=\MateMate\Component\MateMate\Administrator\Shared\ReleaseInfo::class;return str_contains(file_get_contents(__DIR__.'/../com_matemate/matemate.xml'),'<version>'.$r::VERSION.'</version>')&&!str_contains($r::render(),'Beta 16')&&str_contains($r::render(),'1.0.0-rc.4')&&str_contains($r::render(),'Tabellenwertungen')&&str_contains($r::render(),'Spieltage');});
 exit($failed?1:0);

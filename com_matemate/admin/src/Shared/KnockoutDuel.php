@@ -4,6 +4,8 @@ namespace MateMate\Component\MateMate\Administrator\Shared;
 \defined('_JEXEC') or die;
 
 /** Draw-time rules and immutable game snapshots. Stages restart at zero points. */
+require_once __DIR__.'/StrictRules.php';
+
 final class KnockoutDuel
 {
     public static function meta(object $game): array
@@ -35,7 +37,21 @@ final class KnockoutDuel
             || strlen($time)>160 || preg_match('/[\x00-\x1f<>]/',$time)) {
             throw new \InvalidArgumentException('Ungültige K.-o.-Stufe, Farbverteilung oder Wertung.');
         }
-        $stage=compact('mode','games','color','rating','time');
+        $actual=$input['discipline']??'auto';
+        if ($actual==='event') $actual=$discipline;
+        if ($actual==='auto') {
+            $actual=match ($rating) {
+                'dwz','classic'=>'classic','rapid','blitz','960'=>$rating,default=>$main?$discipline:'unknown',
+            };
+            if ((!$main||$time!=='') && $rating==='none' && preg_match('/^[1-9]\d{0,2}\s*\+\s*(0|[1-9]\d{0,2})$/D',$time)) {
+                $actual=StrictRules::clock($time);
+            }
+        }
+        if (!in_array($actual,['classic','rapid','blitz','960','unknown'],true)
+            || (!$arm && $rating==='960' && $actual!=='960')) {
+            throw new \InvalidArgumentException('COM_MATEMATE_DUEL_DISCIPLINE');
+        }
+        $stage=compact('mode','games','color','rating','time')+['discipline'=>$arm?'armageddon':$actual];
         if ($arm) {
             foreach (['white'=>300,'black'=>240] as $side=>$default) {
                 $stage[$side]=self::number($input[$side]??$default,1,86400);
@@ -81,23 +97,35 @@ final class KnockoutDuel
         unset($input['overrides']);
         $rules=self::rules($input,$legs,$discipline);
         if (!empty($input['qualification'])) $rules['qual']=Qualification::config($input);
+        $rules['cohort']=$input['cohort']??'shared';
+        if (!in_array($rules['cohort'],['shared','seed'],true)) throw new \InvalidArgumentException('Ungültige Gruppenwertung.');
         $rules['double']=$input['double']??'';
         if (!in_array($rules['double'],['','single','reset'],true) || ($rules['double'] && $rules['placements']!=='0')) {
             throw new \InvalidArgumentException('Doppel-K.-o. hat eine eigene Platzierungslogik.');
         }
         foreach ($overrides as $key=>$override) {
-            if (!is_array($override) || !preg_match('/^(?:[1-9]\d?|placement|bronze|final)$/D',(string)$key)) throw new \InvalidArgumentException('Ungültige K.-o.-Runde.');
+            if (!is_array($override) || !preg_match('/^(?:[1-9]\d?|preliminary|last(?:256|128|64|32|16)|quarter|semi|placement|bronze|final|upper|lower|grand|reset)$/D',(string)$key)) throw new \InvalidArgumentException('Ungültige K.-o.-Runde.');
             $rules['overrides'][$key]=self::rules($override+$input,$legs,$discipline);
         }
         return $rules;
     }
 
-    public static function forRound(array $rules,int $number,int $total,int $place): array
+    public static function forRound(array $rules,int $number,int $total,int $place,int $entries=0,string $kind=''): array
     {
         $overrides=$rules['overrides']??[];
         if ($place===3 && isset($overrides['bronze'])) return $overrides['bronze'];
         if ($place>1 && isset($overrides['placement'])) return $overrides['placement'];
-        if (($number===$total || (($rules['double']??'')==='reset' && $number===$total-1)) && isset($overrides['final'])) return $overrides['final'];
+        if (!empty($rules['double'])) {
+            $phase=strtolower($kind);
+            if (isset($overrides[$phase])) return $overrides[$phase];
+            if ($number===$total || ($rules['double']==='reset' && $number===$total-1)) {
+                return $overrides['final']??$overrides[$number]??$rules;
+            }
+        } else {
+            $key=Knockout::roundKey($number,$total,$entries);
+            $phase=['PRELIMINARY'=>'preliminary',2=>'final',4=>'semi',8=>'quarter'][$key]??'last'.$key;
+            if (isset($overrides[$phase])) return $overrides[$phase];
+        }
         return $overrides[$number]??$rules;
     }
 
