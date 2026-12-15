@@ -1,6 +1,6 @@
 {
-  "version": "1.0.0-rc.4",
-  "summary": "Tandem rotation, rule profiles and scheduling. Back up first. Legacy DYP and pre-RC3 knockout events block the update.",
+  "version": "1.0.0",
+  "summary": "First stable release. Same tournament rules and database schema as RC4. Back up first. Legacy DYP and pre-RC3 knockout events block the update.",
   "security": 0,
   "php": "8.3.0",
   "mysql": "8.0.13",

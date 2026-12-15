@@ -1,5 +1,9 @@
 # MateMate Chess
 
+## 1.0.0 · 15.12.2026
+
+Erste stabile Version von MateMate Chess. Sie übernimmt das Turnierverhalten und Datenbankschema von RC4. Die Versionsanzeige im Backend nennt jetzt Stable und die geplante Pflege der Reihe 1.0.x. [Updatehinweise](docs/updates.md) und [Freigabe](docs/releases/1.0.0.md).
+
 ## 1.0.0-rc.4 · Prüfstand
 
 - Partnerrotation, Monster Classic, Balanced, Swiss und Whist mit Freilospunkten, Rundenprotokoll und individuellen Feinwertungen.

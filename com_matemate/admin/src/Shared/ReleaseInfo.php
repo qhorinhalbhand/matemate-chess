@@ -5,13 +5,13 @@ use Joomla\CMS\Language\Text;
 
 final class ReleaseInfo
 {
-    public const VERSION = '1.0.0-rc.4';
+    public const VERSION = '1.0.0';
 
     public static function render(): string
     {
         $text = static fn(string $key): string => htmlspecialchars(Text::_('COM_MATEMATE_RELEASE_'.$key), ENT_QUOTES, 'UTF-8');
-        return '<details class="matemate-section matemate-release"><summary>Version '.self::VERSION.' · '.$text('PLAN').'</summary><ul>'
-            .'<li>'.self::VERSION.' – '.$text('RC4').'</li><li>'.$text('NEXT').'</li>'
-            .'<li>1.0.0 – '.$text('STABLE').'</li></ul></details>';
+        return '<details class="matemate-section matemate-release"><summary>Version '.self::VERSION.' Stable · '.$text('PLAN').'</summary><ul>'
+            .'<li>'.self::VERSION.' – '.$text('STABLE').'</li><li>'.$text('NEXT').'</li>'
+            .'</ul></details>';
     }
 }

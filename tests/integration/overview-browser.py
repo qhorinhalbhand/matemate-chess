@@ -75,12 +75,12 @@ with sync_playwright() as pw:
         table = grid.locator(".table-responsive").first
         assert table.evaluate("e=>e.scrollWidth<=e.clientWidth+1"), width
     page.goto(admin + "?option=com_matemate&view=dashboard")
-    assert page.locator('select[name=channel]').input_value() == "stable"
+    assert page.locator('select[name=channel]').input_value() == os.environ.get("MM_QA_CHANNEL", "stable")
     roadmap = page.locator(".matemate-release")
     if not roadmap.evaluate("element=>element.open"):
         roadmap.locator("summary").click()
     roadmap.locator("li").first.wait_for(state="visible")
-    assert "1.0.0-rc.4" in roadmap.inner_text() and "rc.1" not in roadmap.inner_text(), roadmap.inner_text()
+    assert "1.0.0 Stable" in roadmap.inner_text() and "rc.1" not in roadmap.inner_text(), roadmap.inner_text()
     assert "Beta 16" not in roadmap.inner_text()
     page.goto(admin + "?option=com_matemate&view=series")
     assert page.locator("select[name=status]").input_value() == "current"

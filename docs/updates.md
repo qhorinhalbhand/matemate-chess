@@ -1,6 +1,13 @@
 # MateMate Chess aktualisieren
 
-## RC1 auf RC2
+## Umstieg auf 1.0.0 Stable
+
+1. Laufende Turniere möglichst abschließen. Dateien und Datenbank zusammen sichern und die Wiederherstellung auf einem getrennten System prüfen. Keine Deinstallation durchführen.
+2. Unter MateMate Chess den Kanal Stable auswählen, die Updatequelle aktivieren und nach Updates suchen. Die Joomla-Mindeststabilität kann auf Stable bleiben. Auch der RC-Kanal enthält die stabile Veröffentlichung. Für den dauerhaften Vereinsbetrieb Stable wählen.
+3. Das angebotene Update 1.0.0 installieren. Alternativ das geprüfte Installations-ZIP über Joomla hochladen. Im Dashboard die Version, die Rollen, Termine und eine abgeschlossene Tabelle prüfen. Der Updatekanal bleibt erhalten.
+4. Bei alten DYP-Daten vor RC4 oder K.-o.-Daten aus RC1/2 greift die bisherige Sperre. Keine Bestandsdaten zur Umgehung löschen. RC4-Turniere sind davon nicht betroffen. Bei Problemen Dateien und Datenbank gemeinsam zurückspielen.
+
+## Historischer Wechsel von RC1 auf RC2
 
 Das Upgrade zuerst auf einem separaten Testsystem mit synthetischen Daten durchführen. Vor offizieller Veröffentlichung steht RC2 nur als manuell geprüftes Testpaket zur Verfügung. Beim Wechsel von RC1 keine Deinstallation durchführen. Profilrechte und gespeicherte Spielstände vor und nach dem Update vergleichen. Joomla-Seitencache und vorgeschaltete Caches leeren. Danach öffentliche Verzeichnisse, Serien und Turniere als Gast prüfen und die gewünschte Sichtbarkeit pro Person setzen.
 
