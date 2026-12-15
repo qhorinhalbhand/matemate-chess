@@ -1,4 +1,4 @@
-"""Only for disposable Joomla QA sites. Test a real RC1, RC2 or RC3 to RC4 update on synthetic data."""
+"""Only for disposable Joomla QA sites. Test a real RC to Stable update on synthetic data."""
 import json
 import os
 import sys
@@ -12,7 +12,7 @@ if consent != '--synthetic-local-test' or urlparse(base).hostname != "127.0.0.1"
     raise ValueError("Isolated, local fixtures only")
 admin = base + "/administrator/index.php"
 dashboard = admin + "?option=com_matemate&view=dashboard"
-old, new = os.environ.get('MM_QA_FROM','1.0.0-rc.3'), '1.0.0-rc.4'
+old, new = os.environ.get('MM_QA_FROM','1.0.0-rc.4'), '1.0.0'
 with zipfile.ZipFile(path) as source:
     assert json.loads(source.read('release.json'))['version']==new
     assert source.testzip() is None
@@ -54,7 +54,7 @@ with sync_playwright() as pw:
         print('PASS: forced update refused with incompatible event')
         browser.close()
         sys.exit(0)
-    assert new in page.locator('.matemate-release').text_content()
+    assert new+' Stable' in page.locator('.matemate-release').text_content()
     assert page.locator('select[name=channel]').input_value()=='rc'
     assert not page.locator('input[name=automatic]').is_checked()
     print('PASS: explicit update and channel retained')

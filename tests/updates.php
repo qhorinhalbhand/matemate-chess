@@ -12,8 +12,8 @@ $manifest = simplexml_load_file($root.'/matemate.xml');
 checkUpdate((string)$manifest->updateservers->server === 'https://qhorinhalbhand.github.io/matemate-chess/updates/stable.xml', 'Fresh installs must use Stable');
 require_once $root.'/admin/src/Shared/UpdateGuard.php';
 
-foreach (['1.0.0-rc.1','1.0.0-rc.2','1.0.0-rc.3'] as $old) {
-    checkUpdate(Guard::upgrade($old,'1.0.0-rc.4'),'direct update');
+foreach (['1.0.0-rc.1','1.0.0-rc.2','1.0.0-rc.3','1.0.0-rc.4'] as $old) {
+    checkUpdate(Guard::upgrade($old,'1.0.0'),'direct update');
 }
 $script=file_get_contents($root.'/script.php');
 checkUpdate(strpos($script,'OLDDYP')!==false && strpos($script,'OLDDYP')<strpos($script,'Guard::valid('),'DYP guard before exception');

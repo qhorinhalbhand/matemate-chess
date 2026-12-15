@@ -4,15 +4,19 @@
 
 **Good games. Great mates.** Open-Source-Schachturnierverwaltung für Vereine und Veranstalter · Open Source Chess Tournament Manager.
 
-## 1.0.0-rc.4 · Release Candidate
+## 1.0.0 Stable
 
-RC4 ergänzt [Partnerwechsel](docs/rotation-rc4.md), acht Monster-Feinwertungen, Ranglistenvorlagen, phasenbezogene Duelle und ein [begrenztes Berger-Profil](docs/strict-rc4.md). Strenges FIDE-Dutch bleibt deaktiviert. **Alte DYP-Turniere einschließlich einmalig zugeloster Teams sperren die Aktualisierung.** Bitte [Abnahme und Migration](docs/tests-rc4.md) vor Installation lesen.
+[Installationspaket herunterladen](https://github.com/qhorinhalbhand/matemate-chess/releases/download/v1.0.0/MateMate_Chess_1.0.0.zip) · [SHA-256](https://github.com/qhorinhalbhand/matemate-chess/releases/download/v1.0.0/MateMate_Chess_1.0.0.zip.sha256)
 
-RC3 führt [K.-o.-Duelle](docs/duels-rc3.md), [Qualifikation, Team-K.-o. und Doppel-K.-o.](docs/knockout.md), [Trostrunden](docs/trostrunden.md), [konfigurierbare Tabellenwertungen](docs/rankings-rc3.md) und einen [grafischen Spielplan](docs/schedule-rc3.md) ein.
+Die erste stabile Version übernimmt den Funktionsumfang von RC4. Bei einem Update von RC4 bleiben Turnierregeln, Wertungsberechnung und Datenbankschema unverändert. [Update-Anleitung](docs/updates.md)
+
+MateMate Chess bietet [Partnerwechsel](docs/rotation-rc4.md), acht Monster-Feinwertungen, Ranglistenvorlagen, phasenbezogene Duelle und ein [begrenztes Berger-Profil](docs/strict-rc4.md). Strenges FIDE-Dutch bleibt deaktiviert. **DYP-Turniere aus der Zeit vor RC4 einschließlich einmalig zugeloster Teams sperren die Aktualisierung.** Bitte [Abnahme und Migration](docs/tests-rc4.md) vor Installation lesen.
+
+Weitere Funktionen umfassen [K.-o.-Duelle](docs/duels-rc3.md), [Qualifikation, Team-K.-o. und Doppel-K.-o.](docs/knockout.md), [Trostrunden](docs/trostrunden.md), [konfigurierbare Tabellenwertungen](docs/rankings-rc3.md) und einen [grafischen Spielplan](docs/schedule-rc3.md).
 
 **Vor dem Update von RC2** Dateien und Datenbank zusammen sichern und die Wiederherstellung testen. Vorhandene K.-o.-Turniere aus früheren Versionen können nicht übernommen werden und sperren das Update auch bei einer Ausnahmegenehmigung. Der Installer löscht keine Turniere. Zuerst eine getrennte Testinstallation verwenden.
 
-[Testbericht und Grenzen](docs/tests-rc4.md) · [Anleitung](docs/guide.md) · [Release Notes](docs/releases/1.0.0-rc.4.md)
+[Prüfprotokoll](docs/tests-1.0.0.md) · [Funktionsumfang und Grenzen](docs/tests-rc4.md) · [Anleitung](docs/guide.md) · [Release Notes](docs/releases/1.0.0.md)
 
 ### Turnierbetrieb
 
@@ -25,7 +29,7 @@ RC3 führt [K.-o.-Duelle](docs/duels-rc3.md), [Qualifikation, Team-K.-o. und Dop
 
 ### Installation
 
-Joomla 5.4.7 oder getestetes Joomla 6.x, PHP ab 8.3, MariaDB ab 10.6 oder MySQL ab 8.0.13 mit InnoDB. Das Installationspaket MateMate_Chess_1.0.0-rc.4.zip anhand der separaten SHA-256-Datei prüfen. In Joomla unter System → Installieren → Erweiterungen hochladen. Für öffentliche Seiten einen Menüeintrag anlegen. Der Quellcode-Download von GitHub ist kein Joomla-Paket.
+Joomla 5.4.7 oder getestetes Joomla 6.x, PHP ab 8.3, MariaDB ab 10.6 oder MySQL ab 8.0.13 mit InnoDB. Das Installationspaket MateMate_Chess_1.0.0.zip anhand der separaten SHA-256-Datei prüfen. In Joomla unter System → Installieren → Erweiterungen hochladen. Für öffentliche Seiten einen Menüeintrag anlegen. Der Quellcode-Download von GitHub ist kein Joomla-Paket.
 
 [User guide / Anleitung](docs/guide.md) · [Kataloge](docs/katalog.md) · [Updates](docs/updates.md) · [Architektur und Schema](docs/technical.md) · [Roadmap](docs/roadmap.md) · [GitHub und Freigabe](docs/github.md) · [Changelog](CHANGELOG.md) · [Mitwirken](CONTRIBUTING.md) · [Sicherheitsmeldungen](SECURITY.md)
 
