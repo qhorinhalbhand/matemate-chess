@@ -117,21 +117,29 @@ def published(release, fetch=get):
     return verify(version, *files)
 
 
-def releases():
+def public_pages():
     page = 1
     while True:
         batch = json.loads(get(f'https://api.github.com/repos/{REPO}/releases?per_page=100&page={page}'))
-        for release in batch:
-            tag = release['tag_name']
-            if not release['draft'] and tag.startswith('v') and FORMAT.fullmatch(tag[1:]) and order(tag[1:]) >= order('1.0.0-rc.1'):
-                yield published(release)
+        yield batch
         if len(batch) < 100:
             return
         page += 1
 
 
+def releases(pages=None, verify_release=published):
+    for batch in public_pages() if pages is None else pages:
+        for release in batch:
+            tag = release['tag_name']
+            if not release['draft'] and tag.startswith('v') and FORMAT.fullmatch(tag[1:]) and order(tag[1:]) >= order('1.0.0-rc.1'):
+                yield verify_release(release)
+
+
 if __name__ == '__main__':
-    records = list(releases())
+    # Optional paginated JSON from gh api --paginate --slurp. All assets still
+    # use unauthenticated HTTPS and pass through the same digest checks.
+    pages = json.loads(Path(sys.argv[2]).read_text(encoding='utf-8')) if len(sys.argv) == 3 else None
+    records = list(releases(pages))
     versions = {r['version'] for r in records}
     if '1.0.0-rc.1' not in versions or len(records) != len(versions):
         raise SystemExit('Missing baseline release or duplicate release')
