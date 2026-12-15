@@ -11,14 +11,21 @@ trait TeamKnockout
 {
     private static function teamRules(array $input): string
     {
-        $legs=(int)($input['games']??1);
+        $legs=filter_var($input['games']??1,FILTER_VALIDATE_INT);
+        $tie=filter_var($input['tie_games']??1,FILTER_VALIDATE_INT);
+        $early=!empty($input['early']);
         $places=(string)($input['placements']??'0');
-        if ($legs<1 || $legs>99 || !($legs%2) || !in_array($places,['0','3','8','16','all'],true)) {
-            throw new \InvalidArgumentException('Tandem benötigt eine ungerade Anzahl Begegnungen und gültige Platzierungsspiele.');
+        $cohort=$input['cohort']??'shared';
+        $double=$input['double']??'';
+        if ($legs<1 || $legs>99 || $tie<1 || $tie>99 || !($tie%2)
+            || !in_array($double,['','single','reset'],true) || ($double && $places!=='0')
+            || !in_array($cohort,['shared','seed'],true) || !empty($input['stages'])
+            || !in_array($places,['0','3','8','16','all'],true)) {
+            throw new \InvalidArgumentException('Tandem: Matchlänge, ungeraden Stichkampf und Platzierungsspiele prüfen.');
         }
         $qual=Qualification::config($input);
         if ($qual) Ranking::validate((object)['format'=>'swiss_fixed'],$qual['criteria'],[]);
-        return json_encode(['games'=>$legs,'placements'=>$places,'qual'=>$qual],JSON_THROW_ON_ERROR);
+        return json_encode(compact('qual','cohort','double','early')+['games'=>$legs,'placements'=>$places,'tie_games'=>$tie],JSON_THROW_ON_ERROR);
     }
 
     private static function teamBoards(array $plan,array $matches): array
@@ -32,7 +39,12 @@ trait TeamKnockout
             $ref=PairingEngine::pairKey($a,$b);
             $number=$counts[$r][$ref]=($counts[$r][$ref]??0)+1;
             $meta=['place'=>$plan['places'][$r][$ref]??1,'games'=>$plan['games'],'game'=>$number,
-                'mode'=>'aggregate','early'=>false,'stage'=>0];
+                'mode'=>'aggregate','early'=>$plan['early']??false,'stage'=>0];
+            if ($number>$plan['games']) {
+                $meta['stage']=1;
+                $meta['game']-=$plan['games'];
+                $meta['games']=$plan['tie_games'];
+            }
             $boards[]=(object)['id'=>$m->id,'round_no'=>$r,'white_id'=>$a,'black_id'=>$b,
                 'result'=>!$m->winner_team_id?null:((int)$m->winner_team_id===$a?'white':'black'),
                 'ko_meta'=>json_encode($meta,JSON_THROW_ON_ERROR)];
@@ -40,10 +52,39 @@ trait TeamKnockout
         return $boards;
     }
 
+    /** Called under tournament lock. A correction cannot invalidate played legs. */
+    private static function teamContinue(object $t,int $rid): void
+    {
+        $plan=json_decode($t->ko_plan,true,32,JSON_THROW_ON_ERROR);
+        if (!isset($plan['tie_games'])) return; // RC3 fixed batch
+        $tid=(int)$t->id;
+        $matches=self::matches($tid,$rid);
+        $number=max(array_column($matches,'match_no'));
+        foreach (SingleEngine::knockoutGroups(self::teamBoards($plan,$matches)) as $group) {
+            $state=KnockoutDuel::state($group);
+            if ($state['obsolete']) {
+                $db=self::db();
+                $db->setQuery($db->getQuery(true)->delete($db->quoteName('#__matemate_matches'))
+                    ->where('round_id = '.$rid.' AND winner_team_id IS NULL AND id IN ('.implode(',',$state['obsolete']).')'))->execute();
+            }
+            if ($state['open'] || $state['winner']) continue;
+            $last=end($group);
+            self::insert('matches',(object)['tournament_id'=>$tid,'round_id'=>$rid,'match_no'=>++$number,
+                'team1_id'=>$last->black_id,'team2_id'=>$last->white_id,'note'=>'']);
+        }
+        self::update('rounds',(object)['id'=>$rid,'status'=>'open']);
+        if (!empty($plan['double'])) {
+            $offset=$plan['offset']??0;
+            $state=DoubleElimination::state($plan,Qualification::bracket(self::teamBoards($plan,self::matches($tid)),$offset));
+            $depth=DoubleElimination::length(count($plan['seeds']),$plan['double']);
+            self::update('tournaments',(object)['id'=>$tid,'rounds'=>$offset+(isset($state['winner'])?count($state['frames']):$depth)]);
+        }
+    }
+
     private static function teamQualifier(object $t,array $teams,array $q,int $round,int $offset): int
     {
         $tid=(int)$t->id;
-        $depth=$offset+(int)ceil(log($q['count'],2));
+        $depth=$offset+Qualification::depth($q['count'],json_decode($t->ko_rules,true));
         if ($depth>255 || count($teams)<$q['count'] || $offset>=count($teams)+count($teams)%2) {
             throw new \RuntimeException('Teamzahl und Qualifikation prüfen.');
         }
@@ -104,9 +145,17 @@ trait TeamKnockout
             $plan=Knockout::plan($entries,'rating',$mode,$manual,0)+json_decode($t->ko_rules,true,32,JSON_THROW_ON_ERROR);
         } else $plan=json_decode($t->ko_plan,true,32,JSON_THROW_ON_ERROR);
         $games=Qualification::bracket(self::teamBoards($plan,self::matches($tid)),$offset);
-        $frames=Knockout::frames($plan,$games,$plan['games']);
-        if (!isset($frames[$local-1])) throw new \RuntimeException('Keine weitere K.-o.-Runde.');
-        $draw=Knockout::draw($frames[$local-1]['slots']);
+        if (!empty($plan['double'])) {
+            $draw=DoubleElimination::state($plan,$games);
+            if (!$draw['pairs']) throw new \RuntimeException('Keine weitere K.-o.-Runde.');
+            $depth=DoubleElimination::length(count($plan['seeds']),$plan['double']);
+            $plan['kinds'][$n]=$draw['kind'];
+        } else {
+            $frames=Knockout::frames($plan,$games,$plan['games']);
+            if (!isset($frames[$local-1])) throw new \RuntimeException('Keine weitere K.-o.-Runde.');
+            $depth=count($frames);
+            $draw=Knockout::draw($frames[$local-1]['slots']);
+        }
         $pairs=[1=>$draw['pairs']];
         foreach (KnockoutDuel::places($plan,$games,$local) as $place=>$ids) {
             if (count($ids)>1) $pairs[$place]=Knockout::draw(Knockout::slots($ids))['pairs'];
@@ -117,13 +166,13 @@ trait TeamKnockout
         $i=0;
         foreach ($pairs as $place=>$boards) foreach ($boards as [$a,$b]) {
             if ($place>1) $plan['places'][$n][PairingEngine::pairKey($a,$b)]=$place;
-            for ($j=0;$j<$plan['games'];$j++) {
+            for ($j=0;$j<(empty($plan['early'])?$plan['games']:1);$j++) {
                 self::insert('matches',(object)['tournament_id'=>$tid,'round_id'=>$rid,'match_no'=>++$i,
                     'team1_id'=>$a,'team2_id'=>$b,'note'=>'']);
                 [$a,$b]=[$b,$a];
             }
         }
-        self::update('tournaments',(object)['id'=>$tid,'status'=>'active','modified'=>$created,'rounds'=>$offset+count($frames),
+        self::update('tournaments',(object)['id'=>$tid,'status'=>'active','modified'=>$created,'rounds'=>$offset+$depth,
             'ko_plan'=>json_encode($plan,JSON_THROW_ON_ERROR)]);
         return $rid;
     }
@@ -150,7 +199,8 @@ trait TeamKnockout
             unset($rows[$i]);
         }
         usort($tail,static fn($a,$b)=>$a->rank<=>$b->rank);
-        return array_merge(Knockout::rank(array_values($rows),$lost,KnockoutDuel::places($plan,$games,count($rounds)+1)),$tail);
+        if (!empty($plan['double'])) return array_merge(Knockout::rank($rows,DoubleElimination::state($plan,$games)['out'],[],$plan),$tail);
+        return array_merge(Knockout::rank(array_values($rows),$lost,KnockoutDuel::places($plan,$games,count($rounds)+1),$plan),$tail);
     }
 
     public static function teamRoundLabel(object $t,int $number): string
@@ -162,6 +212,7 @@ trait TeamKnockout
             $q=json_decode($t->ko_rules,true)['qual'];
             return Text::_('COM_MATEMATE_KO_QUALIFICATION').' '.$number.' · '.self::h($q['time']);
         }
+        if (isset($plan['kinds'][$number])) return Text::_('COM_MATEMATE_KO_'.$plan['kinds'][$number]).' '.$number;
         return Knockout::roundName($number-$offset,(int)$t->rounds-$offset,count($plan['seeds']));
     }
 

@@ -17,11 +17,27 @@ for (const select of document.querySelectorAll('.matemate-admin select[name="dis
 for (const select of document.querySelectorAll('.matemate-admin select[name="format"]')) {
     const field = select.form.elements.namedItem('rounds');
     if (!field) continue;
+    const bye = select.form.elements.namedItem('bye_points');
+    const shortened = select.form.elements.namedItem('whist_short');
+    let prior;
     const refresh = () => {
-        field.disabled = ['rr_fixed','rr_random','single_rr','single_rr_double','team_ko','single_ko','single_ko_double'].includes(select.value);
+        if (bye) {
+            const whist = select.value === 'monster_whist';
+            const monster = select.value.startsWith('monster_');
+            if (prior !== select.value) bye.value = monster ? '0.5' : '1';
+            prior = select.value;
+            shortened.disabled = shortened.parentElement.hidden = !whist;
+            const repeats = select.form.elements.namedItem('allow_repeats');
+            repeats.disabled = repeats.parentElement.hidden = !monster || whist;
+            for (const hint of select.form.querySelectorAll('[data-rotation-hint]')) {
+                hint.hidden = hint.dataset.rotationHint !== select.value;
+            }
+        }
+        field.disabled = ['rr_fixed','rr_random','single_rr','single_rr_double','team_ko','team_ko_random','single_ko','single_ko_double'].includes(select.value) || (select.value === 'monster_whist' && !shortened?.checked);
         field.parentElement.hidden = field.disabled;
     };
     select.addEventListener('change', refresh);
+    shortened?.addEventListener('change', refresh);
     refresh();
 }
 
@@ -64,53 +80,106 @@ for (const panel of document.querySelectorAll('[data-duel]')) {
     const template = panel.querySelector('[data-ko-template]');
     const list = panel.querySelector('[data-ko-stages]');
     const sudden = {mode:'sudden',repeat:true};
-    const sync = () => {
-        const stages = [];
-        for (const [index,row] of Array.from(list.children).entries()) {
-            row.querySelector('legend span').textContent = String(index + 1);
-            const arm = row.querySelector('[data-key="mode"]').value === 'armageddon';
-            for (const selector of ['[data-normal]', '[data-arm]']) {
-                const group = row.querySelector(selector);
-                group.hidden = selector === '[data-arm]' ? !arm : arm;
-                for (const input of group.querySelectorAll('input')) input.disabled = group.hidden;
+    const stageEditor = (list,add,save) => {
+        const sync = () => {
+            const stages = [];
+            for (const [index,row] of Array.from(list.children).entries()) {
+                row.querySelector('legend span').textContent = String(index + 1);
+                const arm = row.querySelector('[data-key="mode"]').value === 'armageddon';
+                for (const selector of ['[data-normal]', '[data-arm]']) {
+                    const group = row.querySelector(selector);
+                    group.hidden = selector === '[data-arm]' ? !arm : arm;
+                    for (const input of group.querySelectorAll('input')) input.disabled = group.hidden;
+                }
+                const color = row.querySelector('[data-key="color"]');
+                for (const option of color.options) {
+                    option.disabled = arm ? option.value === 'same' : ['manual','higher','lower','bid'].includes(option.value);
+                }
+                if (color.selectedOptions[0].disabled) color.value = 'alternate';
+                const stage = {};
+                for (const input of row.querySelectorAll('[data-key]')) {
+                    if (!input.disabled) stage[input.dataset.key] = input.type === 'checkbox' ? input.checked : input.value;
+                }
+                stages.push(stage);
             }
-            const color = row.querySelector('[data-key="color"]');
-            for (const option of color.options) {
-                option.disabled = arm ? option.value === 'same' : ['manual','higher','lower','bid'].includes(option.value);
+            save(stages);
+        };
+        const append = spec => {
+            const row = template.content.firstElementChild.cloneNode(true);
+            for (const [key,value] of Object.entries({rating:'none',...spec})) {
+                const input = row.querySelector('[data-key="' + key + '"]');
+                if (input.type === 'checkbox') input.checked = value;
+                else input.value = value;
             }
-            if (color.selectedOptions[0].disabled) color.value = 'alternate';
-            const stage = {};
-            for (const input of row.querySelectorAll('[data-key]')) {
-                if (!input.disabled) stage[input.dataset.key] = input.type === 'checkbox' ? input.checked : input.value;
-            }
-            stages.push(stage);
-        }
+            row.querySelector('[data-ko-remove]').addEventListener('click', () => { row.remove(); sync(); });
+            list.append(row);
+            sync();
+        };
+        add.addEventListener('click', () => {
+            const last = list.lastElementChild;
+            if (last) last.querySelector('[data-key="repeat"]').checked = false;
+            append(sudden);
+        });
+        list.addEventListener('input', sync);
+        list.addEventListener('change', sync);
+        return {append,sync};
+    };
+    const {append,sync} = stageEditor(list,panel.querySelector('[data-ko-add]'),stages => {
         field('stages').value = stages.length ? JSON.stringify(stages) : '';
-    };
-    const append = spec => {
-        const row = template.content.firstElementChild.cloneNode(true);
-        for (const [key,value] of Object.entries({rating:'none',...spec})) {
-            const input = row.querySelector('[data-key="' + key + '"]');
-            if (input.type === 'checkbox') input.checked = value;
-            else input.value = value;
+    });
+    const custom = panel.querySelector('[data-ko-custom]');
+    const source = panel.querySelector('[data-ko-source]');
+    const target = panel.querySelector('[data-ko-target]');
+    const rules = {};
+    const serialize = () => { field('overrides').value = JSON.stringify(rules); };
+    const keys = ['games','time','rating','discipline','early'];
+    const values = input => input.type === 'checkbox' ? input.checked : input.value;
+    panel.querySelector('[data-ko-copy]').addEventListener('click', () => {
+        const phase = target.value;
+        const spec = source.value ? JSON.parse(JSON.stringify(rules[source.value])) :
+            {...Object.fromEntries(keys.map(key => [key,values(field(key))])),stages:JSON.parse(field('stages').value || '[]')};
+        if (!spec.stages.length) spec.stages = [sudden];
+        const old = custom.querySelector('[data-phase="'+phase+'"]');
+        if (old) old.remove();
+        else source.add(new Option(target.selectedOptions[0].text,phase));
+        rules[phase] = spec;
+        const box = document.createElement('fieldset');
+        box.dataset.phase = phase;
+        box.className = 'border p-2 mt-2';
+        const title = document.createElement('legend');
+        title.textContent = target.selectedOptions[0].text;
+        box.append(title);
+        for (const key of keys) {
+            const label = field(key).closest('label').cloneNode(true);
+            const input = label.querySelector('input,select');
+            input.removeAttribute('name');
+            if (input.type === 'checkbox') input.checked = spec[key];
+            else input.value = spec[key];
+            input.addEventListener('input', () => { spec[key] = values(input); serialize(); });
+            box.append(label);
         }
-        row.querySelector('[data-ko-remove]').addEventListener('click', () => { row.remove(); sync(); });
-        list.append(row);
-        sync();
-    };
+        const stages = document.createElement('div');
+        const add = panel.querySelector('[data-ko-add]').cloneNode(true);
+        const reset = add.cloneNode(true);
+        reset.removeAttribute('data-ko-add');
+        reset.textContent = custom.dataset.reset;
+        reset.addEventListener('click', () => {
+            delete rules[phase];
+            source.querySelector('option[value="'+phase+'"]').remove();
+            box.remove();
+            serialize();
+        });
+        box.append(stages,add,reset);
+        custom.append(box);
+        const editor = stageEditor(stages,add,items => { spec.stages = items; serialize(); });
+        for (const item of spec.stages) editor.append(item);
+    });
     const show = () => {
         panel.querySelector('fieldset').disabled = panel.hidden = !['single_ko','single_ko_double'].includes(format.value);
         field('games').placeholder = format.value === 'single_ko_double' ? '2' : '1';
     };
     format.addEventListener('change', show);
     show();
-    panel.querySelector('[data-ko-add]').addEventListener('click', () => {
-        const last = list.lastElementChild;
-        if (last) last.querySelector('[data-key="repeat"]').checked = false;
-        append(sudden);
-    });
-    list.addEventListener('input', sync);
-    list.addEventListener('change', sync);
     form.addEventListener('submit', sync);
     panel.querySelector('[data-ko-preset]').addEventListener('change', event => {
         const preset = event.target.value;
@@ -125,9 +194,13 @@ for (const panel of document.querySelectorAll('[data-duel]')) {
             const mainTime = form.elements.namedItem('time_control');
             if (mainTime) mainTime.value = '3+2';
         }
+        field('discipline').value = 'auto';
         field('rating').value = preset === 'blitzcup' ? 'blitz' : 'event';
         field('placements').value = preset === 'playoffs' ? 'all' : '0';
-        field('overrides').value = '';
+        custom.replaceChildren();
+        source.options.length = 1;
+        for (const phase of Object.keys(rules)) delete rules[phase];
+        serialize();
         list.replaceChildren();
         if (preset === 'world') {
             for (const time of ['15+10','10+10','5+3','3+2']) {
@@ -144,7 +217,34 @@ for (const panel of document.querySelectorAll('[data-duel]')) {
 
 for (const panel of document.querySelectorAll('[data-team-ko]')) {
     const format = panel.closest('form').elements.namedItem('format');
-    const sync = () => { panel.disabled = panel.hidden = format.value !== 'team_ko'; };
+    const sync = () => { panel.disabled = panel.hidden = !['team_ko','team_ko_random'].includes(format.value); };
     format.addEventListener('change',sync);
     sync();
+}
+
+for (const panel of document.querySelectorAll('[data-rules]')) {
+    const form = panel.closest('form'), matrix = JSON.parse(panel.dataset.rules);
+    const mode = form.elements.namedItem('rule_mode'), format = form.elements.namedItem('format');
+    const discipline = form.elements.namedItem('discipline'), check = form.elements.namedItem('rules_confirm');
+    function syncRules() {
+        const strict = mode.value === 'strict';
+        check.required = strict || !format;
+        check.closest('label').hidden = !check.required;
+        if (!format) return;
+        for (const o of discipline.options) o.disabled = strict && !Object.values(matrix).flat().includes(o.value);
+        if (discipline.selectedOptions[0].disabled) {
+            discipline.value = 'classic';
+            discipline.dispatchEvent(new Event('change'));
+        }
+        for (const o of format.options) {
+            const allowed = strict ? matrix[o.value]?.includes(discipline.value) :
+                discipline.value !== 'opening' || ['single_swiss','single_swiss_double'].includes(o.value);
+            o.disabled = o.hidden = !allowed;
+        }
+        if (format.selectedOptions[0]?.disabled) format.value = Object.keys(matrix)[0];
+        format.dispatchEvent(new Event('change'));
+    }
+    mode.addEventListener('change',syncRules);
+    discipline?.addEventListener('change',syncRules);
+    syncRules();
 }

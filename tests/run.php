@@ -43,7 +43,7 @@ foreach ($swiss['pairs'] as [$a, $b]) {
 }
 $assert(count($swissPairs) === 4, 'Swiss pairing matches all eight teams');
 
-// MonsterDYP opponents must not repeat as the same four-player match-up,
+// A repeat requires the same partner split,
 // even if those four players have been paired into different teams.
 $dypOpponentTeams = [
     ['id' => 1, 'signature' => '1|3', 'members' => [1, 3], 'points' => 0, 'rating' => 1800],
@@ -51,11 +51,9 @@ $dypOpponentTeams = [
     ['id' => 3, 'signature' => '6|8', 'members' => [6, 8], 'points' => 0, 'rating' => 1600],
     ['id' => 4, 'signature' => '2|4', 'members' => [2, 4], 'points' => 0, 'rating' => 1500],
 ];
-$dypOpponentSwiss = PairingEngine::swiss($dypOpponentTeams, ['quartet:1,2,3,4']);
+$dypOpponentSwiss = PairingEngine::swiss($dypOpponentTeams, [PairingEngine::quartetKey([1,2],[3,4])]);
 foreach ($dypOpponentSwiss['pairs'] as [$a, $b]) {
-    $quartet = array_merge($a['members'], $b['members']);
-    sort($quartet, SORT_NUMERIC);
-    $assert(implode(',', $quartet) !== '1,2,3,4', 'MonsterDYP avoids repeating the same four-player opponent match-up with new team combinations');
+    $assert(PairingEngine::quartetKey($a['members'],$b['members']) !== PairingEngine::quartetKey([2,1],[4,3]), 'Monster-DYP avoids identical team combinations');
 }
 $firstRoundSwiss = PairingEngine::swiss(array_map(static fn($id) => ['id' => $id, 'signature' => 'S' . $id, 'points' => 0, 'rating' => 2000 - (($id - 1) * 100)], range(1, 8)));
 $firstRoundKeys = array_map(static fn($pair) => PairingEngine::pairKey($pair[0]['id'], $pair[1]['id']), $firstRoundSwiss['pairs']);

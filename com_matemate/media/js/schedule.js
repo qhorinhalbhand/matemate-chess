@@ -62,13 +62,14 @@ for (const root of document.querySelectorAll('[data-schedule]')) {
         const n=size();
         if (n<2) return 0;
         if (ko() && policy()) {
-            let upper=2**Math.floor(Math.log2(n-1)), lower=n-upper, rounds=1;
+            const entrants=phase()?Math.max(cut(),2):n;
+            let upper=2**Math.floor(Math.log2(entrants-1)), lower=entrants-upper, rounds=1;
             while (upper>1 || lower>1) {
                 if (lower>upper) lower=Math.ceil(lower/2);
                 else { upper/=2; lower+=upper; }
                 rounds++;
             }
-            return rounds+1+Number(policy()==='reset');
+            return offset()+rounds+1+Number(policy()==='reset');
         }
         return ko()?offset()+Math.ceil(Math.log2(phase()?cut():n)):(n-1+n%2)*(formats()==='single_rr_double'?2:1);
     }

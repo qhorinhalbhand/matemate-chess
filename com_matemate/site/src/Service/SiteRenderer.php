@@ -261,7 +261,7 @@ class SiteRenderer
         $standings = S::standings($id);
         $rounds = S::rounds($id);
         $matches = S::matches($id);
-        $isDyp = $t->format === S::FORMAT_MONSTER_DYP;
+        $isDyp = S::isDyp($t);
         $backTarget = $this->url((int) $t->archived ? 'archive' : 'tournaments');
         $html = '<div class="matemate-back"><a href="' . $backTarget . '">← Zur Turnierübersicht</a></div><section class="matemate-title"><div class="matemate-kicker">' . S::h(EventDetails::summary($t)) . ' · ' . S::h(S::formatLabel($t)) . ' · ' . S::h(R::modeLabel($t->rating_mode)) . '</div><h2>' . S::h($t->title) . '</h2><p>' . ((int) $t->archived ? 'Archiviertes Turnier' : S::h(match ($t->status) { 'completed' => 'Abgeschlossen', 'planned' => 'Geplant', default => 'Laufend' })) . '</p></section>';
 
@@ -357,10 +357,10 @@ class SiteRenderer
                 $html.='<p>'.Text::_('COM_MATEMATE_RR_REST').' · '.implode(' / ',array_map(static fn($p)=>$name((int)$p->id),$members)).' · '.Text::_('COM_MATEMATE_RR_ZERO').'</p>';
             }
             if ($isDyp) foreach (S::individualByes((int)$round->id) as $bye) {
-                $html .= '<div class="matemate-bye"><strong>Freilos:</strong> '.$this->eventPlayer((int)$bye->player_id,$bye->snapshot_first,$bye->snapshot_last,$bye->snapshot_nickname).' – erhält einen Punkt.</div>';
+                $html .= '<div class="matemate-bye"><strong>Freilos:</strong> '.$this->eventPlayer((int)$bye->player_id,$bye->snapshot_first,$bye->snapshot_last,$bye->snapshot_nickname).' · '.S::byeValue($t).' '.Text::_('COM_MATEMATE_RANK_POINTS').'</div>';
             }
             foreach (S::byes((int) $round->id) as $bye) {
-                $html .= '<div class="matemate-bye"><strong>Freilos:</strong> ' . $this->playerListForTeam((int) $bye->team_id) . ' – erhält einen Punkt.</div>';
+                $html .= '<div class="matemate-bye"><strong>Freilos:</strong> ' . $this->playerListForTeam((int) $bye->team_id) . ' · '.S::byeValue($t).' '.Text::_('COM_MATEMATE_RANK_POINTS').'</div>';
             }
             $html .= '</details>';
         }
@@ -480,7 +480,7 @@ class SiteRenderer
             foreach ($partners as $partner) {
                 $partnerLabels[] = $this->eventPlayer((int)$partner->player_id, $partner->name, '', $partner->nickname) . ($partner->rounds_played > 1 ? ' <small>(' . (int) $partner->rounds_played . ' Runden)</small>' : '');
             }
-            $html .= '<tr><td><a href="' . $this->url('tournament', '&id=' . (int) $h->tournament_id) . '">' . S::h($h->title) . '</a></td><td>' . S::h(EventDetails::summary($h)) . '</td><td>'.S::h($discipline).'</td><td>' . ($h->rank ? (int) $h->rank . '. Platz' : '–') . '</td><td>'.S::h($h->points??'–').'</td><td>' . S::h($delta) . '</td><td>' . ($partnerLabels ? implode(', ', $partnerLabels) : '–') . '</td><td>' . ((int) $h->archived ? 'Archiviert' : 'Aktuell') . '</td></tr>';
+            $html .= '<tr><td><a href="' . $this->url('tournament', '&id=' . (int) $h->tournament_id) . '">' . S::h($h->title) . '</a></td><td>' . S::h(EventDetails::summary($h)) . '</td><td>'.S::h($discipline).(!empty($h->gameFacts)?\MateMate\Component\MateMate\Administrator\Shared\GameFacts::history($h->gameFacts,$id):'').'</td><td>' . ($h->rank ? (int) $h->rank . '. Platz' : '–') . '</td><td>'.S::h($h->points??'–').'</td><td>' . S::h($delta) . '</td><td>' . ($partnerLabels ? implode(', ', $partnerLabels) : '–') . '</td><td>' . ((int) $h->archived ? 'Archiviert' : 'Aktuell') . '</td></tr>';
         }
         if (!$history) {
             $html .= '<tr><td colspan="8">Für diese Person liegen noch keine veröffentlichten Turnierteilnahmen vor.</td></tr>';

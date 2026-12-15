@@ -7,8 +7,13 @@ from playwright.sync_api import sync_playwright
 root = Path(__file__).resolve().parents[1]
 php = r"""
 namespace Joomla\CMS\Language { class Text {public static function _($key){return $key;}} }
+namespace Joomla\Database { interface DatabaseInterface {} }
 namespace Joomla\CMS {
-    class Factory {
+    class Factory implements \Joomla\Database\DatabaseInterface {
+        public static function getContainer() {return new self();}
+        public function get($type) {return $this;}
+        public function setQuery($query) {return $this;}
+        public function loadObjectList() {return [];}
         public static function getApplication() {return new self();}
         public function getDocument() {return $this;}
         public function getWebAssetManager() {return $this;}
@@ -35,7 +40,7 @@ with sync_playwright() as pw:
     page.locator('[data-standard]').click()
     assert page.locator('[data-warning]').is_hidden()
     page.locator('[data-key=sb] strong').drag_to(page.locator('[data-key=buchholz] strong'))
-    assert page.eval_on_selector('form','e=>Array.from(new FormData(e).keys()).slice(2,5)') == [
+    assert page.eval_on_selector('form','e=>Array.from(new FormData(e).keys()).filter(k=>k.startsWith(\"ranking[\")).slice(0,3)') == [
         'ranking[points]', 'ranking[sb]', 'ranking[buchholz]']
     page.locator('[data-simple]').click()
     page.locator('[data-key=points] select').select_option('info')

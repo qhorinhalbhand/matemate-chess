@@ -262,11 +262,11 @@ PY;
                 }
                 $stand=S::standings($tid);$total=array_sum(array_column($stand,'points'));
                 $played=array_sum(array_column($stand,'played'));
-                return $total===2*(2*intdiv($n,4)+$n%4)&&$played===8*intdiv($n,4)&&($n%4===0||str_contains($renderer->render('tournament',$tid),'Freilos:'));
+                return $total==2*(2*intdiv($n,4)+0.5*($n%4))&&$played===8*intdiv($n,4)&&($n%4===0||str_contains($renderer->render('tournament',$tid),'Freilos:'));
             });
         }
         check('Too many planned DYP rounds block start without writing rounds, then allow reduction',function()use($ids){
-            $tid=S::createTournament(['title'=>'DYP limit','event_date'=>'2026-12-06','format'=>'monster_dyp','rounds'=>8,'rating_mode'=>'unrated'],1);
+            $tid=S::createTournament(['title'=>'DYP limit','event_date'=>'2026-12-06','format'=>'monster_dyp','rounds'=>16,'rating_mode'=>'unrated'],1);
             S::addParticipants($tid,array_slice($ids,0,5));
             try{S::nextRound($tid);return false;}catch(RuntimeException $e){if(!str_contains($e->getMessage(),'5')||S::rounds($tid)||S::tournament($tid)->status!=='planned')return false;}
             S::changeRoundCount($tid,2);return S::nextRound($tid)>0;
@@ -277,14 +277,14 @@ PY;
             $elo=S::player($bye)->tandem_elo;$played=S::ratedMatchStats($bye)['played'];
             $m=S::matches($tid,$rid)[0];S::setMatchResult((int)$m->id,(int)$m->team1_id,1,true);
             $row=S::tournamentStandingForPlayer($tid,$bye);S::finalizeTournament($tid);
-            return $row->points===1 && (float)$row->buchholz===0.0 && (float)$row->sb===0.0 && $row->played===0 && S::player($bye)->tandem_elo===$elo && S::ratedMatchStats($bye)['played']===$played;
+            return $row->points===0.5 && (float)$row->buchholz===0.0 && (float)$row->sb===0.0 && $row->played===0 && S::player($bye)->tandem_elo===$elo && S::ratedMatchStats($bye)['played']===$played;
         });
         check('First-round preflight warns in both renderers, including Swiss too few teams',function()use($ids,$renderer){
             $tid=S::createTournament(['title'=>'Too few','event_date'=>'2026-12-06','format'=>'monster_dyp','rounds'=>8,'rating_mode'=>'unrated'],1);
             S::addParticipants($tid,array_slice($ids,0,4));S::setTournamentFlag($tid,'published',1);Factory::$rights=['*'];
             $front=$renderer->render('tournament',$tid);$admin=(new \MateMate\Component\MateMate\Administrator\Service\AdminRenderer())->render('tournaments',$tid);
             $swiss=(object)['format'=>'swiss_fixed','rounds'=>3];
-            return str_contains($front,'höchstens 1 Runden')&&!str_contains($front,'value="generate_round"')&&str_contains($admin,'höchstens 1 Runden')&&S::startProblem($swiss,4,2)!==null;
+            return str_contains($front,'höchstens 3 Runden')&&!str_contains($front,'value="generate_round"')&&str_contains($admin,'höchstens 3 Runden')&&S::startProblem($swiss,4,2)!==null;
         });
         // Beta 10: older rounds are corrected only with a separate ACL; pairings remain fixed.
         Factory::$rights=['matemate.correct'];
@@ -326,7 +326,7 @@ PY;
             S::setMatchResult((int)$matches[0]->id,(int)$matches[0]->team1_id,1,false,$tid);
             if(S::rounds($tid)[0]->status!=='open' || (int)S::matches($tid,$rid)[1]->winner_team_id!==0) return false;
             S::setMatchResult((int)$matches[1]->id,(int)$matches[1]->team2_id,1,false,$tid);
-            if(S::rounds($tid)[0]->status!=='completed' || array_sum(array_column(S::standings($tid),'points'))!==7) return false;
+            if(S::rounds($tid)[0]->status!=='completed' || array_sum(array_column(S::standings($tid),'points'))!==5.5) return false;
             S::finalizeTournament($tid);
             $history=$db->sql('SELECT * FROM #__matemate_rating_history WHERE tournament_id=?',[$tid])['rows'];
             return S::tournament($tid)->status==='completed' && count($history)===8;
@@ -645,7 +645,7 @@ PY;
             S::setMatchResult((int)$first->id,(int)$first->team1_id,1,true,$tid,0,false,true);
             try{S::addParticipants($tid,[$ids[0]],3);return false;}catch(RuntimeException $expected){}
             $html=$renderer->render('tournament',$tid);
-            return str_contains($html,'17.01.2027')&&str_contains($html,'Runde 3')&&str_contains($html,'COM_MATEMATE_RR_REST')&&str_contains($html,'COM_MATEMATE_RR_FORFEIT')&&str_contains($html,'COM_MATEMATE_RR_NUMBERS');
+            return str_contains($html,'17.01.2027')&&str_contains($html,'Runde 3')&&str_contains($html,'Freilos:')&&count(S::byes((int)S::rounds($tid)[0]->id))===1&&str_contains($html,'COM_MATEMATE_RR_FORFEIT')&&str_contains($html,'COM_MATEMATE_RR_NUMBERS');
         });
         check('Individual round robin and double round robin finish every pairing without scoring idle rounds',function()use($ids,$renderer){
             foreach(['single_rr'=>1,'single_rr_double'=>2] as $format=>$legs){
@@ -954,6 +954,7 @@ PY;
             return S::player($pid)->chess960_elo==1910 && S::player($pid)->rapid_elo==2010;
         });
         require __DIR__.'/fixtures/rankings.php';
+        require __DIR__.'/fixtures/rotation.php';
         require __DIR__.'/fixtures/openings.php';
         require __DIR__.'/fixtures/privacy.php';
         require __DIR__.'/fixtures/catalog-refresh.php';

@@ -46,7 +46,7 @@ final class KnockoutRenderer
         if (empty($t->ko_plan)) return '';
         $plan=json_decode($t->ko_plan,true,512,JSON_THROW_ON_ERROR);
         if (!empty($plan['double'])) {
-            $de=DoubleElimination::state($plan,$games);
+            $de=DoubleElimination::state($plan,Qualification::bracket($games,$plan['offset']??0));
             $frames=$de['frames'];
             if (count($rounds)>count($frames)) $frames[]=$de;
             $html='<section class="matemate-section"><h3>'.self::label('DE').'</h3>';

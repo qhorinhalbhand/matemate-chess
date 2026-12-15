@@ -18,7 +18,7 @@ final class ModernRatings
     private const VERSIONS = ['openskill'=>'Bradley-Terry Full / openskill.py 6.2.0 / PHP 1',
         'glicko2'=>'Glicko-2 / Glickman / PHP 1'];
 
-    private static function config(string $system): array
+    public static function config(string $system): array
     {
         $params = ComponentHelper::getParams('com_matemate');
         $read = static function(string $key, float $default, float $min, float $max) use ($params): float {

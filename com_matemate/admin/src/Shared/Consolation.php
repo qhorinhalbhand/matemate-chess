@@ -73,7 +73,7 @@ trait Consolation
     {
         return self::transactional(static function() use ($id,$mode,$rounds,$userId): int {
             $main=self::lockTournament($id);
-            if ($main->archived || !in_array($mode,['swiss','ko','rolling'],true)
+            if ($main->archived || !in_array($mode,['swiss','ko','rolling','automatic'],true)
                 || $rounds<1 || $rounds>30 || self::consolationChild($id)) {
                 throw new \RuntimeException(Text::_('COM_MATEMATE_CONSOLATION_INVALID'));
             }
@@ -88,8 +88,9 @@ trait Consolation
             ],$userId);
             $rules=json_decode(self::tournament($child)->ko_rules??'{}',true,32,JSON_THROW_ON_ERROR);
             $rules['consolation']=['parent'=>$id,'mode'=>$mode];
-            if ($mode!=='rolling') $rules['consolation']['pool']=$pool;
+            if (!in_array($mode,['rolling','automatic'],true)) $rules['consolation']['pool']=$pool;
             self::update('tournaments',(object)['id'=>$child,'ko_rules'=>json_encode($rules,JSON_THROW_ON_ERROR)]);
+            if ($mode==='automatic') self::registerParticipants($child,$pool,0);
             return $child;
         });
     }
