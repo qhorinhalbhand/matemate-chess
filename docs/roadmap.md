@@ -13,6 +13,7 @@
   - 1.2 · Gruppenturniere einschließlich Mannschaftsblitz, Sperren durch die Turnierleitung, getrennte Dokumentation gespielter und administrativ gewerteter Ergebnisse.
   - 1.3 bis 1.x · Ligabetrieb mit Ranglisten und Kadern, Staffelleitung mit Sperr- und Entscheidungsrechten, Abschlusskommentare bei Turnieren und Ligen. Prognoseauswertung für wechselnde Partner prüfen.
   - 1.5.0 oder 2.0.0 · FIDE-Dutch. Offen sind WebAssembly aus möglichst unverändertem bbpPairings-C++ oder eine native PHP-Portierung. Ziele sind Shared Hosting, reproduzierbare Vergleiche mit dem Original und sichere serverseitige Prüfung.
+  - Nach Stabilisierung · Aktuelles DSB-Wertungsportal, zufällige Chess960-Ausgangsstellungen und gegebenenfalls Voraussetzungen einer FIDE-Anerkennung prüfen.
   - Bis 2.0 · Anbindung an Chess-Results.com auf Schnittstellen, Rechte und Datenschutz prüfen. Migrationen und Kompatibilität vor größeren Änderungen spezifizieren.
 
 Für alle Versionen bleiben Produktiv- und Testumgebung getrennt und Installationen manuell. Erster produktiver Einsatz beim PSV Duisburg nach Abnahme. Ziel für 1.0.0 ist die öffentliche Open-Source-Freigabe mit vollständiger Installationsanleitung und regulärem Updatepfad.

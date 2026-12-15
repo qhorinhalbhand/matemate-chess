@@ -69,3 +69,13 @@ Create player records and verify federation IDs before importing ratings. A FIDE
 Add players, verify seeds and choose club Swiss, round robin, knockout or tandem. Round robin locks the roster and draws all rounds at once. Monster-DYP rotates partners. Record unplayed games separately. Review results before finalising. Finalisation publishes applicable OpenSkill or Glicko-2 changes. A question mark denotes uncertainty. External ratings are maintained separately. Link completed events to a series, choose counting results and participation bonus, check totals and archive as needed.
 
 Keep production on Stable and testing on RC. Install manually after approval. Before maintenance stop writes and back up the entire site and database together. Practise restoring both into a separate environment and verify access, results, histories and media before reopening. Uninstallation retains tables. Use anonymised examples in Issues and private security reporting for vulnerabilities.
+
+## RC4 im Verein
+
+Für das Rapid-Beispiel Einzel → Rapid → Schweizer System im Vereinsmodus wählen. Sieben Runden, 10+3 und die Reihenfolge Punkte, Buchholz, Sonneborn-Berger bestätigen. Vor der nächsten Auslosung die Ergebnisse kontrollieren. Nach der Schlusskontrolle abschließen und archivieren. Der Abschluss sperrt Änderungen.
+
+Für Tandem zwei feste Partner selbst zusammenstellen (BYP) oder ein einziges Mal auslosen (DYP). Beide bleiben anschließend zusammen. Für neue Partner je Runde die Gruppe mit wechselnden Partnern wählen. Hier gibt es keine Ausscheidungsphase. Bei sieben Runden und 5+0 vor Beginn Freilospunkte und Wiederholungsfreigabe prüfen. Random erlaubt Wiederholungen. Classic verteilt Gegner, Balanced sucht ausgeglichene Chancen, Swiss ist eine eigene leistungsorientierte Vereinsvariante. Für Whist zuerst Feldgröße prüfen. Details im [Rotationsleitfaden](rotation-rc4.md).
+
+Bei der Tabellenkonfiguration die gewünschten Kriterien aktivieren und ordnen, Informationsspalten gesondert markieren. Zum Speichern einen Vorlagennamen vergeben. Beim Anwenden wird eine kompatible Vorlage in das Turnier kopiert. Für abweichende Duellregeln eine Vorlage auf die Zielphase kopieren und vor dem Start kontrollieren. Nach Ergebniskorrekturen bedingte Termine und Kalenderdatei neu prüfen.
+
+[Berger-Profil und Veranstaltercheckliste](strict-rc4.md) · [Abnahme](tests-rc4.md)

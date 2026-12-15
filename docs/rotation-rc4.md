@@ -37,3 +37,20 @@ Die Simulation umfasst 8, 13, 14, 15, 16, 17, 18, 19, 23 und 24 Spieler. Bei Whi
 Wiederholungen zählen pro Person und Turnier, die Teamdifferenz ist der absolute Abstand der Teamdurchschnitte. Laufzeiten sind lokale Messwerte ausschließlich für die Auslosung. Kein Suchfehler, keine aufeinanderfolgenden Freilose, in dieser Stichprobe auch bei Random keine identischen Begegnungen. Die CSV-Ausgabe enthält zusätzlich mittlere Minima und Maxima der Freilose, Spannweiten der durchschnittlichen Partner- und Gegnerstärken, den Anteil punktgleicher oder alleiniger Spitzenplätze des stärksten Spielers und die Siegquote des schwächsten Spielers.
 
 Classic streute die Gegner am besten. Balanced erzielte die engsten Prognosen, hatte aber bei durchschnittlicher Partnerstärke eine größere Spannweite als Classic (235 gegenüber 162 Punkten). Der stärkste Spieler erreichte bei Swiss in 23 %, bei Balanced in 13 % der Fälle die Punktespitze einschließlich Gleichständen. Diese Modellbeobachtungen erlauben keine Aussage über reale Gewinnchancen, langfristige Ratinggenauigkeit oder eine beste Freiloswertung. Die Whist-Stichprobe unterscheidet sich zusätzlich durch Feldgrößen und konstante Verfügbarkeit.
+
+## Rangfolge und Freilose
+
+Die Verfahren sind Vereinsregeln. Für BYP, einmalig geloste Teams und Random gelten Punkte, Buchholz und Sonneborn-Berger. Die Freilosvorgabe beträgt dort 1 Punkt, bei Monster ½ Punkt. Zur Auswahl stehen 0, ½ und 1. Freilose bewirken keine Spielstärkeänderung.
+
+Monster sortiert zuerst nach Turnierpunkten. Danach folgen in dieser Reihenfolge
+
+1. tatsächlich gewonnene Spiele,
+2. Buchholz als Summe der Punkte beider Gegner pro gespielter Begegnung,
+3. inverse Partner-Buchholz als Summe der Partnerpunkte, niedriger zuerst,
+4. Sonneborn-Berger als Gegnerpunktsumme aus gespielten Siegen,
+5. Überperformance als gespielte Siege minus Summe der OpenSkill-Erwartungen aus eingefrorenen Ausgangswerten,
+6. mittlere Partnerwertung, niedriger zuerst,
+7. mittlere Gegnerwertung, höher zuerst,
+8. Siegquote aus gespielten Partien.
+
+Wiederholte Kontakte zählen mehrfach. Die Partnerpunktsumme hängt auch von der Anzahl gespielter Begegnungen ab. Kampflos, Freilose und administrative Gutschriften erzeugen keine gespielte Begegnung. Sie können die Turnierpunkte und damit indirekt die Gegner- und Partnersummen beeinflussen. Bei gleicher Reihenfolge aller Werte wird der Rang geteilt. Die Statistik der Turnierleitung unterstützt die Kontrolle der Rückfallebenen. Spielstärke und Tabellenwertung sind getrennt.

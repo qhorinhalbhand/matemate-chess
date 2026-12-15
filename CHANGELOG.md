@@ -1,5 +1,12 @@
 # MateMate Chess
 
+## 1.0.0-rc.4 · Prüfstand
+
+- Partnerrotation, Monster Classic, Balanced, Swiss und Whist mit Freilospunkten, Rundenprotokoll und individuellen Feinwertungen.
+- Freier Vereinsmodus als Standard. Begrenztes Berger-Profil mit bestätigten Regeln und protokollierten Korrekturen.
+- K.-o.-Ranggruppen, Duellphasen, Teamduelle, Qualifikationsentscheidungen, Spieltermine, Statistik nach Partie und Vorlagen.
+- Update stoppt bei inkompatiblen DYP-Daten sowie vor RC3 angelegten K.-o.-Beständen. [Tests und Grenzen](docs/tests-rc4.md).
+
 ## 1.0.0-rc.3 · 15.12.2026 · Vorabversion
 
 - K.-o. mit wechselnden Farben, mehreren Hauptpartien, Stufen, Armageddon, Platzierungsspielen und geschützter Ergebniskorrektur. Rang nach Ausscheidungsrunde, aufklappbare Platzbereiche und zweisprachige Rundennamen.
