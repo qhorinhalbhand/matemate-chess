@@ -18,7 +18,7 @@ Dies ist eine relative Einschätzung für die Planung. „Hoch“ bedeutet mehre
 
 Die Zielversionen bleiben bestehen. Die Abschnitte dienen der internen Prüfung. Eine Änderung der Prioritäten oder Verteilung auf weitere Minor-Releases erfordert Rücksprache.
 
-1. **1.1.0** Zuerst Sicherung und Wiederimport mit Referenzbestand, danach Kalenderliste und Archiv mit Rechten, anschließend Altersfilter und Chess960 sowie PDF, TRF und ICS. Wiederherstellung mit allen Erweiterungen erneut testen. Bei Überlastung zuerst die optionale Monatsansicht und komplexe Terminserien zurückstellen. Nur nach Rücksprache, dann genügt eine Kopierfunktion als Einstieg. Maßgeblich sind [A bis F](planung-1.1.0.md#vereinbarte-entwicklungsabschnitte).
+1. **1.1.0** Zuerst Sicherung und Wiederimport mit Referenzbestand, danach Kalenderliste und Archiv mit Rechten, anschließend Altersfilter und Chess960 sowie PDF, TRF und ICS. Wiederherstellung mit allen Erweiterungen erneut testen. Bei Überlastung die Monatsansicht und komplexe Terminserien nur nach Rücksprache zurückstellen. Dann genügt vorerst eine Kopierfunktion. Maßgeblich sind [A bis F](planung-1.1.0.md#vereinbarte-entwicklungsabschnitte).
 2. **1.2.0** Bestehende K.-o.- und Tandemfälle stabilisieren. Gruppenübergänge und Mannschaftswettbewerbe anschließend getrennt erproben. Aufwendige Optimierungen erst nach Messung des praktischen Nutzens ausweiten.
 3. **1.3.0–1.5.0** Liga, Profilbilder, Analysen und externe Schnittstellen getrennt abnehmen. Nicht verfügbare Fremdschnittstellen oder eine unvollständige Paarungsengine dürfen die bestehenden Vereinsverfahren nicht beeinträchtigen.
 

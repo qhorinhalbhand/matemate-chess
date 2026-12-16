@@ -16,6 +16,23 @@
 | [Discussions](https://github.com/qhorinhalbhand/matemate-chess/discussions) | Fragen, Feedback und Vorschläge vor der Konkretisierung als Aufgabe |
 | [Security Advisories](https://github.com/qhorinhalbhand/matemate-chess/security/advisories) | Vertrauliche Bearbeitung und abgestimmte Veröffentlichung von Sicherheitsproblemen gemäß [Sicherheitsrichtlinie](../SECURITY.md) |
 
+## Zuordnung bei Einrichtung am 16. Dezember 2026
+
+Aktuelle Zuordnung und Fortschritt stehen in den Milestones. Die folgende Übersicht dokumentiert die Erstanlage.
+
+| Milestone | Issues |
+|---|---|
+| [1.0.1](https://github.com/qhorinhalbhand/matemate-chess/milestone/1) | [#24](https://github.com/qhorinhalbhand/matemate-chess/issues/24) [#25](https://github.com/qhorinhalbhand/matemate-chess/issues/25) [#26](https://github.com/qhorinhalbhand/matemate-chess/issues/26) [#27](https://github.com/qhorinhalbhand/matemate-chess/issues/27) [#28](https://github.com/qhorinhalbhand/matemate-chess/issues/28) [#29](https://github.com/qhorinhalbhand/matemate-chess/issues/29) [#30](https://github.com/qhorinhalbhand/matemate-chess/issues/30) [#31](https://github.com/qhorinhalbhand/matemate-chess/issues/31) [#32](https://github.com/qhorinhalbhand/matemate-chess/issues/32) [#33](https://github.com/qhorinhalbhand/matemate-chess/issues/33) |
+| [1.1.0](https://github.com/qhorinhalbhand/matemate-chess/milestone/2) | [#34](https://github.com/qhorinhalbhand/matemate-chess/issues/34) [#35](https://github.com/qhorinhalbhand/matemate-chess/issues/35) [#36](https://github.com/qhorinhalbhand/matemate-chess/issues/36) [#37](https://github.com/qhorinhalbhand/matemate-chess/issues/37) [#38](https://github.com/qhorinhalbhand/matemate-chess/issues/38) [#39](https://github.com/qhorinhalbhand/matemate-chess/issues/39) [#40](https://github.com/qhorinhalbhand/matemate-chess/issues/40) [#41](https://github.com/qhorinhalbhand/matemate-chess/issues/41) [#42](https://github.com/qhorinhalbhand/matemate-chess/issues/42) [#43](https://github.com/qhorinhalbhand/matemate-chess/issues/43) [#44](https://github.com/qhorinhalbhand/matemate-chess/issues/44) |
+| [1.2.0](https://github.com/qhorinhalbhand/matemate-chess/milestone/3) | [#45](https://github.com/qhorinhalbhand/matemate-chess/issues/45) [#46](https://github.com/qhorinhalbhand/matemate-chess/issues/46) [#47](https://github.com/qhorinhalbhand/matemate-chess/issues/47) [#48](https://github.com/qhorinhalbhand/matemate-chess/issues/48) [#49](https://github.com/qhorinhalbhand/matemate-chess/issues/49) [#50](https://github.com/qhorinhalbhand/matemate-chess/issues/50) [#51](https://github.com/qhorinhalbhand/matemate-chess/issues/51) [#52](https://github.com/qhorinhalbhand/matemate-chess/issues/52) |
+| [1.3.0](https://github.com/qhorinhalbhand/matemate-chess/milestone/4) | [#53](https://github.com/qhorinhalbhand/matemate-chess/issues/53) [#54](https://github.com/qhorinhalbhand/matemate-chess/issues/54) [#55](https://github.com/qhorinhalbhand/matemate-chess/issues/55) |
+| [1.4.0](https://github.com/qhorinhalbhand/matemate-chess/milestone/5) | [#56](https://github.com/qhorinhalbhand/matemate-chess/issues/56) [#57](https://github.com/qhorinhalbhand/matemate-chess/issues/57) [#58](https://github.com/qhorinhalbhand/matemate-chess/issues/58) [#59](https://github.com/qhorinhalbhand/matemate-chess/issues/59) |
+| [1.5.0](https://github.com/qhorinhalbhand/matemate-chess/milestone/6) | [#60](https://github.com/qhorinhalbhand/matemate-chess/issues/60) [#61](https://github.com/qhorinhalbhand/matemate-chess/issues/61) [#62](https://github.com/qhorinhalbhand/matemate-chess/issues/62) |
+| [2.0.0](https://github.com/qhorinhalbhand/matemate-chess/milestone/7) | [#63](https://github.com/qhorinhalbhand/matemate-chess/issues/63) [#64](https://github.com/qhorinhalbhand/matemate-chess/issues/64) [#65](https://github.com/qhorinhalbhand/matemate-chess/issues/65) |
+| Daueraufgaben | [#66](https://github.com/qhorinhalbhand/matemate-chess/issues/66) [#67](https://github.com/qhorinhalbhand/matemate-chess/issues/67) [#68](https://github.com/qhorinhalbhand/matemate-chess/issues/68) [#69](https://github.com/qhorinhalbhand/matemate-chess/issues/69) |
+
+Für 1.1.0 entsprechen die Nummern 34 bis 44 den [Abschnitten A bis F](planung-1.1.0.md#vereinbarte-entwicklungsabschnitte). A umfasst 34, B 35, C 36–38, D 39–40, E 41–43 und F 44. Die Prognosespeicherung und ihre Migrationsprüfung in 25 und 26 liefern die Grundlage für die Analyse in 56.
+
 ## Von der Idee bis zur Abnahme
 
 1. Vor dem Anlegen offene und geschlossene Issues durchsuchen. Verwandte Anforderungen bündeln, wenn sie gemeinsam abgenommen werden können. Fachliche Vorgaben in der Roadmap verlinken.
@@ -34,6 +51,6 @@
 
 ## Übergabe des Release-Gates 1.0.0
 
-Das [ursprüngliche Issue #1](https://github.com/qhorinhalbhand/matemate-chess/issues/1) bleibt die historische Checkliste. [RC1-Prüfung](tests-rc1.md), [RC4-Matrix](tests-rc4.md) und [Stable-Protokoll](tests-1.0.0.md) belegen Teilprüfungen, keine vollständige Sicherheits- oder Betriebsabnahme. Die Zuordnung zu den Folgeaufgaben wird im Issue festgehalten. Ein Abschluss des historischen Gates nach vollständiger Übergabe bestätigt nur die dokumentierte Überführung. Er bescheinigt weder eine produktive Neuinstallation noch ein unabhängiges Audit.
+Das [ursprüngliche Issue #1](https://github.com/qhorinhalbhand/matemate-chess/issues/1) bleibt die historische Checkliste. [RC1-Prüfung](tests-rc1.md), [RC4-Matrix](tests-rc4.md) und [Stable-Protokoll](tests-1.0.0.md) belegen Teilprüfungen, keine vollständige Sicherheits- oder Betriebsabnahme. Alle zehn Prüfpunkte sind in der [Übergabe an die Folge-Issues](https://github.com/qhorinhalbhand/matemate-chess/issues/1#issuecomment-7757292878) dokumentiert. Das historische Gate wurde nach der Zuordnung geschlossen. Die vollständige Betriebsabnahme und das unabhängige Audit sind damit nicht bescheinigt.
 
 Der neue Arbeitsumfang bleibt auf Planung beschränkt. Keine Umsetzung von 1.0.1 vor den abgeschlossenen Weihnachtsveranstaltungen und der ausdrücklichen Entwicklungsfreigabe.

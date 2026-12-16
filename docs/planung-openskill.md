@@ -36,6 +36,8 @@ Die Tabelle `#__matemate_predictions` ist durch Turnier- und Begegnungs-ID einde
 
 ## Verbindliches Ziel für 1.0.1
 
+[Erfassung #25](https://github.com/qhorinhalbhand/matemate-chess/issues/25) · [Datenintegrität #26](https://github.com/qhorinhalbhand/matemate-chess/issues/26) · [Analyse ab 1.4.0 #56](https://github.com/qhorinhalbhand/matemate-chess/issues/56)
+
 Die Entscheidung ist getroffen. Für **jede gewertete und ungewertete Tandembegegnung** wird die ursprüngliche Gewinnprognose vor Bekanntwerden des Ergebnisses berechnet und dauerhaft gespeichert. Die [Stichprobe](#befund-am-16-dezember-2026) beschreibt ausschließlich 1.0.0. Sie ist keine Aufforderung, fehlende Altdaten nachzuerzeugen.
 
 ### Zeitpunkt und fachliche Trennung
