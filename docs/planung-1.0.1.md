@@ -2,14 +2,14 @@
 
 [Roadmap](roadmap.md) · [Abnahme und Restarbeiten](restarbeiten.md)
 
-**Planungsstand, kein Entwicklungsauftrag.** Der Start setzt die abgeschlossene Weihnachtsfeier am 18. Dezember 2026 und eine anschließende ausdrückliche Freigabe voraus. Die folgenden Beispiele beschreiben künftiges Verhalten.
+**Planungsstand, kein Entwicklungsauftrag.** Der Start setzt den Abschluss der Weihnachtsveranstaltungen einschließlich der Feier am 18. Dezember 2026 und eine anschließende ausdrückliche Freigabe voraus. Die folgenden Beispiele beschreiben künftiges Verhalten.
 
 ## Praxis und Regressionen
 
 1. Rückmeldungen von Turnierleitung und Teilnehmern anonymisiert sammeln. Je Befund Turnierformat, Teilnehmerzahl, Rolle, Runde, Schritte, Soll, Ist und Häufigkeit festhalten. Bedienwunsch, bestätigten Defekt und noch ausstehenden Test getrennt führen.
 2. Fehler bei Berechtigungen, Datenschutz, Datenintegrität, Ergebnissen und Wertungen zuerst behandeln. Mit künstlichen Daten reproduzieren, einen fehlschlagenden Test ergänzen, gezielt beheben und erneut prüfen. Bei langsamen Abläufen Zeiten und Feldgröße vor und nach der Änderung festhalten.
-3. Die [Abnahmefälle](restarbeiten.md) für Rapid, Tandem, abweichende Teilnehmerzahlen, gleichzeitige Eingaben, Archivierung, Rollen und Wiederherstellung durchführen. Die [Datenprüfung für OpenSkill](planung-openskill.md) früh einplanen, ohne die Analyse vorwegzunehmen.
-4. Keine größeren neuen Funktionsbereiche. Die einzige gezielte Erweiterung der Darstellung betrifft den bereits vorhandenen Entwicklungsplan.
+3. Die [Abnahmefälle](restarbeiten.md) für Rapid, Tandem, abweichende Teilnehmerzahlen, gleichzeitige Eingaben, Archivierung, Rollen und Wiederherstellung durchführen. Die [Prognosespeicherung für OpenSkill](planung-openskill.md) vor dem ersten Ergebnis sowohl in gewerteten als auch ungewerteten Wettbewerben abnehmen.
+4. Keine größeren neuen Funktionsbereiche. Den vorhandenen Entwicklungsplan kompakt fortschreiben. Die frühe Prognosesicherung ergänzt die Datenbasis, ohne eine Analyseoberfläche einzuführen.
 
 ## Rollierende Backend-Anzeige
 
@@ -22,6 +22,7 @@ Die vorhandene ausklappbare Übersicht bleibt erhalten. Der Kopf nennt die **ins
 | Version | Deutsch | English |
 |---|---|---|
 | 1.0.1 | Stabilität, Fehlerkorrekturen, Sicherheit und Bedienung | Stability, fixes, security and usability |
+| 1.0.1 | Tandemprognosen auch für ungewertete Begegnungen | Tandem predictions for unrated matches too |
 | 1.1.0 | Sicherung, Import, Export und PDF | Backups, import, export and PDF |
 | 1.1.0 | Vereinskalender, Jugendfilter und Chess960 | Club calendar, youth filters and Chess960 |
 | 1.2.0 | Gruppen, Mannschaftsturniere, K.-o. und Tandem | Groups, team events, knockouts and tandem |
@@ -30,7 +31,7 @@ Die vorhandene ausklappbare Übersicht bleibt erhalten. Der Kopf nennt die **ins
 | 1.5.0 | Strengere Regeln und geplantes FIDE-Dutch | Extended rules and planned FIDE Dutch pairing |
 | 2.0.0 | Schnittstellen und mögliche FIDE-Anerkennung | Integrations and possible FIDE recognition |
 
-Pro Installation nur die jeweilige Sprache zeigen. Die erste Zeile vor Freigabe anhand der tatsächlich ausgelieferten Änderungen formulieren. Zukünftige Punkte ausdrücklich als Planung kennzeichnen, etwa „Geplant · Änderungen möglich“ und „Planned · Subject to change“.
+Pro Installation nur die jeweilige Sprache zeigen. Die aktuellen Zeilen vor Freigabe anhand der tatsächlich ausgelieferten Änderungen formulieren. Zukünftige Punkte ausdrücklich als Planung kennzeichnen, etwa „Geplant · Änderungen möglich“ und „Planned · Subject to change“.
 
 ### Fortschreibung bei jedem Release
 

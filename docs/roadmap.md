@@ -2,7 +2,7 @@
 
 Stand 16. Dezember 2026 · Aktuell veröffentlicht ist [1.0.0 Stable](releases/1.0.0.md).
 
-**1.0.1 ist in Planung.** Die Entwicklung beginnt erst nach der Vereinsweihnachtsfeier am 18. Dezember 2026 und nach einem ausdrücklichen Auftrag des Projektverantwortlichen. Die Zielversionen geben die Reihenfolge vor. Für die Veröffentlichung sind noch keine Termine festgelegt.
+**1.0.1 ist in Planung.** Die Entwicklung beginnt erst nach den Weihnachtsveranstaltungen einschließlich der Vereinsweihnachtsfeier am 18. Dezember 2026 und nach einem ausdrücklichen Auftrag des Projektverantwortlichen. Die Zielversionen geben die Reihenfolge vor. Für die Veröffentlichung sind noch keine Termine festgelegt.
 
 [Plan für 1.0.1 und Backend-Anzeige](planung-1.0.1.md) · [Offene Punkte aus RC4 und 1.0.0](restarbeiten.md)
 
@@ -14,6 +14,7 @@ Sicherheitsprobleme, Risiken für die Datenintegrität und kritische Funktionsfe
 
 - Rückmeldungen aus Vereinsbetrieb und Weihnachtsveranstaltungen auswerten. Reproduzierbare Fehler aus der RC4-Abnahme beheben, langsame Abläufe messen und die Bedienung vereinfachen.
 - Gleichzeitige Zugriffe, Berechtigungen, Datenschutz, Sicherheit, Migrationen und Datenintegrität prüfen.
+- [OpenSkill-Prognosen](planung-openskill.md) bei gewerteten und ungewerteten Tandembegegnungen vor Bekanntwerden des Ergebnisses dauerhaft sichern. Ungewertete Begegnungen bleiben ohne Einfluss auf Spielstärke und Wertungshistorie. Die Analyse folgt erst in 1.4.0.
 - Den vorhandenen ausklappbaren Entwicklungsplan im Backend kompakt und zweisprachig fortschreiben. Größere Funktionsbereiche folgen mit den Minor-Versionen.
 
 ## 1.1.0 · Datenverwaltung und Vereinsorganisation
@@ -42,7 +43,7 @@ Maßstab für die Paarungssuche sind Regelkonformität, Zuverlässigkeit, Laufze
 
 ## 1.4.0 · Statistiken, Analysen und Schnittstellen
 
-- [OpenSkill-Gewinnprognosen](planung-openskill.md) untersuchen. Die Datengrundlage bereits ab 1.0.1 prüfen und fehlende Merkmale frühzeitig einplanen. Turnierübergreifend die Qualität der Tandempaarungen sowie Partner- und Gegnerverteilungen auswerten.
+- [OpenSkill-Gewinnprognosen](planung-openskill.md) untersuchen. Die ab 1.0.1 prospektiv erfassten Daten getrennt von historischen Rekonstruktionen auswerten. Turnierübergreifend die Qualität der Tandempaarungen sowie Partner- und Gegnerverteilungen auswerten.
 - Spieler-, Turnier- und Disziplinstatistiken erweitern. Historische Partien nur bei belastbaren Angaben genauer zuordnen.
 - Möglichkeiten des aktuellen DSB-Wertungsportals und geeigneter DWZ-Exporte prüfen. Anbindungen umsetzen, soweit Technik und Zugriffsrechte es erlauben.
 - Den bestehenden strengen Regelmodus anhand dokumentierter Regelstände weiter absichern und vervollständigen.
@@ -72,6 +73,10 @@ Beispiel für die Reihenfolge im Releasezyklus
 „Stable“ kennzeichnet den Status. Die technische Version lautet etwa `1.1.0`. Der [Stable-Kanal](https://qhorinhalbhand.github.io/matemate-chess/updates/stable.xml) bietet stabile Versionen an, der [RC-Kanal](https://qhorinhalbhand.github.io/matemate-chess/updates/rc.xml) zusätzlich Release Candidates. Beibehalten werden GitHub Actions, automatisierter Paketbau und Release-Entwurf, ausdrückliche Freigabe, unveränderliche Releases, SHA-256-Prüfung und [Update-Schutz](updates.md). Die Ausnahme für laufende Turniere darf inkompatible Datenbestände nicht übergehen.
 
 Test- und Produktivinstallationen bleiben getrennt. Bestehende Daten, Berechtigungen, abgeschlossene Turniere und Wertungshistorien sind bei Updates zu erhalten. Praktische Tests erfolgen auf getrennten Systemen mit künstlichen Daten.
+
+## Fortschritt auf GitHub
+
+[Milestones](https://github.com/qhorinhalbhand/matemate-chess/milestones) bündeln die [Aufgaben](https://github.com/qhorinhalbhand/matemate-chess/issues) nach Zielversion. Für Pflege und Abnahme gilt der [Planungsprozess](planung-github.md). Der Versionsplan bleibt bis zur jeweiligen Freigabe vorläufig.
 
 ## Bisherige Veröffentlichungen
 

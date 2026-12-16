@@ -34,19 +34,41 @@ Die Tabelle `#__matemate_predictions` ist durch Turnier- und Begegnungs-ID einde
 
 **Zeitbezug.** Beim Abschluss verarbeitet die Wertungsengine die Begegnungen nach Runde und Begegnungsnummer. Sie berechnet die Prognose aus den bis dahin bekannten Zuständen vor der jeweiligen Aktualisierung. Die Siegermeldung beeinflusst erst die anschließende Wertungsänderung. Es handelt sich um eine beim Abschluss rekonstruierte Prognose, nicht um einen vor Spielbeginn veröffentlichten Zeitnachweis. Die Überperformance der Monster-Tabelle nutzt dagegen die eingefrorenen Ausgangswerte. Beide Prognosetypen getrennt benennen und auswerten. Freilose, kampflose Spiele und administrative Punkte gelten nicht als beobachtete Siege.
 
-## Frühzeitige Sicherung der Datenbasis
+## Verbindliches Ziel für 1.0.1
 
-| Ziel | Geplanter Schritt |
+Die Entscheidung ist getroffen. Für **jede gewertete und ungewertete Tandembegegnung** wird die ursprüngliche Gewinnprognose vor Bekanntwerden des Ergebnisses berechnet und dauerhaft gespeichert. Die [Stichprobe](#befund-am-16-dezember-2026) beschreibt ausschließlich 1.0.0. Sie ist keine Aufforderung, fehlende Altdaten nachzuerzeugen.
+
+### Zeitpunkt und fachliche Trennung
+
+1. Sobald die tatsächliche Besetzung feststeht, die Begegnung vor Spielbeginn mit einer unveränderlichen Prognose freigeben. Bei lange vorab geplanten Runden Spielplan und Freigabe unterscheiden. Bei Entscheidungspartien die konkrete Begegnung vor ihrem Start behandeln. Eine Berechnung erst beim Melden oder beim Abschluss erfüllt diese Anforderung nicht.
+2. Dieselbe OpenSkill-Vorhersage und Modellkonfiguration wie im gewerteten Verfahren verwenden. Nur zu diesem Zeitpunkt verfügbare Informationen einbeziehen. Vor einer Umsetzung festlegen, wie frühere, bereits gemeldete Runden, Nachmeldungen und parallele Partien in den Eingangsstand eingehen. Keine späteren Erkenntnisse einrechnen. Die bisherige Tabellen-Feinwertung bleibt getrennt.
+3. Keine regulären Ratingänderungen vor dem gewerteten Abschluss. Bei ungewerteten Turnieren auch nach Abschluss weder Spielstärke, Unsicherheit, Aktivitätszeitpunkte, Zähler noch reguläre Historien, Reservierungen oder Revisionen verändern. Für die Prognose keine wertende Abschlussroutine auslösen.
+4. Eine Prognose je tatsächlich angesetzter Begegnung. Wiederholte Freigaben, Aktualisieren, konkurrierende Anfragen, Ergebniskorrekturen und Abschluss dürfen weder Duplikate noch Überschreibungen erzeugen. Das heutige Schreiben beim Abschluss und der eindeutige Schlüssel für Turnier und Match sind dabei gemeinsam zu berücksichtigen. Keine konkurrierenden Primärprognosen.
+5. Vorzeitig ersetzte Paarungen nachvollziehbar als zurückgezogen kennzeichnen. Bei tatsächlich anderer Besetzung eine eindeutig zuordenbare neue Begegnung vor deren Start anlegen. Bei unveränderter Paarung bewirkt eine Ergebniskorrektur ausschließlich eine Ergebnisrevision. Keine Neuberechnung der ursprünglichen Prognose.
+
+### Erforderliche Angaben und Herkunft
+
+| Bereich | Geplanter Nachweis |
 |---|---|
-| 1.0.1 | Prüfungen für alle gewerteten Varianten planen und nach Freigabe ausführen. Eindeutigkeit, vier verschiedene Spieler, Vorherzustände, Wahrscheinlichkeiten, nachträgliche Ergebniskorrekturen und Mehrfachabschluss prüfen. Fehlende zugesagte Protokolle als Fehler behandeln. |
-| 1.0.1, fachliche Entscheidung | Festlegen, ob auch ungewertete Turniere und vor Spielbeginn fixierte Prognosen benötigt werden. Zweck, Sichtbarkeit und Aufbewahrung klären. Bei Beschränkung auf gewertete Turniere den möglichen Auswahlfehler dokumentieren. |
-| 1.1.0, vor Festlegung des Exportformats | Ergänzende Erfassung von Disziplin, Paarungsvariante und -version, manuellen Änderungen, stabiler Reihenfolge, Zeitquelle und Prognosetyp vorsehen. Sofern freigegeben, gesonderte Prognosen für ungewertete Spiele speichern. Dabei weder offizielle Spielerwerte noch Zähler, Unsicherheiten oder Ratinghistorien verändern. |
-| 1.1.0–1.2.0 | Prognosen, Parameter, Identitäten und Rundenzuordnungen verlustfrei sichern und wiederherstellen. Mit erweiterten Paarungsprotokollen verknüpfen. Fehlende Altwerte als unbekannt kennzeichnen. Rekonstruktionen separat ausweisen. |
+| Identität | Turnier, konkrete Runde und Begegnung einschließlich Teilpartie, beide Teams mit vier eindeutig zugeordneten Spielern, Wertungsstatus gewertet oder ungewertet |
+| Eingangsstand | Individuelle Spielstärken und Unsicherheiten vor der Begegnung, insbesondere μ und σ, eindeutige Skalierung und Herkunft des verwendeten Zustands |
+| Kontext | Tatsächlich gespielte Disziplin, Turnierformat, Bedenkzeit soweit vorhanden, konkrete Paarungsvariante, möglichst Algorithmusversion, manuelle Eingriffe und ggf. Rückfallebene |
+| Berechnung | OpenSkill-Modell, Modellversion und vollständige verwendete Konfiguration, Gewinnwahrscheinlichkeit je Team, Prognosetyp und Erstellungszeitpunkt |
+| Ergebnis | Tatsächlicher Ausgang, Zeitpunkt der ersten Meldung, gesonderte Kennzeichen für administrativ, kampflos und korrigiert, nachvollziehbare Änderungen mit Zeitangaben |
+| Spielzeit | Tatsächlicher Zeitpunkt nur bei zuverlässiger Quelle, sonst unbekannt. Terminvorgabe, Prognose, Meldung und Abschluss nicht gleichsetzen. |
+| Herkunft | Vorab gespeichert, nachträglich rekonstruiert oder fehlend klar unterscheiden. Die Zeitquelle der alten Spalte played_at berücksichtigen. |
 
-Diese Reihenfolge ist ein Planungsvorschlag. Neue Datenerhebung braucht vorab eine Entscheidung. Prognosedaten enthalten verknüpfbare Spieler-IDs und gehören in geschützte Auswertungen. Öffentliche Ansichten und reguläre Exporte dürfen sie nicht ungeprüft freigeben.
+### Migration, Datenschutz und Abnahme
+
+- Alte Prognosen, Eingangs- und Endzustände, Konfigurationen und Historien unverändert erhalten. Historische Abschlussrekonstruktionen bleiben als solche erkennbar. Fehlende Prognosen bleiben fehlend. Bei laufenden Altturnieren nur sicher noch nicht begonnene Begegnungen prospektiv aufnehmen. Bei fehlender Nachweisbarkeit keine Vorabprognose vortäuschen.
+- Speicherung und Freigabe gegen parallele Zugriffe absichern. Bei einem Speicherfehler keine scheinbar erfolgreiche Freigabe oder erfundene Prognosezeit. Vor Entwicklung das Verhalten bei Abbruch, Neuansetzung und Wiederanlauf festlegen.
+- Mit festen Teams, einmaliger Losung, Random, allen Monster-Varianten und mehrteiligen K.-o.-Duellen jeweils gewertet und ungewertet prüfen. Vor erster Ergebniseingabe den gespeicherten Stand nachweisen. Sieg beider Seiten, Wiederholung, Korrektur, administrative Entscheidung, kampfloses Ergebnis, Ausfall und doppelten Abschluss testen. Freilose ohne Gegner erzeugen keine künstlichen Spiele.
+- Gleiche Eingangsstände müssen dieselben Wahrscheinlichkeiten liefern. Vier Spieler, komplementäre Wahrscheinlichkeiten und plausiblen Zeitablauf prüfen. Nach Korrektur muss die ursprüngliche Prognose unverändert sein. Bei ungewerteten Turnieren Vorher-Nachher-Vergleich aller regulären Wertungsdaten durchführen.
+- Prognosedaten enthalten verknüpfbare IDs. Zugriffsrechte, Zweck, Aufbewahrung und Datenminimierung vor Aufnahme der neuen Felder klären. Keine ungeprüfte Ausgabe in öffentlichen Ansichten oder Exporten. Ab 1.1.0 die Herkunft einschließlich Korrekturen vollständig sichern, übertragen und wiederherstellen. Ab 1.2.0 mit detaillierteren Paarungsprotokollen verknüpfen.
 
 ## Fragestellungen ab 1.4.0
 
+- **Stichprobe** Vorabprognosen und rekonstruierte Daten getrennt behandeln. Nach Wertungsstatus unterscheiden. Kampflose und rein administrative Ergebnisse ausschließen, Korrekturen kennzeichnen und je Begegnung nur ein gültiges Ergebnis zählen.
 - **Kalibrierung** Erwartete und beobachtete Siege nach Wahrscheinlichkeitsbereichen samt Stichprobengrößen vergleichen. Beispielhaft prüfen, ob Teams mit einer Prognose um 70 Prozent ähnlich häufig gewinnen. Brier-Score und Kalibrierungskurve als mögliche Maße bewerten.
 - **Stärkeunterschied** Bei ähnlicher prognostizierter Gewinnchance und vergleichbarer Gegnerstärke Teams mit kleinem und großem internem Wertungsabstand vergleichen. Unsicherheit, Erfahrung und Bedenkzeit berücksichtigen.
 - **Partnerwechsel und Verfahren** Wiederholte und wechselnde Partnerschaften, Gegnerkontakte, feste Teams, Random und die Monster-Varianten getrennt betrachten. Den Einfluss des Auslosungsverfahrens auf die Auswahl der Begegnungen beachten.

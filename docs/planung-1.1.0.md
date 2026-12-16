@@ -4,6 +4,21 @@
 
 **Ziel** Ein Verein kann Turniere und Serien einschließlich zugehöriger Termine sichern, zwischen Installationen übertragen und für die Durchführung ausdrucken. Die Kalenderansicht bündelt Schachveranstaltungen, ohne ein zweites Turnierverwaltungssystem aufzubauen.
 
+## Vereinbarte Entwicklungsabschnitte
+
+| Abschnitt | Arbeit | Übergabe |
+|---|---|---|
+| A | Datenformate, Sicherung und Wiederherstellung | Versioniertes Format, Referenzbestand, Wiederherstellungsprobe |
+| B | Spieler-, Turnier- und Serienimport und -export | Identitäten und Beziehungen nachweislich erhalten |
+| C | Vereinskalender, Kategorien, Veranstaltungsorte und Berechtigungen | Sichtbarkeit und Quellenzuordnung in allen Ansichten geprüft |
+| D | Jugendfilter und Chess960-Ausgangsstellungen | Bezugsjahr und veröffentlichte Stellungen reproduzierbar |
+| E | PDF-, TRF- und ICS-Ausgaben | Fachliche Referenzfälle, Branding und Datenschutz geprüft |
+| F | Integrationstests, Migration und abschließende Abnahme | Vollständiger Durchlauf mit allen in A bis E hinzugekommenen Strukturen und Funktionen |
+
+Abschnitte können eigene Branches und Pull Requests haben. Sie gehören zum selben Milestone und erfordern keine eigenen öffentlichen Releases. Bei unverhältnismäßigem Aufwand dürfen Monatsansicht und komplexe Wiederholungsserien erst nach Rücksprache verschoben werden.
+
+**Abnahme in F** Für jede neue Struktur die Behandlung in Sicherung, Wiederherstellung, Import und Export belegen. A und B nach C bis E nachziehen. Ausgeschlossene vertrauliche Felder je Ausgabe begründen. Auf leerem und befülltem Ziel unter beiden Joomla-Reihen Kalenderbezüge, Vorlagen, Stellungen, Sichtbarkeiten und Prognosen einschließlich Herkunft, Zeitstempeln und Ergebnisrevisionen vergleichen. Import und Wiederherstellung dürfen keine neue Prognose, Auslosung oder zweite Wertung erzeugen.
+
 ## Datenübernahme, Sicherung und Druck
 
 - Spieler, vollständige Turniere und Turnierserien jeweils separat exportieren und importieren. Komponentendaten einschließlich Einstellungen sichern und wiederherstellen. Die bestehende vollständige Joomla-Sicherung mit Dateien und Datenbank bleibt für den Betrieb wichtig.
@@ -21,7 +36,7 @@ Eine Veranstaltung kann manuell angelegt oder aus einem Turnier, einer Turnierse
 
 Auch Bezirks- und Verbandsmeisterschaften, Mannschafts- und Jugendmannschaftsspiele, Vereinsfeiern, Mitgliederversammlungen, Training, Vereinsabende und sonstige interne oder externe Veranstaltungen erfassen. Ab 1.3.0 kommen Mannschaften und Ligen als Quellen hinzu. Externe ICS-Quellen später ermöglichen. Weder Ligaentwicklung noch externer Kalenderimport sind Voraussetzung für 1.1.0.
 
-Im Frontend einen eigenen, standardmäßig aktiven und global abschaltbaren Reiter sowie einen Joomla-Menüeintragstyp vorsehen. Standard ist die chronologische Liste laufender und künftiger Termine mit Suche, kombinierbaren Filtern und Links zu zugänglichen Turnierseiten. Ein optionales Archiv erschließt vergangene Termine. Liste und Archiv haben Vorrang. Die Monatsansicht kann bei unverhältnismäßigem Aufwand folgen. Alle Ansichten auf schmalen Smartphones prüfen.
+Im Frontend einen eigenen, standardmäßig aktiven und global abschaltbaren Reiter sowie einen Joomla-Menüeintragstyp vorsehen. Standard ist die chronologische Liste laufender und künftiger Termine mit Suche, kombinierbaren Filtern und Links zu zugänglichen Turnierseiten. Ein optionales Archiv erschließt vergangene Termine. Liste und Archiv haben Vorrang. Eine Verschiebung der Monatsansicht erfordert Rücksprache. Alle Ansichten auf schmalen Smartphones prüfen.
 
 ### Veranstaltung und Abschnitte
 
@@ -51,7 +66,7 @@ Ein allgemeiner Menüeintragstyp genügt. Je Menüeintrag Gruppen, Kategorien, Q
 
 Einen globalen Heimspielort, weitere eigene Orte und häufige Auswärtsspielorte pflegen. Bei „Heim“ die hinterlegte Adresse vorbelegen und im Frontend anzeigen. Alternativ gespeicherten Ort auswählen oder eine Adresse individuell eingeben. Raum oder Spiellokal und Kartenlink sind optional. Orte später für Mannschafts- und Ligatermine wiederverwenden.
 
-Für 1.1.0 genügt eine einfache Wiederholung oder bequemes Duplizieren. Perspektivisch wöchentliche Vereinsabende, monatliche Jugendturniere und PSV-Triathlons, regelmäßiges Mannschaftstraining sowie jährliche Veranstaltungen unterstützen. Einzelvorkommen verschieben, bearbeiten oder absagen, ohne die restliche Folge zu verändern. Wiederkehrende Kalendertermine von sportlich gewerteten Turnierserien unterscheiden.
+Bei einer vereinbarten Verschiebung komplexer Serien genügt zunächst eine einfache Wiederholung oder bequemes Duplizieren. Perspektivisch wöchentliche Vereinsabende, monatliche Jugendturniere und PSV-Triathlons, regelmäßiges Mannschaftstraining sowie jährliche Veranstaltungen unterstützen. Einzelvorkommen verschieben, bearbeiten oder absagen, ohne die restliche Folge zu verändern. Wiederkehrende Kalendertermine von sportlich gewerteten Turnierserien unterscheiden.
 
 ### ICS und Berechtigungen
 
