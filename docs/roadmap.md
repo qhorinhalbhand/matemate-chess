@@ -1,19 +1,80 @@
-# MateMate Chess – Entwicklungsplan
+# MateMate Chess · Roadmap bis 2.0.0
 
-- **1.0.0-rc.1** · Neuinstallation, konsolidiertes Schema, Turnierzeiten, Kataloge und Updateverfahren. [Abnahme](tests-rc1.md).
-- **1.0.0-rc.2** · [Elf Aufgaben und Abnahmekriterien](rc2-aufgaben.md). Befunde aus dem Vereinsbetrieb auswerten, beide Updatekanäle, Migration von RC1 und Wiederherstellung auf dem Testserver prüfen. Auf dem [Prüfbranch umgesetzt](tests-rc2.md). Veröffentlichung nach separater Freigabe. Bis zur stabilen Version keine Tests auf dem Produktivserver.
-- **1.0.0-rc.3** · K.-o.-Formate und Qualifikation, Rangfolgen, Spielplaneditor. [Abnahme und offene Arbeiten](tests-rc3.md). RC2-Daten außer K.-o. übernehmen.
-- **1.0.0-rc.4** · [Plan](plan-rc4.md) und [Abnahme](tests-rc4.md). Vereins-Swiss, Tandem, Ranglisten und Datenintegrität zuerst. Danach weitgehender Funktionsstopp. Dutch ist keine Voraussetzung für Stable.
-- **1.0.0 Stable** · Erste stabile Ausgabe auf Basis von RC4. [Freigabe und Grenzen](releases/1.0.0.md) · [Prüfungen](tests-1.0.0.md).
-- **1.0.x** · Kompatible Fehler- und Sicherheitskorrekturen mit versionierten Migrationen.
-- **1.1.x bis 2.0** · Vorläufige Aufteilung nach Aufwand und Abhängigkeiten
-  - 1.1 · Spieler- und Turnierdaten exportieren, sichern und wieder importieren. PDF-Ausgabe von Paarungen und Ranglisten.
-  - 1.2 · Gruppenturniere einschließlich Mannschaftsblitz, Sperren durch die Turnierleitung, getrennte Dokumentation gespielter und administrativ gewerteter Ergebnisse.
-  - 1.3 bis 1.x · Ligabetrieb mit Ranglisten und Kadern, Staffelleitung mit Sperr- und Entscheidungsrechten, Abschlusskommentare bei Turnieren und Ligen. Prognoseauswertung für wechselnde Partner prüfen.
-  - 1.5.0 oder 2.0.0 · FIDE-Dutch. Offen sind WebAssembly aus möglichst unverändertem bbpPairings-C++ oder eine native PHP-Portierung. Ziele sind Shared Hosting, reproduzierbare Vergleiche mit dem Original und sichere serverseitige Prüfung.
-  - Nach Stabilisierung · Aktuelles DSB-Wertungsportal, zufällige Chess960-Ausgangsstellungen und gegebenenfalls Voraussetzungen einer FIDE-Anerkennung prüfen.
-  - Bis 2.0 · Anbindung an Chess-Results.com auf Schnittstellen, Rechte und Datenschutz prüfen. Migrationen und Kompatibilität vor größeren Änderungen spezifizieren.
+Stand 16. Dezember 2026 · Aktuell veröffentlicht ist [1.0.0 Stable](releases/1.0.0.md).
 
-Für alle Versionen bleiben Produktiv- und Testumgebung getrennt und Installationen manuell. Erster produktiver Einsatz beim PSV Duisburg nach Abnahme. Ziel für 1.0.0 ist die öffentliche Open-Source-Freigabe mit vollständiger Installationsanleitung und regulärem Updatepfad.
+**1.0.1 ist in Planung.** Die Entwicklung beginnt erst nach der Vereinsweihnachtsfeier am 18. Dezember 2026 und nach einem ausdrücklichen Auftrag des Projektverantwortlichen. Die Zielversionen geben die Reihenfolge vor. Für die Veröffentlichung sind noch keine Termine festgelegt.
 
-Frühere Beta-Spezifikationen, Testberichte und die [ursprünglichen RC-Anforderungen](rc1-anforderungen.md) sind historische Unterlagen. Für RC1 gelten [Betrieb](guide.md) und [Technik](technical.md).
+[Plan für 1.0.1 und Backend-Anzeige](planung-1.0.1.md) · [Offene Punkte aus RC4 und 1.0.0](restarbeiten.md)
+
+[Detailplan 1.1.0](planung-1.1.0.md) · [OpenSkill-Datenprüfung](planung-openskill.md) · [Aufwand, Abhängigkeiten, Profilbilder und Daueraufgaben](planung-aufwand.md)
+
+Sicherheitsprobleme, Risiken für die Datenintegrität und kritische Funktionsfehler haben versionsübergreifend Vorrang. Die Entwicklung konzentriert sich auf den Schachbetrieb. Beitragsverwaltung und Buchhaltung bleiben außerhalb des Projekts.
+
+## 1.0.1 · Stabilisierung und Praxiserfahrungen
+
+- Rückmeldungen aus Vereinsbetrieb und Weihnachtsveranstaltungen auswerten. Reproduzierbare Fehler aus der RC4-Abnahme beheben, langsame Abläufe messen und die Bedienung vereinfachen.
+- Gleichzeitige Zugriffe, Berechtigungen, Datenschutz, Sicherheit, Migrationen und Datenintegrität prüfen.
+- Den vorhandenen ausklappbaren Entwicklungsplan im Backend kompakt und zweisprachig fortschreiben. Größere Funktionsbereiche folgen mit den Minor-Versionen.
+
+## 1.1.0 · Datenverwaltung und Vereinsorganisation
+
+[Anforderungen an Datenübernahme, Vereinskalender, Jugendfilter und Chess960](planung-1.1.0.md)
+
+- Spieler, vollständige Turniere und Turnierserien jeweils exportieren und wieder importieren. Komponentendaten sichern und wiederherstellen.
+- Teilnehmerlisten, Setzlisten, Paarungen, Ranglisten, Abschlusstabellen und Preisvergaben als PDF mit Vereinsbranding ausgeben. TRF-Export ergänzen.
+- Vereinskalender und Terminverwaltung einführen. ICS-Export erweitern und Änderungen in externen Kalendern praktisch überprüfen.
+- Jugendliche und Erwachsene gezielt auswählen und gruppieren. Chess960 um zufällige Ausgangsstellungen erweitern.
+
+## 1.2.0 · Turnierformate
+
+- Gruppen mit anschließender Finalrunde oder K.-o.-Phase, Mannschaftsblitz und reguläre Mannschaftsschachturniere ermöglichen.
+- K.-o.-Duelle, Qualifikationsstichkämpfe und weitere Phasenkombinationen vervollständigen. Trostrunden automatisch synchronisieren. Double Elimination für feste Tandemteams mit beiden Finalvarianten praktisch abnehmen.
+- Bei Monster-DYP Partner und Gegner besser verteilen, die Paarungssuche beschleunigen und vermeidbare Abbrüche reduzieren. Weitere Whist-Konstruktionen und Feldgrößen unterstützen. Paarungsentscheidungen detaillierter protokollieren.
+- Eigene Wertungsvorlagen verwalten, bearbeiten und löschen. Spielersperren und administrative Wertungen einführen. Gespieltes Ergebnis und Verwaltungsentscheidung getrennt dokumentieren.
+
+Maßstab für die Paarungssuche sind Regelkonformität, Zuverlässigkeit, Laufzeit und messbare Qualität. Ein globales Optimum nur verfolgen, wenn Aufwand und Rechenzeit vertretbar sind. Bei wechselnden Partnern bleiben Ausscheidungsphasen ausgeschlossen.
+
+## 1.3.0 · Mannschafts- und Ligabetrieb
+
+- Mannschaften, Kader, Saisons, Ligen und Tabellen verwalten. Rechte der Staffelleitung für Sperren und Entscheidungen abgrenzen. Abschlusskommentare für Turniere und Ligen ermöglichen.
+- Mannschafts- und Ligatermine mit dem Vereinskalender verknüpfen. Spieltage und Ressourcen planen, bedingte Termine nach Ergebnissen und Korrekturen aktualisieren, Konflikte früher erkennen und den Spielplanassistenten verbessern.
+- [Spielerprofilbilder](planung-aufwand.md#spielerprofilbilder-für-130) unter Berücksichtigung der Sichtbarkeit des jeweiligen Profils einführen.
+
+## 1.4.0 · Statistiken, Analysen und Schnittstellen
+
+- [OpenSkill-Gewinnprognosen](planung-openskill.md) untersuchen. Die Datengrundlage bereits ab 1.0.1 prüfen und fehlende Merkmale frühzeitig einplanen. Turnierübergreifend die Qualität der Tandempaarungen sowie Partner- und Gegnerverteilungen auswerten.
+- Spieler-, Turnier- und Disziplinstatistiken erweitern. Historische Partien nur bei belastbaren Angaben genauer zuordnen.
+- Möglichkeiten des aktuellen DSB-Wertungsportals und geeigneter DWZ-Exporte prüfen. Anbindungen umsetzen, soweit Technik und Zugriffsrechte es erlauben.
+- Den bestehenden strengen Regelmodus anhand dokumentierter Regelstände weiter absichern und vervollständigen.
+
+## 1.5.0 · Regelkonformität und Paarungsengine
+
+- FIDE-Feinwertungskatalog vervollständigen. Mehrstufige Bedenkzeiten, Rückzüge, weitere regelgebundene Turnierformate und Stichkämpfe unterstützen. Schiedsrichterentscheidungen dokumentieren und Ausschreibungen automatisch erstellen.
+- Bei ausreichendem Entwicklungsstand vollständiges FIDE-Dutch mit den zugehörigen Beschleunigungsverfahren integrieren. WebAssembly aus möglichst unverändertem bbpPairings-C++, eine native PHP-Portierung oder eine andere geeignete Lösung bleiben offen.
+- Shared Hosting, reproduzierbare Vergleiche mit der Referenz und sichere serverseitige Prüfung berücksichtigen. Vereins-Swiss bleibt unabhängig verfügbar. Bis zur Validierung bleibt strenges Swiss deaktiviert, ohne stillen Rückfall auf Vereinsregeln.
+
+## 2.0.0 · Professionalisierung
+
+- Falls nötig die Dutch-Integration abschließen. Schnittstellen, Rechte und Datenschutz für Chess-Results.com prüfen und eine Anbindung bei Eignung umsetzen.
+- Voraussetzungen einer möglichen späteren offiziellen FIDE-Anerkennung vorbereiten. Regelunterstützung, Anerkennung der Software und offizielle Turnierwertung bleiben getrennte Fragen.
+- Kompatibilitäts- und Abnahmetests erweitern, ein unabhängiges Sicherheitsaudit nach organisatorischer und technischer Möglichkeit durchführen. Architektur und Funktionsumfang bei nachgewiesenem Bedarf verbessern.
+
+2.0.0 ist ein langfristiger Planungsmeilenstein. Bleiben die Änderungen abwärtskompatibel, richtet sich die tatsächliche Versionsnummer weiterhin nach SemVer.
+
+## Versionierung und Veröffentlichung
+
+Es gilt [SemVer 2.0.0](https://semver.org/lang/de/). Inkompatible Änderungen der öffentlichen Schnittstellen erfordern eine Major-Version. Neue abwärtskompatible Funktionen gehören in Minor-Versionen. Patches enthalten kompatible Fehler- und Sicherheitskorrekturen sowie kleine Verbesserungen bestehender Abläufe. Erforderliche Datenbankänderungen erhalten versionierte Migrationen.
+
+Beispiel für die Reihenfolge im Releasezyklus
+
+**1.0.0 Stable → 1.0.1-rc.1 → 1.0.1 Stable → 1.1.0-rc.1 → 1.1.0-rc.2 → 1.1.0 Stable**
+
+„Stable“ kennzeichnet den Status. Die technische Version lautet etwa `1.1.0`. Der [Stable-Kanal](https://qhorinhalbhand.github.io/matemate-chess/updates/stable.xml) bietet stabile Versionen an, der [RC-Kanal](https://qhorinhalbhand.github.io/matemate-chess/updates/rc.xml) zusätzlich Release Candidates. Beibehalten werden GitHub Actions, automatisierter Paketbau und Release-Entwurf, ausdrückliche Freigabe, unveränderliche Releases, SHA-256-Prüfung und [Update-Schutz](updates.md). Die Ausnahme für laufende Turniere darf inkompatible Datenbestände nicht übergehen.
+
+Test- und Produktivinstallationen bleiben getrennt. Bestehende Daten, Berechtigungen, abgeschlossene Turniere und Wertungshistorien sind bei Updates zu erhalten. Praktische Tests erfolgen auf getrennten Systemen mit künstlichen Daten.
+
+## Bisherige Veröffentlichungen
+
+[RC1](tests-rc1.md) · [RC2](tests-rc2.md) · [RC3](tests-rc3.md) · [RC4](tests-rc4.md) · [1.0.0 Stable](tests-1.0.0.md)
+
+Die [ursprünglichen RC-Anforderungen](rc1-anforderungen.md), Beta-Spezifikationen und früheren Testberichte dokumentieren ihren jeweiligen Stand. Für den aktuellen Betrieb gelten [Vereinshandbuch](guide.md) und [technische Dokumentation](technical.md).
