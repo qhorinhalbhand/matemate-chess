@@ -18,4 +18,15 @@ foreach ([
 ] as [$joomla,$php,$db,$version,$ok]) {
     if ($accept($policy,$joomla,$php,$db,$version)!==$ok) throw new RuntimeException("$joomla $php $db $version");
 }
+$installer = file_get_contents($root.'/script.php');
+$before = strpos($installer, 'platform-check.php');
+if ($before === false || $before > strpos($installer, 'UpdateGuard.php')
+    || !str_contains($installer, '$accept($meta, JVERSION, PHP_VERSION')
+    || !str_contains($installer, 'information_schema.ENGINES')) {
+    throw new RuntimeException('Platform guard must precede application bootstrap');
+}
+$ci = file_get_contents(__DIR__.'/../.github/workflows/ci.yml');
+foreach (["php-version: '8.5'", "joomla: ['6.2.2']", 'database: [mysql, mariadb]', 'tools/joomla-target.py', 'tools/joomla-ci.sh'] as $required) {
+    if (!str_contains($ci,$required)) throw new RuntimeException('CI platform mismatch '.$required);
+}
 echo "PASS platform boundaries\n";

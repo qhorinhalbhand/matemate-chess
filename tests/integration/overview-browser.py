@@ -88,7 +88,10 @@ with sync_playwright() as pw:
     if not roadmap.evaluate("element=>element.open"):
         roadmap.locator("summary").click()
     roadmap.locator("li").first.wait_for(state="visible")
-    assert os.environ.get("MM_EXPECTED_RELEASE","1.0.3-rc.1 Release Candidate") in roadmap.inner_text(), roadmap.inner_text()
+    import json
+    from pathlib import Path
+    version = json.loads((Path(__file__).resolve().parents[2]/'com_matemate/release.json').read_text())['version']
+    assert version+(' Release Candidate' if '-rc.' in version else ' Stable') in roadmap.inner_text(), roadmap.inner_text()
     assert "Beta 16" not in roadmap.inner_text()
     assert roadmap.locator('li').count()==8
     for theme, width in (('dark',390),('light',768),('dark',1366)):

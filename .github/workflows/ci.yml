@@ -11,6 +11,10 @@ on:
 permissions:
   contents: read
 
+defaults:
+  run:
+    shell: bash
+
 jobs:
   tests:
     runs-on: ubuntu-24.04
@@ -44,7 +48,7 @@ jobs:
         run: |
           find com_matemate tests -name '*.php' -print0 | xargs -0 -n1 php -l 2>&1 | tee "$RUNNER_TEMP/lint"
           if git grep -nE '\b(eval|shell_exec|unserialize|passthru)\s*\(' -- 'com_matemate/*.php'; then exit 1; fi
-          for test in tests/*.php; do php "$test"; done 2>&1 | tee "$RUNNER_TEMP/unit"
+          for test in tests/*.php; do php "$test" || exit 1; done 2>&1 | tee "$RUNNER_TEMP/unit"
           if grep -Ei '(Deprecated|Warning|Fatal error):' "$RUNNER_TEMP"/{unit,lint}; then exit 1; fi
           python3 tests/release.py
       - name: Browser prerequisites

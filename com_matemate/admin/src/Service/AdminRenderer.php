@@ -18,7 +18,6 @@ use MateMate\Component\MateMate\Administrator\Shared\BergerSchedule;
 use MateMate\Component\MateMate\Administrator\Shared\PlayingDays;
 use MateMate\Component\MateMate\Administrator\Shared\EventDetails;
 use Joomla\CMS\Router\Route;
-use Joomla\CMS\Uri\Uri;
 use MateMate\Component\MateMate\Administrator\Shared\MateMateService as S;
 use MateMate\Component\MateMate\Administrator\Shared\RatingEngine as R;
 use MateMate\Component\MateMate\Administrator\Shared\RatingRenderer as Ratings;
@@ -235,8 +234,9 @@ class AdminRenderer
 
     public function render(string $view,int $id=0): string
     {
-        Factory::getApplication()->getDocument()->addStyleSheet(Uri::root(true) . '/media/com_matemate/css/site.css');
-        Factory::getApplication()->getDocument()->addStyleSheet(Uri::root(true) . '/media/com_matemate/css/branding.css');
+        $assets = Factory::getApplication()->getDocument()->getWebAssetManager();
+        $assets->registerAndUseStyle('com_matemate.site', 'com_matemate/site.css', ['version'=>'auto']);
+        $assets->registerAndUseStyle('com_matemate.branding', 'com_matemate/branding.css', ['version'=>'auto']);
         $this->frontend=false;
         $body=match($view){'players'=>$this->players($id),'tournaments'=>$this->tournaments($id),'series'=>$this->series($id),default=>$this->dashboard()};
         $options = '';

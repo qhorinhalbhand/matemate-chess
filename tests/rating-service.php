@@ -21,7 +21,7 @@ namespace Joomla\CMS {
         public static function getContainer(){return new class {public function get($id){return Factory::$db;}};}
         public static array $rights = ['*']; public static bool $guest = false; public static array $request = [], $post = [], $messages = []; public static string $redirect = '';
         public static function getApplication(){return new class {
-            public function getDocument(){return new class {public function setTitle($title){} public function addStyleSheet($path){} public function getWebAssetManager(){return new class {public function registerAndUseScript(...$args){} public function registerAndUseStyle(...$args){Factory::$styles[]=$args;}};}};}
+            public function getDocument(){return new class {public function setTitle($title){} public function getWebAssetManager(){return new class {public function registerAndUseScript(...$args){} public function registerAndUseStyle(...$args){Factory::$styles[]=$args;}};}};}
             public function getIdentity(){return new class {public function authorise($a,$c){return in_array('*',Factory::$rights)||in_array($a,Factory::$rights);} public bool $guest; public int $id=5; public function __construct(){$this->guest=Factory::$guest;}};}
             public function getInput(){return new TestInput(Factory::$request,Factory::$post);}
             public function enqueueMessage($message,$type='message'){Factory::$messages[]=[$message,$type];}

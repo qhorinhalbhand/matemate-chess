@@ -1,4 +1,4 @@
-"""Only for disposable Joomla QA sites. Test a real RC to Stable update on synthetic data."""
+"""Only for disposable Joomla QA sites. Test an in-place Joomla update on synthetic data."""
 import json
 import os
 import sys

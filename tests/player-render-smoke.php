@@ -4,7 +4,7 @@ namespace Joomla\CMS\Language { class Text {public static function _($key){retur
 namespace Joomla\CMS {
     class Factory { public static function getApplication(){return new class {
         function getInput(){return new class {function getCmd($key,$default=''){return $default;} function getString($key,$default=''){return $default;} function getInt($key,$default=0){return $default;}};}
-        function getDocument(){return new class {function addStyleSheet($path){}};}
+        function getDocument(){return new class {function getWebAssetManager(){return $this;} function registerAndUseStyle(...$args){}};}
         function getIdentity(){return new class {function authorise($a,$c){return $a!=="core.admin";}};}
     };} }
 }

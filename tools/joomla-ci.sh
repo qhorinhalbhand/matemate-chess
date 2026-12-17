@@ -36,7 +36,7 @@ esac
 export MM_QA_USER=ciuser MM_QA_PASSWORD="$(openssl rand -hex 20)"
 echo "::add-mask::$MM_QA_PASSWORD"
 install_core() {
-  php "$1/installation/joomla.php"  install --no-interaction --site-name=CI \
+  php "$1/installation/joomla.php" install --no-interaction --site-name=CI \
   --admin-user='Test User' --admin-username=ciuser --admin-email=ci@example.org \
   --admin-password="$MM_QA_PASSWORD" --db-type=mysqli --db-host="$dbhost" \
   --db-name="$dbname" --db-user="$dbname" --db-pass="$dbpass" --db-prefix="$2"
@@ -84,5 +84,6 @@ sleep 1
 python tests/integration/upgrade-browser.py http://127.0.0.1:18081 dist/*.zip --synthetic-local-test
 php tests/integration/platform-ci.php "$upgrade" "$1" "$2" snapshot > "$upgrade.after"
 diff -u "$upgrade.before" "$upgrade.after"
+php tests/integration/platform-ci.php "$upgrade" "$1" "$2" verify
 echo "Upgrade verified with unchanged MateMate tables"
 if [[ "$2" == mariadb ]]; then docker stop mmdb; fi
