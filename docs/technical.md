@@ -1,6 +1,6 @@
 # MateMate Chess · Technik und Datenhaltung
 
-[Plattformprüfung ab der nächsten Version](platform.md) · Die eingehende release.json liefert die Mindeststände. script.php prüft sie vor dem Laden des Anwendungscodes und vor der Installation. Die vorhandenen Joomla-Updatekanäle lesen php_minimum je Release.
+[Plattformprüfung ab 1.0.3](platform.md) · Die eingehende release.json liefert die Mindeststände. script.php prüft sie vor dem Laden des Anwendungscodes und vor der Installation. Die vorhandenen Joomla-Updatekanäle lesen php_minimum je Release.
 
 ## Schema und Zugriff in 1.0.1
 

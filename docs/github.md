@@ -2,7 +2,7 @@
 
 ## Plattformfreigabe nach 1.0.2
 
-Beide Pflichtprüfungen testen mit PHP 8.5 die Mindestversion und die jeweils aktuelle stabile Joomla-6-Version. Bei Gleichheit reicht pro Datenbank ein Durchlauf. Vor Freigabe [Checkliste](platform.md) und Betreiberbestätigung prüfen. Das Aktualisieren des Action-Pins erfordert eine abgestimmte Änderung der GitHub-Freigabeliste. Release-Entwurf erst für eine ausdrücklich gewählte Version mit eigenen Release Notes. Keine Veröffentlichung der Testnummer.
+Beide Pflichtprüfungen testen mit PHP 8.5 die Mindestversion und die jeweils aktuelle stabile Joomla-6-Version. Bei Gleichheit reicht pro Datenbank ein Durchlauf. Vor Freigabe [Checkliste](platform.md) und Betreiberbestätigung prüfen. Das Aktualisieren des Action-Pins erfordert eine abgestimmte Änderung der GitHub-Freigabeliste. Release-Entwurf erst für eine ausdrücklich gewählte Version mit eigenen Release Notes.
 
 ## Releasepflege ab 1.0.1
 

@@ -1,8 +1,8 @@
 # MateMate Chess · Roadmap bis 2.0.0
 
-## Voraussetzung für die nächste Veröffentlichung
+## [1.0.3 Stable](releases/1.0.3.md) · Plattform und Kompatibilität
 
-[Plattformfreigabe #81](https://github.com/qhorinhalbhand/matemate-chess/issues/81) · [Meilenstein](https://github.com/qhorinhalbhand/matemate-chess/milestone/9). Die [neue Plattform](platform.md) gilt unabhängig von der nächsten Versionsnummer. Wartung in #33 und #66, Perspektive Joomla 7 und spätere PHP-Versionen in #65. Die Funktionsplanung bis 2.0.0 bleibt erhalten.
+[Plattformfreigabe #81](https://github.com/qhorinhalbhand/matemate-chess/issues/81) · [Meilenstein](https://github.com/qhorinhalbhand/matemate-chess/milestone/9). Die [neue Plattform](platform.md) gilt ab 1.0.3. Wartung in #33 und #66, Perspektive Joomla 7 und spätere PHP-Versionen in #65. Die Funktionsplanung bis 2.0.0 bleibt erhalten.
 
 ## 1.0.2 · SQL-Kompatibilitäts-Hotfix
 

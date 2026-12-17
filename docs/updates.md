@@ -1,6 +1,6 @@
 # MateMate Chess aktualisieren
 
-## Nächste Veröffentlichung nach 1.0.2
+## Update auf 1.0.3 Stable
 
 Zuerst den [Plattformwechsel](platform.md) auf einer getrennten Kopie prüfen. PHP 8.5.0 ist die neue Untergrenze. Bestehende MateMate-Daten und Migrationen bleiben erhalten. Anschließend die freigegebene Version in Joomla manuell installieren. Keine Deinstallation, keine manuelle Datenkonvertierung. Die folgenden Anleitungen beschreiben frühere Versionen.
 
