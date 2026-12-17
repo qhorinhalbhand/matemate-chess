@@ -96,7 +96,7 @@ PY;
             $line=fgets($this->pipes[1]); if($line===false)throw new RuntimeException('SQLite test process exited');
             $r=json_decode($line,true,512,JSON_THROW_ON_ERROR);if(isset($r['error']))throw new RuntimeException($r['error'].' SQL: '.$sql);return $r;
         }
-        public function getQuery($new=true){return new QueryDouble();}
+        public function createQuery(){return new QueryDouble();}
         public function getPrefix(){return 'test_';}
         public function loadAssocList($key,$column){return array_column($this->sql($this->query)['rows'],$column,$key);}
         public function quoteName($n,$a=null){return '`'.$n.'`'.($a?' AS `'.$a.'`':'');}

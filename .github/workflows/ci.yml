@@ -2,7 +2,10 @@ name: CI
 on:
   pull_request:
   push:
-    branches: ['**']
+    branches: [main]
+  schedule:
+    - cron: '21 5 * * 1'
+  workflow_dispatch:
   workflow_call:
 
 permissions:
@@ -21,29 +24,40 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: PHP and XML checks, regression tests and package
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
+        with:
+          php-version: '8.5'
+          extensions: curl, gd, intl, mbstring, mysqli, pdo_mysql, sqlite3, xml, zip
+          coverage: none
+          tools: none
+          ini-values: error_reporting=E_ALL,display_errors=On
+        env:
+          update: 'true'
+      - name: Check runtime and build
         run: |
-          # Use only the Ubuntu archive. Third-party runner feeds are not required.
-          mkdir -p "$RUNNER_TEMP/ubuntu-apt"
-          cp /etc/apt/sources.list.d/ubuntu.sources "$RUNNER_TEMP/ubuntu-apt/"
-          apt_options=(-o "Dir::Etc::sourceparts=$RUNNER_TEMP/ubuntu-apt" -o Acquire::Retries=3)
-          sudo apt-get "${apt_options[@]}" update -q
-          sudo apt-get "${apt_options[@]}" install -y php8.3-{cli,curl,gd,intl,mbstring,mysql,sqlite3,xml,zip}
-          sudo update-alternatives --set php /usr/bin/php8.3
-          find com_matemate tests -name '*.php' -print0 | xargs -0 -n1 php -l
-          if git grep -nE '\b(eval|shell_exec|unserialize|passthru)\s*\(' -- 'com_matemate/*.php'; then exit 1; fi
-          for test in tests/*.php; do php "$test"; done
-          python3 tests/release.py
+          php -v
+          php -r 'exit(PHP_MAJOR_VERSION === 8 && PHP_MINOR_VERSION === 5 && version_compare(PHP_VERSION,"8.5.0",">=") ? 0 : 1);'
           python3 tools/build.py
           (cd dist && sha256sum --check *.sha256)
-      - name: Browser and reference tests
+      - name: Syntax, regression and policy checks
         if: matrix.database == 'mysql'
+        run: |
+          find com_matemate tests -name '*.php' -print0 | xargs -0 -n1 php -l 2>&1 | tee "$RUNNER_TEMP/lint"
+          if git grep -nE '\b(eval|shell_exec|unserialize|passthru)\s*\(' -- 'com_matemate/*.php'; then exit 1; fi
+          for test in tests/*.php; do php "$test"; done 2>&1 | tee "$RUNNER_TEMP/unit"
+          if grep -Ei '(Deprecated|Warning|Fatal error):' "$RUNNER_TEMP"/{unit,lint}; then exit 1; fi
+          python3 tests/release.py
+      - name: Browser prerequisites
         run: |
           python3 -m venv "$RUNNER_TEMP/venv"
           source "$RUNNER_TEMP/venv/bin/activate"
           pip install -r tools/requirements.txt
           pip check
           playwright install chromium
+      - name: Browser and reference tests
+        if: matrix.database == 'mysql'
+        run: |
+          source "$RUNNER_TEMP/venv/bin/activate"
           python tests/openskill-reference.py
           python tests/admin-theme.py
           python tests/privacy-layout.py
@@ -51,5 +65,16 @@ jobs:
           python tests/duel-editor.py
           python tests/rankings.py
           python tests/schedule.py
-      - name: Fresh install, schema and tournament integration
-        run: bash tools/joomla-ci.sh ${{ matrix.joomla }} ${{ matrix.database }}
+      - name: Resolve newest stable Joomla 6 from official releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api 'repos/joomla/joomla-cms/releases?per_page=100' > "$RUNNER_TEMP/releases.json"
+          python3 tools/joomla-target.py "$RUNNER_TEMP/releases.json" >> "$GITHUB_ENV"
+      - name: Native installation, update and profile tests
+        run: |
+          source "$RUNNER_TEMP/venv/bin/activate"
+          for version in $(printf '%s\n' '${{ matrix.joomla }}' "$LATEST_JOOMLA" | sort -Vu); do
+            bash tools/joomla-ci.sh "$version" '${{ matrix.database }}' "$JOOMLA_SHA" 2>&1 | tee "$RUNNER_TEMP/integration"
+            if grep -Ei '(Deprecated|Warning|Fatal error):' "$RUNNER_TEMP/integration"; then exit 1; fi
+          done

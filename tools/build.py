@@ -12,6 +12,14 @@ manifest = ET.parse(root / 'matemate.xml')
 version = manifest.findtext('version')
 feeds = runpy.run_path(str(Path(__file__).with_name('feeds.py')))
 filename = feeds['package'](version)
+policy = json.loads((root / 'release.json').read_bytes())
+if policy['version'] != version or feeds['order'](version) <= feeds['order']('1.0.2'):
+    raise ValueError('Use the historical tag to build a historical release')
+feeds['validate_platform'](policy)
+for path in [root / 'admin/src/Service/UpdatePanel.php', *(root / 'admin/language').glob('*/*.ini')]:
+    content = path.read_text(encoding='utf-8')
+    if any(required not in content for required in ['6.2.2', policy['php'], policy['mysql'], policy['mariadb'], policy['engine']]):
+        raise ValueError(f'Platform message mismatch in {path}')
 if f"const VERSION = '{version}'" not in (root/'admin/src/Shared/ReleaseInfo.php').read_text(encoding='utf-8'):
     raise ValueError('ReleaseInfo version mismatch')
 for xml in root.rglob('*.xml'):

@@ -1,9 +1,10 @@
 {
-  "version": "1.0.2",
-  "summary": "Fix player profiles on MySQL 8. Requires Joomla 6.2.2 or newer in the 6.x series.",
+  "version": "1.0.3-rc.1",
+  "summary": "Platform validation build. Joomla 6.2.2+ in 6.x and PHP 8.5 required.",
   "security": 0,
-  "php": "8.3.0",
+  "php": "8.5.0",
   "mysql": "8.0.13",
   "mariadb": "10.6",
-  "joomla": "6\\.(?:2\\.(?:[2-9]|[1-9][0-9]+)|(?:[3-9]|[1-9][0-9]+)\\.[0-9]+)$"
+  "joomla": "6\\.(?:2\\.(?:[2-9]|[1-9][0-9]+)|(?:[3-9]|[1-9][0-9]+)\\.[0-9]+)$",
+  "engine": "InnoDB"
 }

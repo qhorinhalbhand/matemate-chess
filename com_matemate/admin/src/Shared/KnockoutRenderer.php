@@ -95,7 +95,7 @@ final class KnockoutRenderer
                     $html.='<div>'.($pid && $pid===$winner?'<strong>✓ '.$person.'</strong>':$person).'</div>';
                 }
                 if ($group) {
-                    $results=array_map(static fn($g)=>SingleEngine::RESULTS[$g->result]??'…',$group);
+                    $results=array_map(static fn($g)=>SingleEngine::RESULTS[$g->result ?? '']??'…',$group);
                     $html.='<small>'.MateMateService::h(implode(' · ',$results)).'</small>';
                 }
                 $html.='</li>';
