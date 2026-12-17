@@ -1,5 +1,9 @@
 # MateMate Chess · Roadmap bis 2.0.0
 
+## Voraussetzung für die nächste Veröffentlichung
+
+[Plattformfreigabe #81](https://github.com/qhorinhalbhand/matemate-chess/issues/81) · [Meilenstein](https://github.com/qhorinhalbhand/matemate-chess/milestone/9). Die [neue Plattform](platform.md) gilt unabhängig von der nächsten Versionsnummer. Wartung in #33 und #66, Perspektive Joomla 7 und spätere PHP-Versionen in #65. Die Funktionsplanung bis 2.0.0 bleibt erhalten.
+
 ## 1.0.2 · SQL-Kompatibilitäts-Hotfix
 
 Ab [1.0.2](releases/1.0.2.md) gilt für die weitere Entwicklung ausschließlich Joomla 6 ab 6.2.2. Die [Profilprüfung](tests-1.0.2.md) auf MySQL und MariaDB bleibt Teil der CI. Alle bisherigen Planungen ab 1.1.0 und offenen Abnahmen aus 1.0.1 bleiben erhalten.

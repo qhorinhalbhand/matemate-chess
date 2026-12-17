@@ -1,5 +1,7 @@
 # MateMate Chess · Technik und Datenhaltung
 
+[Plattformprüfung ab der nächsten Version](platform.md) · Die eingehende release.json liefert die Mindeststände. script.php prüft sie vor dem Laden des Anwendungscodes und vor der Installation. Die vorhandenen Joomla-Updatekanäle lesen php_minimum je Release.
+
 ## Schema und Zugriff in 1.0.1
 
 Installations-SQL und ergänzende Migration über 1.0.1.sql und script.php. Der Installer prüft vorhandene Spalten und Katalogindizes. tournaments erhält officials und registration_minutes, catalog erhält club_id und fide_id, catalog_clubs speichert weitere Zuordnungen. rating_history und model_history erhalten deleted_title. Beim endgültigen Löschen wird der Turnierverweis dort NULL. maintenance_log enthält Zeitpunkt, Benutzer-ID, Aktion und Ziel-IDs. Keine automatische Rückrechnung oder Wiederherstellung. Historische Linkbereinigung nach 2.0.0 in [#77](https://github.com/qhorinhalbhand/matemate-chess/issues/77). deciding_board bleibt für historische Daten und kompatible Schreibpfade bestehen und hat keinen Einfluss auf das Modell.

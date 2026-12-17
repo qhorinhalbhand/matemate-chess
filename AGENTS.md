@@ -1,8 +1,17 @@
 # Development instructions — MateMate Chess
 
+## Mandatory policy for every task after 1.0.2
+
+- Check these requirements autonomously at the start of every task and again before completion. Only explicit owner instructions can change the floors. No compatibility work for older Joomla or PHP runtimes is required, except a parse-safe early refusal of manual uploads.
+- Target Joomla 6.x starting at 6.2.2, PHP 8.5.0 minimum, MySQL 8.0.13 or MariaDB 10.6 minimum and InnoDB. Use a current PHP 8.5 patch. Preserve older MateMate data, migrations, immutable release metadata and update protections.
+- Use documented native public APIs, injection and Joomla Web Asset Manager. No dependency on behaviour/compat6. Never change that plugin on user sites. On disposable test installations explicitly disable it and prove enabled=0 before and after each installation and upgrade.
+- Keep separate mandatory MySQL and MariaDB jobs. Test the minimum and newest stable Joomla 6, deduplicated. Retain all domain regression, security, accessibility, privacy, upgrade, backup and integrity checks. Fail on diagnostics. Verify exact runtime versions and both feed policies.
+- Review upstream Joomla and PHP changes at each release. Test PHP 8.6 and later when supported upstream. Plan for Joomla 7 without advertising support until proven. Keep experimental runs independent.
+- Read docs/platform.md. Before release, confirm actual web PHP on test and production with the operator, choose the actual version, synchronize release files and validate CI. Never publish the internal platform test build.
+
 - Current roadmap: docs/roadmap.md. Read docs/rc1-anforderungen.md before RC1. RC1 is a clean installation. Preserve RC and stable data from here on.
 
-- Existing Joomla component `com_matemate`; continue the existing code, no rewrite. From 1.0.2 target only Joomla 6.x starting at 6.2.2, existing PHP and MySQL/MariaDB deployment. Preserve installation and upgrade compatibility.
+- Existing Joomla component `com_matemate`; continue the existing code, no rewrite. Respect the mandatory platform policy below. Preserve installation and upgrade compatibility.
 - Read README.md, CHANGELOG.md, docs/superpowers/specs/2026-12-06-club-chess-design.md and the current issue/spec before editing. Beta 16 scope: docs/superpowers/specs/2026-12-07-beta16-series.md and docs/codex-beta16-handoff.md.
 - Keep existing tournament modes, pairing policies, names/defaults, prizes, Elo and external rating distinctions, player histories and role behavior. Finalized tournaments and rating history are immutable; series recalculation must never modify them.
 - Use additive, idempotent migrations; preserve existing data. Verify both fresh install and upgrade. No live credentials, real player data or production deployment; this repository is public.

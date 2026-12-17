@@ -1,5 +1,9 @@
 # GitHub und Veröffentlichung
 
+## Plattformfreigabe nach 1.0.2
+
+Beide Pflichtprüfungen testen mit PHP 8.5 die Mindestversion und die jeweils aktuelle stabile Joomla-6-Version. Bei Gleichheit reicht pro Datenbank ein Durchlauf. Vor Freigabe [Checkliste](platform.md) und Betreiberbestätigung prüfen. Das Aktualisieren des Action-Pins erfordert eine abgestimmte Änderung der GitHub-Freigabeliste. Release-Entwurf erst für eine ausdrücklich gewählte Version mit eigenen Release Notes. Keine Veröffentlichung der Testnummer.
+
 ## Releasepflege ab 1.0.1
 
 Für jede Veröffentlichung Roadmap, Status der Issues, Meilenstein und den lokalen Entwicklungsplan in ReleaseInfo samt DE/EN prüfen. Nur abgenommene Funktionen abschließen. Paket und Prüfsumme vor der unveränderlichen Veröffentlichung mit dem freigegebenen Commit abgleichen. Nach Pages-Deployment beide Kanäle von der Vorgängerversion aus kontrollieren. [Prüfprotokoll 1.0.1](tests-1.0.1.md)
@@ -11,8 +15,8 @@ Für jede Veröffentlichung Roadmap, Status der Issues, Meilenstein und den loka
 ## Noch durch den Repository-Administrator zu prüfen oder einzurichten
 
 1. Unter [General](https://github.com/qhorinhalbhand/matemate-chess/settings) Issues, Discussions und Immutable Releases prüfen. Unter [Security](https://github.com/qhorinhalbhand/matemate-chess/settings/security_analysis) Private vulnerability reporting, Dependency graph und Dependabot alerts einschalten. Über [Security Advisories](https://github.com/qhorinhalbhand/matemate-chess/security/advisories) den vertraulichen Meldeweg prüfen.
-2. Unter [Actions](https://github.com/qhorinhalbhand/matemate-chess/settings/actions) die verwendeten GitHub-eigenen Actions zulassen. Standard-Token auf Lesen begrenzen, automatische PR-Freigaben ausschalten und externe Beiträge vor Ausführung prüfen. Nur der Draft-Job erhält Schreibrechte für Inhalte. Änderungen an Workflows, Release-Metadaten und Build-Skripten immer gesondert prüfen.
-3. Unter [Rulesets](https://github.com/qhorinhalbhand/matemate-chess/settings/rules) für main PR-Pflicht, erfolgreiche CI beider Joomla-Versionen, Review durch eine weitere Person soweit verfügbar, Schutz vor Löschung und Force-Push einrichten. Für Tags v* Erstellung auf Freigabeverantwortliche beschränken, Änderungen und Löschung sperren. Tag-Erstellung beim manuellen Veröffentlichen zulassen.
+2. Unter [Actions](https://github.com/qhorinhalbhand/matemate-chess/settings/actions) GitHub-eigene Actions und ausschließlich den geprüften Commit von shivammathur/setup-php gemäß ci.yml zulassen. Standard-Token auf Lesen begrenzen, automatische PR-Freigaben ausschalten und externe Beiträge vor Ausführung prüfen. Nur der Draft-Job erhält Schreibrechte für Inhalte. Änderungen an Workflows, Release-Metadaten und Build-Skripten immer gesondert prüfen.
+3. Unter [Rulesets](https://github.com/qhorinhalbhand/matemate-chess/settings/rules) für main PR-Pflicht, beide Pflichtprüfungen tests (6.2.2, mysql) und tests (6.2.2, mariadb), Review durch eine weitere Person soweit verfügbar, Schutz vor Löschung und Force-Push einrichten. Für Tags v* Erstellung auf Freigabeverantwortliche beschränken, Änderungen und Löschung sperren. Tag-Erstellung beim manuellen Veröffentlichen zulassen.
 4. Unter [Pages](https://github.com/qhorinhalbhand/matemate-chess/settings/pages) GitHub Actions als Quelle und HTTPS einstellen. In [Environments](https://github.com/qhorinhalbhand/matemate-chess/settings/environments) release-draft nur für main, github-pages für main und Tags v* erlauben. Falls verfügbar Freigabe durch den Projektverantwortlichen verlangen. Keine persönlichen Tokens oder GitHub Packages nötig.
 5. [Discussions](https://github.com/qhorinhalbhand/matemate-chess/discussions) öffnen, Kategorien bearbeiten, bestehende Kategorien weiterverwenden und den Begrüßungstext nach Prüfung anheften.
 

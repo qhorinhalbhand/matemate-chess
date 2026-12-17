@@ -1,5 +1,9 @@
 # MateMate Chess
 
+## Entwicklung nach 1.0.2
+
+Verbindlich ab der nächsten Veröffentlichung sind Joomla 6.x ab 6.2.2, PHP ab 8.5.0 und MySQL ab 8.0.13 oder MariaDB ab 10.6 mit InnoDB. Die CI prüft die aktuelle PHP-8.5-Serie ohne Joomla-Kompatibilitäts-Plugin. [Plattform, Nachweise und Umstieg](docs/platform.md).
+
 ![MateMate Chess – Tournament Manager](com_matemate/media/images/branding/matemate-chess-wordmark.png)
 
 **Good games. Great mates.** Open-Source-Schachturnierverwaltung für Vereine und Veranstalter · Open Source Chess Tournament Manager.
@@ -29,7 +33,7 @@ Weitere Funktionen umfassen [K.-o.-Duelle](docs/duels-rc3.md), [Qualifikation, T
 
 ### Installation
 
-Joomla 6 ab 6.2.2, PHP ab 8.3, MariaDB ab 10.6 oder MySQL ab 8.0.13 mit InnoDB. Das Installationspaket MateMate_Chess_1.0.2.zip anhand der separaten SHA-256-Datei prüfen. In Joomla unter System → Installieren → Erweiterungen hochladen. Für öffentliche Seiten einen Menüeintrag anlegen. Der Quellcode-Download von GitHub ist kein Joomla-Paket.
+Für das bereits veröffentlichte Paket 1.0.2 gelten Joomla 6 ab 6.2.2, PHP ab 8.3, MariaDB ab 10.6 oder MySQL ab 8.0.13 mit InnoDB. Das Installationspaket MateMate_Chess_1.0.2.zip anhand der separaten SHA-256-Datei prüfen. In Joomla unter System → Installieren → Erweiterungen hochladen. Für öffentliche Seiten einen Menüeintrag anlegen. Der Quellcode-Download von GitHub ist kein Joomla-Paket.
 
 [User guide / Anleitung](docs/guide.md) · [Kataloge](docs/katalog.md) · [Updates](docs/updates.md) · [Architektur und Schema](docs/technical.md) · [Roadmap](docs/roadmap.md) · [GitHub und Freigabe](docs/github.md) · [Changelog](CHANGELOG.md) · [Mitwirken](CONTRIBUTING.md) · [Sicherheitsmeldungen](SECURITY.md)
 

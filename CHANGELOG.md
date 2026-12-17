@@ -1,5 +1,9 @@
 # MateMate Chess
 
+## Unveröffentlicht · Plattform nach 1.0.2
+
+PHP 8.5.0 als Mindeststand, Prüfung von InnoDB und nativem Joomla 6.2.2 oder neuer innerhalb 6.x. Aktualisierte Abfrage- und CSS-APIs sowie Behandlung offener Ergebnisse unter PHP 8.5. Getrennte Datenbankprüfungen mit Neuinstallation und Update. [Umstieg](docs/platform.md).
+
 ## 1.0.2 · 17.12.2026
 
 - [#79](https://github.com/qhorinhalbhand/matemate-chess/issues/79) behebt SQL-Fehler 1064 im Spielerprofil auf MySQL 8 durch Maskierung des Spaltennamens system. Keine Änderung an Wertungslogik, Schema oder Spielerdaten.
