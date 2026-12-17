@@ -30,6 +30,21 @@ return new class implements InstallerScriptInterface {
         Log::addLogger(['text_file'=>'matemate-updates.php'], Log::ALL, ['matemate.update']);
         try {
             if (!in_array($type, ['install','update'], true)) throw new DomainException('PACKAGE');
+            $meta = json_decode(file_get_contents($source.'/release.json'), true, 16, JSON_THROW_ON_ERROR);
+            $accept = require $source.'/admin/src/Shared/platform-check.php';
+            if ($db->getServerType() !== 'mysql'
+                || !$accept($meta, JVERSION, PHP_VERSION, $db->isMariaDb() ? 'mariadb' : 'mysql', $db->getVersion())
+                || ($meta['engine'] ?? '') !== 'InnoDB') {
+                throw new DomainException('PLATFORM');
+            }
+            $enabled = $db->setQuery("SELECT SUPPORT FROM information_schema.ENGINES WHERE ENGINE='InnoDB'")->loadResult();
+            $prefix = $db->getPrefix().'matemate_';
+            $other = $db->setQuery("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE()"
+                ." AND LEFT(TABLE_NAME,".strlen($prefix).")=".$db->quote($prefix)
+                ." AND TABLE_TYPE='BASE TABLE' AND ENGINE<>'InnoDB'")->loadResult();
+            if (!in_array($enabled, ['YES','DEFAULT'], true) || (int)$other !== 0) {
+                throw new DomainException('PLATFORM');
+            }
             require_once $source.'/admin/src/Shared/UpdateGuard.php';
             if ($adapter->getElement() !== 'com_matemate' || (string)$manifest->element !== 'com_matemate'
                 || (string)$manifest['type'] !== 'component' || !Guard::release($to)
@@ -37,13 +52,6 @@ return new class implements InstallerScriptInterface {
                 throw new DomainException('PACKAGE');
             }
             $this->details .= ' target='.$to;
-            if (version_compare(PHP_VERSION, '8.3.0', '<') || version_compare(JVERSION, '6.2.2', '<')
-                || version_compare(JVERSION, '7.0.0-dev', '>=')
-                || $db->getServerType() !== 'mysql'
-                || !preg_match('/^\d+\.\d+\.\d+/', $db->getVersion(), $v)
-                || version_compare($v[0], $db->isMariaDb() ? '10.6.0' : '8.0.13', '<')) {
-                throw new DomainException('PLATFORM');
-            }
             if ($type === 'update') {
                 $user = $app->getIdentity();
                 if (!$app->isClient('administrator') || !Guard::allowed($user)
@@ -65,7 +73,6 @@ return new class implements InstallerScriptInterface {
             if (($type === 'update') !== (bool)$installed) throw new DomainException('PACKAGE');
             if ($installed || is_file($source.'/SHA256SUMS.json')) {
                 if (!Guard::intact($source)) throw new DomainException('HASH');
-                $meta = json_decode(file_get_contents($source.'/release.json'), true);
                 if (($meta['version'] ?? '') !== $to) throw new DomainException('PACKAGE');
             }
             // Uninstallation deliberately retains data. A reinstall may therefore

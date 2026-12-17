@@ -8,6 +8,8 @@ Keine Spielerdaten, Zugangsdaten oder vertraulichen Einstellungen. Sicherheitspr
 
 **Joomla, PHP, database and MateMate versions / Versionen**
 
+Include the exact PHP web runtime, DB engine and behaviour/compat6 status. Do not change production settings to reproduce.
+
 **Steps to reproduce with synthetic data / Schritte mit Testdaten**
 
 **Expected and actual result / Erwartetes und tatsächliches Ergebnis**

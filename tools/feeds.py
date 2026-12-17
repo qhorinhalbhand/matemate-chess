@@ -29,6 +29,16 @@ def package(version):
     return f'MateMate_Chess_{version}.zip'
 
 
+def validate_platform(record):
+    # Never reinterpret immutable assets through the requirements of a later release.
+    if order(record['version']) <= order('1.0.2'):
+        return
+    required = dict(php='8.5.0', mysql='8.0.13', mariadb='10.6', engine='InnoDB',
+                    joomla=r'6\.(?:2\.(?:[2-9]|[1-9][0-9]+)|(?:[3-9]|[1-9][0-9]+)\.[0-9]+)$')
+    if any(record.get(key) != value for key, value in required.items()):
+        raise ValueError('Platform policy mismatch')
+
+
 def verify(version, data, checksum):
     sha = hashlib.sha256(data).hexdigest()
     if checksum != f'{sha}  {package(version)}\n'.encode():
@@ -49,6 +59,7 @@ def verify(version, data, checksum):
         if (record['version'] != version or type(record['security']) is not int
                 or record['security'] not in range(5) or not record['summary'].strip()):
             raise ValueError('Wrong release metadata')
+        validate_platform(record)
         re.compile(record['joomla'])
         return dict(record, sha256=sha)
 
@@ -58,6 +69,7 @@ def write(out, records):
     channels = {name: ET.Element('updates') for name in ['stable', 'rc']}
     log = ET.Element('changelogs')
     for record in sorted(records, key=lambda x: order(x['version'])):
+        validate_platform(record)
         v = record['version']
         stage = 'rc' if '-' in v else 'stable'
         change = ET.SubElement(log, 'changelog')

@@ -1,5 +1,7 @@
 # MateMate Chess · Vereinshandbuch / User guide
 
+[Sicherer Umstieg nach 1.0.2](platform.md) · [Updateanleitung](updates.md). Die PHP-Version im Joomla-Systembericht prüfen. Der Webserver kann eine andere Version als die Kommandozeile verwenden.
+
 ## Neu in 1.0.1
 
 [Profile und Ranglisten](profiles101.md) · [Vereinsimport](clubs101.md) · [Anmeldung, Turnierleitung und Punkte](events101.md) · [Update](updates.md)
@@ -18,7 +20,7 @@ Gelöschte Partien, Prognosen und Ergebnisdetails gehen dauerhaft verloren. Tabe
 
 ## Inbetriebnahme
 
-1. Auf einer eigenen Joomla-Installation mit eigener leerer Datenbank beginnen. Ab 1.0.2 wird ausschließlich Joomla 6 ab 6.2.2 unterstützt. Joomla 6.2.2 wurde mit PHP 8.3.20 und MariaDB 11.4.8 geprüft. Mindeststände der Komponente sind PHP 8.3, MariaDB 10.6 oder MySQL 8.0.13 mit InnoDB. Zusätzlich die Anforderungen der Joomla-Version beachten. Für Kataloge ZIP, XMLReader, Zeichensatzunterstützung, temporären Speicher und HTTPS prüfen.
+1. Auf einer eigenen Joomla-Installation mit eigener leerer Datenbank beginnen. Ab 1.0.2 wird ausschließlich Joomla 6 ab 6.2.2 unterstützt. Ab 1.0.3 gelten PHP 8.5.0, MariaDB 10.6 oder MySQL 8.0.13 mit InnoDB. Zusätzlich die Anforderungen der Joomla-Version beachten. Für Kataloge ZIP, XMLReader, Zeichensatzunterstützung, temporären Speicher und HTTPS prüfen.
 2. Installations-ZIP und zugehörige .sha256-Datei aus derselben vertrauenswürdigen Veröffentlichung beziehen. Unter Windows Get-FileHash mit SHA256 verwenden und alle 64 Stellen vergleichen. Keine Beta darüberinstallieren. In Joomla unter System → Installieren → Erweiterungen das ZIP hochladen. Unter Komponenten → MateMate Chess die Version prüfen.
 3. In Optionen → Berechtigungen den effektiven Zugriff mit getrennten Konten testen. Die Schaltfläche für Benutzergruppen erstellt Rollen, weist niemanden automatisch zu. Backend-Zugriff erfordert zusätzlich Joomla-Administratoranmeldung und Komponentenverwaltung. Spielleiter erhalten je nach Aufgabe Pflege- und Organisationsrechte. Jugendwarte benötigen für Turniere keine generellen Schreibrechte am Spielerbestand. Turnierleiter können über das Recht zur Durchführung im Frontend arbeiten. Melden, Paaren und Korrigieren getrennt prüfen. Löschen und Konfiguration nur bei Bedarf freigeben.
 4. Über Menüs → Neuer Eintrag die Turnierübersicht wählen, Zugriffsgruppe zuweisen und veröffentlichen. Unveröffentlichte Turniere mit einem Gastkonto kontrollieren. Für reine Vereinsnutzung die Joomla-Zugriffsrechte der Komponente und direkte URLs prüfen. Ein versteckter Menüpunkt ist kein Zugriffsschutz.
@@ -76,7 +78,7 @@ For RC2 upgrades, back up RC1, install during a maintenance window, clear page a
 
 Choose thematic Swiss for a shared opening per round, with optional reversed colours. Enter round instructions separately from the public comment. Blank entries draw from the opening library without replacement. Add an opening if the library runs out. Seeded knockout resolves equal ratings by lot and places unrated players last. Manual order, random seeding and reseeding are optional. Schedule dates in advance and confirm incomplete plans at the first draw. The ongoing series menu excludes future and finished series.
 
-MateMate Chess is an open source tournament manager for clubs. Start with a separate empty Joomla installation. Starting with 1.0.2, only Joomla 6.x from 6.2.2 is supported. Tested with Joomla 6.2.2, PHP 8.3.20 and MariaDB 11.4.8. The component requires PHP 8.3+, MariaDB 10.6+ or MySQL 8.0.13+ with InnoDB. Verify the SHA-256 digest and upload the release ZIP in System → Install → Extensions. Beta databases are separate. Add a public menu item and check component permissions using a guest and a restricted director account. Grant backend access, organisation, results, pairing and correction rights by task. Review Appearance & Branding to select local club artwork or hide both the software logo and attribution.
+MateMate Chess is an open source tournament manager for clubs. Start with a separate empty Joomla installation. Starting with 1.0.2, only Joomla 6.x from 6.2.2 is supported. After 1.0.2 the component requires PHP 8.5.0+, MariaDB 10.6+ or MySQL 8.0.13+ with InnoDB. Verify the SHA-256 digest and upload the release ZIP in System → Install → Extensions. Beta databases are separate. Add a public menu item and check component permissions using a guest and a restricted director account. Grant backend access, organisation, results, pairing and correction rights by task. Review Appearance & Branding to select local club artwork or hide both the software logo and attribution.
 
 Create player records and verify federation IDs before importing ratings. A FIDE federation filter replaces the entire FIDE catalogue. Minimise personal data and review public names, series and histories, especially for children. Age prizes are optional per player. Select a tournament type, publication, rating mode, local start, time control and prizes. For multiple days enter one line per day, for example 09-01-2027 2 09:00 11:30. Use a dash for unknown times.
 

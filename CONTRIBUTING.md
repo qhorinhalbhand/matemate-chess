@@ -1,10 +1,12 @@
 # Contributing to MateMate Chess
 
+Read [the platform checklist](docs/platform.md). Use Joomla 6.2.2 and the newest stable 6.x with behaviour/compat6 disabled in disposable tests. Keep both database jobs and all upgrade tests.
+
 Use [Discussions](https://github.com/qhorinhalbhand/matemate-chess/discussions) for design questions, Issues for reproducible bugs and [SECURITY.md](SECURITY.md) for private reports. Use synthetic or strictly anonymised examples. No production exports, secrets or screenshots with player information.
 
 1. Read [AGENTS.md](AGENTS.md) and [architecture](docs/technical.md). Branch from reviewed main. Add a failing regression test first.
 2. Keep tournament rules and published results intact. Check permissions, CSRF, escaping and data minimisation. Include German and English strings. Keep fresh SQL and additive versioned migrations consistent.
-3. In a clean checkout with PHP 8.3, SQLite, XML, ZIP, mbstring and Python 3.10+, run the following in Bash.
+3. In a clean checkout with the latest PHP 8.5 patch, SQLite, XML, ZIP, mbstring and Python 3.10+, run the following in Bash.
 
 ```bash
 set -e

@@ -1,0 +1,34 @@
+<?php
+// Restricted to disposable CI sites with synthetic records.
+if (PHP_SAPI !== 'cli' || getenv('GITHUB_ACTIONS') !== 'true' || $argc !== 5) exit(2);
+[, $site, $expected, $engine, $mode] = $argv;
+require $site.'/configuration.php';
+$c = new JConfig();
+if ($c->db !== 'mmci'.str_replace('.','',$expected) || !in_array($c->host,['localhost','127.0.0.1:43306'],true)
+    || !in_array($c->dbprefix,['ci_','up_'],true)) exit(2);
+define('_JEXEC',1);
+require $site.'/libraries/src/Version.php';
+$v = \Joomla\CMS\Version::MAJOR_VERSION.'.'.\Joomla\CMS\Version::MINOR_VERSION.'.'.\Joomla\CMS\Version::PATCH_VERSION;
+$db = new mysqli($c->host,$c->user,$c->password,$c->db);
+$version = $db->query('SELECT VERSION()')->fetch_row()[0];
+$actual = stripos($version,'MariaDB') !== false ? 'mariadb' : 'mysql';
+echo "Joomla $v / PHP ".PHP_VERSION." / $actual $version\n";
+if ($v !== $expected || $actual !== $engine || PHP_MAJOR_VERSION !== 8 || PHP_MINOR_VERSION !== 5) exit(3);
+$table = $c->dbprefix.'extensions';
+$plugin = " WHERE type='plugin' AND folder='behaviour' AND element='compat6'";
+if ($mode === 'disable') $db->query("UPDATE $table SET enabled=0".$plugin);
+$rows = $db->query("SELECT enabled FROM $table".$plugin)->fetch_all();
+if (count($rows)!==1 || (int)$rows[0][0]!==0) throw new RuntimeException('Unexpected compat6 status');
+echo "behaviour/compat6 enabled=0 ($mode)\n";
+if ($mode === 'disable') exit;
+$prefix = $c->dbprefix.'matemate_';
+$tables = $db->query("SELECT TABLE_NAME, ENGINE FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND LEFT(TABLE_NAME,".strlen($prefix).")='$prefix' ORDER BY TABLE_NAME")->fetch_all();
+if (!$tables) throw new RuntimeException('No tables');
+foreach ($tables as [$name,$storage]) {
+    if ($storage!=='InnoDB' || !preg_match('/^[a-z0-9_]+$/D',$name)) throw new RuntimeException('Table mismatch');
+    if ($mode==='snapshot') {
+        $digest = $db->query("CHECKSUM TABLE $name")->fetch_row()[1];
+        if ($digest===null) throw new RuntimeException('Missing checksum');
+        echo "$name $digest\n";
+    }
+}

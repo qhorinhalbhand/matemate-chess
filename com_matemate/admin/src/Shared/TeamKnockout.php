@@ -64,7 +64,7 @@ trait TeamKnockout
             $state=KnockoutDuel::state($group);
             if ($state['obsolete']) {
                 $db=self::db();
-                $db->setQuery($db->getQuery(true)->delete($db->quoteName('#__matemate_matches'))
+                $db->setQuery($db->createQuery()->delete($db->quoteName('#__matemate_matches'))
                     ->where('round_id = '.$rid.' AND winner_team_id IS NULL AND id IN ('.implode(',',$state['obsolete']).')'))->execute();
             }
             if ($state['open'] || $state['winner']) continue;

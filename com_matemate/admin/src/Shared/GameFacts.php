@@ -18,7 +18,7 @@ final class GameFacts
             $actual=($g->rating_mode==='glicko2' && ($m['rating']??'none')==='960' && in_array($g->result,['white','black','draw'],true))?'Glicko-2':$tr('none');
             $winner=!$g->ko_winner?'':$tr((int)$g->ko_winner===$pid?'advanced':'lost');
             $parts=['R'.(int)$g->round_no,$key==='armageddon'?'Armageddon':$tr($key),$clock,
-                (int)$g->white_id===$pid?$tr('white'):$tr('black'),SingleEngine::RESULTS[$g->result]??'–',$winner,$actual];
+                (int)$g->white_id===$pid?$tr('white'):$tr('black'),SingleEngine::RESULTS[$g->result ?? '']??'–',$winner,$actual];
             $html.='<li>'.MateMateService::h(implode(' · ',array_filter($parts))).'</li>';
         }
         return $html.'</ul></details>';

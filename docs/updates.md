@@ -1,5 +1,9 @@
 # MateMate Chess aktualisieren
 
+## Update auf 1.0.3 Stable
+
+Zuerst den [Plattformwechsel](platform.md) auf einer getrennten Kopie prüfen. PHP 8.5.0 ist die neue Untergrenze. Bestehende MateMate-Daten und Migrationen bleiben erhalten. Anschließend die freigegebene Version in Joomla manuell installieren. Keine Deinstallation, keine manuelle Datenkonvertierung. Die folgenden Anleitungen beschreiben frühere Versionen.
+
 ## Hotfix 1.0.2 für Joomla 6 ab 6.2.2
 
 Vorher wie üblich Dateien und Datenbank sichern und laufende Turniere möglichst abschließen. In Joomla unter **System → Aktualisieren → Erweiterungen** die Updatesuche starten und MateMate Chess 1.0.2 manuell installieren. Alternativ das geprüfte ZIP über die Erweiterungsinstallation hochladen. Komponente installiert lassen. Es gibt keine neue Datenbankmigration. Anschließend ein öffentliches Spielerprofil mit Tandem- und Chess960-Historie öffnen.
