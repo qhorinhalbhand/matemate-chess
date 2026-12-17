@@ -28,6 +28,15 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 2
+      - name: Parse only changed rejection entry points on Joomla 6's original PHP floor
+        if: github.event_name == 'pull_request' && matrix.database == 'mysql'
+        run: |
+          for file in com_matemate/script.php com_matemate/admin/src/Shared/platform-check.php; do
+            if ! git diff --quiet HEAD^1 HEAD -- "$file"; then
+              docker run --rm --network none -i php:8.3-cli php -n -l < "$file"
+            fi
+          done
       - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
         with:
           php-version: '8.5'

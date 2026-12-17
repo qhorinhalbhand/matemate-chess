@@ -62,6 +62,13 @@ for marker in 'Tandem-ELO' 'Chess960-ELO' 'Local test openskill' 'Local test gli
   grep -Fq "$marker" "$site.profile" || { echo "Missing profile element $marker"; grep -oE '<(title|h[123]|div class="matemate-empty")>[^<]{0,100}' "$site.profile" || true; exit 1; }
 done
 
+check_web_log() {
+  if grep -Eiq '(PHP )?(Deprecated|Warning|Fatal error|Parse error):' "$1"; then
+    echo "Unexpected PHP diagnostic in Joomla HTTP run" >&2
+    exit 1
+  fi
+}
+check_web_log "$site.server.log"
 php tests/integration/platform-ci.php "$site" "$1" "$2" verify
 kill "$server"
 wait "$server" || true
@@ -82,6 +89,7 @@ server=$!
 trap 'kill "$server" 2>/dev/null || true' EXIT
 sleep 1
 python tests/integration/upgrade-browser.py http://127.0.0.1:18081 dist/*.zip --synthetic-local-test
+check_web_log "$upgrade.server.log"
 php tests/integration/platform-ci.php "$upgrade" "$1" "$2" snapshot > "$upgrade.after"
 diff -u "$upgrade.before" "$upgrade.after"
 php tests/integration/platform-ci.php "$upgrade" "$1" "$2" verify
