@@ -39,12 +39,15 @@ for suite in matemate ratings rounds registration update-lock openings knockout 
   MM_PROFILE_FILE="$site.player" php "tests/integration/joomla-$suite.php" "$site" --synthetic-local-test
 done
 
-php -S 127.0.0.1:18080 -t "$site" "$(realpath tests/integration/profile-router.php)" >"$site.server.log" 2>&1 &
+# Use the component's direct URL on this ephemeral site, independent of SEF rewrites.
+sed -i 's/public \$sef = true;/public $sef = false;/' "$site/configuration.php"
+grep -Fq 'public $sef = false;' "$site/configuration.php"
+php -S 127.0.0.1:18080 -t "$site" >"$site.server.log" 2>&1 &
 server=$!
 trap 'kill "$server"' EXIT
 pid=$(cat "$site.player")
 [[ "$pid" =~ ^[1-9][0-9]*$ ]]
-curl -fsSL --max-redirs 3 --retry 4 --retry-connrefused "http://127.0.0.1:18080/index.php?option=com_matemate&view=player&id=$pid" > "$site.profile"
+curl -fsS --write-out "%{http_code} %{url_effective}\n" -o "$site.profile" --retry 4 --retry-connrefused "http://127.0.0.1:18080/index.php?option=com_matemate&view=player&id=$pid"
 for marker in 'Tandem-ELO' 'Chess960-ELO' 'Local test openskill' 'Local test glicko2' 'class="mm-openskill"' 'class="mm-glicko2"' '<polyline' '<circle'; do
-  grep -Fq "$marker" "$site.profile" || { echo "Missing profile element $marker"; grep -oE '<(title|h[123])>[^<]{0,100}' "$site.profile" || true; exit 1; }
+  grep -Fq "$marker" "$site.profile" || { echo "Missing profile element $marker"; grep -oE '<(title|h[123]|div class="matemate-empty")>[^<]{0,100}' "$site.profile" || true; exit 1; }
 done
