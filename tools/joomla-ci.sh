@@ -36,15 +36,15 @@ php "$site/installation/joomla.php" install --no-interaction --site-name=CI \
 php "$site/cli/joomla.php" extension:install --path="$(realpath dist/*.zip)"
 test -f "$site/media/com_matemate/images/branding/matemate-chess-icon.png"
 for suite in matemate ratings rounds registration update-lock openings knockout team-ko strict club stable101; do
-  php "tests/integration/joomla-$suite.php" "$site" --synthetic-local-test
+  MM_PROFILE_FILE="$site.player" php "tests/integration/joomla-$suite.php" "$site" --synthetic-local-test
 done
 
-php -S 127.0.0.1:18080 -t "$site" >"$site.server.log" 2>&1 &
+php -S 127.0.0.1:18080 -t "$site" "$(realpath tests/integration/profile-router.php)" >"$site.server.log" 2>&1 &
 server=$!
 trap 'kill "$server"' EXIT
-pid=$(php -r 'require $argv[1]."/configuration.php"; $c=new JConfig(); $db=new mysqli($c->host,$c->user,$c->password,$c->db); echo (int)$db->query("SELECT MIN(id) FROM ci_matemate_players WHERE first_name=\x27Synthetic1\x27 AND last_name=\x27Model\x27")->fetch_row()[0];' "$site")
-test "$pid" -gt 0
+pid=$(cat "$site.player")
+[[ "$pid" =~ ^[1-9][0-9]*$ ]]
 curl -fsSL --max-redirs 3 --retry 4 --retry-connrefused "http://127.0.0.1:18080/index.php?option=com_matemate&view=player&id=$pid" > "$site.profile"
 for marker in 'Tandem-ELO' 'Chess960-ELO' 'Local test openskill' 'Local test glicko2' 'class="mm-openskill"' 'class="mm-glicko2"' '<polyline' '<circle'; do
-  grep -Fq "$marker" "$site.profile" || { echo "Missing profile element $marker"; exit 1; }
+  grep -Fq "$marker" "$site.profile" || { echo "Missing profile element $marker"; grep -oE '<(title|h[123])>[^<]{0,100}' "$site.profile" || true; exit 1; }
 done

@@ -63,4 +63,5 @@ foreach ($pool as $pid) {
     verify($stats['played']===1 && $stats['chess960']['played']===1
         && $stats['peak']>=1500 && $stats['chess960']['peak']>=1500,'Profile statistics for both models');
 }
+if ($file=getenv('MM_PROFILE_FILE')) file_put_contents($file,(string)$pool[0]);
 echo 'Joomla '.JVERSION.' / PHP '.PHP_VERSION.' / '.$db->getVersion().PHP_EOL;
