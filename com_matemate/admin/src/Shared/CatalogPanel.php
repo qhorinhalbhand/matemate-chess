@@ -4,6 +4,7 @@ namespace MateMate\Component\MateMate\Administrator\Shared;
 \defined('_JEXEC') or die;
 
 use DomainException;
+use Joomla\CMS\Factory;
 use Joomla\CMS\HTML\HTMLHelper;
 use Joomla\CMS\Language\Text;
 
@@ -76,7 +77,7 @@ final class CatalogPanel
             if ($country !== '' && !preg_match('/^[A-Z]{3}$/D', $country)) {
                 throw new DomainException('COM_MATEMATE_CATALOG_STAGE_COUNTRY');
             }
-            if (in_array($task, ['catalog_download','catalog_upload','catalog_refresh'], true) && function_exists('set_time_limit')) {
+            if (in_array($task, ['catalog_download','catalog_upload','catalog_refresh','catalog_club'], true) && function_exists('set_time_limit')) {
                 // Both official feeds can exceed a normal page request's CPU budget.
                 $timeout = (int)ini_get('max_execution_time');
                 if ($timeout > 0 && $timeout < 900) set_time_limit(900);
@@ -99,6 +100,15 @@ final class CatalogPanel
                 case 'catalog_clear':
                     CatalogService::clear($source);
                     break;
+                case 'catalog_club':
+                    if (!$user->authorise('core.create', 'com_matemate')) throw new DomainException('COM_MATEMATE_CATALOG_DENIED');
+                    $club = self::decodeClub($post->getCmd('club_key',''));
+                    if (!$club) throw new DomainException('COM_MATEMATE_CATALOG_INVALID');
+                    $ids = $post->getString('club_ids','');
+                    $selection = $ids !== '' ? explode(',', $ids) : $post->get('club_member', [], 'array');
+                    $counts = CatalogService::importClub($source,$club,$post->getCmd('digest',''),$selection,
+                        $post->getInt('club_update')===1);
+                    return Text::sprintf('COM_MATEMATE_CATALOG_CLUB_REPORT',...$counts);
                 case 'catalog_create':
                     if (!$user->authorise('core.create', 'com_matemate')) throw new DomainException('COM_MATEMATE_CATALOG_DENIED');
                     $created = CatalogService::create($source, $id, $post->getCmd('digest'), $post->getString('first_name'), $post->getString('last_name'));
@@ -177,11 +187,72 @@ final class CatalogPanel
         return $html.'</div>';
     }
 
+    private static function decodeClub(string $key): ?object
+    {
+        if ($key === '' || strlen($key)>1200) return null;
+        $pair = json_decode((string)base64_decode(strtr($key,'-_','+/'),true),true,3);
+        if (!is_string($pair[0] ?? null) || !is_string($pair[1] ?? null)
+            || strlen($pair[0])>24 || mb_strlen($pair[1])>190) return null;
+        return (object)['club_id'=>$pair[0],'club'=>$pair[1]];
+    }
+
+    private static function clubPanel(object $input): string
+    {
+        $source = $input->getCmd('club_source','dsb')==='fide' ? 'fide' : 'dsb';
+        $query = trim($input->getString('club_search',''));
+        $key = $input->getCmd('club_key','');
+        $get = '<form method="get" action="index.php" class="mb-2"><input type="hidden" name="option" value="com_matemate">'
+            .'<input type="hidden" name="view" value="players">';
+        $html = '<h3 class="h6">'.self::t('CLUB_TITLE').'</h3>'.$get
+            .'<label>'.self::t('SOURCE').' <select name="club_source"><option value="dsb">DSB</option>'
+            .'<option value="fide"'.($source==='fide'?' selected':'').'>FIDE</option></select></label> '
+            .'<label>'.self::t('CLUB_SEARCH').' <input name="club_search" maxlength="190" value="'.MateMateService::h($query).'" required></label> '
+            .'<button class="btn btn-primary">'.self::t('CLUB_FIND').'</button></form>';
+        if ($query !== '') {
+            $clubs = CatalogService::clubs($source,$query);
+            if (!$clubs) return $html.'<p>'.self::t('EMPTY').'</p>';
+            if (count($clubs)>100) $html .= '<p>'.self::t('CLUB_LIMIT').'</p>';
+            $html .= $get.'<input type="hidden" name="club_source" value="'.$source.'">';
+            foreach (array_slice($clubs,0,100) as $club) {
+                $value = rtrim(strtr(base64_encode(json_encode([$club->club_id,$club->club],JSON_UNESCAPED_UNICODE)),'+/','-_'),'=');
+                $html .= '<button class="btn btn-outline-primary m-1" name="club_key" value="'.$value.'">'
+                    .MateMateService::h(trim($club->club.' '.$club->club_id)).'</button>';
+            }
+            return $html.'</form>';
+        }
+        if (!($club = self::decodeClub($key))) return $html;
+        $rows = CatalogService::members($source,$club);
+        if (!$rows) return $html.'<p>'.self::t('EMPTY').'</p>';
+        Factory::getApplication()->getDocument()->getWebAssetManager()->registerAndUseScript(
+            'com_matemate.clubs','com_matemate/clubs.js',['version'=>'auto'],['defer'=>true]
+        );
+        $html .= '<form method="post" class="mb-3" data-club-import>'.self::fields(0)
+            .'<input type="hidden" name="catalog_source" value="'.$source.'">'
+            .'<input type="hidden" name="club_key" value="'.MateMateService::h($key).'">'
+            .'<input type="hidden" name="digest" value="'.CatalogService::clubDigest($rows).'">'
+            .'<input type="hidden" name="club_ids" value="">'
+            .'<strong>'.MateMateService::h(trim(strtoupper($source).' '.$club->club.' '.$club->club_id)).' · '
+            .self::t('CLUB_COUNT').' '.count($rows).'</strong><p>'.self::t('CLUB_NOTE').'</p>'
+            .'<button type="button" class="btn btn-sm btn-secondary" data-select="all">'.self::t('CLUB_ALL').'</button> '
+            .'<button type="button" class="btn btn-sm btn-secondary" data-select="none">'.self::t('CLUB_NONE').'</button>'
+            .'<div class="overflow-auto my-2" style="max-height:45vh">';
+        foreach ($rows as $row) {
+            $html .= '<label class="d-block border-bottom py-1"><input type="checkbox" name="club_member[]" value="'
+                .MateMateService::h($row->external_id).'"> '.MateMateService::h($row->name.' · '.$row->external_id
+                    .($row->fide_id!==''?' · FIDE '.$row->fide_id:'')).'</label>';
+        }
+        return $html.'</div><label>'.self::t('CLUB_EXISTING').' <select name="club_update">'
+            .'<option value="0">'.self::t('CLUB_SKIP').'</option><option value="1">'.self::t('CLUB_UPDATE').'</option></select></label> '
+            .'<label><input type="checkbox" name="catalog_confirm" value="1" required> '.self::t('CLUB_CONFIRM').'</label> '
+            .'<button class="btn btn-primary" name="matemate_task" value="catalog_club">'.self::t('CLUB_IMPORT').'</button></form>';
+    }
+
     public static function render(object $user, object $input, int $player): string
     {
         if (!self::allowed($user)) return '';
         $query = trim($input->getString('catalog_q', ''));
-        $html = '<details class="card p-3 mb-3"'.($query !== '' ? ' open' : '').'><summary>'.self::t('TITLE').'</summary>'
+        $open = $query !== '' || $input->getString('club_search','') !== '' || $input->getCmd('club_key','') !== '';
+        $html = '<details class="card p-3 mb-3"'.($open ? ' open' : '').'><summary>'.self::t('TITLE').'</summary>'
             .'<p>'.self::t('HELP').'</p>';
         foreach (MateMateService::db()->setQuery('SELECT * FROM #__matemate_catalog_status')->loadObjectList() as $status) {
             $html .= '<p>'.MateMateService::h(strtoupper($status->source).' · '.$status->imported.' UTC · '.$status->entries.' '.$status->country)
@@ -202,6 +273,7 @@ final class CatalogPanel
         $html .= '<form method="post" class="mb-3">'.self::fields($player)
             .'<label><input type="checkbox" name="catalog_confirm" value="1" required> '.self::t('REFRESH_CONFIRM').'</label> '
             .'<button class="btn btn-primary" name="matemate_task" value="catalog_refresh">'.self::t('REFRESH').'</button></form>';
+        if ($user->authorise('core.create','com_matemate')) $html .= self::clubPanel($input);
         $profile = null;
         if ($player && ($profile = MateMateService::player($player))) {
             $html .= '<h3 class="h6">'.MateMateService::h($profile->first_name.' '.$profile->last_name).' (#'.$player.')</h3>';

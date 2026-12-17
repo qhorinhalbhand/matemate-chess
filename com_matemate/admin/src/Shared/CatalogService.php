@@ -6,9 +6,12 @@ namespace MateMate\Component\MateMate\Administrator\Shared;
 use DomainException;
 
 require_once __DIR__.'/CatalogParser.php';
+require_once __DIR__.'/CatalogClubs.php';
 
 final class CatalogService
 {
+    use CatalogClubs;
+
     private static function transaction(callable $work): mixed
     {
         $db = MateMateService::db();
@@ -36,30 +39,38 @@ final class CatalogService
         try {
             return self::transaction(static function ($db) use ($quoted, $source, $file, $country, &$skipped) {
                 self::clearRows($db, $quoted);
-                $insert = 'INSERT INTO #__matemate_catalog (source,external_id,name,dwz,elo,rapid_elo,blitz_elo,first_name,last_name,birth_year,gender,birth_date,club) VALUES ';
+                $insert = 'INSERT INTO #__matemate_catalog (source,external_id,name,dwz,elo,rapid_elo,blitz_elo,first_name,last_name,birth_year,gender,birth_date,club,club_id,fide_id) VALUES ';
                 $batch = [];
+                $memberships = [];
                 $seen = [];
                 $count = 0;
                 foreach (CatalogParser::rows($source, $file, $country, $skipped) as $row) {
                     [$id,$name,$dwz,$elo,$rapid,$blitz,$first,$last,$year,$gender,$date,$club] = $row;
+                    $clubId = $row[12] ?? '';
+                    $fide = $row[13] ?? '';
                     if ($source === 'dsb') {
                         // Each club membership can repeat the same person in the export.
-                        $fingerprint = hash('sha256', serialize(array_slice($row,0,-1)), true);
+                        $fingerprint = hash('sha256', serialize([...array_slice($row,0,11),$fide]), true);
                         if (isset($seen[$id])) {
                             if ($seen[$id] !== $fingerprint) throw new DomainException('COM_MATEMATE_CATALOG_STAGE_ID');
+                            if ($clubId !== '' || $club !== '') {
+                                $memberships[] = '('.$quoted.','.$db->quote($id).','.$db->quote($clubId).','.$db->quote($club).')';
+                                if (count($memberships) === 500) self::flushMemberships($db,$memberships);
+                            }
                             continue;
                         }
                         $seen[$id] = $fingerprint;
                     }
                     $batch[] = '('.$quoted.','.$db->quote($id).','.$db->quote($name).",$dwz,$elo,$rapid,$blitz,"
                         .$db->quote($first).','.$db->quote($last).','.$year.','.$db->quote($gender).','
-                        .($date ? $db->quote($date) : 'NULL').','.$db->quote($club).')';
+                        .($date ? $db->quote($date) : 'NULL').','.$db->quote($club).','.$db->quote($clubId).','.$db->quote($fide).')';
                     ++$count;
                     if (count($batch) === 500) {
                         $db->setQuery($insert.implode(',', $batch))->execute();
                         $batch = [];
                     }
                 }
+                if ($memberships) self::flushMemberships($db,$memberships);
                 if ($batch) $db->setQuery($insert.implode(',', $batch))->execute();
                 $db->setQuery('UPDATE #__matemate_catalog_status SET entries='.$count.', country='.$db->quote($country).', skipped='.$skipped.', imported=UTC_TIMESTAMP() WHERE source='.$quoted)->execute();
                 return $count;
@@ -71,10 +82,18 @@ final class CatalogService
         }
     }
 
+    private static function flushMemberships(object $db, array &$memberships): void
+    {
+        $db->setQuery('INSERT INTO #__matemate_catalog_clubs (source,external_id,club_id,club) VALUES '
+            .implode(',', $memberships).' ON DUPLICATE KEY UPDATE club=VALUES(club)')->execute();
+        $memberships = [];
+    }
+
     private static function clearRows(object $db, string $quoted): void
     {
         $db->setQuery('INSERT INTO #__matemate_catalog_status (source) VALUES ('.$quoted.')'
             .' ON DUPLICATE KEY UPDATE source=VALUES(source)')->execute();
+        $db->setQuery('DELETE FROM #__matemate_catalog_clubs WHERE source='.$quoted)->execute();
         $db->setQuery('DELETE FROM #__matemate_catalog WHERE source='.$quoted)->execute();
     }
 
@@ -144,6 +163,13 @@ final class CatalogService
         return self::transaction(static function ($db) use ($quoted,$id,$digest,$first,$last) {
             $row = self::lockedRow($db, $quoted, $id);
             if ($existing = self::owner($db, $quoted, $id)) return $existing;
+            $identities = self::memberIdentities($db,$row);
+            if (!$identities) throw new DomainException('COM_MATEMATE_CATALOG_CONFLICT');
+            foreach ($identities as $feed=>$external) {
+                if ($feed !== $row->source && self::owner($db,self::source($feed),$external)) {
+                    throw new DomainException('COM_MATEMATE_CATALOG_CONFLICT');
+                }
+            }
             if (!hash_equals(self::digest($row), $digest) || mb_strlen($first) > 120 || mb_strlen($last) > 120) {
                 throw new DomainException('COM_MATEMATE_CATALOG_INVALID');
             }
