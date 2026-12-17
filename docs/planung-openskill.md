@@ -1,5 +1,11 @@
 # OpenSkill · Datenprüfung und Analyseplanung für 1.4.0
 
+## Umsetzung mit 1.0.1
+
+MatchForecast sichert beide Chancen beim Anlegen konkreter Paarungen in derselben Transaktion. Bei komplett ausgelosten Spielplänen gilt das auch für spätere Runden. Gewertet gelten eingefrorene Eintrittswerte, ungewertet die Modellstände bei Auslosung ohne Ratingbuchung. Erfasst werden Team-IDs der Spieler, Eingangszustände, Disziplin, Format, Konfiguration, Modellversion und Softwarestand als Paarungsversion. Meldungen und Korrekturen ändern nur die Ergebnisdaten und deren Protokoll. Die Meldezeit ersetzt keine unbekannte Spielzeit. Kampflose Ergebnisse separat auswerten. Administrative Tabellenkorrekturen sind keine Partieergebnisse.
+
+Alte Paarungen ohne Prognose bleiben leer. Die Tabelle predictions enthält weiterhin die Rekonstruktion aus der gewerteten Abschlussrechnung mit rundenweise fortgeschriebenen Zuständen. Diese Werte können abweichen und sind keine zusätzlichen Vorabprognosen. Analyse ab 1.4.0. Eine endgültige Turnierlöschung entfernt auch die zugehörigen Prognosedaten.
+
 [Roadmap](roadmap.md) · [Wertungsmodelle](wertungsmodelle.md) · [Partnerwechsel](rotation-rc4.md)
 
 ## Befund am 16. Dezember 2026

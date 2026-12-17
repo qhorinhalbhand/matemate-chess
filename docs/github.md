@@ -1,6 +1,10 @@
 # GitHub und Veröffentlichung
 
-## Status vor Freigabe
+## Releasepflege ab 1.0.1
+
+Für jede Veröffentlichung Roadmap, Status der Issues, Meilenstein und den lokalen Entwicklungsplan in ReleaseInfo samt DE/EN prüfen. Nur abgenommene Funktionen abschließen. Paket und Prüfsumme vor der unveränderlichen Veröffentlichung mit dem freigegebenen Commit abgleichen. Nach Pages-Deployment beide Kanäle von der Vorgängerversion aus kontrollieren. [Prüfprotokoll 1.0.1](tests-1.0.1.md)
+
+## Historischer Status vor RC1
 
 **Lokal umgesetzt** sind Paketbau, Prüfsummen, CI, Entwurfsworkflow, Pages-Quellen, Feed-Generator, leere Startdateien, Issue-Vorlagen, Sicherheitsrichtlinie und Beitragsregeln. **Vom Betreiber als aktiviert gemeldet** sind Issues, Discussions und Immutable Releases. **Vorbereitet** sind die [RC1-Release-Notes](releases/1.0.0-rc.1.md) und die folgenden Einstellungen. Dieses Dokument bestätigt keine Änderung am GitHub-Konto, keine erfolgreiche Cloud-Ausführung und keine öffentliche Freigabe.
 

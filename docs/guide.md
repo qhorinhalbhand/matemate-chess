@@ -1,5 +1,19 @@
 # MateMate Chess · Vereinshandbuch / User guide
 
+## Neu in 1.0.1
+
+[Profile und Ranglisten](profiles101.md) · [Vereinsimport](clubs101.md) · [Anmeldung, Turnierleitung und Punkte](events101.md) · [Update](updates.md)
+
+Die Chancen in Tandempaarungen beziehen sich auf die Teams bei der Auslosung. Freilose haben keine Prognose. Bei ungewerteten Turnieren ändern sich weder Spielstärke noch Erfahrung.
+
+### Administrative Notfalllöschung
+
+Nur im Backend und nach einer vollständigen Sicherung verwenden. Im Turnier oder in der Serie die Warnung aufklappen, Ziel und Verknüpfungen prüfen und DELETE gefolgt von Leerzeichen und der angezeigten Nummer eingeben. Standardmäßig bleibt beim Löschen einer Serie jedes Turnier bestehen. Die zweite Option verlangt eine zusätzliche Bestätigung und entfernt nur exklusiv zugeordnete Turniere. Geteilte Turniere bleiben erhalten. Eine verbleibende Trostrunde verhindert das Entfernen ihres Hauptturniers.
+
+Gelöschte Partien, Prognosen und Ergebnisdetails gehen dauerhaft verloren. Tabellen und Ergebnisstatistiken können sich ändern. Die Wertungen werden nicht zurückgerechnet. Historische Änderungen bleiben ohne Turnierlink erhalten. Eine Wiederherstellung erfordert die Sicherung.
+
+**English.** Compare Tandem and Chess960 in player profiles. Use a club preview to select records and resolve ambiguous IDs manually. New events require local time and default to 30 minutes from registration to play. Existing schedules stay intact. Officials’ names appear publicly on published events. Approve email and telephone separately. Unrated forecasts never change ratings. Emergency deletion permanently removes game data and forecasts while retaining rating changes. Back up first. Deleting a series keeps events unless separately confirmed, and always keeps shared events.
+
 [English below](#english). MateMate verwaltet Schachturniere und Serien als Joomla-Komponente. Für die Durchführung vor Ort sind weder Python noch ein GitHub-Konto erforderlich.
 
 ## Inbetriebnahme

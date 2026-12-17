@@ -1,8 +1,6 @@
 # MateMate Chess · Roadmap bis 2.0.0
 
-Stand 16. Dezember 2026 · Aktuell veröffentlicht ist [1.0.0 Stable](releases/1.0.0.md).
-
-**1.0.1 ist in Planung.** Die Entwicklung beginnt erst nach den Weihnachtsveranstaltungen einschließlich der Vereinsweihnachtsfeier am 18. Dezember 2026 und nach einem ausdrücklichen Auftrag des Projektverantwortlichen. Die Zielversionen geben die Reihenfolge vor. Für die Veröffentlichung sind noch keine Termine festgelegt.
+Stand 17. Dezember 2026 · [1.0.1 Stable](releases/1.0.1.md) · [Prüfprotokoll und offene Abnahmen](tests-1.0.1.md). Weitere Ziele ohne feste Termine.
 
 [Plan für 1.0.1 und Backend-Anzeige](planung-1.0.1.md) · [Offene Punkte aus RC4 und 1.0.0](restarbeiten.md)
 
@@ -12,10 +10,7 @@ Sicherheitsprobleme, Risiken für die Datenintegrität und kritische Funktionsfe
 
 ## 1.0.1 · Stabilisierung und Praxiserfahrungen
 
-- Rückmeldungen aus Vereinsbetrieb und Weihnachtsveranstaltungen auswerten. Reproduzierbare Fehler aus der RC4-Abnahme beheben, langsame Abläufe messen und die Bedienung vereinfachen.
-- Gleichzeitige Zugriffe, Berechtigungen, Datenschutz, Sicherheit, Migrationen und Datenintegrität prüfen.
-- [OpenSkill-Prognosen](planung-openskill.md) bei gewerteten und ungewerteten Tandembegegnungen vor Bekanntwerden des Ergebnisses dauerhaft sichern. Ungewertete Begegnungen bleiben ohne Einfluss auf Spielstärke und Wertungshistorie. Die Analyse folgt erst in 1.4.0.
-- Den vorhandenen ausklappbaren Entwicklungsplan im Backend kompakt und zweisprachig fortschreiben. Größere Funktionsbereiche folgen mit den Minor-Versionen.
+Profile, Sortierung, Vereinsimport, Offizielle, Voranmeldung, Korrekturen, Notfalllöschung, Vorabprognosen und rollierende Anzeige sind enthalten. Praxiserfahrungen, standortbezogene Freigabe und breitere Abnahme bleiben gesondert nachzuweisen. Historische Verweise gelöschter Turniere nach 2.0.0 prüfen ([#77](https://github.com/qhorinhalbhand/matemate-chess/issues/77)).
 
 ## 1.1.0 · Datenverwaltung und Vereinsorganisation
 
