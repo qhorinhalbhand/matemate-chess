@@ -15,7 +15,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        joomla: ['5.4.7', '6.2.2']
+        joomla: ['6.2.2']
+        database: [mysql, mariadb]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -36,7 +37,7 @@ jobs:
           python3 tools/build.py
           (cd dist && sha256sum --check *.sha256)
       - name: Browser and reference tests
-        if: matrix.joomla == '6.2.2'
+        if: matrix.database == 'mysql'
         run: |
           python3 -m venv "$RUNNER_TEMP/venv"
           source "$RUNNER_TEMP/venv/bin/activate"
@@ -51,4 +52,4 @@ jobs:
           python tests/rankings.py
           python tests/schedule.py
       - name: Fresh install, schema and tournament integration
-        run: bash tools/joomla-ci.sh ${{ matrix.joomla }}
+        run: bash tools/joomla-ci.sh ${{ matrix.joomla }} ${{ matrix.database }}

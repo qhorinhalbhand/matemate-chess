@@ -58,4 +58,9 @@ foreach (['monster_dyp'=>'openskill','single_swiss'=>'glicko2'] as $format=>$sys
     try { S::finalizeTournament($tid); } catch (RuntimeException $e) { $rejected=str_contains($e->getMessage(),'bereits abgeschlossen'); }
     verify($rejected,'Duplicate publication blocked '.$system);
 }
+foreach ($pool as $pid) {
+    $stats=S::playerRatingStats(S::player($pid));
+    verify($stats['played']===1 && $stats['chess960']['played']===1
+        && $stats['peak']>=1500 && $stats['chess960']['peak']>=1500,'Profile statistics for both models');
+}
 echo 'Joomla '.JVERSION.' / PHP '.PHP_VERSION.' / '.$db->getVersion().PHP_EOL;
