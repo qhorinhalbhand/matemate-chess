@@ -1,9 +1,9 @@
 {
-  "version": "1.0.1",
-  "summary": "Player profiles, club imports, scheduling, administrative maintenance and pre-match forecasts. Back up files and database before updating.",
+  "version": "1.0.2",
+  "summary": "Fix player profiles on MySQL 8. Requires Joomla 6.2.2 or newer in the 6.x series.",
   "security": 0,
   "php": "8.3.0",
   "mysql": "8.0.13",
   "mariadb": "10.6",
-  "joomla": "(?:5\\.4\\.(?:[7-9]|[1-9][0-9]+)|6\\.[0-9]+\\.[0-9]+)$"
+  "joomla": "6\\.(?:2\\.(?:[2-9]|[1-9][0-9]+)|(?:[3-9]|[1-9][0-9]+)\\.[0-9]+)$"
 }

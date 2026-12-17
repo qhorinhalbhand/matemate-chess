@@ -170,7 +170,7 @@ final class MateMateService
         // Include manual changes and retained historical states in the peak, never in the game count.
         $q = $db->getQuery(true)->select('before_state, after_state')
             ->from($db->quoteName('#__matemate_model_history'))->where('player_id = '.(int)$player->id)
-            ->where('system = '.$db->quote('glicko2'));
+            ->where($db->quoteName('system').' = '.$db->quote('glicko2'));
         foreach (self::fetchAll($q) as $row) {
             foreach ([$row->before_state, $row->after_state] as $json) {
                 $chess['peak'] = max($chess['peak'], (float)json_decode($json,true)['rating']);

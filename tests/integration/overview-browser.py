@@ -88,9 +88,9 @@ with sync_playwright() as pw:
     if not roadmap.evaluate("element=>element.open"):
         roadmap.locator("summary").click()
     roadmap.locator("li").first.wait_for(state="visible")
-    assert "1.0.1 Stable" in roadmap.inner_text() and "rc.1" not in roadmap.inner_text(), roadmap.inner_text()
+    assert "1.0.2 Stable" in roadmap.inner_text() and "rc.1" not in roadmap.inner_text(), roadmap.inner_text()
     assert "Beta 16" not in roadmap.inner_text()
-    assert roadmap.locator('li').count()==9
+    assert roadmap.locator('li').count()==8
     for theme, width in (('dark',390),('light',768),('dark',1366)):
         page.set_viewport_size(dict(width=width,height=800))
         page.emulate_media(color_scheme=theme)

@@ -44,7 +44,7 @@ server=$!
 trap 'kill "$server"' EXIT
 pid=$(php -r 'require $argv[1]."/configuration.php"; $c=new JConfig(); $db=new mysqli($c->host,$c->user,$c->password,$c->db); echo (int)$db->query("SELECT MIN(id) FROM ci_matemate_players WHERE first_name=\x27Synthetic1\x27 AND last_name=\x27Model\x27")->fetch_row()[0];' "$site")
 test "$pid" -gt 0
-curl -fsS --retry 4 --retry-connrefused "http://127.0.0.1:18080/index.php?option=com_matemate&view=player&id=$pid" > "$site.profile"
+curl -fsSL --max-redirs 3 --retry 4 --retry-connrefused "http://127.0.0.1:18080/index.php?option=com_matemate&view=player&id=$pid" > "$site.profile"
 for marker in 'Tandem-ELO' 'Chess960-ELO' 'Local test openskill' 'Local test glicko2' 'class="mm-openskill"' 'class="mm-glicko2"' '<polyline' '<circle'; do
   grep -Fq "$marker" "$site.profile" || { echo "Missing profile element $marker"; exit 1; }
 done

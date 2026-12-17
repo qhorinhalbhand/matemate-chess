@@ -37,7 +37,7 @@ return new class implements InstallerScriptInterface {
                 throw new DomainException('PACKAGE');
             }
             $this->details .= ' target='.$to;
-            if (version_compare(PHP_VERSION, '8.3.0', '<') || version_compare(JVERSION, '5.4.7', '<')
+            if (version_compare(PHP_VERSION, '8.3.0', '<') || version_compare(JVERSION, '6.2.2', '<')
                 || version_compare(JVERSION, '7.0.0-dev', '>=')
                 || $db->getServerType() !== 'mysql'
                 || !preg_match('/^\d+\.\d+\.\d+/', $db->getVersion(), $v)
