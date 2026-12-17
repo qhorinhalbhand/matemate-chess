@@ -1,6 +1,6 @@
 {
-  "version": "1.0.0",
-  "summary": "First stable release. Same tournament rules and database schema as RC4. Back up first. Legacy DYP and pre-RC3 knockout events block the update.",
+  "version": "1.0.1",
+  "summary": "Player profiles, club imports, scheduling, administrative maintenance and pre-match forecasts. Back up files and database before updating.",
   "security": 0,
   "php": "8.3.0",
   "mysql": "8.0.13",

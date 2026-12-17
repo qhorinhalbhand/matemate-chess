@@ -1,5 +1,7 @@
 # Externe Wertungskataloge
 
+Ab 1.0.1 können Administratoren auch [einzelne Mitglieder, eine Auswahl oder ganze Vereine übernehmen](clubs101.md).
+
 Unter **Spieler → Externe Wertungskataloge** können angemeldete Administratoren mit den Komponentenrechten `core.manage`, `core.admin` und `core.edit` jede Quelle einzeln ersetzen. Die Funktion ist auf das Backend beschränkt. Keine zeitgesteuerten Abfragen. Vor dem Import Nutzungsbedingungen, Datenschutz, verfügbaren Speicherplatz und die Serverlimits prüfen.
 
 1. DSB oder FIDE wählen und den vollständigen Austausch dieser Quelle bestätigen. Entweder das offizielle ZIP direkt abrufen oder eine lokale Datei hochladen. Auch eine regionale DSB-Datei ersetzt den gesamten bisherigen DSB-Bestand. Bei FIDE optional einen dreistelligen Verbands-Code eingeben, z. B. GER, AUT oder SUI. Leer bedeutet alle Verbände. Der Filter gilt beim Upload und beim Download, ersetzt den gesamten FIDE-Katalog und reduziert die gespeicherten Zeilen. Das vollständige Archiv wird weiterhin geladen und gelesen. Keine Treffer lassen den alten Bestand unverändert. Der Status zeigt den gewählten Code und ggf. die Zahl übersprungener Zeilen.

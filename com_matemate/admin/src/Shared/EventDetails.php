@@ -26,10 +26,75 @@ final class EventDetails
         return trim($raw);
     }
 
+    public static function registration(string $time, mixed $raw): int
+    {
+        if (!is_int($raw) && !is_string($raw) || !preg_match('/^\d+$/D', (string)$raw)
+            || (int)$raw > 4294967295 || (trim($time)==='' && (int)$raw>0)) {
+            throw new \InvalidArgumentException(Text::_('COM_MATEMATE_EVENT_PERIOD_ERROR'));
+        }
+        return (int)$raw;
+    }
+
+    /** Local wall-clock arithmetic, like the calendar wizard. */
+    public static function start(object $t): ?\DateTimeImmutable
+    {
+        if (empty($t->event_time)) return null;
+        $date = new \DateTimeImmutable($t->event_date.' '.$t->event_time, new \DateTimeZone('UTC'));
+        return $date->modify('+'.(int)($t->registration_minutes ?? 0).' minutes');
+    }
+
+    public static function points(string $raw): float
+    {
+        $raw = str_replace(',', '.', trim($raw));
+        if (!preg_match('/^[+-]?(?:\d+(?:\.\d{0,2})?|\.\d{1,2})$/D', $raw)) {
+            throw new \InvalidArgumentException(Text::_('COM_MATEMATE_EVENT_POINTS_ERROR'));
+        }
+        return (float)$raw;
+    }
+
+    public static function officials(array $roles): ?string
+    {
+        $staff=[];
+        for ($i=0;$i<=8;$i++) {
+            $role=$roles[$i]??[];
+            if (!is_array($role)) throw new \InvalidArgumentException(Text::_('COM_MATEMATE_EVENT_BAD_TEXT'));
+            $name=self::plain($role['name']??'',120);
+            $email=self::plain($role['email']??'',254);
+            $phone=self::plain($role['phone']??'',60);
+            if ($email!=='' && !filter_var($email,FILTER_VALIDATE_EMAIL)) {
+                throw new \InvalidArgumentException(Text::_('COM_MATEMATE_EVENT_EMAIL_ERROR'));
+            }
+            if ($name==='' && $email==='' && $phone==='') continue;
+            $staff[$i]=compact('name','email','phone')+[
+                'show_email'=>$email!=='' && ($role['show_email']??'')==='1',
+                'show_phone'=>$phone!=='' && ($role['show_phone']??'')==='1',
+            ];
+        }
+        return $staff ? json_encode($staff,JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE) : null;
+    }
+
+    public static function contacts(object $t): string
+    {
+        if (empty($t->published)) return '';
+        $html='';
+        foreach (json_decode($t->officials??'[]',true) ?: [] as $i=>$role) {
+            $parts=[$role['name']];
+            foreach (['email','phone'] as $field) {
+                if (($role['show_'.$field]??false)===true) $parts[]=$role[$field];
+            }
+            $line=implode(' · ',array_filter($parts,'strlen'));
+            if ($line!=='') $html.='<dt>'.Text::_('COM_MATEMATE_EVENT_ROLE_'.$i).'</dt><dd>'.MateMateService::h($line).'</dd>';
+        }
+        return $html==='' ? '' : '<section class="matemate-section"><h3>'.Text::_('COM_MATEMATE_EVENT_STAFF').'</h3><dl>'.$html.'</dl></section>';
+    }
+
     public static function summary(object $t): string
     {
         $date = implode('.', array_reverse(explode('-', $t->event_date)));
-        if (!empty($t->event_time)) $date .= ' '.$t->event_time;
+        if ($start=self::start($t)) {
+            if (!empty($t->registration_minutes)) $date .= ' · '.Text::_('COM_MATEMATE_EVENT_FROM').' '.$t->event_time;
+            $date .= ' · '.Text::_('COM_MATEMATE_EVENT_START').' '.$start->format($start->format('Y-m-d')===$t->event_date ? 'H:i' : 'd.m.Y H:i');
+        }
         if (($t->time_control ?? '') !== '') $date .= ' · '.Text::_('COM_MATEMATE_EVENT_CONTROL').' '.$t->time_control;
         return $date;
     }

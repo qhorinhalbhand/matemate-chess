@@ -36,7 +36,10 @@ class DisplayController extends BaseController
                 $scope = $software ? 'site' : 'write';
                 UpdateGuard::lock(Service::db(), $scope);
                 $locked = true;
-                if ($software) {
+                if ($task==='maintenance_purge') {
+                    \MateMate\Component\MateMate\Administrator\Shared\Maintenance::execute($input->post);
+                    $app->enqueueMessage(Text::_('COM_MATEMATE_PURGE_DONE'),'message');
+                } elseif ($software) {
                     $app->enqueueMessage(UpdatePanel::execute($task), 'message');
                 } elseif (str_starts_with($task,'catalog_')) {
                     require_once __DIR__.'/../Shared/CatalogPanel.php';
@@ -77,6 +80,9 @@ class DisplayController extends BaseController
                 }
             } catch (\Throwable $e) {
                 $message = $e->getMessage();
+                if ($task==='maintenance_purge' && !($e instanceof \DomainException)) {
+                    $message=Text::_('COM_MATEMATE_PURGE_INVALID');
+                }
                 if (str_starts_with($message,'COM_MATEMATE_RANK_')) $message = Text::_($message);
                 if (str_starts_with($task,'catalog_') && str_starts_with($message,'COM_MATEMATE_CATALOG_')) {
                     $message = Text::_($message);

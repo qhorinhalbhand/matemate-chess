@@ -51,7 +51,11 @@ $csv .= "12345,B9999,003,\"Test, Sample\",1510,1997,W,1660\n";
 $xml='<playerslist><player><fideid>123</fideid><name>Test Sample</name><rating>2000</rating>'
     .'<rapid_rating>2100</rapid_rating><blitz_rating>0</blitz_rating></player></playerslist>';
 verify(feed('dsb',$csv)===1 && feed('fide',$xml)===1 && count(C::search('Test'))===2,'Separate DSB and FIDE feeds');
+$secondary=C::clubs('dsb','B9999');
+verify(count($secondary)===1 && C::members('dsb',$secondary[0])[0]->external_id==='NU12345','Secondary club membership retained');
 C::link($id,'dsb','NU12345',false);
+verify(C::importClub('dsb',$secondary[0],C::clubDigest(C::members('dsb',$secondary[0])),['NU12345'],false)===[0,0,1,0],
+    'Club adoption skips linked identity on second membership');
 verify(S::player($id)->dwz==0,'Link alone does not write ratings');
 C::link($id,'dsb','NU12345',true);
 C::link($id,'fide','123',true,C::digest(C::search('123')[0], S::player($id)));

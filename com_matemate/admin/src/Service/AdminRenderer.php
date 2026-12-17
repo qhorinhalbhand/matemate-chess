@@ -2,6 +2,7 @@
 namespace MateMate\Component\MateMate\Administrator\Service;
 \defined('_JEXEC') or die;
 use Joomla\CMS\Factory;
+use MateMate\Component\MateMate\Administrator\Shared\Maintenance;
 use MateMate\Component\MateMate\Administrator\Shared\Ranking;
 use MateMate\Component\MateMate\Administrator\Shared\RankingView;
 use MateMate\Component\MateMate\Administrator\Shared\Overview;
@@ -131,6 +132,30 @@ class AdminRenderer
         }
         return $html.'</fieldset>';
     }
+    private function organisationFields(?object $t): string
+    {
+        $label=static fn($key)=>Text::_('COM_MATEMATE_EVENT_'.$key);
+        $html='<label class="d-block mb-3">'.$label('TIME')
+            .'<input class="form-control" type="time" name="event_time"'.($t?'':' required').' value="'.S::h($t->event_time??'').'"></label>'
+            .'<label class="d-block mb-3">'.$label('PERIOD')
+            .'<input class="form-control" type="number" name="registration_minutes" required min="0" max="4294967295" step="1" value="'
+            .($t?(int)($t->registration_minutes??0):30).'"><small>'.$label('PERIOD_HINT').'</small></label>'
+            .'<details class="mb-3"><summary>'.$label('STAFF').'</summary><p>'.$label('NOTICE').'</p>';
+        $staff=json_decode($t->officials??'[]',true);
+        for ($i=0;$i<=8;$i++) {
+            $role=$staff[$i]??[];
+            $html.='<details class="mb-2"><summary>'.$label('ROLE_'.$i).($role?' · ✓':'').'</summary>';
+            foreach (['name'=>['text',120],'email'=>['email',254],'phone'=>['tel',60]] as $field=>[$type,$max]) {
+                $html.='<label class="d-block">'.$label(strtoupper($field)).'<input class="form-control" type="'.$type.'" autocomplete="off"'
+                    .' name="officials['.$i.']['.$field.']" maxlength="'.$max.'" value="'.S::h($role[$field]??'').'"></label>';
+                if ($field!=='name') $html.='<label><input type="checkbox" name="officials['.$i.'][show_'.$field.']" value="1"'
+                    .(!empty($role['show_'.$field])?' checked':'').'> '.$label('SHOW_'.strtoupper($field)).'</label>';
+            }
+            $html.='</details>';
+        }
+        return $html.'</details>';
+    }
+
     private function eventFields(string $kind, ?object $t = null): string
     {
         $examples = [
@@ -144,8 +169,7 @@ class AdminRenderer
         $list = $t ? 'event-edit-'.$t->id : 'event-new';
         $html = '<label class="d-block mb-3">'.Text::_('COM_MATEMATE_EVENT_DATE')
             .'<input class="form-control" type="date" name="event_date" required value="'.S::h($t->event_date ?? Factory::getDate()->format('Y-m-d')).'"></label>'
-            .'<label class="d-block mb-3">'.Text::_('COM_MATEMATE_EVENT_TIME')
-            .'<input class="form-control" type="time" name="event_time" value="'.S::h($t === null ? '00:00' : ($t->event_time ?? '')).'"></label>'
+            .$this->organisationFields($t)
             .'<label class="d-block mb-3">'.Text::_('COM_MATEMATE_EVENT_CONTROL')
             .'<input class="form-control" name="time_control" maxlength="160" list="'.$list.'" value="'.S::h($t->time_control ?? '').'">'
             .'<small>'.Text::_('COM_MATEMATE_EVENT_HINT').'</small></label><datalist id="'.$list.'">';
@@ -258,6 +282,7 @@ class AdminRenderer
             .'<button class="btn btn-primary">'.$text('SAVE').'</button></form>';
         if ($series) {
             $html .= $this->seriesEvents($series, $text);
+            if (!$this->frontend) $html.=Maintenance::panel('series',$series,$this->form('maintenance_purge','series'));
             $task = $series->archived ? 'series_unarchive' : 'series_archive';
             $html .= '<form method="post" class="mt-3">'.$this->form($task, 'series', $id)
                 .'<input type="hidden" name="series_id" value="'.$id.'"><button class="btn btn-secondary">'
@@ -341,12 +366,7 @@ class AdminRenderer
             .'<button class="btn btn-primary">Speichern</button></form>';
         if ($p) {
             $stats = S::playerRatingStats($p);
-            $summary = '<div class="border-top mt-3 pt-3"><h3 class="h6">Tandem-ELO-Statistik</h3><dl class="row mb-0">';
-            foreach (['Höchste Tandem-ELO'=>R::display($stats['peak']), 'Gewertete Begegnungen (Tandem)'=>$stats['played'], 'Siege (gewertet, Tandem)'=>$stats['wins'], 'Niederlagen (gewertet, Tandem)'=>$stats['losses']] as $label=>$value) {
-                $summary .= '<dt class="col-8">' . S::h($label) . '</dt><dd class="col-4">' . S::h($value) . '</dd>';
-            }
-            $summary .= '</dl></div>';
-            $html .= Ratings::profile($current, ModernRatings::history((int)$p->id, false), false) . $summary . PlayerStatsRenderer::render(S::playerGameStats((int)$p->id,false),false);
+            $html .= Ratings::profile($current, ModernRatings::history((int)$p->id, false), false, $stats) . PlayerStatsRenderer::render(S::playerGameStats((int)$p->id,false),false);
         }
         $html.='</div></details>';
         $app=Factory::getApplication();
@@ -425,7 +445,12 @@ class AdminRenderer
         foreach($list as $x)$html.='<tr><td>'.S::h($x->title).'</td><td>'.S::h(EventDetails::overviewSummary($x)).'</td><td>'.S::h(S::formatLabel($x)).'<br><small>'.S::h(R::modeLabel($x->rating_mode)).'</small></td><td>'.S::h(Text::_('COM_MATEMATE_FILTER_'.strtoupper($x->status))).((int)$x->archived?' · Archiv':'').'</td><td><a class="btn btn-sm btn-primary" href="'.$this->url('tournaments',(int)$x->id).'">Öffnen</a></td></tr>';
         if(!$list)$html.='<tr><td colspan="5">Noch keine Turniere vorhanden.</td></tr>';
         $html.='</tbody></table></div></div></div></div>';
-        if ($t) $html.=$this->tournamentDetail($t);
+        if ($t) {
+            $html.=$this->tournamentDetail($t);
+            if (!$this->frontend && ($t->status==='completed' || $t->archived)) {
+                $html.=Maintenance::panel('event',$t,$this->form('maintenance_purge','tournaments'));
+            }
+        }
         else $html=OpeningBook::library(fn($task)=>$this->form($task,'tournaments'),Factory::getApplication()->getIdentity()).$html;
         return $html;
     }
@@ -448,7 +473,15 @@ class AdminRenderer
         $hidden='<input type="hidden" name="player_id" value="'.$pid.'"><input type="hidden" name="expected_rounds" value="'.count($rounds).'">';
         if(S::participantWindow($t,$rounds))$html.=SingleRenderer::form('set_participant_active',$id,$action,true).$hidden.'<button class="btn btn-sm btn-outline-secondary" name="active" value="'.($active?0:1).'" type="submit">'.($active?'Pausieren':'Reaktivieren').'</button></form>';
         if(!$rounds&&$t->status==='planned')$html.=SingleRenderer::form('remove_participant',$id,$action,true).$hidden.'<button class="btn btn-sm btn-outline-danger" onclick="return confirm(\'Aus dem Turnier entfernen? Ein vorhandenes Team wird aufgelöst.\')">Entfernen</button></form>';
-        if(empty($t->rule_profile)&&$t->status==='active')$html.='<details><summary>Punkte korrigieren</summary>'.SingleRenderer::form('add_point_adjustment',$id,$action,true).$hidden.'<label>Punkte (+/−) <input class="form-control form-control-sm" name="points" type="number" required step="0.01" min="-100" max="100"></label><label>Begründung (optional, öffentlich) <input class="form-control form-control-sm" name="reason" maxlength="500"></label><button class="btn btn-sm btn-primary">Buchen</button></form></details>';
+        if (empty($t->rule_profile) && $t->status==='active') {
+            $label=static fn($key)=>Text::_('COM_MATEMATE_EVENT_'.$key);
+            $html.='<details><summary>'.$label('ADJUST').'</summary>'.SingleRenderer::form('add_point_adjustment',$id,$action,true).$hidden
+                .'<label>'.$label('POINTS').' (+/−) <input class="form-control form-control-sm" name="points" inputmode="decimal" required data-step="0.5"></label>'
+                .'<button type="button" class="btn btn-sm btn-secondary" data-adjust="-1">−0.5</button> '
+                .'<button type="button" class="btn btn-sm btn-secondary" data-adjust="1">+0.5</button> '
+                .'<label>'.$label('REASON').' <input class="form-control form-control-sm" name="reason" maxlength="500"></label>'
+                .'<button class="btn btn-sm btn-primary">'.$label('SAVE_POINTS').'</button></form></details>';
+        }
         if(S::adjustmentList($p))$html.='<small>Punktkorrektur: '.S::h(S::adjustmentText($p)).'</small>';
         return $html;
     }
@@ -506,7 +539,7 @@ class AdminRenderer
                 $html.='<p><a href="'.S::h($this->url('tournaments',(int)$child->id)).'">'.S::h($child->title).'</a></p>';
             } elseif (count(S::eliminatedPlayers($t))>=2) {
                 $html.='<details><summary>'.S::h(Text::_('COM_MATEMATE_CONSOLATION')).'</summary><p>'
-                    .S::h(Text::_('COM_MATEMATE_CONSOLATION_INFO')).'</p>'.SingleRenderer::form('create_consolation',$id,$action,true)
+                    .S::h(Text::_('COM_MATEMATE_CONSOLATION_INFO')).'</p>'.SingleRenderer::form('create_consolation',$id,$action,true).$this->organisationFields(null)
                     .'<label>'.S::h(Text::_('COM_MATEMATE_CONSOLATION')).' <select name="consolation_mode" class="form-select">';
                 foreach (['swiss','rolling','automatic','ko'] as $mode) {
                     $html.='<option value="'.$mode.'">'.S::h(Text::_('COM_MATEMATE_CONSOLATION_'.strtoupper($mode))).'</option>';
@@ -521,6 +554,11 @@ class AdminRenderer
 
     private function tournamentDetail(object $t): string
     {
+        if ($t->status==='active' && empty($t->rule_profile)) {
+            Factory::getApplication()->getDocument()->getWebAssetManager()->registerAndUseScript(
+                'com_matemate.adjust','com_matemate/adjust.js',['version'=>'auto'],['defer'=>true]
+            );
+        }
         if (S::isSingle($t)) return $this->singleDetail($t);
         $tid=(int)$t->id; $participants=S::tournamentPlayers($tid,$t); $teams=S::fixedTeams($tid); $rounds=S::rounds($tid); $matches=S::matches($tid); $roster=[]; foreach(S::players(false) as $p)$roster[(int)$p->id]=$p; $players=array_filter($roster,static fn($p)=>(int)$p->active===1);
         $used=[];foreach($teams as $team){$used[(int)$team->player1_id]=1;$used[(int)$team->player2_id]=1;}
@@ -627,6 +665,7 @@ class AdminRenderer
                 $resultForm = '<span class="text-muted small">Ergebnis gesperrt</span>';
             }
             $html .= '<tr><td>' . (int) $m->match_no . '. ' . S::h($a) . ' <b>–</b> ' . S::h($b)
+                . \MateMate\Component\MateMate\Administrator\Shared\MatchForecast::render($m)
                 . '<div class="text-muted small">Sitzplatzwahl: Team 2 wählt zuerst (rechts), Team 1 wählt danach (links). Partner spielen an verschiedenen Brettern mit entgegengesetzten Farben.</div>'
                 . '<div class="text-muted small">' . $res . '</div></td><td>' . $resultForm . '</td></tr>';
 }$html.='</tbody></table></div>'.($this->frontend?'</details>':'');}

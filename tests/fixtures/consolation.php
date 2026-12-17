@@ -8,10 +8,10 @@ check('Consolation admits only eliminated entrants, supports late entry and prot
     S::nextRound($tid,false,0,'manual',[[$a,$b],[$c,$d]]);
     [$first,$second]=S::singleGames($tid);
     S::setSingleResult($tid,(int)$first->id,'white','',1,true);
-    try {S::createConsolation($tid,'rolling',3,1); return false;} catch(RuntimeException $expected){}
+    try {S::createConsolation($tid,'rolling',3,1,'12:00'); return false;} catch(RuntimeException $expected){}
     S::setSingleResult($tid,(int)$second->id,'white','',1,true);
-    $child=S::createConsolation($tid,'rolling',3,1);
-    try {S::createConsolation($tid,'ko',3,1); return false;} catch(RuntimeException $expected){}
+    $child=S::createConsolation($tid,'rolling',3,1,'12:00');
+    try {S::createConsolation($tid,'ko',3,1,'12:00'); return false;} catch(RuntimeException $expected){}
     try {S::addParticipants($child,[$a]); return false;} catch(RuntimeException $expected){}
     if (S::addParticipants($child,[$b,$d])!==2 || S::tournament($child)->published) return false;
     try {S::setSingleResult($tid,(int)$first->id,'black','white',1,true); return false;} catch(RuntimeException $expected){}
@@ -38,7 +38,7 @@ check('Consolation reserves bronze contenders and a separate KO cannot alter mai
     foreach (array_slice(S::singleGames($tid),2) as $g) S::setSingleResult($tid,(int)$g->id,'white','',1,true);
     S::finalizeTournament($tid);
     $before=serialize(S::standings($tid));
-    $child=S::createConsolation($tid,'ko',5,1);
+    $child=S::createConsolation($tid,'ko',5,1,'12:00');
     S::addParticipants($child,[$b,$d]);
     S::nextRound($child,false,0);
     S::setSingleResult($child,(int)S::singleGames($child)[0]->id,'black','',1,true);
@@ -51,7 +51,7 @@ check('Rolling auto admission skips duplicates and credits no retroactive result
     S::addParticipants($tid,array_slice($ids,0,4));
     S::nextRound($tid,false,0);
     foreach (S::singleGames($tid) as $g) S::setSingleResult($tid,(int)$g->id,'white','',1,true);
-    $child=S::createConsolation($tid,'automatic',3,1);
+    $child=S::createConsolation($tid,'automatic',3,1,'12:00');
     if (count(S::tournamentPlayers($child))!==2) return false;
     S::nextRound($child,false,0);
     S::setSingleResult($child,(int)S::singleGames($child)[0]->id,'white','',1,true);

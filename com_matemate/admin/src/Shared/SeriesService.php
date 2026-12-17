@@ -25,7 +25,7 @@ final class SeriesService
     {
         $db = MateMateService::db();
         $series = $db->setQuery(self::SELECT_SERIES.($public ? ' WHERE s.published = 1' : ''))->loadObjectList();
-        $query = 'SELECT e.series_id, t.status, t.event_date, t.round_days, t.rounds, t.discipline, t.format FROM #__matemate_series_events e'
+        $query = 'SELECT e.series_id, t.status, t.event_date, t.event_time, t.registration_minutes, t.round_days, t.rounds, t.discipline, t.format FROM #__matemate_series_events e'
             .' JOIN #__matemate_tournaments t ON t.id = e.tournament_id'
             .' JOIN #__matemate_series s ON s.id = e.series_id'
             .($public ? ' WHERE s.published = 1 AND t.published = 1' : '');
@@ -64,7 +64,7 @@ final class SeriesService
     public static function events(int $id, bool $public = false): array
     {
         return MateMateService::db()->setQuery(
-            'SELECT t.id, t.title, t.status, t.published, t.archived, t.event_date, t.event_time, t.time_control, t.format'
+            'SELECT t.id, t.title, t.status, t.published, t.archived, t.event_date, t.event_time, t.registration_minutes, t.time_control, t.format'
             .' FROM `#__matemate_series_events` AS e JOIN `#__matemate_tournaments` AS t ON t.id = e.tournament_id'
             .' WHERE e.series_id = '.$id
             .($public ? ' AND t.published = 1' : '').' ORDER BY t.event_date, t.id'

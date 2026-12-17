@@ -12,7 +12,7 @@ if consent != '--synthetic-local-test' or urlparse(base).hostname != "127.0.0.1"
     raise ValueError("Isolated, local fixtures only")
 admin = base + "/administrator/index.php"
 dashboard = admin + "?option=com_matemate&view=dashboard"
-old, new = os.environ.get('MM_QA_FROM','1.0.0-rc.4'), '1.0.0'
+old, new = os.environ.get('MM_QA_FROM','1.0.0'), '1.0.1'
 with zipfile.ZipFile(path) as source:
     assert json.loads(source.read('release.json'))['version']==new
     assert source.testzip() is None
@@ -44,13 +44,13 @@ with sync_playwright() as pw:
     page.goto(dashboard)
     assert page.locator('select[name=channel]').input_value()=='rc'
     upload()
-    assert old in page.locator('.matemate-release').text_content()
+    assert ('Version '+old+' ') in page.locator('.matemate-release').text_content()
     print('PASS: channel switch, active tournament still on '+old,flush=True)
     approval=fields('form:has(input[name=target])')
     page.request.post(dashboard,form=dict(approval,target=new,confirm='1'),max_redirects=0)
     upload()
     if os.environ.get('MM_QA_BLOCK_KO') or os.environ.get('MM_QA_BLOCK_DYP'):
-        assert old in page.locator('.matemate-release').text_content()
+        assert ('Version '+old+' ') in page.locator('.matemate-release').text_content()
         print('PASS: forced update refused with incompatible event')
         browser.close()
         sys.exit(0)

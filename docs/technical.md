@@ -1,5 +1,13 @@
 # MateMate Chess · Technik und Datenhaltung
 
+## Schema und Zugriff in 1.0.1
+
+Installations-SQL und ergänzende Migration über 1.0.1.sql und script.php. Der Installer prüft vorhandene Spalten und Katalogindizes. tournaments erhält officials und registration_minutes, catalog erhält club_id und fide_id, catalog_clubs speichert weitere Zuordnungen. rating_history und model_history erhalten deleted_title. Beim endgültigen Löschen wird der Turnierverweis dort NULL. maintenance_log enthält Zeitpunkt, Benutzer-ID, Aktion und Ziel-IDs. Keine automatische Rückrechnung oder Wiederherstellung. Historische Linkbereinigung nach 2.0.0 in [#77](https://github.com/qhorinhalbhand/matemate-chess/issues/77). deciding_board bleibt für historische Daten und kompatible Schreibpfade bestehen und hat keinen Einfluss auf das Modell.
+
+Die Notfallaktion verlangt den Backend-POST mit Joomla-Token, globale Administration oder Backend-Anmeldung mit Benutzerverwaltung und Komponentenverwaltung samt Löschrecht. Der Dienst prüft die Identität erneut. Vorschau und Bestätigung sind über einen Hash von Ziel, Turnieren und Serienbeziehungen verbunden. Die Transaktion sperrt die Daten und prüft die Zuordnung vor der Löschung erneut.
+
+matches.forecast enthält pro neuer Begegnung einen JSON-Schnappschuss. matches.result_log protokolliert Meldungen und Korrekturen. [Details zur Datenbasis](planung-openskill.md).
+
 ## Architektur und Änderungen
 
 Die technische Identität beginnt mit RC1 neu. com_matemate/matemate.xml registriert Namespace, Updatequelle, Installations-SQL, Medien und Sprachdateien. Service Provider registrieren die Joomla-Komponente und MVC. Die beiden DisplayController trennen Administrator- und Site-Aufgaben. TournamentRules ordnet Aktionen Rechten zu, TournamentActions verarbeitet Felder, MateMateService koordiniert Transaktionen. AdminRenderer und SiteRenderer bauen Ansichten. Gemeinsame Fachklassen liegen in com_matemate/admin/src/Shared. BergerSchedule, PairingEngine und SingleEngine kapseln die Paarungslogik, SeriesService die Serien. [OpenSkill und Glicko-2](wertungsmodelle.md) sind unabhängig testbar. Die historische K-Faktor-Berechnung und nachträgliche Beta-Initialisierung entfallen.

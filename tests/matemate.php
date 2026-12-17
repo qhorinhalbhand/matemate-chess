@@ -7,7 +7,7 @@ function verifyMate(bool $ok,string $label): void {
 }
 $root=__DIR__.'/../com_matemate/';
 $xml=simplexml_load_file($root.'matemate.xml');
-verifyMate((string)$xml->element==='com_matemate' && (string)$xml->version==='1.0.0'
+verifyMate((string)$xml->element==='com_matemate' && (string)$xml->version==='1.0.1'
     && in_array('images',array_map('strval',$xml->xpath('/extension/media/folder')),true),'Stable keeps component identity and installs images');
 foreach (['wordmark','icon','icon-64','icon-128'] as $name) {
     $file=$root.'media/images/branding/matemate-chess-'.$name.'.png';

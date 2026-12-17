@@ -135,6 +135,20 @@ return new class implements InstallerScriptInterface {
         // MySQL lacks portable ADD COLUMN IF NOT EXISTS. Recheck each table on retry.
         $db = Factory::getContainer()->get(DatabaseInterface::class);
         $additions = [
+            'model_history'=>[
+                'deleted_title' => "VARCHAR(255) NULL",
+            ],
+            'rating_history'=>[
+                'deleted_title' => "VARCHAR(255) NULL",
+            ],
+            'catalog'=>[
+                'club_id' => "VARCHAR(24) NOT NULL DEFAULT ''",
+                'fide_id' => "VARCHAR(24) NOT NULL DEFAULT ''",
+            ],
+            'matches'=>[
+                'forecast' => "TEXT NULL",
+                'result_log' => "MEDIUMTEXT NULL",
+            ],
             'players'=>[
                 'public_visibility' => "VARCHAR(12) NOT NULL DEFAULT 'full'",
             ],
@@ -147,6 +161,8 @@ return new class implements InstallerScriptInterface {
                 'ranking_order' => "VARCHAR(80) NULL",
             ],
             'tournaments'=>[
+                'registration_minutes' => "INT UNSIGNED NOT NULL DEFAULT 0",
+                'officials' => "TEXT NULL",
                 'rotation_config' => "MEDIUMTEXT NULL",
                 'rule_profile' => "MEDIUMTEXT NULL",
                 'ko_rules' => "MEDIUMTEXT NULL",
@@ -169,6 +185,13 @@ return new class implements InstallerScriptInterface {
                 $clauses[] = 'ADD COLUMN '.$db->quoteName($column).' '.$type;
             }
             if ($clauses) $db->setQuery('ALTER TABLE '.$db->quoteName($table).' '.implode(', ', $clauses))->execute();
+        }
+        $catalog=$db->quoteName($db->getPrefix().'matemate_catalog');
+        if (!$db->setQuery("SHOW INDEX FROM $catalog WHERE Key_name = 'idx_catalog_fide'")->loadObject()) {
+            $db->setQuery("ALTER TABLE $catalog ADD INDEX idx_catalog_fide (source,fide_id)")->execute();
+        }
+        if (!$db->setQuery("SHOW INDEX FROM $catalog WHERE Key_name = 'idx_catalog_club'")->loadObject()) {
+            $db->setQuery("ALTER TABLE $catalog ADD INDEX idx_catalog_club (source,club_id,club)")->execute();
         }
         return true;
     }

@@ -159,11 +159,15 @@ final class CatalogParser
             } else {
                 self::check((bool)preg_match('/^(?:NU)?[1-9][0-9]{0,15}$/D', $id));
             }
+            $clubId = strtoupper($data['zps'] ?? '');
+            if (!preg_match('/^[A-Z0-9]{1,24}$/D', $clubId)) $clubId = '';
+            $fide = ltrim($data['fideid'] ?? '', '0');
+            self::check($fide === '' || (bool)preg_match('/^[1-9][0-9]{0,15}$/D', $fide), 'ID');
             $name = $data['name'];
             yield [$id, $name, self::rating($data['dwz']), self::rating($data['fideelozahl'] ?? ''),
                 self::rating($data['fideelozahlschnellschach'] ?? ''), self::rating($data['fideelozahlblitz'] ?? ''),
                 ...self::profile($name, $data['vorname'] ?? '', $data['nachname'] ?? '', $data['geburtsjahr'] ?? '', $data['geschlecht'] ?? '',
-                    $data['geburtsdatum'] ?? '', $data['verein'] ?? $data['vereinsname'] ?? $clubs[strtoupper($data['zps'] ?? '')] ?? '')];
+                    $data['geburtsdatum'] ?? '', $data['verein'] ?? $data['vereinsname'] ?? $clubs[$clubId] ?? ''), $clubId, $fide];
         }
     }
 

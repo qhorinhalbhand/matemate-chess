@@ -3,6 +3,7 @@ namespace Joomla\CMS\Language { class Text {public static function _($key){retur
 /** Executes the real administrator player renderer with a tiny Joomla/DB test double. */
 namespace Joomla\CMS {
     class Factory { public static function getApplication(){return new class {
+        function getInput(){return new class {function getCmd($key,$default=''){return $default;} function getString($key,$default=''){return $default;} function getInt($key,$default=0){return $default;}};}
         function getDocument(){return new class {function addStyleSheet($path){}};}
         function getIdentity(){return new class {function authorise($a,$c){return $a!=="core.admin";}};}
     };} }
@@ -29,7 +30,7 @@ namespace MateMate\Component\MateMate\Administrator\Shared {
         public static function h($x){return htmlspecialchars((string)$x, ENT_QUOTES, 'UTF-8');}
         public static function players($active=false){return [(object)['id'=>1,'first_name'=>'Test','last_name'=>'Spieler','nickname'=>'<script>','dwz'=>1842,'tandem_elo'=>'2200.00','active'=>1]];}
         public static function playerGameStats($id,$public){return array_fill_keys(['tandem','classic','rapid','blitz','960','opening'],['events'=>0,'played'=>0,'wins'=>0,'draws'=>0,'losses'=>0]);}
-        public static function playerRatingStats($p){return ['peak'=>2400,'played'=>31,'wins'=>20,'losses'=>11,'k'=>24,'status'=>'Etabliert'];}
+        public static function playerRatingStats($p){return ['chess960'=>['peak'=>1820,'played'=>3,'wins'=>1,'losses'=>1,'draws'=>1],'peak'=>2400,'played'=>31,'wins'=>20,'losses'=>11,'k'=>24,'status'=>'Etabliert'];}
         public static function player($id){return self::players()[0];}
     }
 }
@@ -43,6 +44,8 @@ namespace {
     $site=new \MateMate\Component\MateMate\Site\Service\SiteRenderer();
     $directory=(new ReflectionMethod($site,'directory'))->invoke($site,true);
     $checks=[
+        'Chess960 peak and draws'=>str_contains($html,'1820')&&str_contains($html,'COM_MATEMATE_PROFILE_DRAWS'),
+        'ranking filter controls'=>str_contains($directory,'name="mm_age"')&&str_contains($directory,'name="mm_regular"'),
         'aligned labelled player flags'=>str_contains($html,'class="form-check-input" type="checkbox" name="age_prizes"') && str_contains($html,'class="form-check-label" for="age_prizes"') && str_contains($html,'class="form-check-input" type="checkbox" name="active"'),
         'privacy selector defaults full'=>str_contains($html,'name="public_visibility"') && str_contains($html,'value="full" selected'),
         'independent ranking tables and provisional marker'=>str_contains($directory,'Chess960-ELO') && str_contains($directory,'1655?') && !str_contains($directory,'2200?'),
@@ -52,7 +55,7 @@ namespace {
         'whole-number Elo in player table'=>str_contains($html,'<td>2200</td>'),
         'integer Elo in edit field'=>str_contains($html,'value="2200"'),
         'nickname escaped'=>str_contains($html,'&lt;script&gt;') && !str_contains($html,'<script>'),
-        'player experience statistics'=>str_contains($html,'Gewertete Begegnungen') && str_contains($html,'COM_MATEMATE_ESTABLISHED') && str_contains($html,'2400'),
+        'player experience statistics'=>str_contains($html,'COM_MATEMATE_RATED_GAMES') && str_contains($html,'COM_MATEMATE_ESTABLISHED') && str_contains($html,'2400'),
         'player list uses full width and collapsible form'=>str_contains($html,'matemate-player-fields') && str_contains($html,'matemate-player-list') && str_contains($html,'<details class="matemate-player-editor" open>') && str_contains($renderer->render('players'),'<details class="matemate-player-editor">'),
         'primary actions use solid buttons'=>!str_contains($html,'btn-outline-primary') && str_contains($html,'btn-primary'),
     ];

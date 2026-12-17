@@ -1,5 +1,11 @@
 # MateMate Chess aktualisieren
 
+## Von 1.0.0 auf 1.0.1
+
+Dateien und Datenbank zusammen sichern und getrennt probeweise wiederherstellen. Laufende Turniere möglichst abschließen. Unter System → Aktualisieren → Erweiterungen nach Updates suchen, MateMate Chess auswählen und die Aktualisierung manuell starten. Beide Kanäle führen Stable. Alternativ das anhand der SHA-256-Datei geprüfte MateMate_Chess_1.0.1.zip in Joomla installieren. Nicht deinstallieren. Die einmalige Ausnahme bei laufenden Turnieren nur nach Sicherung für die genaue Zielversion bestätigen.
+
+Dashboard, Termine, Serien, Rollen, Wertungshistorien und Kanal prüfen. Bestehende Turniere erhalten 0 Minuten Voranmeldung und keine neuen Kontaktfreigaben. Alte Paarungen erhalten keine nachträgliche Prognose. Für weitere Vereinszuordnungen den DSB-Katalog erneut laden. Im Fehlerfall die zusammengehörige Sicherung einspielen. [Technische Änderungen](technical.md)
+
 ## Umstieg auf 1.0.0 Stable
 
 1. Laufende Turniere möglichst abschließen. Dateien und Datenbank zusammen sichern und die Wiederherstellung auf einem getrennten System prüfen. Keine Deinstallation durchführen.

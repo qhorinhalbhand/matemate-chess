@@ -1,6 +1,9 @@
 <?php
 use MateMate\Component\MateMate\Administrator\Shared\MateMateService as S;
 use MateMate\Component\MateMate\Administrator\Shared\CatalogService as C;
+use MateMate\Component\MateMate\Administrator\Shared\CatalogPanel;
+use Joomla\CMS\Factory;
+use Joomla\CMS\TestInput;
 require_once __DIR__.'/../../com_matemate/admin/src/Shared/CatalogService.php';
 
 check('Combined catalog refresh keeps local and internal values, rolls back failures', function() use ($db) {
@@ -29,4 +32,62 @@ check('Combined catalog refresh keeps local and internal values, rolls back fail
     return $p->dwz==1590 && $p->elo==1880 && $p->blitz_elo==1400 && $p->birth_date==='2000-02-29'
         && $p->birth_year==2000 && $p->club==='SC Example' && $q->birth_date==='1999-02-20'
         && $q->birth_year==1999 && $q->club==='Local' && $q->elo==1660;
+});
+
+require_once __DIR__.'/../../com_matemate/admin/src/Shared/CatalogPanel.php';
+
+check('Club selection, repeated import, cross-source identity conflicts and local protection', function() use ($db) {
+    $db->sql("INSERT INTO #__matemate_catalog (source,external_id,name,first_name,last_name,club,club_id,fide_id,dwz) VALUES
+        ('dsb','NU21','Club, One','One','Club','Club Test','A1111','550',1505),
+        ('dsb','NU22','Club, Two','Two','Club','Club Test','A1111','',1506),
+        ('dsb','NU23','Club, Three','Three','Club','Club Test','A1111','',1507),
+        ('dsb','A1111-7','Club, Four','Four','Club','Club Test','A1111','',1507),
+        ('dsb','NU25','Club, Five','Five','Club','Club Test','A1111','',1507),
+        ('dsb','NU26','Club, Six','Six','Club','Club Test','A2222','',1507),
+        ('fide','550','Club, One','One','Club','Club Test','','',0)");
+    $db->sql("INSERT INTO #__matemate_catalog_clubs VALUES ('dsb','NU21','A2222','Club Test')");
+    S::savePlayer(['first_name'=>'Five','last_name'=>'Club','active'=>1]);
+    $clubs = C::clubs('dsb','Club Test');
+    if (count($clubs)!==2 || count(C::clubs('dsb','A1111'))!==1 || count(C::members('dsb',$clubs[1]))!==2) return false;
+    $app=Factory::getApplication();
+    $input=new TestInput(['club_search'=>'Club Test','club_source'=>'dsb']);
+    $html=CatalogPanel::render($app->getIdentity(),$input,0);
+    if (!preg_match('/name="club_key" value="([^"]+)"/',$html,$match)) return false;
+    $input=new TestInput(['club_key'=>$match[1],'club_source'=>'dsb']);
+    $html=CatalogPanel::render($app->getIdentity(),$input,0);
+    if (!str_contains($html,'data-club-import') || !str_contains($html,'NU21') || str_contains($html,'NU26')) return false;
+    $rows = C::members('dsb',$clubs[0]);
+    $digest = C::clubDigest($rows);
+    $run = fn($ids,$update=false)=>C::importClub('dsb',$clubs[0],$digest,$ids,$update);
+    try { $run(['NU26']); return false; } catch (DomainException $ok) {}
+    if ($run(['NU21'])!==[1,0,0,0] || $run(['NU22','NU23'])!==[2,0,0,0]) return false;
+    if ($run(array_column($rows,'external_id'))!==[0,0,3,2]) return false;
+    $id = (int)C::search('NU21')[0]->player_id;
+    C::unlink($id,'fide','550');
+    try { C::create('fide','550',C::digest(C::search('550')[0]),'One','Club'); return false; }
+    catch (DomainException $ok) {}
+    C::link($id,'fide','550',false);
+    $db->sql("UPDATE #__matemate_players SET nickname='Local',elo=2000,tandem_elo=1777,chess960_elo=1888,dwz=1234 WHERE id=$id");
+    if ($run(['NU21'],true)!==[0,1,0,0]) return false;
+    $p=S::player($id);
+    if ($p->dwz!=1505 || $p->elo!=2000 || $p->nickname!=='Local' || $p->tandem_elo!=1777 || $p->chess960_elo!=1888) return false;
+    $fide=C::clubs('fide','Test')[0];
+    if (C::importClub('fide',$fide,C::clubDigest(C::members('fide',$fide)),['550'],false)!==[0,0,1,0]) return false;
+    $db->sql("UPDATE #__matemate_catalog SET fide_id='550' WHERE external_id='NU22'");
+    try { $run(['NU22'],true); return false; } catch (DomainException $ok) {}
+    return C::importClub('dsb',$clubs[0],C::clubDigest(C::members('dsb',$clubs[0])),['NU22'],true)===[0,0,0,1];
+});
+
+check('Club import requires create permission and explicit confirmation', function() {
+    $post=['matemate_task'=>'catalog_club','catalog_source'=>'dsb','catalog_confirm'=>1];
+    foreach (['core.create',''] as $deny) {
+        $user=new class($deny) {
+            public function __construct(private string $deny){}
+            public function authorise($action,$component){return $action!==$this->deny;}
+        };
+        if (!$deny) $post['catalog_confirm']=0;
+        try { CatalogPanel::execute($user,new TestInput([],$post)); return false; }
+        catch (DomainException $e) { if (!str_ends_with($e->getMessage(),$deny?'DENIED':'INVALID')) return false; }
+    }
+    return true;
 });

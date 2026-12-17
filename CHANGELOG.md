@@ -1,5 +1,13 @@
 # MateMate Chess
 
+## 1.0.1 · 17.12.2026
+
+- Vergleichbare Profile mit zwei Verlaufslinien, sortierbares Verzeichnis und Ranglistenfilter. Gleichstände richten sich nach den sichtbaren Punkten.
+- Vereinsübernahme mit Vorschau, Konfliktprüfung und Schutz interner Wertungen.
+- Turnierleitung und Schiedsrichter mit getrennter Kontaktfreigabe. Verpflichtende Startzeit bei Neuanlage, Voranmeldung und Tageswechsel im Planer. Punktkorrektur in halben Schritten und freie Dezimaleingabe.
+- Prognosen bereits bei der Auslosung, auch ohne Wertung. Gesonderte Notfalllöschung mit Protokoll und Erhalt der Wertungshistorien.
+- Zweisprachiger lokaler Entwicklungsplan. [Änderungen und Grenzen](docs/releases/1.0.1.md)
+
 ## 1.0.0 · 15.12.2026
 
 Erste stabile Version von MateMate Chess. Sie übernimmt das Turnierverhalten und Datenbankschema von RC4. Die Versionsanzeige im Backend nennt jetzt Stable und die geplante Pflege der Reihe 1.0.x. [Updatehinweise](docs/updates.md) und [Freigabe](docs/releases/1.0.0.md).

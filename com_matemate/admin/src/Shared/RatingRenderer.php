@@ -3,6 +3,8 @@ namespace MateMate\Component\MateMate\Administrator\Shared;
 
 use Joomla\CMS\Language\Text;
 
+require_once __DIR__.'/RatingTimeline.php';
+
 /** Common presentation for the administrator editor and public player profiles. */
 final class RatingRenderer
 {
@@ -42,30 +44,38 @@ final class RatingRenderer
             .' ('.RatingEngine::displayDelta($after-$before).')';
     }
 
-    public static function profile(array $states, array $history, bool $public): string
+    public static function profile(array $states, array $history, bool $public, array $stats): string
     {
         $h = [MateMateService::class, 'h'];
-        $html = '<section class="matemate-section"><h3>'.Text::_('COM_MATEMATE_MODEL_STATUS').'</h3>';
-        foreach (self::LABELS as $system=>$label) {
-            $s = $states[$system];
-            $values = [
-                $label => self::number($s),
-                Text::_('COM_MATEMATE_UNCERTAINTY') => round($s['uncertainty'], 2),
-                Text::_('COM_MATEMATE_RATED_GAMES') => (int)$s['played'],
-                Text::_('COM_MATEMATE_STATUS') => Text::_($s['provisional'] ? 'COM_MATEMATE_PROVISIONAL' : 'COM_MATEMATE_ESTABLISHED'),
-            ];
-            if (!$public) {
-                $values[Text::_('COM_MATEMATE_LAST_PLAYED')] = $s['last_played'] ?: '–';
-                foreach (($system === 'openskill' ? ['μ'=>'mu', 'σ'=>'sigma'] : ['RD'=>'rd', 'σ'=>'volatility']) as $symbol=>$key) {
-                    $values[$symbol] = round($s[$key], 8);
-                }
-            }
-            $html .= '<dl class="row">';
-            foreach ($values as $key=>$value) {
-                $html .= '<dt class="col-7">'.$h($key).'</dt><dd class="col-5">'.$h($value).'</dd>';
-            }
-            $html .= '</dl>';
+        $html = '<section class="matemate-section"><h3>'.Text::_('COM_MATEMATE_MODEL_STATUS').'</h3>'
+            .'<div class="matemate-table-wrap table-responsive"><table class="matemate-table table table-sm"><thead><tr>'
+            .'<th>'.Text::_('COM_MATEMATE_MODEL').'</th><th>Tandem-ELO</th><th>Chess960-ELO</th></tr></thead><tbody>';
+        $os = $states['openskill'];
+        $g2 = $states['glicko2'];
+        $chess = $stats['chess960'];
+        $status = static fn($s)=>Text::_($s['provisional'] ? 'COM_MATEMATE_PROVISIONAL' : 'COM_MATEMATE_ESTABLISHED');
+        $rows = [
+            'PROFILE_CURRENT'=>[self::number($os),self::number($g2)],
+            'PROFILE_PEAK'=>[RatingEngine::display($stats['peak']),RatingEngine::display($chess['peak'])],
+            'RATED_GAMES'=>[$stats['played'],$chess['played']],
+            'PROFILE_WINS'=>[$stats['wins'],$chess['wins']],
+            'PROFILE_DRAWS'=>['–',$chess['draws']],
+            'PROFILE_LOSSES'=>[$stats['losses'],$chess['losses']],
+            'UNCERTAINTY'=>[round($os['uncertainty'],2),round($g2['uncertainty'],2)],
+            'STATUS'=>[$status($os),$status($g2)],
+        ];
+        if ((int)$os['played']!==$stats['played'] || (int)$g2['played']!==$chess['played']) {
+            $rows['PROFILE_EXPERIENCE'] = [$os['played'],$g2['played']];
         }
+        if (!$public) $rows['LAST_PLAYED'] = [$os['last_played'] ?: '–',$g2['last_played'] ?: '–'];
+        foreach ($rows as $key=>[$a,$b]) {
+            $html .= '<tr><th scope="row">'.Text::_('COM_MATEMATE_'.$key).'</th><td>'.$h($a).'</td><td>'.$h($b).'</td></tr>';
+        }
+        if (!$public) {
+            $html .= '<tr><th scope="row">'.Text::_('COM_MATEMATE_MODEL').'</th><td>μ '.round($os['mu'],8).' · σ '.round($os['sigma'],8)
+                .'</td><td>RD '.round($g2['rd'],8).' · σ '.round($g2['volatility'],8).'</td></tr>';
+        }
+        $html .= '</tbody></table></div><p class="matemate-footnote">'.Text::_('COM_MATEMATE_PROFILE_RATED_HINT').' '.Text::_('COM_MATEMATE_PROVISIONAL_HINT').'</p>';
         if (!$history) return $html.'</section>';
         $html .= '<h3>'.Text::_('COM_MATEMATE_MODEL_HISTORY').'</h3><div class="matemate-table-wrap table-responsive"><table class="matemate-table table table-sm"><thead><tr>';
         foreach (['EVENT', 'MODEL', 'RATING_CHANGE', 'UNCERTAINTY', 'RATED_GAMES'] as $key) {
@@ -76,7 +86,7 @@ final class RatingRenderer
             $before = json_decode($row->before_state, true);
             $after = json_decode($row->after_state, true);
             $label = self::LABELS[$row->system] ?? $row->system;
-            $html .= '<tr><td>'.$h($row->title ?: Text::_('COM_MATEMATE_MANUAL')).'<br>'.$h($row->created).'</td>'
+            $html .= '<tr><td>'.$h($row->title ?: ($row->deleted_title ?? Text::_('COM_MATEMATE_MANUAL'))).'<br>'.$h($row->created).'</td>'
                 .'<td>'.$h($label).'<br><small>'.$h($row->algorithm).'</small></td>'
                 .'<td>'.self::change($before['rating'],$after['rating']).'</td>'
                 .'<td>'.round($before['uncertainty'], 2).' → '.round($after['uncertainty'], 2).'</td>'

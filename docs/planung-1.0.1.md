@@ -2,7 +2,7 @@
 
 [Roadmap](roadmap.md) · [Abnahme und Restarbeiten](restarbeiten.md)
 
-**Planungsstand, kein Entwicklungsauftrag.** Der Start setzt den Abschluss der Weihnachtsveranstaltungen einschließlich der Feier am 18. Dezember 2026 und eine anschließende ausdrückliche Freigabe voraus. Die folgenden Beispiele beschreiben künftiges Verhalten.
+Der ergänzende Auftrag hat die Entwicklung vor der Weihnachtsfeier freigegeben. [Ergebnisse und ausstehende Praxisprüfungen](tests-1.0.1.md). Die folgenden Kriterien bleiben für die Pflege maßgeblich.
 
 ## Praxis und Regressionen
 

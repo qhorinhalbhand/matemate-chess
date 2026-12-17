@@ -72,6 +72,7 @@ trait TeamKnockout
             self::insert('matches',(object)['tournament_id'=>$tid,'round_id'=>$rid,'match_no'=>++$number,
                 'team1_id'=>$last->black_id,'team2_id'=>$last->white_id,'note'=>'']);
         }
+        MatchForecast::capture($tid,(int)max(array_column($matches,'id')));
         self::update('rounds',(object)['id'=>$rid,'status'=>'open']);
         if (!empty($plan['double'])) {
             $offset=$plan['offset']??0;

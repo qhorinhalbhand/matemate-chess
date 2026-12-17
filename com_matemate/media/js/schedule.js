@@ -101,6 +101,18 @@ for (const root of document.querySelectorAll('[data-schedule]')) {
     const countField=input(options,'roundsTotal','number',target()||'',null,{caption:L.rounds,min:1});
     const max=input(options,'max','number',1,null,{min:1});
     const begin=input(options,'timeFirst','time','',null,{caption:L.time});
+    const registration=field('event_time'), period=field('registration_minutes');
+    let automaticTime='';
+    function updateStart() {
+        const time=registration?.value;
+        const total=minutes(time)+Number(period?.value || 0);
+        const valid=time && period?.validity.valid;
+        automaticTime=valid ? clock(total) : '';
+        begin.value=automaticTime;
+        start.value=valid && date() ? iso(date(),Math.floor(total/1440)) : date();
+    }
+    for (const control of [registration,period]) control?.addEventListener('input',updateStart);
+    updateStart();
     const duration=input(options,'duration','number',60,null,{min:1,max:1440});
     const pause=input(options,'pause','number',0,null,{max:1440});
     const end=input(options,'end','time','');
@@ -114,12 +126,12 @@ for (const root of document.querySelectorAll('[data-schedule]')) {
     button(root,'add',()=>{
         const prev=days.at(-1)?.date;
         if (mode.value==='single' && !days.length) {
-            days.push({date:date(),times:Array(Math.max(1,Math.min(255,Math.floor(target()||1)))).fill('')});
+            days.push({date:start.value,times:Array(Math.max(1,Math.min(255,Math.floor(target()||1)))).fill('')});
             render();
             list.querySelector('[data-cal=time]').focus();
             return;
         }
-        days.push({date:mode.value==='partial'?'':prev?iso(prev,1):date(),times:['']});
+        days.push({date:mode.value==='partial'?'':prev?iso(prev,1):start.value,times:['']});
         if (days.length>1 && mode.value==='single') mode.value='individual';
         render();
         list.lastChild.querySelector('input').focus();
@@ -283,7 +295,9 @@ for (const root of document.querySelectorAll('[data-schedule]')) {
             if (!one && until.value && day>until.value) break;
             if (!one && !occurs(day,offset)) continue;
             const times=[];
-            let at=minutes(begin.value);
+            // Only day one has registration. An explicit wizard override applies to every day.
+            const later=one ? index>0 : proposed.length>0;
+            let at=minutes(later && automaticTime && begin.value===automaticTime ? registration.value : begin.value);
             while (remaining && times.length<daily) {
                 if (begin.value) {
                     if (lunch.value && at+len>minutes(lunch.value) && at<minutes(resume.value)) at=minutes(resume.value);
@@ -332,7 +346,7 @@ for (const root of document.querySelectorAll('[data-schedule]')) {
     }
     for (const key of ['format','rounds','expected_entries','event_date','ko_rules[qualification]','ko_rules[cut]','ko_rules[qual_rounds]','ko_rules[double]']) {
         const update=()=>{
-            if (key==='event_date') start.value=date();
+            if (key==='event_date') updateStart();
             countField.value=target()||'';
             render();
         };
