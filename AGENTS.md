@@ -2,7 +2,7 @@
 
 - Current roadmap: docs/roadmap.md. Read docs/rc1-anforderungen.md before RC1. RC1 is a clean installation. Preserve RC and stable data from here on.
 
-- Existing Joomla component `com_matemate`; continue the existing code, no rewrite. Target Joomla 5.4.7 and 6.x (including 6.2), existing PHP and MySQL/MariaDB deployment. Preserve installation and upgrade compatibility.
+- Existing Joomla component `com_matemate`; continue the existing code, no rewrite. From 1.0.2 target only Joomla 6.x starting at 6.2.2, existing PHP and MySQL/MariaDB deployment. Preserve installation and upgrade compatibility.
 - Read README.md, CHANGELOG.md, docs/superpowers/specs/2026-12-06-club-chess-design.md and the current issue/spec before editing. Beta 16 scope: docs/superpowers/specs/2026-12-07-beta16-series.md and docs/codex-beta16-handoff.md.
 - Keep existing tournament modes, pairing policies, names/defaults, prizes, Elo and external rating distinctions, player histories and role behavior. Finalized tournaments and rating history are immutable; series recalculation must never modify them.
 - Use additive, idempotent migrations; preserve existing data. Verify both fresh install and upgrade. No live credentials, real player data or production deployment; this repository is public.

@@ -1,5 +1,10 @@
 # MateMate Chess
 
+## 1.0.2 · 17.12.2026
+
+- [#79](https://github.com/qhorinhalbhand/matemate-chess/issues/79) behebt SQL-Fehler 1064 im Spielerprofil auf MySQL 8 durch Maskierung des Spaltennamens system. Keine Änderung an Wertungslogik, Schema oder Spielerdaten.
+- Ab dieser Version ausschließlich Joomla 6 ab 6.2.2. Dauerhafte Integrationstests für Profile auf MySQL und MariaDB. [Prüfprotokoll](docs/tests-1.0.2.md)
+
 ## 1.0.1 · 17.12.2026
 
 - Vergleichbare Profile mit zwei Verlaufslinien, sortierbares Verzeichnis und Ranglistenfilter. Gleichstände richten sich nach den sichtbaren Punkten.

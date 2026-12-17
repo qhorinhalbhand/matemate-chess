@@ -1,6 +1,12 @@
 # MateMate Chess · Roadmap bis 2.0.0
 
-Stand 17. Dezember 2026 · [1.0.1 Stable](releases/1.0.1.md) · [Prüfprotokoll und offene Abnahmen](tests-1.0.1.md). Weitere Ziele ohne feste Termine.
+## 1.0.2 · SQL-Kompatibilitäts-Hotfix
+
+Ab [1.0.2](releases/1.0.2.md) gilt für die weitere Entwicklung ausschließlich Joomla 6 ab 6.2.2. Die [Profilprüfung](tests-1.0.2.md) auf MySQL und MariaDB bleibt Teil der CI. Alle bisherigen Planungen ab 1.1.0 und offenen Abnahmen aus 1.0.1 bleiben erhalten.
+
+[Milestone 1.0.2](https://github.com/qhorinhalbhand/matemate-chess/milestone/8) · [Issue #79](https://github.com/qhorinhalbhand/matemate-chess/issues/79)
+
+Vorgänger · [1.0.1 Stable](releases/1.0.1.md) · [Prüfprotokoll und offene Abnahmen](tests-1.0.1.md). Weitere Ziele ohne feste Termine.
 
 [Plan für 1.0.1 und Backend-Anzeige](planung-1.0.1.md) · [Offene Punkte aus RC4 und 1.0.0](restarbeiten.md)
 
