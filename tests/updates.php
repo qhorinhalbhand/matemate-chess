@@ -22,6 +22,7 @@ $next = '1.0.0-rc.2';
 foreach ([$from,'1.0.0-beta19','0.9.9','1.0.0-dev','main','1.0.0-rc.0'] as $bad) {
     checkUpdate(!Guard::upgrade($from,$bad), 'invalid upgrade '.$bad);
 }
+checkUpdate(Guard::upgrade('1.0.0','1.0.1') && !Guard::upgrade('1.0.1','1.0.0'), 'stable patch');
 checkUpdate(Guard::upgrade($from,$next) && Guard::upgrade($next,'1.0.0') && Guard::upgrade('1.0.0','1.1.0'), 'version order');
 checkUpdate(!Guard::upgrade('1.0.0',$next), 'stable downgrade');
 $admin = new class {

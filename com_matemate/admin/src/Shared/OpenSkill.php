@@ -28,8 +28,12 @@ final class OpenSkill
         return $player;
     }
 
-    /** @return array{a:array,b:array,probability:float} Probability of A winning before dynamics. */
-    public static function rate(array $teamA, array $teamB, bool $aWon, array $config = []): array
+    public static function predict(array $teamA, array $teamB, array $config = []): float
+    {
+        return self::prior($teamA,$teamB,$config)['prediction'];
+    }
+
+    private static function prior(array $teamA,array $teamB,array $config): array
     {
         $beta = $config['beta'] ?? 25 / 6;
         $tau = $config['tau'] ?? self::TAU;
@@ -51,6 +55,14 @@ final class OpenSkill
         $gap = array_sum(array_column($teamA, 'mu')) - array_sum(array_column($teamB, 'mu'));
         $prior = array_sum($variance) + 2 * $beta ** 2;
         $prediction = self::normalCdf($gap / sqrt($prior));
+        return compact('gap','variance','prior','prediction','tau','kappa');
+    }
+
+    /** @return array{a:array,b:array,probability:float} Probability of A winning before dynamics. */
+    public static function rate(array $teamA, array $teamB, bool $aWon, array $config = []): array
+    {
+        ['gap'=>$gap,'variance'=>$variance,'prior'=>$prior,'prediction'=>$prediction,'tau'=>$tau,'kappa'=>$kappa]
+            = self::prior($teamA,$teamB,$config);
         $c = sqrt($prior + 4 * $tau ** 2);
         // Algebraically equivalent to 1/(1+exp(-gap/c)), including extreme gaps.
         $e = exp(-abs($gap / $c));

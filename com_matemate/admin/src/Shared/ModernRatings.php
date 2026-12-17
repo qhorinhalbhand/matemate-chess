@@ -244,13 +244,19 @@ final class ModernRatings
         return self::normalize($state);
     }
 
+    /** White's score, or null for a game outside this event's Glicko-2 period. */
+    public static function chess960Score(object $game): ?float
+    {
+        if (!empty($game->ko_meta) && KnockoutDuel::meta($game)['rating']!=='960') return null;
+        return match($game->result) {'white'=>1.0,'black'=>0.0,'draw'=>0.5,default=>null};
+    }
+
     private static function chess960(int $tid,array $start,array $config): array
     {
         $games = [];
         $after = $start;
         foreach (MateMateService::singleGames($tid) as $game) {
-            if (!empty($game->ko_meta) && KnockoutDuel::meta($game)['rating']!=='960') continue;
-            $score = match($game->result) {'white'=>1.0,'black'=>0.0,'draw'=>0.5,default=>null};
+            $score = self::chess960Score($game);
             if ($score===null) continue;
             $white = (int)$game->white_id;
             $black = (int)$game->black_id;

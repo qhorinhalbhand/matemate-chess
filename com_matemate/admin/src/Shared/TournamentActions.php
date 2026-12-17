@@ -70,6 +70,8 @@ final class TournamentActions
                     'pairing_source'=>$input->post->getCmd('pairing_source','dwz'),
                     'round_days'=>$input->post->get('round_days','','raw'),
                     'expected_entries'=>$input->post->getInt('expected_entries',0),
+                    'registration_minutes'=>$input->post->get('registration_minutes','30','raw'),
+                    'officials'=>(array)$input->post->get('officials',[],'array'),
                     'event_time'=>$input->post->getString('event_time',''), 'time_control'=>$input->post->getString('time_control',''),
                     'title'=>$input->post->getString('title'), 'event_date'=>$input->post->getString('event_date'),
                     'tournament_type'=>$input->post->getCmd('tournament_type','tandem'), 'prizes'=>(array)$input->post->get('prizes', [], 'array'), 'format'=>$input->post->getCmd('format','swiss_fixed'), 'discipline'=>$input->post->getCmd('discipline','classic'), 'rounds'=>$input->post->getInt('rounds',5),
@@ -83,7 +85,9 @@ final class TournamentActions
                 break;
             case 'create_consolation':
                 $id=Service::createConsolation($input->post->getInt('tournament_id'),
-                    $input->post->getCmd('consolation_mode'),$input->post->getInt('rounds',5),$userId);
+                    $input->post->getCmd('consolation_mode'),$input->post->getInt('rounds',5),$userId,
+                    $input->post->getString('event_time',''),$input->post->get('registration_minutes','30','raw'),
+                    (array)$input->post->get('officials',[],'array'));
                 $input->post->set('return_view','tournaments');
                 $input->post->set('return_id',$id);
                 break;
@@ -93,7 +97,7 @@ final class TournamentActions
             case 'remove_participant':
                 Service::removeParticipant($input->post->getInt('tournament_id'),$input->post->getInt('player_id'));break;
             case 'add_point_adjustment':
-                Service::addPointAdjustment($input->post->getInt('tournament_id'),$input->post->getInt('player_id'),$input->post->getFloat('points'),$input->post->getString('reason'),$userId);break;
+                Service::addPointAdjustment($input->post->getInt('tournament_id'),$input->post->getInt('player_id'),EventDetails::points($input->post->getString('points')),$input->post->getString('reason'),$userId);break;
             case 'correct_single_pairings':
                 Service::correctSinglePairings($input->post->getInt('tournament_id'),$input->post->getInt('round_id'),(array)$input->post->get('correct_pairs',[],'array'),$input->post->getInt('correct_bye'),$input->post->getString('revision'));break;
             case 'set_participant_active':
@@ -137,7 +141,8 @@ final class TournamentActions
             case 'change_event_details':
                 Service::setEventDetails($input->post->getInt('tournament_id'), $input->post->getString('event_date'),
                     $input->post->getString('event_time',''), $input->post->getString('time_control',''),$input->post->get('round_days','','raw'),
-                    $input->post->getInt('expected_entries',0));
+                    $input->post->getInt('expected_entries',0),
+                    $input->post->get('registration_minutes',null,'raw'),$input->post->get('officials',null,'array'));
                 break;
             case 'change_ranking':
                 Service::setRanking($input->post->getInt('tournament_id'),(array)$input->post->get('ranking',[],'array'),

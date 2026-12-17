@@ -55,6 +55,8 @@ CREATE TABLE IF NOT EXISTS `#__matemate_tournaments` (
   `created_by` INT UNSIGNED NOT NULL DEFAULT 0,
   `created` DATETIME NOT NULL,
   `modified` DATETIME NOT NULL,
+  `registration_minutes` INT UNSIGNED NOT NULL DEFAULT 0,
+  `officials` TEXT NULL,
   PRIMARY KEY (`id`),
   KEY `idx_matemate_tournaments_date` (`event_date`),
   KEY `idx_matemate_tournaments_public` (`published`,`archived`)
@@ -123,6 +125,8 @@ CREATE TABLE IF NOT EXISTS `#__matemate_matches` (
   `reported_by` INT UNSIGNED DEFAULT NULL,
   `reported_at` DATETIME DEFAULT NULL,
   `note` VARCHAR(255) NOT NULL DEFAULT '',
+  `forecast` TEXT NULL,
+  `result_log` MEDIUMTEXT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uq_matemate_match_no` (`round_id`,`match_no`),
   KEY `idx_matemate_matches_tournament` (`tournament_id`,`round_id`),
@@ -147,6 +151,7 @@ CREATE TABLE IF NOT EXISTS `#__matemate_rating_history` (
   `change_value` DECIMAL(8,2) NOT NULL,
   `source_type` VARCHAR(20) NOT NULL DEFAULT 'manual',
   `created` DATETIME NOT NULL,
+  `deleted_title` VARCHAR(255) NULL,
   PRIMARY KEY (`id`),
   KEY `idx_matemate_rating_player` (`player_id`,`created`),
   KEY `idx_matemate_rating_tournament` (`tournament_id`)
@@ -242,6 +247,7 @@ CREATE TABLE IF NOT EXISTS `#__matemate_model_history` (
   `change_value` DOUBLE NOT NULL,
   `parameters` TEXT NOT NULL,
   `created` DATETIME NOT NULL,
+  `deleted_title` VARCHAR(255) NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uq_model_history` (`player_id`,`tournament_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -273,7 +279,11 @@ CREATE TABLE IF NOT EXISTS `#__matemate_catalog` (
   `elo` SMALLINT UNSIGNED NOT NULL DEFAULT 0,
   `rapid_elo` SMALLINT UNSIGNED NOT NULL DEFAULT 0,
   `blitz_elo` SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+  `club_id` VARCHAR(24) NOT NULL DEFAULT '',
+  `fide_id` VARCHAR(24) NOT NULL DEFAULT '',
   PRIMARY KEY (`source`,`external_id`),
+  KEY `idx_catalog_fide` (`source`,`fide_id`),
+  KEY `idx_catalog_club` (`source`,`club_id`,`club`),
   KEY `idx_catalog_name` (`name`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
@@ -307,5 +317,24 @@ CREATE TABLE IF NOT EXISTS `#__matemate_ranking_templates` (
   `title` VARCHAR(120) NOT NULL,
   `definition` TEXT NOT NULL,
   `created_by` INT UNSIGNED NOT NULL,
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `#__matemate_catalog_clubs` (
+  `source` VARCHAR(4) NOT NULL,
+  `external_id` VARCHAR(24) NOT NULL,
+  `club_id` VARCHAR(24) NOT NULL DEFAULT '',
+  `club` VARCHAR(190) NOT NULL DEFAULT '',
+  PRIMARY KEY (`source`,`external_id`,`club_id`,`club`),
+  KEY `idx_catalog_membership` (`source`,`club_id`,`club`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `#__matemate_maintenance_log` (
+  `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `actor_id` INT UNSIGNED NOT NULL,
+  `created` DATETIME NOT NULL,
+  `operation` VARCHAR(24) NOT NULL,
+  `target_id` INT UNSIGNED NOT NULL,
+  `affected_ids` MEDIUMTEXT NOT NULL,
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

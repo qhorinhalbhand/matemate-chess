@@ -98,3 +98,10 @@
 .mm-calendar button { margin:.25rem .25rem .25rem 0; white-space:normal; }
 .mm-calendar .mm-review { white-space:pre-wrap; }
 .mm-calendar [hidden] { display:none !important; }
+
+.mm-rating-chart svg { display:block; width:100%; max-width:42rem; margin:.75rem auto; }
+.mm-rating-chart label { margin:0 1rem 0 .4rem; border-bottom:3px solid; }
+.mm-rating-chart .mm-openskill, .mm-rating-chart label[for="mm-openskill"] { color:var(--bs-link-color,LinkText); }
+.mm-rating-chart label[for="mm-glicko2"] { border-bottom-style:dashed; }
+.mm-glicko2 polyline { stroke-dasharray:6 3; }
+#mm-openskill:not(:checked) ~ svg .mm-openskill, #mm-glicko2:not(:checked) ~ svg .mm-glicko2 { display:none; }

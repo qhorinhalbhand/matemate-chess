@@ -32,7 +32,15 @@ with sync_playwright() as pw:
     fields.update(username=os.environ["MM_QA_USER"], passwd=os.environ["MM_QA_PASSWORD"])
     page.request.post(admin, form=fields, max_redirects=0, timeout=90000)
     page.goto(admin + "?option=com_matemate&view=tournaments&kind=single")
-    assert page.locator('[name=event_time]').first.input_value() == "00:00"
+    clock = page.locator('[name=event_time]').first
+    assert clock.evaluate('e=>e.required && !e.value')
+    period = page.locator('[name=registration_minutes]').first
+    assert period.input_value() == "30"
+    clock.fill("23:45")
+    assert page.locator('[data-cal=timeFirst]').first.input_value() == "00:15"
+    period.fill("0")
+    assert page.locator('[data-cal=timeFirst]').first.input_value() == "23:45"
+    clock.fill("10:00")
     form = page.locator('form:has(select[name=format])').first
     expected = form.locator('input[name=expected_entries]')
     form.locator('select[name=discipline]').select_option('classic')
@@ -80,8 +88,22 @@ with sync_playwright() as pw:
     if not roadmap.evaluate("element=>element.open"):
         roadmap.locator("summary").click()
     roadmap.locator("li").first.wait_for(state="visible")
-    assert "1.0.0 Stable" in roadmap.inner_text() and "rc.1" not in roadmap.inner_text(), roadmap.inner_text()
+    assert "1.0.1 Stable" in roadmap.inner_text() and "rc.1" not in roadmap.inner_text(), roadmap.inner_text()
     assert "Beta 16" not in roadmap.inner_text()
+    assert roadmap.locator('li').count()==9
+    for theme, width in (('dark',390),('light',768),('dark',1366)):
+        page.set_viewport_size(dict(width=width,height=800))
+        page.emulate_media(color_scheme=theme)
+        page.evaluate("theme=>document.documentElement.dataset.bsTheme=theme",theme)
+        page.context.set_offline(True)
+        summary=roadmap.locator('summary')
+        summary.focus()
+        summary.press('Enter')
+        assert not roadmap.evaluate("element=>element.open")
+        summary.press('Space')
+        assert roadmap.evaluate("e=>e.open && e.scrollWidth<=e.clientWidth+1")
+        page.context.set_offline(False)
+    page.set_viewport_size(dict(width=1920,height=1080))
     page.goto(admin + "?option=com_matemate&view=series")
     assert page.locator("select[name=status]").input_value() == "current"
     page.goto(args.base + "/index.php?option=com_matemate&view=archive")

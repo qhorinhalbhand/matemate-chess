@@ -69,9 +69,9 @@ trait Consolation
         return isset($link['pool'])?array_intersect($eligible,$link['pool']):$eligible;
     }
 
-    public static function createConsolation(int $id,string $mode,int $rounds,int $userId): int
+    public static function createConsolation(int $id,string $mode,int $rounds,int $userId,string $time,string $period='30',array $officials=[]): int
     {
-        return self::transactional(static function() use ($id,$mode,$rounds,$userId): int {
+        return self::transactional(static function() use ($id,$mode,$rounds,$userId,$time,$period,$officials): int {
             $main=self::lockTournament($id);
             if ($main->archived || !in_array($mode,['swiss','ko','rolling','automatic'],true)
                 || $rounds<1 || $rounds>30 || self::consolationChild($id)) {
@@ -82,6 +82,7 @@ trait Consolation
             $child=self::createTournament([
                 'title'=>Text::_('COM_MATEMATE_CONSOLATION').' #'.$id.' · '.mb_substr($main->title,0,100),
                 'format'=>$mode==='ko'?self::FORMAT_SINGLE_KO:self::FORMAT_SINGLE_SWISS,
+                'event_time'=>$time,'registration_minutes'=>$period,'officials'=>$officials,
                 'discipline'=>$main->discipline,'event_date'=>$main->event_date,'rounds'=>$rounds,
                 'nickname_only'=>$main->nickname_only,'rating_mode'=>'unrated','time_control'=>$main->time_control??'',
                 'pairing_source'=>json_decode($main->rating_policy??'',true)['pairing_source']??'dwz',

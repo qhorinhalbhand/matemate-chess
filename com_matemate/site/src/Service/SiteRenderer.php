@@ -20,6 +20,7 @@ use Joomla\CMS\Router\Route;
 use MateMate\Component\MateMate\Administrator\Shared\MateMateService as S;
 use MateMate\Component\MateMate\Administrator\Shared\RatingEngine as R;
 use MateMate\Component\MateMate\Administrator\Shared\RatingRenderer as Ratings;
+use MateMate\Component\MateMate\Administrator\Shared\RatingTimeline;
 use MateMate\Component\MateMate\Administrator\Shared\ModernRatings;
 use MateMate\Component\MateMate\Administrator\Shared\TournamentRules as Rules;
 use MateMate\Component\MateMate\Administrator\Shared\SingleRenderer;
@@ -119,7 +120,7 @@ class SiteRenderer
             default => $this->tournaments(),
         };
 
-        return '<div class="matemate-public container">'.Branding::frontend('header').'<header class="matemate-head"><h1>'.S::h(Text::_('COM_MATEMATE_PUBLIC_TITLE')).'</h1><nav><a href="' . $this->url('tournaments') . '">Aktuelle Turniere</a><a href="' . $this->url('archive') . '">'.S::h(Text::_('COM_MATEMATE_COMPLETED_EVENTS')).'</a><a href="' . $this->url('serieslist') . '">' . S::h(Text::_('COM_MATEMATE_SERIES_CURRENT')) . '</a><a href="' . $this->url('seriesarchive') . '">' . S::h(Text::_('COM_MATEMATE_SERIES_ARCHIVED')) . '</a><a href="' . $this->url('players') . '">Spielerverzeichnis</a><a href="' . $this->url('ranking') . '">ELO-Rangliste</a>' . (Rules::canFrontendManage(Factory::getApplication()->getIdentity()) ? '<a href="'.$this->url('manage').'">Turnierleitung</a>' : '') . '</nav></header>' . $body . Branding::frontend('footer').'</div>';
+        return '<div class="matemate-public container">'.Branding::frontend('header').'<header class="matemate-head"><h1>'.S::h(Text::_('COM_MATEMATE_PUBLIC_TITLE')).'</h1><nav><a href="' . $this->url('tournaments') . '">Aktuelle Turniere</a><a href="' . $this->url('archive') . '">'.S::h(Text::_('COM_MATEMATE_COMPLETED_EVENTS')).'</a><a href="' . $this->url('serieslist') . '">' . S::h(Text::_('COM_MATEMATE_SERIES_CURRENT')) . '</a><a href="' . $this->url('seriesarchive') . '">' . S::h(Text::_('COM_MATEMATE_SERIES_ARCHIVED')) . '</a><a href="' . $this->url('players') . '">'.Text::_('COM_MATEMATE_PROFILE_DIRECTORY').'</a><a href="' . $this->url('ranking') . '">ELO · '.Text::_('COM_MATEMATE_PROFILE_RANKING').'</a>' . (Rules::canFrontendManage(Factory::getApplication()->getIdentity()) ? '<a href="'.$this->url('manage').'">Turnierleitung</a>' : '') . '</nav></header>' . $body . Branding::frontend('footer').'</div>';
     }
 
     private function overviewTabs(string $active): string
@@ -249,7 +250,7 @@ class SiteRenderer
                 $p=$this->participantIndex[$pid]??null;
                 return $p?$this->eventPlayer($pid,$p->snapshot_first,$p->snapshot_last,$p->snapshot_nickname):'Unbekannt';
             };
-        $offers=OpeningBook::commentHtml($t).PlayingDays::summary($t).EventDetails::offers($t);
+        $offers=EventDetails::contacts($t).OpeningBook::commentHtml($t).PlayingDays::summary($t).EventDetails::offers($t);
         $prizes=\MateMate\Component\MateMate\Administrator\Shared\PrizeEngine::render($t,$name,false);
         if (S::isSingle($t)) {
             $html='<div class="matemate-back"><a href="'.$this->url('tournaments').'">Zur Turnierübersicht</a></div><section class="matemate-title"><h2>'.S::h($t->title).'</h2><p>'.S::h(S::formatLabel($t)).' · '.S::h(EventDetails::summary($t)).' · '.S::h(R::modeLabel($t->rating_mode)).'</p></section>'.$offers.'<h3>Teilnehmer ('.count($participants).')</h3><div class="matemate-table-wrap"><table class="matemate-table"><thead><tr><th>Spieler/-in</th><th>'.Ratings::seedLabel($t).' bei Anmeldung</th></tr></thead><tbody>';
@@ -326,7 +327,7 @@ class SiteRenderer
                     $winner = (((int) $m->winner_team_id === (int) $m->team1_id) ? $a : $b) . ' gewinnt';
                 }
                 if ($m->forfeit) $winner.=' '.Text::_('COM_MATEMATE_RR_FORFEIT');
-                $html .= '<article class="matemate-match"><div class="matemate-match-main"><span class="matemate-match-no">' . (int) $m->match_no . '</span><div class="matemate-match-body"><div class="matemate-team-pair"><div class="matemate-team-side"><small>Team 1 – links · wählt als Zweites</small><strong>' . $a . '</strong></div><span class="matemate-vs">gegen</span><div class="matemate-team-side"><small>Team 2 – rechts · wählt zuerst</small><strong>' . $b . '</strong></div></div><small>' . ($winner ? $winner : 'Ergebnis offen') . '</small></div></div>';
+                $html .= '<article class="matemate-match"><div class="matemate-match-main"><span class="matemate-match-no">' . (int) $m->match_no . '</span><div class="matemate-match-body"><div class="matemate-team-pair"><div class="matemate-team-side"><small>Team 1 – links · wählt als Zweites</small><strong>' . $a . '</strong></div><span class="matemate-vs">gegen</span><div class="matemate-team-side"><small>Team 2 – rechts · wählt zuerst</small><strong>' . $b . '</strong></div></div><small>' . ($winner ? $winner : 'Ergebnis offen') . '</small>'.\MateMate\Component\MateMate\Administrator\Shared\MatchForecast::render($m).'</div></div>';
                 $normalReport = $canReport && (int)$round->round_no === $latest;
                 $historical = !$normalReport && $canCorrect && (int)$m->winner_team_id > 0;
                 if ($normalReport || $historical) {
@@ -370,37 +371,139 @@ class SiteRenderer
         return $html . ($rounds?$pairButton:'') . '</section>';
     }
 
+    private function rankingFilters(array $players): array
+    {
+        $input = Factory::getApplication()->getInput();
+        $clubs = [];
+        foreach ($players as $p) {
+            if (PublicIdentity::restrictedLabel($p)!==null) continue;
+            $club = trim($p->club ?? '');
+            if ($club!=='') $clubs[$club] = $club;
+        }
+        natcasesort($clubs);
+        $options = [
+            'club'=>$clubs,
+            'age'=>['u18'=>'U18','adult'=>'18–59','senior'=>'60+'],
+            'gender'=>['f'=>Text::_('COM_MATEMATE_PROFILE_F'),'m'=>Text::_('COM_MATEMATE_PROFILE_M'),'d'=>Text::_('COM_MATEMATE_PROFILE_D')],
+        ];
+        $html = '<form method="get" class="d-flex flex-wrap gap-2 align-items-end mb-3">'
+            .'<input type="hidden" name="option" value="com_matemate"><input type="hidden" name="view" value="ranking">';
+        foreach (['Itemid','lang'] as $name) {
+            if ($value=$input->getCmd($name)) $html .= '<input type="hidden" name="'.$name.'" value="'.S::h($value).'">';
+        }
+        $filters = [];
+        foreach ($options as $key=>$items) {
+            $value = $input->getString('mm_'.$key);
+            $filters[$key] = isset($items[$value]) ? $value : '';
+            $html .= '<label class="mw-100">'.Text::_('COM_MATEMATE_PROFILE_'.strtoupper($key))
+                .'<select class="form-select" name="mm_'.$key.'"><option value="">'.Text::_('COM_MATEMATE_PROFILE_ALL').'</option>';
+            foreach ($items as $id=>$item) {
+                $html .= '<option value="'.S::h($id).'"'.($filters[$key]===(string)$id?' selected':'').'>'.S::h($item).'</option>';
+            }
+            $html .= '</select></label>';
+        }
+        $regular = $input->getInt('mm_regular')===1;
+        $html .= '<label><input type="checkbox" name="mm_regular" value="1"'.($regular?' checked':'').'> '.Text::_('COM_MATEMATE_PROFILE_REGULAR').'</label>'
+            .'<button class="btn btn-primary">'.Text::_('COM_MATEMATE_PROFILE_FILTER').'</button></form>';
+        if (array_filter($filters,'strlen')) {
+            $year = (int)date('Y');
+            $players = array_filter($players,static function($p)use($filters,$year){
+                // Attribute queries must not identify first-name-only players.
+                if (PublicIdentity::restrictedLabel($p)!==null) return false;
+                if ($filters['club']!=='' && trim($p->club??'')!==$filters['club']) return false;
+                if ($filters['gender']!=='' && ($p->gender??'')!==$filters['gender']) return false;
+                if ($filters['age']==='') return true;
+                $born = (int)($p->birth_year??0);
+                if (!$born || $born>$year) return false;
+                $age = $year-$born;
+                return $filters['age']===($age<18?'u18':($age<60?'adult':'senior'));
+            });
+        }
+        return [$html,$players,$regular];
+    }
+
     private function directory(bool $ranking): string
     {
-        $players = array_values(array_filter(S::players(), [PublicIdentity::class, 'listed']));
-        $states = ModernRatings::states(array_column($players, 'id'));
+        $input = Factory::getApplication()->getInput();
+        $players = array_filter(S::players(), [PublicIdentity::class,'listed']);
         $html = '<p class="matemate-footnote">'.Text::_('COM_MATEMATE_PROVISIONAL_HINT').'</p>';
-        foreach (($ranking ? array_keys(Ratings::LABELS) : ['openskill']) as $system) {
-            if ($ranking) {
-                usort($players, static fn($a, $b) => $states[$b->id][$system]['rating'] <=> $states[$a->id][$system]['rating']
-                    ?: strcasecmp($a->last_name, $b->last_name) ?: strcasecmp($a->first_name, $b->first_name) ?: (int)$a->id <=> (int)$b->id);
+        $regular = false;
+        if ($ranking) {
+            [$form,$players,$regular] = $this->rankingFilters($players);
+            $html .= $form.'<p>'.Text::_('COM_MATEMATE_PROFILE_ORDER').'</p>';
+        } else {
+            $html .= '<a href="'.$this->url('players').'">'.Text::_('COM_MATEMATE_PROFILE_RESET').'</a>';
+        }
+        $states = ModernRatings::states(array_column($players,'id'));
+        $labels = [
+            'name'=>Text::_('COM_MATEMATE_PROFILE_NAME'),'nickname'=>Text::_('COM_MATEMATE_PROFILE_ALIAS'),
+            'dwz'=>'DWZ','openskill'=>'Tandem-ELO','glicko2'=>'Chess960-ELO',
+            'elo'=>Text::_('COM_MATEMATE_PROFILE_CLASSIC'),'rapid_elo'=>'Rapid-ELO','blitz_elo'=>'Blitz-ELO',
+            'played'=>Text::_('COM_MATEMATE_RATED_GAMES'),'active'=>Text::_('COM_MATEMATE_PROFILE_STATUS'),
+        ];
+        $ratings = ['dwz','openskill','glicko2','elo','rapid_elo','blitz_elo'];
+        $sort = $input->getCmd('mm_sort');
+        if (!isset($labels[$sort]) || $sort==='played') $sort='';
+        $ascending = $input->getCmd('mm_dir')==='asc';
+        $values = [];
+        $nameKey = static fn($name)=>strtr(mb_strtolower((string)$name,'UTF-8'),['ä'=>'a','ö'=>'o','ü'=>'u','ß'=>'ss']);
+        foreach ($players as $p) {
+            $restricted = PublicIdentity::restrictedLabel($p);
+            $values[$p->id] = [
+                'name'=>$nameKey($restricted ?? $p->last_name."\0".$p->first_name),
+                'nickname'=>$restricted===null?$nameKey($p->nickname):'',
+                'active'=>(int)$p->active,
+            ];
+            foreach ($ratings as $field) {
+                $values[$p->id][$field] = isset(Ratings::LABELS[$field])
+                    ? (int)round($states[$p->id][$field]['rating']) : ((int)($p->$field??0) ?: null);
             }
-            $html .= '<section class="matemate-section"><h2>'.($ranking ? Ratings::LABELS[$system].'-Rangliste' : 'Spielerverzeichnis').'</h2>'
-                .'<p>'.count($players).' Spieler · Profil durch Klick auf den Namen öffnen.</p>'
-                .'<div class="matemate-table-wrap"><table class="matemate-table"><thead><tr>'.($ranking ? '<th>Platz</th>' : '')
-                .'<th>Spieler/-in</th><th>Kampfname</th><th>DWZ</th><th>'.Ratings::LABELS[$system].'</th><th>'
-                .($ranking ? Text::_('COM_MATEMATE_RATED_GAMES') : 'Chess960-ELO').'</th><th>Status</th></tr></thead><tbody>';
-            $rank = 0;
-            $previous = null;
-            foreach ($players as $i=>$p) {
-                $state = $states[$p->id][$system];
-                if ($previous === null || (float)$state['rating'] !== $previous) $rank = $i + 1;
-                $previous = (float)$state['rating'];
+        }
+        foreach ($ranking ? array_keys(Ratings::LABELS) : [null] as $system) {
+            $rows = $regular ? array_filter($players,static fn($p)=>!$states[$p->id][$system]['provisional']) : $players;
+            $order = $ranking ? [$system,'dwz'] : $ratings;
+            $columns = array_merge(['name','nickname'],$order,$ranking?['played']:[],['active']);
+            $keys = array_fill_keys($order,-1)+['name'=>1];
+            if (!$ranking && $sort!=='') $keys = [$sort=>$ascending?1:-1]+$keys;
+            usort($rows,static function($a,$b)use($keys,$values){
+                foreach ($keys as $key=>$direction) {
+                    $x=$values[$a->id][$key]; $y=$values[$b->id][$key];
+                    if (($x===null)!==($y===null)) return $x===null?1:-1;
+                    $cmp = is_string($x) ? strcmp($x,(string)$y) : ($x<=>$y);
+                    if ($cmp) return $direction*$cmp;
+                }
+                return (int)$a->id <=> (int)$b->id;
+            });
+            $html .= '<section class="matemate-section"><h2>'.($ranking ? $labels[$system].' · '.Text::_('COM_MATEMATE_PROFILE_RANKING') : Text::_('COM_MATEMATE_PROFILE_DIRECTORY')).'</h2>'
+                .'<p>'.count($rows).' · '.Text::_('COM_MATEMATE_PROFILE_LINK').'</p><div class="matemate-table-wrap"><table class="matemate-table"><thead><tr>'
+                .($ranking?'<th>'.Text::_('COM_MATEMATE_PROFILE_PLACE').'</th>':'');
+            foreach ($columns as $key) {
+                $title = $labels[$key];
+                $current = !$ranking && $sort===$key;
+                if (!$ranking) {
+                    $dir = ($current ? !$ascending : in_array($key,['name','nickname'],true))?'asc':'desc';
+                    $title = '<a href="'.$this->url('players','&mm_sort='.$key.'&mm_dir='.$dir).'">'.$title.($current?($ascending?' ↑':' ↓'):'').'</a>';
+                }
+                $html .= '<th scope="col"'.($current?' aria-sort="'.($ascending?'ascending':'descending').'"':'').'>'.$title.'</th>';
+            }
+            $html .= '</tr></thead><tbody>';
+            foreach ($rows as $i=>$p) {
                 $restricted = PublicIdentity::restrictedLabel($p);
-                $label = $restricted === null
-                    ? $this->playerAnchor((int)$p->id, trim($p->first_name.' '.$p->last_name))
-                    : S::h($restricted);
-                $html .= '<tr>'.($ranking ? '<td>'.$rank.'</td>' : '').'<td>'.$label
-                    .'</td><td>'.($restricted === null ? S::h($p->nickname) : '–').'</td><td>'.(int)$p->dwz.'</td><td>'.Ratings::number($state)
-                    .'</td><td>'.($ranking ? (int)$state['played'] : Ratings::number($states[$p->id]['glicko2']))
-                    .'</td><td>'.((int)$p->active ? 'Aktiv' : 'Inaktiv').'</td></tr>';
+                $html .= '<tr>'.($ranking?'<td>'.($i+1).'</td>':'');
+                foreach ($columns as $key) {
+                    $value = match ($key) {
+                        'name'=>$restricted===null ? $this->playerAnchor((int)$p->id,trim($p->first_name.' '.$p->last_name)) : S::h($restricted),
+                        'nickname'=>$restricted===null ? S::h($p->nickname) : '–',
+                        'openskill','glicko2'=>Ratings::number($states[$p->id][$key]),
+                        'played'=>(int)$states[$p->id][$system]['played'],
+                        'active'=>Text::_($p->active?'COM_MATEMATE_PROFILE_ACTIVE':'COM_MATEMATE_PROFILE_INACTIVE'),
+                        default=>$values[$p->id][$key]??'–',
+                    };
+                    $html .= '<td>'.$value.'</td>';
+                }
+                $html .= '</tr>';
             }
-            if (!$players) $html .= '<tr><td colspan="'.($ranking ? 7 : 6).'">Noch keine Spieler vorhanden.</td></tr>';
+            if (!$rows) $html .= '<tr><td colspan="'.(count($columns)+(int)$ranking).'">'.Text::_('COM_MATEMATE_PROFILE_EMPTY').'</td></tr>';
             $html .= '</tbody></table></div></section>';
         }
         return $html;
@@ -408,9 +511,10 @@ class SiteRenderer
 
     private function player(int $id): string
     {
+        $tr = static fn($key)=>Text::_('COM_MATEMATE_PROFILE_'.$key);
         $p = S::player($id);
         if (!$p || PublicIdentity::restrictedLabel($p) !== null) {
-            return '<div class="matemate-empty">Spieler/-in nicht gefunden.</div>';
+            return '<div class="matemate-empty">'.$tr('NOT_FOUND').'</div>';
         }
         $history = S::playerTournamentHistory($id, true);
         $rating = S::ratingHistory($id);
@@ -425,47 +529,27 @@ class SiteRenderer
         $stats = S::playerRatingStats($p);
         $name = trim($p->first_name . ' ' . $p->last_name);
         $initials = mb_strtoupper(mb_substr($p->first_name, 0, 1) . mb_substr($p->last_name, 0, 1));
-        $html = '<div class="matemate-back"><a href="' . $this->url('tournaments') . '">← Zur Turnierübersicht</a></div><section class="matemate-profile"><div class="matemate-profile-head"><div class="matemate-avatar">' . S::h($initials) . '</div><div><div class="matemate-kicker">Spielerprofil</div><h2>' . S::h($name) . '</h2>' . ($p->nickname ? '<p>Kampfname: ' . S::h($p->nickname) . '</p>' : '') . '</div></div><div class="matemate-ratings"><div><span>DWZ</span><strong>' . (int) $p->dwz . '</strong></div><div><span>Chess960-ELO</span><strong>' . Ratings::number($states['glicko2']) . '</strong></div><div><span>Aktuelle Tandem-ELO</span><strong>' . Ratings::number($states['openskill']) . '</strong></div>';
-        foreach (['Klassik-ELO'=>'elo','Rapid-ELO'=>'rapid_elo','Blitz-ELO'=>'blitz_elo'] as $label=>$field) {
+        $html = '<div class="matemate-back"><a href="' . $this->url('tournaments') . '">← '.$tr('BACK').'</a></div><section class="matemate-profile"><div class="matemate-profile-head"><div class="matemate-avatar">' . S::h($initials) . '</div><div><div class="matemate-kicker">'.$tr('TITLE').'</div><h2>' . S::h($name) . '</h2>' . ($p->nickname ? '<p>'.$tr('ALIAS').': ' . S::h($p->nickname) . '</p>' : '') . '</div></div><h3>'.Text::_('COM_MATEMATE_PROFILE_EXTERNAL').'</h3><div class="matemate-ratings">';
+        foreach (['DWZ'=>'dwz',Text::_('COM_MATEMATE_PROFILE_CLASSIC')=>'elo','Rapid-ELO'=>'rapid_elo','Blitz-ELO'=>'blitz_elo'] as $label=>$field) {
             $html.='<div><span>'.S::h($label).'</span><strong>'.((int)($p->$field??0)?:'–').'</strong></div>';
         }
-        foreach (['Höchste Tandem-ELO'=>R::display($stats['peak']), 'Gewertete Begegnungen (Tandem)'=>$stats['played'], 'Siege (gewertet, Tandem)'=>$stats['wins'], 'Niederlagen (gewertet, Tandem)'=>$stats['losses']] as $label=>$value) {
-            $html .= '<div><span>' . S::h($label) . '</span><strong>' . S::h($value) . '</strong></div>';
-        }
-        $html .= '</div><p class="matemate-footnote">Die Tandem-ELO-Statistik umfasst alle abgeschlossenen gewerteten Tandembegegnungen, auch aus nicht veröffentlichten Turnieren. Freilose zählen nicht. '.Text::_('COM_MATEMATE_PROVISIONAL_HINT').'</p></section>';
-        $html .= Ratings::profile($states, $modelHistory, true);
+        $html .= '</div></section>'.Ratings::profile($states, [], true, $stats);
         $html .= PlayerStatsRenderer::render(S::playerGameStats($id,true),true);
+        $timeline = new RatingTimeline($rating,$modelHistory);
+        $html .= $timeline->chart();
 
-        $values = [];
-        foreach ($rating as $r) {
-            $values[] = (float) $r->value_after;
-        }
-        if (count($values) > 1) {
-            $min = min($values);
-            $max = max($values);
-            $range = max(1, $max - $min);
-            $points = [];
-            $count = count($values);
-            foreach ($values as $i => $value) {
-                $x = 8 + ($count === 1 ? 0 : ($i * 284 / ($count - 1)));
-                $y = 86 - (($value - $min) / $range * 72);
-                $points[] = round($x, 1) . ',' . round($y, 1);
-            }
-            $html .= '<section class="matemate-section"><h3>Tandem-ELO-Verlauf</h3><div class="matemate-chart"><svg viewBox="0 0 300 100" role="img" aria-label="Grafik des Tandem-ELO-Verlaufs"><polyline points="' . S::h(implode(' ', $points)) . '" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg></div></section>';
-        }
-
-        $html .= '<section class="matemate-section"><h3>Turnierhistorie</h3><div class="matemate-table-wrap"><table class="matemate-table"><thead><tr><th>Turnier</th><th>Datum</th><th>Disziplin</th><th>Platzierung</th><th>Punkte</th><th>Interne ELO-Änderung</th><th>Mitspieler</th><th>Status</th></tr></thead><tbody>';
+        $html .= '<section class="matemate-section"><h3>'.$tr('HISTORY').'</h3><div class="matemate-table-wrap"><table class="matemate-table"><thead><tr><th>'.$tr('TOURNAMENT').'</th><th>'.$tr('DATE').'</th><th>'.$tr('DISCIPLINE').'</th><th>'.$tr('PLACE').'</th><th>'.$tr('POINTS').'</th><th>'.$tr('CHANGE').'</th><th>'.$tr('PARTNERS').'</th><th>'.$tr('STATUS').'</th></tr></thead><tbody>';
         foreach ($history as $h) {
             $this->nicknameOnly = (int)$h->nickname_only===1; $this->nameOnly = (int)$h->nickname_only===2;
             $participants = S::tournamentPlayers((int) $h->tournament_id);
             $this->participantIndex = array_column($participants, null, 'player_id');
             $this->eventAliases = Rules::eventAliases((int) $h->tournament_id, $participants);
             $single=S::isSingle($h);
-            $discipline=$single?(SingleEngine::DISCIPLINES[$h->discipline??'classic']??'Schach'):'Tandem';
+            $discipline=$single?(match ($h->discipline??'classic') {'classic'=>$tr('STANDARD'),'opening'=>$tr('OPENING'),default=>SingleEngine::DISCIPLINES[$h->discipline]??'–'}):'Tandem';
             if ($single && ($h->discipline??'')!=='960') {
-                $delta='Keine interne Wertung';
+                $delta=Text::_('COM_MATEMATE_PROFILE_NONE');
             } elseif ($h->rating_mode==='unrated') {
-                $delta=$single?'Chess960-ELO: ungewertet':'Tandem: ungewertet';
+                $delta=($single?'Chess960-ELO':'Tandem-ELO').': '.Text::_('COM_MATEMATE_PROFILE_UNRATED');
             } else {
                 $system=$single?'glicko2':'openskill';
                 $change=$deltas[$h->tournament_id][$system]??null;
@@ -478,25 +562,15 @@ class SiteRenderer
             $partners = S::playerPartnersInTournament((int) $h->tournament_id, $id);
             $partnerLabels = [];
             foreach ($partners as $partner) {
-                $partnerLabels[] = $this->eventPlayer((int)$partner->player_id, $partner->name, '', $partner->nickname) . ($partner->rounds_played > 1 ? ' <small>(' . (int) $partner->rounds_played . ' Runden)</small>' : '');
+                $partnerLabels[] = $this->eventPlayer((int)$partner->player_id, $partner->name, '', $partner->nickname) . ($partner->rounds_played > 1 ? ' <small>(' . (int) $partner->rounds_played . ' '.$tr('ROUNDS').')</small>' : '');
             }
-            $html .= '<tr><td><a href="' . $this->url('tournament', '&id=' . (int) $h->tournament_id) . '">' . S::h($h->title) . '</a></td><td>' . S::h(EventDetails::summary($h)) . '</td><td>'.S::h($discipline).(!empty($h->gameFacts)?\MateMate\Component\MateMate\Administrator\Shared\GameFacts::history($h->gameFacts,$id):'').'</td><td>' . ($h->rank ? (int) $h->rank . '. Platz' : '–') . '</td><td>'.S::h($h->points??'–').'</td><td>' . S::h($delta) . '</td><td>' . ($partnerLabels ? implode(', ', $partnerLabels) : '–') . '</td><td>' . ((int) $h->archived ? 'Archiviert' : 'Aktuell') . '</td></tr>';
+            $html .= '<tr><td><a href="' . $this->url('tournament', '&id=' . (int) $h->tournament_id) . '">' . S::h($h->title) . '</a></td><td>' . S::h(EventDetails::summary($h)) . '</td><td>'.S::h($discipline).(!empty($h->gameFacts)?\MateMate\Component\MateMate\Administrator\Shared\GameFacts::history($h->gameFacts,$id):'').'</td><td>' . ($h->rank ? (int) $h->rank : '–') . '</td><td>'.S::h($h->points??'–').'</td><td>' . S::h($delta) . '</td><td>' . ($partnerLabels ? implode(', ', $partnerLabels) : '–') . '</td><td>' . ((int) $h->archived ? $tr('ARCHIVED') : $tr('RECENT')) . '</td></tr>';
         }
         if (!$history) {
-            $html .= '<tr><td colspan="8">Für diese Person liegen noch keine veröffentlichten Turnierteilnahmen vor.</td></tr>';
+            $html .= '<tr><td colspan="8">'.$tr('NO_HISTORY').'</td></tr>';
         }
-        $html .= '</tbody></table></div><p class="matemate-footnote">Archivierte, veröffentlichte Turniere bleiben hier dauerhaft sichtbar. Nicht veröffentlichte Turniere bleiben privat.</p></section>';
+        $html .= '</tbody></table></div><p class="matemate-footnote">'.$tr('PRIVACY').'</p></section>';
 
-        $html .= '<section class="matemate-section"><h3>Tandem-ELO-Wertungsänderungen</h3><div class="matemate-table-wrap"><table class="matemate-table"><thead><tr><th>Datum</th><th>Anlass</th><th>Vorher</th><th>Änderung</th><th>Nachher</th></tr></thead><tbody>';
-        foreach (array_reverse($rating) as $r) {
-            $cause = $r->tournament_id ? ($r->tournament_title ?: 'Tandemturnier').' · '.match($r->rating_mode) {
-                'openskill'=>'OpenSkill', 'auto'=>'ELO (K automatisch)', default=>'ELO (K fest)',
-            } : 'Manuelle Korrektur';
-            $html .= '<tr><td>' . S::h(date('d.m.Y', strtotime($r->created))) . '</td><td>' . S::h($cause) . '</td><td>' . R::display((float) $r->value_before) . '</td><td>' . R::displayDelta((float) $r->change_value) . '</td><td>' . R::display((float) $r->value_after) . '</td></tr>';
-        }
-        if (!$rating) {
-            $html .= '<tr><td colspan="5">Noch keine Wertungsänderungen protokolliert.</td></tr>';
-        }
-        return $html . '</tbody></table></div></section>';
+        return $html.$timeline->tables();
     }
 }

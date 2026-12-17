@@ -10,6 +10,8 @@ namespace MateMate\Component\MateMate\Administrator\Shared;
 use Joomla\CMS\Factory;
 use Joomla\Database\DatabaseInterface;
 
+require_once __DIR__ . '/Maintenance.php';
+require_once __DIR__ . '/MatchForecast.php';
 require_once __DIR__ . '/StrictRules.php';
 require_once __DIR__ . '/GameFacts.php';
 require_once __DIR__ . '/PublicIdentity.php';
@@ -164,6 +166,29 @@ final class MateMateService
             ->from($db->quoteName('#__matemate_rating_history'))->where('player_id = ' . (int) $player->id);
         $db->setQuery($q);
         $stats['peak'] = max((float) $player->tandem_elo, (float) $db->loadResult());
+        $chess = ['peak'=>(float)$player->chess960_elo, 'played'=>0, 'wins'=>0, 'draws'=>0, 'losses'=>0];
+        // Include manual changes and retained historical states in the peak, never in the game count.
+        $q = $db->getQuery(true)->select('before_state, after_state')
+            ->from($db->quoteName('#__matemate_model_history'))->where('player_id = '.(int)$player->id)
+            ->where('system = '.$db->quote('glicko2'));
+        foreach (self::fetchAll($q) as $row) {
+            foreach ([$row->before_state, $row->after_state] as $json) {
+                $chess['peak'] = max($chess['peak'], (float)json_decode($json,true)['rating']);
+            }
+        }
+        $q = $db->getQuery(true)->select('g.white_id, g.result, g.ko_meta')
+            ->from($db->quoteName('#__matemate_single_games','g'))
+            ->join('INNER',$db->quoteName('#__matemate_tournaments','t').' ON t.id = g.tournament_id')
+            ->where('(g.white_id = '.(int)$player->id.' OR g.black_id = '.(int)$player->id.')')
+            ->where('t.status = '.$db->quote('completed'))->where('t.rating_mode = '.$db->quote('glicko2'));
+        foreach (self::fetchAll($q) as $game) {
+            $score = ModernRatings::chess960Score($game);
+            if ($score===null) continue;
+            if ((int)$game->white_id !== (int)$player->id) $score = 1.0 - $score;
+            ++$chess['played'];
+            ++$chess[match($score){1.0=>'wins',0.5=>'draws',default=>'losses'}];
+        }
+        $stats['chess960'] = $chess;
         return $stats;
     }
 
@@ -406,7 +431,9 @@ final class MateMateService
             ->order($db->quoteName('event_date') . ' DESC, ' . $db->quoteName('id') . ' DESC');
         if ($archived !== null) $query->where($db->quoteName('archived') . ' = ' . (int) $archived);
         if ($publishedOnly) $query->where($db->quoteName('published') . ' = 1');
-        return self::fetchAll($query);
+        $rows=self::fetchAll($query);
+        if ($publishedOnly) foreach ($rows as $row) unset($row->officials);
+        return $rows;
     }
 
     public static function tournament(int $id): ?object
@@ -435,6 +462,11 @@ final class MateMateService
         $title = trim(strip_tags((string) ($data['title'] ?? '')));
         if ($title === '') throw new \RuntimeException('Bitte einen Turniernamen angeben.');
         $format = (string) ($data['format'] ?? self::FORMAT_SWISS_FIXED);
+        // Older internal imports may lack any clock field. Every creation form sends the time.
+        $time=trim((string)($data['event_time']??''));
+        if ($time==='' && (isset($data['tournament_type']) || array_key_exists('event_time',$data))) {
+            throw new \InvalidArgumentException(\Joomla\CMS\Language\Text::_('COM_MATEMATE_EVENT_BAD_TIME'));
+        }
         $fixedDraw=$format==='team_ko_random';
         if ($fixedDraw) $format='team_ko';
         if (isset($data['tournament_type'])) {
@@ -473,6 +505,8 @@ final class MateMateService
             'ko_rules'=>self::isSingleKnockout((object)['format'=>$format])
                 ? json_encode(KnockoutDuel::config((array)($data['ko_rules']??[]),self::koLegs((object)['format'=>$format]),$discipline),JSON_THROW_ON_ERROR)
                 : ($format==='team_ko'?self::teamRules((array)($data['ko_rules']??[])):null),
+            'registration_minutes'=>EventDetails::registration($time,$data['registration_minutes']??($time===''?0:30)),
+            'officials'=>EventDetails::officials($data['officials']??[]),
             'title' => $title, 'event_date' => $date, 'format' => $format, 'discipline'=>$discipline,
             'expected_entries' => PlayingDays::expectation((object)['format'=>$format], (int)($data['expected_entries'] ?? 0)),
             'rounds' => $rounds,
@@ -520,9 +554,10 @@ final class MateMateService
         });
     }
 
-    public static function setEventDetails(int $id, string $date, string $time, string $control, ?string $roundDays=null, ?int $expectedEntries=null): void
+    public static function setEventDetails(int $id, string $date, string $time, string $control, ?string $roundDays=null, ?int $expectedEntries=null,
+        ?string $period=null, ?array $officials=null): void
     {
-        self::transactional(static function () use ($id, $date, $time, $control, $roundDays, $expectedEntries): void {
+        self::transactional(static function () use ($id, $date, $time, $control, $roundDays, $expectedEntries, $period, $officials): void {
             $t = self::lockTournament($id);
             if ($t->status === 'completed') {
                 throw new \RuntimeException(\Joomla\CMS\Language\Text::_('COM_MATEMATE_EVENT_LOCKED'));
@@ -533,6 +568,8 @@ final class MateMateService
             }
             $row = ['id'=>$id, 'event_date'=>$date, 'modified'=>Factory::getDate()->toSql()]
                 + EventDetails::validate($time, $control);
+            $row['registration_minutes']=EventDetails::registration($time,$period??($row['event_time']===null?0:($t->registration_minutes??0)));
+            if ($officials!==null) $row['officials']=EventDetails::officials($officials);
             if (StrictRules::active($t) && $row['time_control']!==$t->time_control) {
                 if ($t->status!=='planned') throw new \RuntimeException(\Joomla\CMS\Language\Text::_('COM_MATEMATE_STRICT_BAD'));
                 $row['rule_profile']=StrictRules::profile(['rule_mode'=>'strict','rules_confirm'=>1]+$row+(array)$t);
@@ -1018,7 +1055,15 @@ final class MateMateService
 
     public static function nextRound(int $tournamentId, bool $publicOnly = false, ?int $expectedRounds = null,string $mode = 'swiss',array $manual = [],int $manualBye = 0, bool $confirmSchedule = true): int
     {
-        return self::transactional(static fn() => self::buildNextRound($tournamentId, $publicOnly, $expectedRounds,$mode,$manual,$manualBye,$confirmSchedule));
+        return self::transactional(static function () use ($tournamentId,$publicOnly,$expectedRounds,$mode,$manual,$manualBye,$confirmSchedule) {
+            $t=self::lockTournament($tournamentId);
+            $last=self::isSingle($t)?null:(int)self::db()->setQuery(
+                'SELECT MAX(id) FROM #__matemate_matches WHERE tournament_id='.$tournamentId
+            )->loadResult();
+            $id=self::buildNextRound($tournamentId,$publicOnly,$expectedRounds,$mode,$manual,$manualBye,$confirmSchedule);
+            if ($last!==null) MatchForecast::capture($tournamentId,$last);
+            return $id;
+        });
     }
 
     private static function buildNextRound(int $tournamentId, bool $publicOnly, ?int $expectedRounds,string $mode,array $manual,int $manualBye,bool $confirmSchedule): int
@@ -1647,7 +1692,7 @@ final class MateMateService
         return $out;
     }
 
-    public static function matches(int $tournamentId, ?int $roundId = null): array
+    public static function matches(int $tournamentId, ?int $roundId = null, int $afterId = 0): array
     {
         $db = self::db();
         $q = $db->getQuery(true)->select('m.*, r.round_no, t1.team_name AS team1_name, t2.team_name AS team2_name,
@@ -1658,6 +1703,7 @@ final class MateMateService
             ->join('INNER', $db->quoteName('#__matemate_teams', 't1') . ' ON t1.id = m.team1_id')
             ->join('INNER', $db->quoteName('#__matemate_teams', 't2') . ' ON t2.id = m.team2_id')
             ->where('m.tournament_id = ' . (int)$tournamentId)->order('r.round_no ASC, m.match_no ASC');
+        if ($afterId) $q->where('m.id > '.$afterId);
         if ($roundId) $q->where('m.round_id = ' . (int)$roundId);
         return self::fetchAll($q);
     }
@@ -1739,6 +1785,13 @@ final class MateMateService
             'deciding_board' => null, 'reported_by' => $userId,
             'reported_at' => Factory::getDate()->toSql(),
         ];
+        $log=json_decode($m->result_log??'[]',true,32,JSON_THROW_ON_ERROR);
+        if (!$log && $expectedWinner) {
+            $log[]=['winner'=>$expectedWinner,'reported_at'=>$m->reported_at,'forfeit'=>$expectedForfeit,'legacy'=>true];
+        }
+        $log[]=['winner'=>$winnerTeamId,'reported_at'=>$result->reported_at,'corrected'=>(bool)$expectedWinner,
+            'forfeit'=>$forfeit,'administrative'=>$forfeit,'played_at'=>null];
+        $result->result_log=json_encode($log,JSON_THROW_ON_ERROR);
         $db->updateObject('#__matemate_matches', $result, 'id', true);
         if ($tournament->format==='team_ko' && !empty($tournament->ko_plan)) self::teamContinue($tournament,(int)$m->round_id);
         $q = $db->getQuery(true)->select('COUNT(*)')->from($db->quoteName('#__matemate_matches'))
@@ -1950,7 +2003,7 @@ final class MateMateService
     public static function playerTournamentHistory(int $playerId, bool $publishedOnly = true): array
     {
         $db=self::db();
-        $q=$db->getQuery(true)->select('tp.*, t.title, t.event_date, t.event_time, t.time_control, t.archived, t.published, t.format, t.discipline, t.status, t.rating_mode, t.nickname_only')
+        $q=$db->getQuery(true)->select('tp.*, t.title, t.event_date, t.event_time, t.registration_minutes, t.time_control, t.archived, t.published, t.format, t.discipline, t.status, t.rating_mode, t.nickname_only')
             ->from($db->quoteName('#__matemate_tournament_players','tp'))
             ->join('INNER',$db->quoteName('#__matemate_tournaments','t').' ON t.id = tp.tournament_id')
             ->where('tp.player_id = '.(int)$playerId)->order('t.event_date DESC, t.id DESC');
@@ -1982,7 +2035,7 @@ final class MateMateService
             ->from($db->quoteName('#__matemate_rating_history','rh'))
             ->join('LEFT',$db->quoteName('#__matemate_tournaments','t').' ON t.id = rh.tournament_id')
             ->where('rh.player_id = '.(int)$playerId)
-            ->where('(rh.tournament_id IS NULL OR t.published = 1)')
+            ->where('rh.deleted_title IS NULL')->where('(rh.tournament_id IS NULL OR t.published = 1)')
             ->order('rh.created ASC, rh.id ASC'));
     }
 
@@ -1990,7 +2043,7 @@ final class MateMateService
     {
         $db=self::db(); $out=[];
         foreach(['players','tournaments','matches'] as $table){$db->setQuery($db->getQuery(true)->select('COUNT(*)')->from($db->quoteName('#__matemate_'.$table)));$out[$table]=(int)$db->loadResult();}
-        $db->setQuery($db->getQuery(true)->select('id,status,archived,event_date,event_time,round_days,rounds')
+        $db->setQuery($db->getQuery(true)->select('id,status,archived,event_date,event_time,registration_minutes,round_days,rounds')
             ->from($db->quoteName('#__matemate_tournaments'))->where("archived = 0 AND status IN ('planned','active')"));
         $out['current']=count(Overview::filter($db->loadObjectList(), 'current', '', Factory::getDate()->format('Y-m-d')));
         return $out;

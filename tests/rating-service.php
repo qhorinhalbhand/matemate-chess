@@ -163,14 +163,14 @@ PY;
         check('OpenSkill rates actual participants; bye-only players get no rating history or experience',function()use($byeEvent,$new){S::finalizeTournament($byeEvent);return (float)S::player($new[0])->tandem_elo>1500.0&&(float)S::player($new[2])->tandem_elo<1500.0&&(float)S::player($new[4])->tandem_elo===1500.0&&S::ratedMatchStats($new[4])['played']===0;});
         check('Completed event rejects later result correction',function()use($byeEvent){$m=S::matches($byeEvent)[0];try{S::setMatchResult((int)$m->id,(int)$m->team2_id,1,true);return false;}catch(RuntimeException $e){return S::matches($byeEvent)[0]->winner_team_id===$m->winner_team_id;}});
         check('Admin creation form offers both rating modes with auto selected, no manual K input',function(){$html=(new \MateMate\Component\MateMate\Administrator\Service\AdminRenderer())->render('tournaments');return str_contains($html,'name="rating_mode" id="new_rating_auto" value="auto" checked')&&str_contains($html,'name="rating_mode" id="new_rating_unrated"')&&!str_contains($html,'name="k_factor"');});
-        check('Public player profile renders actual new rating statistics',function()use($a,$peak){$html=(new \MateMate\Component\MateMate\Site\Service\SiteRenderer())->render('player',$a);return str_contains($html,'Gewertete Begegnungen (Tandem)</span><strong>31')&&str_contains($html,'Höchste Tandem-ELO</span><strong>'.round($peak))&&str_contains($html,'Chess960-ELO')&&str_contains($html,'COM_MATEMATE_PROVISIONAL');});
+        check('Public player profile renders actual new rating statistics',function()use($a,$peak){$html=(new \MateMate\Component\MateMate\Site\Service\SiteRenderer())->render('player',$a);return str_contains($html,'COM_MATEMATE_RATED_GAMES</th><td>31')&&str_contains($html,'COM_MATEMATE_PROFILE_PEAK</th><td>'.round($peak))&&str_contains($html,'Chess960-ELO')&&str_contains($html,'COM_MATEMATE_PROVISIONAL');});
         S::setTournamentFlag($u,'published',1);
         check('Completed unrated event moves into finished tab before manual archival',function()use($u){
             $view=new \MateMate\Component\MateMate\Site\Service\SiteRenderer();
             $link='view=tournament&amp;id='.$u.'"';
             return !str_contains($view->render('tournaments'),$link) && str_contains($view->render('archive'),$link) && str_contains($view->render('archive'),'Ungewertet');
         });
-        check('Published unrated event appears as unrated in player history',fn()=>str_contains((new \MateMate\Component\MateMate\Site\Service\SiteRenderer())->render('player',$a),'<td>Tandem: ungewertet</td>'));
+        check('Published unrated event appears as unrated in player history',fn()=>str_contains((new \MateMate\Component\MateMate\Site\Service\SiteRenderer())->render('player',$a),'<td>Tandem-ELO: COM_MATEMATE_PROFILE_UNRATED</td>'));
         $reported=createEvent('unrated',1);S::addParticipants($reported,[$a,$b,$c,$d]);seedMatches($reported,[$a,$b],[$c,$d],[true]);
         $m=S::matches($reported)[0];$db->sql('UPDATE #__matemate_matches SET winner_team_id=NULL WHERE id=?',[$m->id]);S::setTournamentFlag($reported,'published',1);
         check('Result reporting still works and duplicate frontend reports are rejected',function()use($m,$reported){S::setMatchResult((int)$m->id,(int)$m->team2_id,1);try{S::setMatchResult((int)$m->id,(int)$m->team1_id,1);return false;}catch(RuntimeException $e){$x=S::matches($reported)[0];return (int)$x->winner_team_id===(int)$m->team2_id&&$x->deciding_board===null;}});
@@ -240,7 +240,7 @@ PY;
         check('Old board values are hidden and cleared only when correcting',function()use($adminPost,$adminLeft,$adminRight,$public,$secondRound){$html=(new \MateMate\Component\MateMate\Administrator\Service\AdminRenderer())->render('tournaments',$public);return !str_contains($html,'· Brett 2')&&S::matches($public,(int)$secondRound->id)[0]->deciding_board==2&&$adminPost($adminRight,$adminLeft)==='message'&&S::matches($public,(int)$secondRound->id)[0]->deciding_board===null&&(int)S::matches($public,(int)$secondRound->id)[0]->winner_team_id===$adminRight;});
 
         Factory::$rights=['*'];
-        check('Player directory and Elo ranking render public rows',fn()=>str_contains($renderer->render('players'),'<h2>Spielerverzeichnis</h2>')&&str_contains($renderer->render('ranking'),'<h2>Tandem-ELO-Rangliste</h2>')&&str_contains($renderer->render('ranking'),(string)round($ratedValue)));
+        check('Player directory and Elo ranking render public rows',fn()=>str_contains($renderer->render('players'),'<h2>COM_MATEMATE_PROFILE_DIRECTORY</h2>')&&str_contains($renderer->render('ranking'),'<h2>Tandem-ELO · COM_MATEMATE_PROFILE_RANKING</h2>')&&str_contains($renderer->render('ranking'),(string)round($ratedValue)));
         S::setTournamentFlag($u,'archived',1);
         check('Public archive displays published archived tournament',fn()=>str_contains($renderer->render('archive'),'view=tournament&amp;id='.$u)&&!str_contains($renderer->render('tournaments'),'view=tournament&amp;id='.$u));
         Factory::$rights=['*'];Factory::$request=['view'=>'tournaments'];Factory::$guest=true;
@@ -407,7 +407,7 @@ PY;
         check('Prize winners are persisted at finalization and stay unchanged after player edits',function()use($db,$renderer){
             $ids=[];
             foreach([['PrizeOne',1980,'m'],['PrizeTwo',2014,'f'],['PrizeThree',2016,'f'],['PrizeFour',1950,'d']] as [$name,$year,$gender])$ids[]=S::savePlayer(['first_name'=>$name,'last_name'=>'Test','nickname'=>'Alias'.$name,'birth_year'=>$year,'gender'=>$gender,'dwz'=>1600,'active'=>1]);
-            $tid=S::createTournament(['title'=>'Prize event','tournament_type'=>'single','discipline'=>'rapid','rounds'=>1,'published'=>1,'nickname_only'=>2,'event_date'=>'2026-12-06','prizes'=>['rank1'=>10,'rank2'=>9,'rank3'=>8,'u1'=>7,'u1_age'=>18,'female'=>6]],1);
+            $tid=S::createTournament(['title'=>'Prize event','event_time'=>'09:00','tournament_type'=>'single','discipline'=>'rapid','rounds'=>1,'published'=>1,'nickname_only'=>2,'event_date'=>'2026-12-06','prizes'=>['rank1'=>10,'rank2'=>9,'rank3'=>8,'u1'=>7,'u1_age'=>18,'female'=>6]],1);
             S::addParticipants($tid,$ids);S::nextRound($tid);
             foreach(S::singleGames($tid) as $g)S::setSingleResult($tid,(int)$g->id,'draw','',1,true);
             if(str_contains($renderer->render('tournament',$tid),'Preisträger'))return false;
@@ -422,11 +422,16 @@ PY;
             return S::tournament($tid)->prize_results===$saved&&str_contains($html,'Preisträger')&&str_contains($html,'Nicht vergeben')&&!str_contains($html,'AliasPrize');
         });
         check('Tournament details survive edits, public rendering and finalization',function()use($ids,$renderer){
+            foreach ([['tournament_type'=>'single'],['event_time'=>'']] as $missing) {
+                try { S::createTournament(['title'=>'No start','format'=>'single_swiss']+$missing,1); return false; }
+                catch (InvalidArgumentException $expected) {}
+            }
             $tid=S::createTournament(['title'=>'Details','format'=>'single_swiss','discipline'=>'classic','event_date'=>'2026-12-09',
-                'event_time'=>'18:05','time_control'=>'90 min + 30 sek + 30 min','published'=>1,'rounds'=>1,
+                'officials'=>[1=>['name'=>'Arbiter','phone'=>'123secret']],'event_time'=>'18:05','time_control'=>'90 min + 30 sek + 30 min','published'=>1,'rounds'=>1,
                 'prizes'=>['rank1'=>14,'rank2'=>13,'rank3'=>12,'rank1_amount'=>'80 €','female'=>11]],1);
             $html=$renderer->render('tournament',$tid);
-            foreach(['18:05','90 min + 30 sek + 30 min','80 €'] as $s)if(!str_contains($html,$s))return false;
+            if((int)S::tournament($tid)->registration_minutes!==30||str_contains($html,'123secret'))return false;
+            foreach(['Arbiter','18:35','18:05','90 min + 30 sek + 30 min','80 €'] as $s)if(!str_contains($html,$s))return false;
             S::setEventDetails($tid,'2026-12-09','','');
             $cleared=S::tournament($tid);
             if($cleared->event_time!==null||$cleared->time_control!==null)return false;
@@ -603,9 +608,9 @@ PY;
         });
         check('Beta15 point booking is permission protected and public reason escaped',function()use($ids,$adminController,$renderer){
             [$a,$b]=array_slice($ids,0,2);$tid=S::createTournament(['title'=>'Points','format'=>'single_swiss','rounds'=>1,'published'=>1],1);S::addParticipants($tid,[$a,$b]);S::nextRound($tid);
-            $post=function()use($adminController,$tid,$a){Factory::$messages=[];Factory::$post=['matemate_task'=>'add_point_adjustment','return_view'=>'tournaments','return_id'=>$tid,'tournament_id'=>$tid,'player_id'=>$a,'points'=>-0.5,'reason'=>'Test & Prüfung'];$adminController->display();Factory::$post=[];return end(Factory::$messages)[1]??'';};
+            $post=function()use($adminController,$tid,$a){Factory::$messages=[];Factory::$post=['matemate_task'=>'add_point_adjustment','return_view'=>'tournaments','return_id'=>$tid,'tournament_id'=>$tid,'player_id'=>$a,'points'=>'-0,25','reason'=>'Test & Prüfung'];$adminController->display();Factory::$post=[];return end(Factory::$messages)[1]??'';};
             Factory::$rights=['core.manage'];if($post()!=='error')return false;Factory::$rights=['*'];if($post()!=='message')return false;
-            return str_contains($renderer->render('tournament',$tid),'Test &amp; Prüfung')&&(float)S::tournamentStandingForPlayer($tid,$a)->points===-0.5;
+            return str_contains($renderer->render('tournament',$tid),'Test &amp; Prüfung')&&(float)S::tournamentStandingForPlayer($tid,$a)->points===-0.25;
         });
         check('Calendar follows entries until draw, preserves spare dates, and blocks an unconfirmed incomplete start', function() use ($ids){
             $calendar = "09-01-2027 2 09:00 10:00\n16-01-2027 2 13:15 14:30";
@@ -649,7 +654,7 @@ PY;
         });
         check('Individual round robin and double round robin finish every pairing without scoring idle rounds',function()use($ids,$renderer){
             foreach(['single_rr'=>1,'single_rr_double'=>2] as $format=>$legs){
-                $tid=S::createTournament(['title'=>'Individual RR','tournament_type'=>'single','format'=>$format,'rounds'=>1,'published'=>1],1);
+                $tid=S::createTournament(['title'=>'Individual RR','event_time'=>'09:00','tournament_type'=>'single','format'=>$format,'rounds'=>1,'published'=>1],1);
                 if(S::tournament($tid)->format!==$format)return false;
                 S::addParticipants($tid,array_slice($ids,0,5));
                 $seen=[];
@@ -840,7 +845,7 @@ PY;
                 S::addParticipants($tid,[$a,$b]);S::nextRound($tid,false,0,'manual',[[$a,$b]]);$g=S::singleGames($tid)[0];S::setSingleResult($tid,(int)$g->id,$result,'',1,true);S::finalizeTournament($tid);
             }
             $s=S::playerGameStats($a,true);$all=S::playerGameStats($a,false);$html=$renderer->render('player',$a);
-            return $s['classic']['wins']===1&&$s['rapid']['draws']===1&&$s['blitz']['played']===0&&$s['960']['losses']===1&&$all['rapid']['wins']===1&&$s['rapid']['wins']===0&&str_contains($html,'Chess960-ELO')&&str_contains($html,'Partienstatistik')&&str_contains($html,'Keine interne Wertung')&&str_contains($html,'Tandem-ELO-Verlauf')===false;
+            return $s['classic']['wins']===1&&$s['rapid']['draws']===1&&$s['blitz']['played']===0&&$s['960']['losses']===1&&$all['rapid']['wins']===1&&$s['rapid']['wins']===0&&str_contains($html,'Chess960-ELO')&&str_contains($html,'COM_MATEMATE_PROFILE_GAMES')&&str_contains($html,'COM_MATEMATE_PROFILE_NONE')&&str_contains($html,'Tandem-ELO-Verlauf')===false;
         });
         check('Obsolete fixed mode rejected',function(){try{createEvent('fixed');return false;}catch(InvalidArgumentException $expected){return true;}});
         check('Series settings, link limits, publication and finalized standings', function () use ($ids, $renderer) {
@@ -953,6 +958,7 @@ PY;
             S::savePlayer(['rapid_elo'=>2010]+$data,$pid);
             return S::player($pid)->chess960_elo==1910 && S::player($pid)->rapid_elo==2010;
         });
+        require __DIR__.'/fixtures/profiles101.php';
         require __DIR__.'/fixtures/rankings.php';
         require __DIR__.'/fixtures/rotation.php';
         require __DIR__.'/fixtures/openings.php';

@@ -20,6 +20,6 @@ php "$site/installation/joomla.php" install --no-interaction --site-name=CI \
   --db-name=mmci --db-user=mmci --db-pass="$dbpass" --db-prefix=ci_
 php "$site/cli/joomla.php" extension:install --path="$(realpath dist/*.zip)"
 test -f "$site/media/com_matemate/images/branding/matemate-chess-icon.png"
-for suite in matemate ratings rounds registration update-lock openings knockout team-ko strict club; do
+for suite in matemate ratings rounds registration update-lock openings knockout team-ko strict club stable101; do
   php "tests/integration/joomla-$suite.php" "$site" --synthetic-local-test
 done

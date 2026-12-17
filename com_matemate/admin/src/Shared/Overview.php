@@ -41,7 +41,12 @@ final class Overview
             }
             return $dates;
         }
-        return $days ? array_keys($days) : array_filter([$event->event_date]);
+        if ($days) return array_keys($days);
+        $dates=array_filter([$event->event_date]);
+        if (!empty($event->registration_minutes) && ($start=EventDetails::start($event))) {
+            $dates[]=$start->format('Y-m-d');
+        }
+        return array_unique($dates);
     }
 
     private static function type(object $event): string
