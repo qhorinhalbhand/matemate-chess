@@ -1,5 +1,11 @@
 # MateMate Chess aktualisieren
 
+## Hotfix 1.0.2 für Joomla 6 ab 6.2.2
+
+Vorher wie üblich Dateien und Datenbank sichern und laufende Turniere möglichst abschließen. In Joomla unter **System → Aktualisieren → Erweiterungen** die Updatesuche starten und MateMate Chess 1.0.2 manuell installieren. Alternativ das geprüfte ZIP über die Erweiterungsinstallation hochladen. Komponente installiert lassen. Es gibt keine neue Datenbankmigration. Anschließend ein öffentliches Spielerprofil mit Tandem- und Chess960-Historie öffnen.
+
+Unter älteren Joomla-Versionen wird der Hotfix nicht angeboten. Zuerst Joomla selbst auf einer getrennten Kopie mit den vorhandenen Erweiterungen auf Kompatibilität prüfen und auf eine unterstützte Version bringen. Frühere Release-Angaben beziehen sich nur auf die damaligen Pakete.
+
 ## Von 1.0.0 auf 1.0.1
 
 Dateien und Datenbank zusammen sichern und getrennt probeweise wiederherstellen. Laufende Turniere möglichst abschließen. Unter System → Aktualisieren → Erweiterungen nach Updates suchen, MateMate Chess auswählen und die Aktualisierung manuell starten. Beide Kanäle führen Stable. Alternativ das anhand der SHA-256-Datei geprüfte MateMate_Chess_1.0.1.zip in Joomla installieren. Nicht deinstallieren. Die einmalige Ausnahme bei laufenden Turnieren nur nach Sicherung für die genaue Zielversion bestätigen.
