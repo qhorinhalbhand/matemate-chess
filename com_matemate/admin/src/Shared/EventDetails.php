@@ -128,6 +128,8 @@ final class EventDetails
                 str_starts_with($key,'rank') => sprintf(Text::_('COM_MATEMATE_EVENT_RANK'), substr($key,4)),
                 $key === 'female' => Text::_('COM_MATEMATE_EVENT_FEMALE'),
                 $key[0] === 'u' => Text::_('COM_MATEMATE_EVENT_YOUTH').' '.$config[$key.'_year'],
+                // A completed event may have used the older birthday-based rule.
+                $key[0] === 'o' && $t->status==='completed' => $config[$key.'_age'].'+',
                 $key[0] === 'o' => sprintf(Text::_('COM_MATEMATE_AGE_OLDER'), $config[$key.'_age'],
                     AgeClass::cutoff(AgeClass::year($t), $config[$key.'_age'])),
                 default => Text::_('COM_MATEMATE_EVENT_RATING').' '.$config[$key.'_limit'].' '.match ($t->discipline ?? 'tandem') {

@@ -23,6 +23,7 @@ function verify(bool $ok,string $label): void
 }
 
 if (!preg_match('/^(localhost|127\.0\.0\.1)(:\d+)?$/D',(new JConfig())->host)) exit(2);
+Factory::$application->loadIdentity(new \Joomla\CMS\User\User());
 $year = (int)date('Y');
 $ids = [];
 foreach ([
@@ -44,6 +45,16 @@ foreach (['single_swiss'=>'rapid','monster_dyp'=>'tandem'] as $format=>$discipli
         'rounds'=>3,'rating_mode'=>'unrated','published'=>1],1);
     verify((int)S::tournament($tid)->age_year===$year,'Season reference year saved');
     verify(S::addParticipants($tid,[$ids[3],$ids[3]])===1 && S::addParticipants($tid,[$ids[3]])===0,'No duplicate registration');
+    $input = new \Joomla\Input\Input();
+    $input->post->set('tournament_id',$tid);
+    $input->post->set('player_ids',[$ids[0]]);
+    $input->post->set('picker_start',1);
+    try {
+        \MateMate\Component\MateMate\Administrator\Shared\TournamentActions::execute('add_participants',$input);
+        throw new RuntimeException('Partial player selection accepted');
+    } catch (InvalidArgumentException $expected) {
+        verify(count(S::tournamentPlayers($tid))===1,'Incomplete submission rejected atomically');
+    }
     $events[]=$tid;
 }
 echo json_encode(compact('ids','events','year'), JSON_THROW_ON_ERROR).PHP_EOL;

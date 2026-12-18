@@ -74,7 +74,7 @@ with sync_playwright() as pw:
     assert page.locator('[data-count="hidden"]').inner_text() == "1"
     assert "Åsa Đurić" in page.locator('[data-hidden-list]').text_content()
     assert page.locator('[data-count="selected"]').inner_text() == "2"
-    assert page.eval_on_selector('form', "f => new FormData(f).getAll('player_ids[]')") == ["1", "2"]
+    assert page.eval_on_selector('form', "f => new FormData(f).get('picker_ids')") == "1,2"
     action("reset")
     field("min").fill("2013")
     assert not visible() and page.locator("[data-empty]").is_visible()

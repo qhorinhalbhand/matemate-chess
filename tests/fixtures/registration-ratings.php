@@ -24,7 +24,10 @@ foreach ([
             'prizes'=>['rating1'=>14,'rating1_limit'=>$value,'rating_source'=>$source]],1);
         $admin=new AdminRenderer();
         $html=$admin->render('tournaments',$tid);
-        if (!preg_match('~<option value="'.$top.'">Seed Zulu[^<]*'.preg_quote($label.' '.$value,'~').'</option>~u',$html)) return false;
+        if (!str_contains($html,'<th scope="col">'.$label.'</th>')
+            || !preg_match('~<tr data-player="'.$top.'"[^>]* data-rating="'.$value.'"[^>]*>(.*?)</tr>~su',$html,$row)
+            || !str_contains($row[1],'name="player_ids[]" value="'.$top.'"> Seed Zulu')
+            || !str_ends_with($row[1],'<td>'.$value.'</td>')) return false;
         S::addParticipants($tid,[$under,$top]);
         foreach ([$admin->render('tournaments',$tid),(new SiteRenderer())->render('tournament',$tid)] as $html) {
             $list=substr($html,strpos($html,$label.' bei Anmeldung'));

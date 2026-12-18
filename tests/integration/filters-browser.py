@@ -118,6 +118,7 @@ with sync_playwright() as pw:
         count("selected",1)
         control("age").select_option("s65")
         count("hidden",1)
+        expect(picker.locator("[data-hidden-list] li")).to_contain_text("Éva Žižek (Königsstraße)")
         expect(row(dina)).to_be_visible()
         action("all").click()
         count("selected",2)
@@ -138,6 +139,7 @@ with sync_playwright() as pw:
         action("all").click()
         count("selected",2)
         same_page()
+        assert picker.locator('[name=picker_end]').count() == 1
         with page.expect_navigation(wait_until="domcontentloaded"):
             action("add").click()
         page.goto(url,wait_until="domcontentloaded")

@@ -94,7 +94,16 @@ final class TournamentActions
                 $input->post->set('return_id',$id);
                 break;
             case 'add_participants':
-                Service::addParticipants($input->post->getInt('tournament_id'), (array)$input->post->get('player_ids', [], 'array'), ($expected=$input->post->getInt('expected_rounds',-1))>=0?$expected:null);
+                $ids=(array)$input->post->get('player_ids', [], 'array');
+                if ($input->post->getInt('picker_start')) {
+                    $packed=$input->post->get('picker_ids',null,'raw');
+                    if (!$input->post->getInt('picker_end') || ($packed!==null &&
+                        (!is_string($packed) || !preg_match('/^\d++(?:,\d++)*+$/D',$packed)))) {
+                        throw new \InvalidArgumentException(\Joomla\CMS\Language\Text::_('COM_MATEMATE_PICK_INCOMPLETE'));
+                    }
+                    if ($packed!==null) $ids=explode(',',$packed);
+                }
+                Service::addParticipants($input->post->getInt('tournament_id'), $ids, ($expected=$input->post->getInt('expected_rounds',-1))>=0?$expected:null);
                 break;
             case 'remove_participant':
                 Service::removeParticipant($input->post->getInt('tournament_id'),$input->post->getInt('player_id'));break;

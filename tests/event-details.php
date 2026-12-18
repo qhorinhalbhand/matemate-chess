@@ -83,6 +83,8 @@ namespace {
     }
     expect(A::settings(['age_year'=>'','age_group'=>''])===['age_year'=>0,'age_group'=>-1]);
     expect(A::settings(['age_year'=>null,'age_group'=>null])===[]);
+    $archived=(object)['status'=>'completed','event_date'=>'2026-03-01','prize_config'=>json_encode(['o1'=>14,'o1_age'=>60])];
+    expect(str_contains(E::offers($archived),'60+') && !str_contains(E::offers($archived),'1966'));
     expect(A::options(2027)['u18']==='U18 – Jahrgang 2009 und jünger');
     expect(A::options(2027)['s60']==='60+ – Jahrgang 1967 und älter');
     echo "PASS: local time, multistage control and public prize offers\n";

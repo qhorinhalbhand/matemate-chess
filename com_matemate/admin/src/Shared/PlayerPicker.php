@@ -112,7 +112,7 @@ final class PlayerPicker
         $states = ($t->discipline ?? '') === '960' ? ModernRatings::states(array_keys($players)) : [];
         $rating = RatingRenderer::seedLabel($t);
         $html = '<fieldset data-picker="participants"><legend class="h5">'.S::h(self::label('title')).' ('.$year.')</legend>'
-            .self::controls($players,$year,$rating).'<div class="table-responsive mm-picker-scroll"><table class="table table-sm table-striped mb-0"><thead><tr>';
+             .'<input type="hidden" name="picker_start" value="1">'.self::controls($players,$year,$rating).'<div class="table-responsive mm-picker-scroll"><table class="table table-sm table-striped mb-0"><thead><tr>';
         foreach (['name','born','gender','club'] as $column) {
             $html .= '<th scope="col">'.S::h(self::label($column)).'</th>';
         }
@@ -138,7 +138,7 @@ final class PlayerPicker
             }
             $html .= '</tbody>';
         }
-        return $html.'</table></div><button class="btn btn-primary my-2" type="submit" data-action="add">'
+        return $html.'</table></div><input type="hidden" name="picker_end" value="1"><button class="btn btn-primary my-2" type="submit" data-action="add">'
             .S::h(self::label('add')).'<span data-total></span></button></fieldset>';
     }
 }

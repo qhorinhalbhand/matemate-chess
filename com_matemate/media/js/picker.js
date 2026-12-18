@@ -90,6 +90,13 @@
             refresh();
         });
         if (add) {
+            // Avoid PHP max_input_vars truncation. Without JS the trailing field
+            // still lets the server detect a partial submission.
+            root.closest('form').addEventListener('formdata', event => {
+                const data = event.formData;
+                data.set('picker_ids', data.getAll('player_ids[]').join(','));
+                data.delete('player_ids[]');
+            });
             action('all').addEventListener('click', () => {
                 for (const {box, row} of rows) if (!row.hidden) box.checked = true;
                 updateCounts();
