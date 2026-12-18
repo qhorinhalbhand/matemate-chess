@@ -6,6 +6,10 @@ from pathlib import Path
 from urllib.parse import urlparse
 from playwright.sync_api import sync_playwright, expect
 
+# The embeddable Windows Python distribution omits the script directory.
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from filter_layout import check_layout
+
 base, fixture = sys.argv[1:]
 if urlparse(base).hostname != "127.0.0.1":
     raise ValueError("Only the disposable loopback installation")
@@ -51,6 +55,7 @@ with sync_playwright() as pw:
         page.request.post(url, form=fields, max_redirects=0)
 
     start(site+view+"ranking")
+    check_layout(page, "ranking", public=True)
     form = page.locator("form[data-mm-directory]")
     results = page.locator("[data-mm-results]")
     expect(form).to_be_visible()
@@ -78,6 +83,7 @@ with sync_playwright() as pw:
     same_page()
     print("PASS public ranking, age boundary, privacy, search, reset and sort without navigation")
     start(site+view+"players")
+    check_layout(page, "directory", public=True)
     form.locator('[name=mm_q]').fill("dina saric")
     expect(results).not_to_contain_text("Éva Žižek")
     expect(results).to_contain_text("Đina Šarić")
@@ -86,6 +92,7 @@ with sync_playwright() as pw:
 
     login(True)
     start(admin+view+"players")
+    check_layout(page, "roster")
     management = page.locator('[data-picker="players"]')
     management.locator('[data-filter=search]').fill("ceska104")
     expect(management.locator('[data-player]:visible')).to_have_count(1)
@@ -103,6 +110,7 @@ with sync_playwright() as pw:
         start(url)
         picker = page.locator('[data-picker="participants"]')
         expect(picker).to_be_visible()
+        check_layout(page, "manager" if frontend else "admin")
         def row(pid):
             return picker.locator(f'[data-player="{pid}"]')
         def control(key):

@@ -1,5 +1,9 @@
 # MateMate Chess aktualisieren
 
+## Update von 1.0.4 auf 1.0.5
+
+Dateien und Datenbank zusammen sichern. Nach Freigabe über Joomla aktualisieren oder das geprüfte ZIP installieren. Das Update enthält keine Schemaänderung. Im Browser prüfen, ob die Teilnehmerfilter unterhalb der Überschrift erscheinen. Falls ein Template oder Proxy CSS bündelt, dessen Cache bei Bedarf neu aufbauen. Ohne Bündelung lautet der Dateiname im Netzwerkprotokoll picker.css?1.0.5.
+
 ## Update von 1.0.3 auf 1.0.4 Stable
 
 Dateien und Datenbank zusammen sichern und die Wiederherstellung auf einer Kopie prüfen. Den laufenden Spielbetrieb vor dem Update beenden. Im Joomla-Backend die Erweiterungsupdates neu suchen oder das geprüfte [Installationspaket](../README.md) hochladen. Die Voraussetzungen aus 1.0.3 gelten weiter. Keine Deinstallation.

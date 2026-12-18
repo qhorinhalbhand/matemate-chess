@@ -1,5 +1,10 @@
 # MateMate Chess
 
+## 1.0.5 · 18.12.2026
+
+- Die Filter in der Turnierleitung erscheinen unter der Überschrift und nutzen die Breite ihrer Spalte. Eine breite Spielertabelle drückt die Filter im Backend nicht mehr über den Rand.
+- Joomla lädt picker.css mit der Komponentenversion. Neue Browserprüfungen messen die Filterpositionen und Feldbreiten in fünf Ansichten. [Prüfprotokoll](docs/tests-1.0.5.md)
+
 ## 1.0.4 · 18.12.2026
 
 - #39 aus 1.1.0 vorgezogen. Gemeinsame Teilnehmerauswahl im Backend und im Spielleiter-Frontend mit Checkboxen, Trefferzahlen und einer Liste der verdeckten Auswahlen.
