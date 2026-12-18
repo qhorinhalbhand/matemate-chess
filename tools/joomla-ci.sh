@@ -68,6 +68,7 @@ done
 check_web_log() {
   if grep -Eiq '(PHP )?(Deprecated|Warning|Fatal error|Parse error):' "$1"; then
     echo "Unexpected PHP diagnostic in Joomla HTTP run" >&2
+    grep -Ei '(Deprecated|Warning|Fatal error|Parse error):' "$1" | sed -E 's/\?.*$//;s/^.*PHP (Deprecated|Warning|Fatal error|Parse error):/\1:/' | sort -u | cut -c1-240 | head -10 >&2
     exit 1
   fi
 }
