@@ -1,13 +1,32 @@
 [data-picker] { min-width: 0; max-width: 100%; }
+/* Template floats otherwise leave the grid beside a full-width legend.
+   The first sibling of legend is a hidden marker, so clear the tools themselves. */
+fieldset[data-picker] { display: block; margin-inline: 0; padding: 0; border: 0; }
+fieldset[data-picker] > legend {
+    float: none;
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+[data-picker] [data-picker-tools] { clear: both; min-width: 0; }
+/* Keep the wide roster table from enlarging Joomla's flex content column. */
+.matemate-player-list[data-picker] { contain: inline-size; }
 [data-picker] [hidden] { display: none !important; }
 [data-picker] .mm-picker-fields {
     display: grid;
+    align-items: end;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
     gap: .45rem;
     font-size: .88rem;
 }
-[data-picker] .mm-picker-fields label { min-width: 0; display: block; }
-[data-picker] .mm-picker-fields :is(input, select) { width: 100%; }
+[data-picker] .mm-picker-fields :is(label, input, select) {
+    display: block;
+    box-sizing: border-box;
+    float: none;
+    min-width: 0;
+    width: 100%;
+}
+[data-picker] .mm-picker-fields label { white-space: normal; overflow-wrap: anywhere; }
 [data-picker] .mm-picker-scroll { overflow: auto; max-height: 36vh; margin-top: .5rem; }
 [data-picker] .mm-picker-scroll thead { position: sticky; top: 0; background: var(--body-bg, Canvas); }
 [data-picker] .mm-picker-scroll label { display: block; cursor: pointer; min-width: 9rem; }

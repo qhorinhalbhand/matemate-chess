@@ -1,6 +1,6 @@
 {
-  "version": "1.0.4",
-  "summary": "Live player selection, searchable rankings and consistent chess age groups. Requires Joomla 6.2.2+ in 6.x, PHP 8.5.0+ and InnoDB. Back up before updating.",
+  "version": "1.0.5",
+  "summary": "Responsive player filters in tournament management and the player list. Requires Joomla 6.2.2+ in 6.x, PHP 8.5.0+ and InnoDB. Back up before updating.",
   "security": 0,
   "php": "8.5.0",
   "mysql": "8.0.13",

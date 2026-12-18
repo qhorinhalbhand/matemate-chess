@@ -1,5 +1,9 @@
 # MateMate Chess · Roadmap bis 2.0.0
 
+## [1.0.5](releases/1.0.5.md) · Layoutkorrektur
+
+Responsive Teilnehmerfilter und Breitenprüfung des Spielerbestands. Die [Geometrieprüfungen](tests-1.0.5.md) ergänzen die bestehenden Funktionstests. Die weitere Versionsplanung bleibt unverändert.
+
 ## [1.0.4 Stable](releases/1.0.4.md) · Spielerfilter und Altersklassen
 
 [Aufgabe #39](https://github.com/qhorinhalbhand/matemate-chess/issues/39) · [Meilenstein](https://github.com/qhorinhalbhand/matemate-chess/milestone/10)

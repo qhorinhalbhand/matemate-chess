@@ -8,6 +8,7 @@ use Joomla\CMS\Language\Text;
 use MateMate\Component\MateMate\Administrator\Shared\MateMateService as S;
 
 require_once __DIR__.'/AgeClass.php';
+require_once __DIR__.'/ReleaseInfo.php';
 
 /** Private roster controls for authorised player editors and tournament managers. */
 final class PlayerPicker
@@ -34,7 +35,7 @@ final class PlayerPicker
     public static function controls(array $players, int $year, ?string $rating = null): string
     {
         $assets = Factory::getApplication()->getDocument()->getWebAssetManager();
-        $assets->registerAndUseStyle('com_matemate.picker', 'com_matemate/picker.css', ['version'=>'auto']);
+        $assets->registerAndUseStyle('com_matemate.picker', 'com_matemate/picker.css', ['version'=>ReleaseInfo::VERSION]);
         $assets->registerAndUseScript('com_matemate.fold', 'com_matemate/fold.js', ['version'=>'auto'], ['defer'=>true]);
         $assets->registerAndUseScript('com_matemate.picker', 'com_matemate/picker.js', ['version'=>'auto'], ['defer'=>true], ['com_matemate.fold']);
 
