@@ -47,6 +47,21 @@ with sync_playwright() as pw:
     page = browser.new_page(viewport={"width": 375, "height": 720})
     page.set_default_timeout(3000)
     render(page, 18)
+    # Template CSS loaded last, with a floated legend and fixed-width form controls.
+    page.add_style_tag(content='''
+        fieldset { display:flex; padding:0; margin:0; border:0 }
+        form legend { float:right; width:100% }
+        form label { float:left; width:90px; white-space:nowrap }
+        form input, form select { min-width:260px; width:260px }
+    ''')
+    for width, columns in [(1440, 8), (900, 5), (600, 3), (320, 1)]:
+        page.set_viewport_size({"width":width, "height":900})
+        box = page.locator('.mm-picker-fields').bounding_box()
+        fields = [e.bounding_box() for e in page.locator('[data-filter]').all()]
+        assert box['width'] >= width-24, box
+        assert len({round(f['x']) for f in fields}) == columns, fields
+        assert all(f['width'] >= 150 and f['x']+f['width'] <= width for f in fields), fields
+    page.set_viewport_size({"width":375,"height":720})
 
     def field(name):
         return page.locator(f'[data-filter="{name}"]')
