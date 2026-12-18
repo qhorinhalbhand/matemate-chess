@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <config>
+  <fieldset name="age_classes" label="COM_MATEMATE_AGE_SETTINGS">
+    <field name="age_group" type="number" label="COM_MATEMATE_AGE_GROUP" description="COM_MATEMATE_AGE_GLOBAL_HINT" default="0" min="0" max="120" step="1" filter="integer" validate="number" />
+  </fieldset>
   <fieldset name="branding" label="COM_MATEMATE_BRANDING" description="COM_MATEMATE_BRANDING_DESC">
     <field name="show_organizer" type="radio" layout="joomla.form.field.radio.switcher" label="COM_MATEMATE_SHOW_ORGANIZER" default="0" filter="integer">
       <option value="0">JNO</option>

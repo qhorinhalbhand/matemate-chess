@@ -27,7 +27,21 @@ if (!$tables) throw new RuntimeException('No tables');
 foreach ($tables as [$name,$storage]) {
     if ($storage!=='InnoDB' || !preg_match('/^[a-z0-9_]+$/D',$name)) throw new RuntimeException('Table mismatch');
     if ($mode==='snapshot') {
-        $digest = $db->query("CHECKSUM TABLE $name")->fetch_row()[1];
+        // A physical checksum changes when the migration adds columns. Compare all
+        // pre-existing fields in primary key order and verify both new defaults.
+        if ($name === $prefix.'tournaments') {
+            $columns = array_column($db->query("SHOW COLUMNS FROM $name")->fetch_all(MYSQLI_ASSOC), 'Field');
+            $old = array_diff($columns, ['age_year','age_group']);
+            if (in_array('age_year', $columns, true)) {
+                if ($db->query("SELECT COUNT(*) FROM $name WHERE age_year<>0 OR age_group<>-1")->fetch_row()[0] != 0) {
+                    throw new RuntimeException('Unexpected age override during migration');
+                }
+            }
+            $fields = implode(',',array_map(static fn($field)=>chr(96).str_replace(chr(96),str_repeat(chr(96),2),$field).chr(96),$old));
+            $digest = hash('sha256',serialize($db->query("SELECT $fields FROM $name ORDER BY id")->fetch_all()));
+        } else {
+            $digest = $db->query("CHECKSUM TABLE $name")->fetch_row()[1];
+        }
         if ($digest===null) throw new RuntimeException('Missing checksum');
         echo "$name $digest\n";
     }

@@ -36,6 +36,8 @@ require_once __DIR__ . '/RankingTemplates.php';
 require_once __DIR__ . '/SingleRenderer.php';
 require_once __DIR__ . '/EventDetails.php';
 require_once __DIR__ . '/OpeningBook.php';
+require_once __DIR__ . '/AgeClass.php';
+require_once __DIR__ . '/PlayerSearch.php';
 require_once __DIR__ . '/PrizeEngine.php';
 require_once __DIR__ . '/TournamentActions.php';
 require_once __DIR__ . '/ReleaseInfo.php';
@@ -483,7 +485,9 @@ final class MateMateService
             $date = Factory::getDate()->format('Y-m-d');
         }
         $prizeInput=(array)($data['prizes']??[]);
-        $prizes=PrizeEngine::validate($prizeInput ?: PrizeEngine::NEW_TOURNAMENT_DEFAULTS,$date);
+        $ages=AgeClass::settings($data);
+        $year=AgeClass::year((object)($ages+['event_date'=>$date]));
+        $prizes=PrizeEngine::validate($prizeInput ?: PrizeEngine::NEW_TOURNAMENT_DEFAULTS,(string)$year);
         $rounds = max(1, min(30, (int) ($data['rounds'] ?? 5)));
         $single = self::isSingle((object)['format'=>$format]);
         if (self::isSingleRoundRobin((object)['format'=>$format]) || self::isRoundRobin((object)['format'=>$format])) $rounds=0;
@@ -500,7 +504,7 @@ final class MateMateService
         if (in_array($discipline,['classic','opening'],true)) {
             $rating['rating_policy']=json_encode(['pairing_source'=>($data['pairing_source']??'dwz')==='elo'?'elo':'dwz'],JSON_THROW_ON_ERROR);
         }
-        return self::insert('tournaments', (object) ([
+        return self::insert('tournaments', (object) ($ages+[
             'event_comment'=>OpeningBook::comment($data['event_comment']??''),
             'ko_rules'=>self::isSingleKnockout((object)['format'=>$format])
                 ? json_encode(KnockoutDuel::config((array)($data['ko_rules']??[]),self::koLegs((object)['format'=>$format]),$discipline),JSON_THROW_ON_ERROR)
@@ -555,9 +559,9 @@ final class MateMateService
     }
 
     public static function setEventDetails(int $id, string $date, string $time, string $control, ?string $roundDays=null, ?int $expectedEntries=null,
-        ?string $period=null, ?array $officials=null): void
+        ?string $period=null, ?array $officials=null, array $ages=[]): void
     {
-        self::transactional(static function () use ($id, $date, $time, $control, $roundDays, $expectedEntries, $period, $officials): void {
+        self::transactional(static function () use ($id, $date, $time, $control, $roundDays, $expectedEntries, $period, $officials, $ages): void {
             $t = self::lockTournament($id);
             if ($t->status === 'completed') {
                 throw new \RuntimeException(\Joomla\CMS\Language\Text::_('COM_MATEMATE_EVENT_LOCKED'));
@@ -567,7 +571,7 @@ final class MateMateService
                 throw new \InvalidArgumentException(\Joomla\CMS\Language\Text::_('COM_MATEMATE_EVENT_BAD_DATE'));
             }
             $row = ['id'=>$id, 'event_date'=>$date, 'modified'=>Factory::getDate()->toSql()]
-                + EventDetails::validate($time, $control);
+                + EventDetails::validate($time, $control) + AgeClass::settings($ages);
             $row['registration_minutes']=EventDetails::registration($time,$period??($row['event_time']===null?0:($t->registration_minutes??0)));
             if ($officials!==null) $row['officials']=EventDetails::officials($officials);
             if (StrictRules::active($t) && $row['time_control']!==$t->time_control) {
@@ -632,7 +636,7 @@ final class MateMateService
         self::transactional(static function()use($id,$config):void{
             $t=self::lockTournament($id);
             if($t->status==='completed')throw new \RuntimeException('Preise abgeschlossener Turniere sind gesperrt.');
-            $config=PrizeEngine::validate($config,(string)$t->event_date);
+            $config=PrizeEngine::validate($config,(string)AgeClass::year($t));
             self::update('tournaments',(object)['id'=>$id,'prize_config'=>json_encode($config,JSON_THROW_ON_ERROR)]);
         });
     }
@@ -677,7 +681,7 @@ final class MateMateService
                 $people[]=$p;
             }
         }
-        $rows=PrizeEngine::allocate($config,$people,(string)$t->event_date);
+        $rows=PrizeEngine::allocate($config,$people,AgeClass::year($t));
         $label=match($ratingField){'entry_classic_elo'=>'ELO','entry_dwz'=>'DWZ','entry_rapid_elo'=>'Rapid-ELO','entry_blitz_elo'=>'Blitz-ELO','entry_chess960_elo'=>'Chess960-ELO',default=>'Tandem-ELO'};
         foreach($rows as &$row)if(str_starts_with($row['key'],'rating'))$row['label'].=' '.$label;unset($row);
         return json_encode($rows,JSON_THROW_ON_ERROR);

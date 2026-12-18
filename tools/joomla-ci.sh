@@ -68,6 +68,8 @@ check_web_log() {
     exit 1
   fi
 }
+php tests/integration/joomla-filters.php "$site" --synthetic-local-test > "$site.filters"
+python tests/integration/filters-browser.py http://127.0.0.1:18080 "$site.filters"
 check_web_log "$site.server.log"
 php tests/integration/platform-ci.php "$site" "$1" "$2" verify
 kill "$server"
@@ -76,8 +78,8 @@ trap - EXIT
 
 install_core "$upgrade" up_
 php tests/integration/platform-ci.php "$upgrade" "$1" "$2" disable
-curl -fsSL --retry 3 https://github.com/qhorinhalbhand/matemate-chess/releases/download/v1.0.2/MateMate_Chess_1.0.2.zip -o "$upgrade.zip"
-echo "53a3fb5986eb0079d96162f96bcc9feac8503292874fe019fb73849a0e670bea  $upgrade.zip" | sha256sum -c
+curl -fsSL --retry 3 https://github.com/qhorinhalbhand/matemate-chess/releases/download/v1.0.3/MateMate_Chess_1.0.3.zip -o "$upgrade.zip"
+echo "e87ec0b348da0a49533d1ab8a4145f6a2db1fe142d54d4554a89bf3e767b1d38  $upgrade.zip" | sha256sum -c
 php "$upgrade/cli/joomla.php" extension:install --path="$upgrade.zip"
 for suite in matemate ratings openings; do
   php "tests/integration/joomla-$suite.php" "$upgrade" --synthetic-local-test
@@ -93,5 +95,5 @@ check_web_log "$upgrade.server.log"
 php tests/integration/platform-ci.php "$upgrade" "$1" "$2" snapshot > "$upgrade.after"
 diff -u "$upgrade.before" "$upgrade.after"
 php tests/integration/platform-ci.php "$upgrade" "$1" "$2" verify
-echo "Upgrade verified with unchanged MateMate tables"
+echo "Upgrade verified with unchanged MateMate data"
 if [[ "$2" == mariadb ]]; then docker stop mmdb; fi

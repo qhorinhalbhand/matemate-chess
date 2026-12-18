@@ -35,6 +35,8 @@ CREATE TABLE IF NOT EXISTS `#__matemate_tournaments` (
   `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
   `title` VARCHAR(190) NOT NULL,
   `event_date` DATE NOT NULL,
+  `age_year` SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+  `age_group` SMALLINT NOT NULL DEFAULT -1,
   `rr_start_order` TEXT DEFAULT NULL,
   `round_days` TEXT DEFAULT NULL,
   `round_times` TEXT DEFAULT NULL,

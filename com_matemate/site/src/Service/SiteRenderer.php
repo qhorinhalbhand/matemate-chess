@@ -3,6 +3,8 @@ namespace MateMate\Component\MateMate\Site\Service;
 
 \defined('_JEXEC') or die;
 
+use MateMate\Component\MateMate\Administrator\Shared\AgeClass;
+use MateMate\Component\MateMate\Administrator\Shared\PlayerSearch;
 use MateMate\Component\MateMate\Administrator\Shared\BergerSchedule;
 use MateMate\Component\MateMate\Administrator\Shared\PlayingDays;
 use Joomla\CMS\Factory;
@@ -371,29 +373,38 @@ class SiteRenderer
         return $html . ($rounds?$pairButton:'') . '</section>';
     }
 
-    private function rankingFilters(array $players): array
+    private function directoryFilters(bool $ranking, array $players): array
     {
         $input = Factory::getApplication()->getInput();
-        $clubs = [];
-        foreach ($players as $p) {
-            if (PublicIdentity::restrictedLabel($p)!==null) continue;
-            $club = trim($p->club ?? '');
-            if ($club!=='') $clubs[$club] = $club;
+        $view = $ranking ? 'ranking' : 'players';
+        $year = AgeClass::year();
+        $options = [];
+        if ($ranking) {
+            $clubs = [];
+            foreach ($players as $p) {
+                if (PublicIdentity::restrictedLabel($p)!==null) continue;
+                $club = trim($p->club ?? '');
+                if ($club!=='') $clubs[$club] = $club;
+            }
+            natcasesort($clubs);
+            $options = [
+                'club'=>$clubs,
+                'age'=>AgeClass::options($year)+['adult'=>'19–59','unknown'=>Text::_('COM_MATEMATE_DIRECTORY_UNKNOWN')],
+                'gender'=>['f'=>Text::_('COM_MATEMATE_PROFILE_F'),'m'=>Text::_('COM_MATEMATE_PROFILE_M'),'d'=>Text::_('COM_MATEMATE_PROFILE_D')],
+            ];
         }
-        natcasesort($clubs);
-        $options = [
-            'club'=>$clubs,
-            'age'=>['u18'=>'U18','adult'=>'18–59','senior'=>'60+'],
-            'gender'=>['f'=>Text::_('COM_MATEMATE_PROFILE_F'),'m'=>Text::_('COM_MATEMATE_PROFILE_M'),'d'=>Text::_('COM_MATEMATE_PROFILE_D')],
-        ];
-        $html = '<form method="get" class="d-flex flex-wrap gap-2 align-items-end mb-3">'
-            .'<input type="hidden" name="option" value="com_matemate"><input type="hidden" name="view" value="ranking">';
+        $query = trim(mb_substr($input->getString('mm_q',''),0,100));
+        $html = '<form method="get" data-mm-directory class="d-flex flex-wrap gap-2 align-items-end mb-3">'
+            .'<input type="hidden" name="option" value="com_matemate"><input type="hidden" name="view" value="'.$view.'">';
         foreach (['Itemid','lang'] as $name) {
             if ($value=$input->getCmd($name)) $html .= '<input type="hidden" name="'.$name.'" value="'.S::h($value).'">';
         }
+        $html .= '<label class="mw-100">'.Text::_('COM_MATEMATE_DIRECTORY_SEARCH')
+            .'<input class="form-control" type="search" name="mm_q" maxlength="100" value="'.S::h($query).'"></label>';
         $filters = [];
         foreach ($options as $key=>$items) {
-            $value = $input->getString('mm_'.$key);
+            $value = $input->getString('mm_'.$key,'');
+            if ($key==='age' && $value==='senior') $value='s60';
             $filters[$key] = isset($items[$value]) ? $value : '';
             $html .= '<label class="mw-100">'.Text::_('COM_MATEMATE_PROFILE_'.strtoupper($key))
                 .'<select class="form-select" name="mm_'.$key.'"><option value="">'.Text::_('COM_MATEMATE_PROFILE_ALL').'</option>';
@@ -402,38 +413,46 @@ class SiteRenderer
             }
             $html .= '</select></label>';
         }
-        $regular = $input->getInt('mm_regular')===1;
-        $html .= '<label><input type="checkbox" name="mm_regular" value="1"'.($regular?' checked':'').'> '.Text::_('COM_MATEMATE_PROFILE_REGULAR').'</label>'
-            .'<button class="btn btn-primary">'.Text::_('COM_MATEMATE_PROFILE_FILTER').'</button></form>';
+        $regular = $ranking && $input->getInt('mm_regular')===1;
+        if ($ranking) {
+            $html .= '<label><input type="checkbox" name="mm_regular" value="1"'.($regular?' checked':'').'> '.Text::_('COM_MATEMATE_PROFILE_REGULAR').'</label>';
+        }
+        $html .= '<button class="btn btn-primary">'.Text::_('COM_MATEMATE_PROFILE_FILTER').'</button>'
+            .'<a data-mm-reset class="btn btn-secondary" href="'.$this->url($view).'">'.Text::_('COM_MATEMATE_DIRECTORY_RESET').'</a></form>'
+            .'<div role="status" data-mm-status data-error="'.S::h(Text::_('COM_MATEMATE_DIRECTORY_ERROR')).'"></div>';
         if (array_filter($filters,'strlen')) {
-            $year = (int)date('Y');
             $players = array_filter($players,static function($p)use($filters,$year){
-                // Attribute queries must not identify first-name-only players.
                 if (PublicIdentity::restrictedLabel($p)!==null) return false;
                 if ($filters['club']!=='' && trim($p->club??'')!==$filters['club']) return false;
                 if ($filters['gender']!=='' && ($p->gender??'')!==$filters['gender']) return false;
-                if ($filters['age']==='') return true;
-                $born = (int)($p->birth_year??0);
-                if (!$born || $born>$year) return false;
-                $age = $year-$born;
-                return $filters['age']===($age<18?'u18':($age<60?'adult':'senior'));
+                return $filters['age']==='' || AgeClass::matches((int)($p->birth_year??0),$year,$filters['age']);
             });
         }
-        return [$html,$players,$regular];
+        $matches = null;
+        if ($query!=='') {
+            $terms = preg_split('/\s+/u',PlayerSearch::fold($query),-1,PREG_SPLIT_NO_EMPTY);
+            $matches = static function($p)use($terms){
+                $visible = PublicIdentity::restrictedLabel($p) ?? ($p->first_name.' '.$p->last_name.' '.$p->nickname);
+                $name = PlayerSearch::fold($visible);
+                return array_all($terms,static fn($term)=>str_contains($name,$term));
+            };
+        }
+        $params = array_filter(['q'=>$query,'regular'=>(int)$regular]+$filters,static fn($value)=>$value!=='' && $value!==0);
+        return [$html,$players,$regular,$matches,$params ? '&mm_'.http_build_query($params,'','&mm_',PHP_QUERY_RFC3986) : ''];
     }
 
     private function directory(bool $ranking): string
     {
+        Factory::getApplication()->getDocument()->getWebAssetManager()->registerAndUseScript(
+            'com_matemate.directory', 'com_matemate/directory.js', ['version'=>'auto'], ['defer'=>true]
+        );
         $input = Factory::getApplication()->getInput();
         $players = array_filter(S::players(), [PublicIdentity::class,'listed']);
-        $html = '<p class="matemate-footnote">'.Text::_('COM_MATEMATE_PROVISIONAL_HINT').'</p>';
-        $regular = false;
-        if ($ranking) {
-            [$form,$players,$regular] = $this->rankingFilters($players);
-            $html .= $form.'<p>'.Text::_('COM_MATEMATE_PROFILE_ORDER').'</p>';
-        } else {
-            $html .= '<a href="'.$this->url('players').'">'.Text::_('COM_MATEMATE_PROFILE_RESET').'</a>';
-        }
+        [$form,$players,$regular,$matches,$params] = $this->directoryFilters($ranking,$players);
+        if (!$ranking && $matches) $players = array_filter($players,$matches);
+        $html = '<p class="matemate-footnote">'.Text::_('COM_MATEMATE_PROVISIONAL_HINT').'</p>'.$form;
+        if ($ranking) $html .= '<p>'.Text::_('COM_MATEMATE_PROFILE_ORDER').'</p>';
+        $html .= '<div data-mm-results>';
         $states = ModernRatings::states(array_column($players,'id'));
         $labels = [
             'name'=>Text::_('COM_MATEMATE_PROFILE_NAME'),'nickname'=>Text::_('COM_MATEMATE_PROFILE_ALIAS'),
@@ -443,15 +462,15 @@ class SiteRenderer
         ];
         $ratings = ['dwz','openskill','glicko2','elo','rapid_elo','blitz_elo'];
         $sort = $input->getCmd('mm_sort');
-        if (!isset($labels[$sort]) || $sort==='played') $sort='';
+        if ($ranking ? !in_array($sort,['name','nickname','rating','dwz','played','active'],true)
+            : (!isset($labels[$sort]) || $sort==='played')) $sort='';
         $ascending = $input->getCmd('mm_dir')==='asc';
         $values = [];
-        $nameKey = static fn($name)=>strtr(mb_strtolower((string)$name,'UTF-8'),['ä'=>'a','ö'=>'o','ü'=>'u','ß'=>'ss']);
         foreach ($players as $p) {
             $restricted = PublicIdentity::restrictedLabel($p);
             $values[$p->id] = [
-                'name'=>$nameKey($restricted ?? $p->last_name."\0".$p->first_name),
-                'nickname'=>$restricted===null?$nameKey($p->nickname):'',
+                'name'=>$restricted===null ? PlayerSearch::fold($p->last_name)."\0".PlayerSearch::fold($p->first_name) : PlayerSearch::fold($restricted),
+                'nickname'=>$restricted===null?PlayerSearch::fold((string)$p->nickname):'',
                 'active'=>(int)$p->active,
             ];
             foreach ($ratings as $field) {
@@ -464,8 +483,10 @@ class SiteRenderer
             $order = $ranking ? [$system,'dwz'] : $ratings;
             $columns = array_merge(['name','nickname'],$order,$ranking?['played']:[],['active']);
             $keys = array_fill_keys($order,-1)+['name'=>1];
-            if (!$ranking && $sort!=='') $keys = [$sort=>$ascending?1:-1]+$keys;
-            usort($rows,static function($a,$b)use($keys,$values){
+            if ($sort==='played') {
+                foreach ($rows as $p) $values[$p->id]['played'] = (int)$states[$p->id][$system]['played'];
+            }
+            $compare = static function($a,$b)use(&$keys,$values){
                 foreach ($keys as $key=>$direction) {
                     $x=$values[$a->id][$key]; $y=$values[$b->id][$key];
                     if (($x===null)!==($y===null)) return $x===null?1:-1;
@@ -473,23 +494,31 @@ class SiteRenderer
                     if ($cmp) return $direction*$cmp;
                 }
                 return (int)$a->id <=> (int)$b->id;
-            });
+            };
+            // Name lookup preserves the place within the selected cohort.
+            if ($ranking) {
+                usort($rows,$compare);
+                $places = array_flip(array_column($rows,'id'));
+                if ($matches) $rows = array_filter($rows,$matches);
+            }
+            if ($sort!=='') $keys = [($sort==='rating'?$system:$sort)=>$ascending?1:-1]+$keys;
+            if (!$ranking || $sort!=='') usort($rows,$compare);
             $html .= '<section class="matemate-section"><h2>'.($ranking ? $labels[$system].' · '.Text::_('COM_MATEMATE_PROFILE_RANKING') : Text::_('COM_MATEMATE_PROFILE_DIRECTORY')).'</h2>'
-                .'<p>'.count($rows).' · '.Text::_('COM_MATEMATE_PROFILE_LINK').'</p><div class="matemate-table-wrap"><table class="matemate-table"><thead><tr>'
+                .'<p><span data-mm-count>'.sprintf(Text::_('COM_MATEMATE_DIRECTORY_COUNT'),count($rows)).'</span> · '.Text::_('COM_MATEMATE_PROFILE_LINK').'</p><div class="matemate-table-wrap"><table class="matemate-table"><thead><tr>'
                 .($ranking?'<th>'.Text::_('COM_MATEMATE_PROFILE_PLACE').'</th>':'');
             foreach ($columns as $key) {
                 $title = $labels[$key];
-                $current = !$ranking && $sort===$key;
-                if (!$ranking) {
-                    $dir = ($current ? !$ascending : in_array($key,['name','nickname'],true))?'asc':'desc';
-                    $title = '<a href="'.$this->url('players','&mm_sort='.$key.'&mm_dir='.$dir).'">'.$title.($current?($ascending?' ↑':' ↓'):'').'</a>';
-                }
+                $field = $key===$system ? 'rating' : $key;
+                $current = $sort===$field;
+                $dir = ($current ? !$ascending : in_array($key,['name','nickname'],true))?'asc':'desc';
+                $url = $this->url($ranking?'ranking':'players',$params.'&mm_sort='.$field.'&mm_dir='.$dir);
+                $title = '<a data-mm-sort="'.$field.'" data-mm-dir="'.$dir.'" href="'.$url.'">'.$title.($current?($ascending?' ↑':' ↓'):'').'</a>';
                 $html .= '<th scope="col"'.($current?' aria-sort="'.($ascending?'ascending':'descending').'"':'').'>'.$title.'</th>';
             }
             $html .= '</tr></thead><tbody>';
-            foreach ($rows as $i=>$p) {
+            foreach ($rows as $p) {
                 $restricted = PublicIdentity::restrictedLabel($p);
-                $html .= '<tr>'.($ranking?'<td>'.($i+1).'</td>':'');
+                $html .= '<tr>'.($ranking?'<td>'.($places[$p->id]+1).'</td>':'');
                 foreach ($columns as $key) {
                     $value = match ($key) {
                         'name'=>$restricted===null ? $this->playerAnchor((int)$p->id,trim($p->first_name.' '.$p->last_name)) : S::h($restricted),
@@ -506,7 +535,7 @@ class SiteRenderer
             if (!$rows) $html .= '<tr><td colspan="'.(count($columns)+(int)$ranking).'">'.Text::_('COM_MATEMATE_PROFILE_EMPTY').'</td></tr>';
             $html .= '</tbody></table></div></section>';
         }
-        return $html;
+        return $html.'</div>';
     }
 
     private function player(int $id): string

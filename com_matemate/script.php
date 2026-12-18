@@ -168,6 +168,8 @@ return new class implements InstallerScriptInterface {
                 'ranking_order' => "VARCHAR(80) NULL",
             ],
             'tournaments'=>[
+                'age_year' => "SMALLINT UNSIGNED NOT NULL DEFAULT 0",
+                'age_group' => "SMALLINT NOT NULL DEFAULT -1",
                 'registration_minutes' => "INT UNSIGNED NOT NULL DEFAULT 0",
                 'officials' => "TEXT NULL",
                 'rotation_config' => "MEDIUMTEXT NULL",

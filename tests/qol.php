@@ -15,5 +15,5 @@ class ReleaseTestLanguage {
     }
 }
 class_alias(ReleaseTestLanguage::class, 'Joomla\\CMS\\Language\\Text');
-check('Release metadata has correct version and roadmap',function(){require __DIR__.'/../com_matemate/admin/src/Shared/ReleaseInfo.php';$r=\MateMate\Component\MateMate\Administrator\Shared\ReleaseInfo::class;return str_contains(file_get_contents(__DIR__.'/../com_matemate/matemate.xml'),'<version>'.$r::VERSION.'</version>')&&!str_contains($r::render(),'Beta 16')&&str_contains($r::render(),$r::VERSION.(str_contains($r::VERSION,'-rc.')?' Release Candidate':' Stable'))&&str_contains($r::render(),'PHP 8.5')&&str_contains($r::render(),'1.5.0')&&substr_count($r::render(),'<li>')===8;});
+check('Release metadata has correct version and roadmap',function(){require __DIR__.'/../com_matemate/admin/src/Shared/ReleaseInfo.php';$r=\MateMate\Component\MateMate\Administrator\Shared\ReleaseInfo::class;return str_contains(file_get_contents(__DIR__.'/../com_matemate/matemate.xml'),'<version>'.$r::VERSION.'</version>')&&!str_contains($r::render(),'Beta 16')&&str_contains($r::render(),$r::VERSION.(str_contains($r::VERSION,'-rc.')?' Release Candidate':' Stable'))&&str_contains($r::render(),'Altersklassen')&&str_contains($r::render(),'1.5.0')&&substr_count($r::render(),'<li>')===8;});
 exit($failed?1:0);

@@ -73,6 +73,8 @@ final class TournamentActions
                     'registration_minutes'=>$input->post->get('registration_minutes','30','raw'),
                     'officials'=>(array)$input->post->get('officials',[],'array'),
                     'event_time'=>$input->post->getString('event_time',''), 'time_control'=>$input->post->getString('time_control',''),
+                    'age_year'=>$input->post->get('age_year',null,'raw'),
+                    'age_group'=>$input->post->get('age_group',null,'raw'),
                     'title'=>$input->post->getString('title'), 'event_date'=>$input->post->getString('event_date'),
                     'tournament_type'=>$input->post->getCmd('tournament_type','tandem'), 'prizes'=>(array)$input->post->get('prizes', [], 'array'), 'format'=>$input->post->getCmd('format','swiss_fixed'), 'discipline'=>$input->post->getCmd('discipline','classic'), 'rounds'=>$input->post->getInt('rounds',5),
                     'nickname_only'=>$input->post->getInt('nickname_only',$input->post->getCmd('tournament_type','tandem')==='single'?2:1), 'rating_mode'=>$input->post->getCmd('rating_mode','auto'), 'published'=>$input->post->getInt('published',0),
@@ -142,7 +144,8 @@ final class TournamentActions
                 Service::setEventDetails($input->post->getInt('tournament_id'), $input->post->getString('event_date'),
                     $input->post->getString('event_time',''), $input->post->getString('time_control',''),$input->post->get('round_days','','raw'),
                     $input->post->getInt('expected_entries',0),
-                    $input->post->get('registration_minutes',null,'raw'),$input->post->get('officials',null,'array'));
+                    $input->post->get('registration_minutes',null,'raw'),$input->post->get('officials',null,'array'),
+                    ['age_year'=>$input->post->get('age_year',null,'raw'),'age_group'=>$input->post->get('age_group',null,'raw')]);
                 break;
             case 'change_ranking':
                 Service::setRanking($input->post->getInt('tournament_id'),(array)$input->post->get('ranking',[],'array'),

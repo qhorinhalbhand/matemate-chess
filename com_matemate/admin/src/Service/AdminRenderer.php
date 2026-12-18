@@ -1,6 +1,9 @@
 <?php
 namespace MateMate\Component\MateMate\Administrator\Service;
 \defined('_JEXEC') or die;
+use MateMate\Component\MateMate\Administrator\Shared\PlayerPicker;
+use MateMate\Component\MateMate\Administrator\Shared\AgeClass as PickerAge;
+require_once __DIR__.'/../Shared/PlayerPicker.php';
 use Joomla\CMS\Factory;
 use MateMate\Component\MateMate\Administrator\Shared\Maintenance;
 use MateMate\Component\MateMate\Administrator\Shared\Ranking;
@@ -90,8 +93,8 @@ class AdminRenderer
     private function prizeFields(?object $t=null, string $kind='single'): string
     {
         $c=$t?json_decode((string)($t->prize_config??''),true):PrizeEngine::NEW_TOURNAMENT_DEFAULTS;
-        $c=PrizeEngine::validate(is_array($c)?$c:PrizeEngine::DEFAULTS,$t?(string)$t->event_date:null);
-        $html='<fieldset class="mb-3"><legend class="h6">Preise</legend><p class="small">Punktwerte 1–14, keine Doppelvergabe. 0 bedeutet kein Sonderpreis. U = geboren im angegebenen Jahr oder später; Ü = vollendetes Alter am Turniertag (einschließlich Geburtstag). Ein Preis je Person; höherer Punktwert hat Vorrang. Gleichplatzierte teilen sich den Preis, sofern keine Entscheidung hinterlegt ist.</p>';
+        $c=PrizeEngine::validate(is_array($c)?$c:PrizeEngine::DEFAULTS,$t?(string)PickerAge::year($t):null);
+        $html='<fieldset class="mb-3"><legend class="h6">Preise</legend><p class="small">Punktwerte 1–14, keine Doppelvergabe. 0 bedeutet kein Sonderpreis. '.(class_exists(Text::class) ? S::h(Text::_('COM_MATEMATE_AGE_PRIZE_RULE')) : '').' Ein Preis je Person; höherer Punktwert hat Vorrang. Gleichplatzierte teilen sich den Preis, sofern keine Entscheidung hinterlegt ist.</p>';
         if ($t && !isset($t->ranking_config) && isset($t->id)) {
             $html .= '<label><input type="checkbox" name="prizes[share_ties]" value="1"'.(!empty($c['share_ties'])?' checked':'').'> '
                 .Text::_('COM_MATEMATE_RANK_LEGACY').'</label>';
@@ -102,7 +105,7 @@ class AdminRenderer
         $amountLabel = class_exists(Text::class) ? Text::_('COM_MATEMATE_EVENT_AMOUNT') : 'Preishöhe';
         foreach(PrizeEngine::KEYS as $key){
             $rank=str_starts_with($key,'rank');$age=$key[0]==='u'||$key[0]==='o';
-            $label=str_starts_with($key,'rating')?'Wertungspreis '.substr($key,6):($rank?PrizeEngine::label($key,$c):($key==='female'?'Beste Spielerin':($key[0]==='u'?'U-Gruppe ':'Ü-Gruppe ').substr($key,1)));
+            $label=str_starts_with($key,'rating')?'Wertungspreis '.substr($key,6):($rank?PrizeEngine::label($key,$c):($key==='female'?'Beste Spielerin':($key[0]==='u'?'U-Gruppe ':'Alter+ ').substr($key,1)));
             $html.='<div class="row g-1 mb-2 align-items-center"><label class="col-5">'.S::h($label).'</label>';
             if(str_starts_with($key,'rating'))$html.='<div class="col-3"><input aria-label="Wertungsgrenze" class="form-control" type="number" min="1" max="5000" name="prizes['.$key.'_limit]" value="'.((int)($c[$key.'_limit']??0)?:'').'" placeholder="Bis inkl."></div>';
             if($age){$u=$key[0]==='u';$suffix=$u?'_year':'_age';$fieldLabel=$u?'Jahrgang':'Alter';
@@ -168,6 +171,12 @@ class AdminRenderer
         $list = $t ? 'event-edit-'.$t->id : 'event-new';
         $html = '<label class="d-block mb-3">'.Text::_('COM_MATEMATE_EVENT_DATE')
             .'<input class="form-control" type="date" name="event_date" required value="'.S::h($t->event_date ?? Factory::getDate()->format('Y-m-d')).'"></label>'
+            .'<div class="row g-2 mb-3"><label class="col-sm-6">'.Text::_('COM_MATEMATE_AGE_YEAR')
+            .'<input class="form-control" type="number" min="1900" max="9999" name="age_year" value="'.((int)($t->age_year??0)?:'').'">'
+            .'<small>'.Text::_('COM_MATEMATE_AGE_YEAR_HINT').'</small></label>'
+            .'<label class="col-sm-6">'.Text::_('COM_MATEMATE_AGE_GROUP')
+            .'<input class="form-control" type="number" min="0" max="120" name="age_group" value="'.(($t->age_group??-1)<0?'':(int)$t->age_group).'">'
+            .'<small>'.Text::_('COM_MATEMATE_AGE_GROUP_HINT').'</small></label></div>'
             .$this->organisationFields($t)
             .'<label class="d-block mb-3">'.Text::_('COM_MATEMATE_EVENT_CONTROL')
             .'<input class="form-control" name="time_control" maxlength="160" list="'.$list.'" value="'.S::h($t->time_control ?? '').'">'
@@ -374,8 +383,9 @@ class AdminRenderer
             require_once __DIR__.'/../Shared/CatalogPanel.php';
             $html.=CatalogPanel::render($app->getIdentity(),$app->getInput(),$editId);
         }
-        $html.='<div class="card matemate-player-list"><div class="card-header">Spielerbestand ('.count($list).')</div><div class="table-responsive"><table class="table table-sm table-striped mb-0"><thead><tr><th>Name / Kampfname</th><th>Jahrgang</th><th>Geschlecht</th><th>DWZ</th><th>Tandem-ELO</th><th>Chess960-ELO</th><th>Status</th><th>Aktionen</th></tr></thead><tbody>';
-        foreach($list as $x)$html.='<tr><td>'.S::h($x->first_name.' '.$x->last_name).($x->nickname!==''?' <small>('.S::h($x->nickname).')</small>':'').(!empty($x->club)?'<br><small>'.S::h($x->club).'</small>':'').'</td><td>'.S::h((int)($x->birth_year??0)?:'–').'</td><td>'.S::h(['f'=>'Weiblich','m'=>'Männlich','d'=>'Divers'][$x->gender??'']??'–').'</td><td>'.(int)$x->dwz.'</td><td>'.Ratings::number($states[$x->id]['openskill']).'</td><td>'.Ratings::number($states[$x->id]['glicko2']).'</td><td>'.((int)$x->active?'Aktiv':'Inaktiv').'</td><td><a class="btn btn-sm btn-primary" href="'.$this->url('players',(int)$x->id).'">Bearbeiten</a>'.(Factory::getApplication()->getIdentity()->authorise('core.delete','com_matemate')?'<form method="post" class="d-inline" onsubmit="return confirm(\'Spieler/-in löschen?\')">'.$this->form('delete_player','players').'<input type="hidden" name="id" value="'.(int)$x->id.'"><button class="btn btn-sm btn-danger">Löschen</button></form>':'').'</td></tr>';
+        $year = PickerAge::year();
+        $html.='<div class="card matemate-player-list" data-picker="players"><div class="card-header">Spielerbestand ('.count($list).')</div><div class="p-2">'.PlayerPicker::controls($list,$year).'</div><div class="table-responsive"><table class="table table-sm table-striped mb-0"><thead><tr><th>Name / Kampfname</th><th>Jahrgang</th><th>Geschlecht</th><th>DWZ</th><th>Tandem-ELO</th><th>Chess960-ELO</th><th>Status</th><th>Aktionen</th></tr></thead><tbody>';
+        foreach($list as $x)$html.=PlayerPicker::row($x,$year,$x->dwz ?? 0,$states[$x->id]).'<td>'.S::h($x->first_name.' '.$x->last_name).($x->nickname!==''?' <small>('.S::h($x->nickname).')</small>':'').(!empty($x->club)?'<br><small>'.S::h($x->club).'</small>':'').'</td><td>'.S::h((int)($x->birth_year??0)?:'–').'</td><td>'.S::h(PlayerPicker::gender($x)).'</td><td>'.(int)$x->dwz.'</td><td>'.Ratings::number($states[$x->id]['openskill']).'</td><td>'.Ratings::number($states[$x->id]['glicko2']).'</td><td>'.((int)$x->active?'Aktiv':'Inaktiv').'</td><td><a class="btn btn-sm btn-primary" href="'.$this->url('players',(int)$x->id).'">Bearbeiten</a>'.(Factory::getApplication()->getIdentity()->authorise('core.delete','com_matemate')?'<form method="post" class="d-inline" onsubmit="return confirm(\'Spieler/-in löschen?\')">'.$this->form('delete_player','players').'<input type="hidden" name="id" value="'.(int)$x->id.'"><button class="btn btn-sm btn-danger">Löschen</button></form>':'').'</td></tr>';
         if(!$list)$html.='<tr><td colspan="8">Noch keine Spieler.</td></tr>';
         return $html.'</tbody></table></div></div>';
     }
@@ -455,13 +465,6 @@ class AdminRenderer
         return $html;
     }
     /** Private metadata for administrative roster and selection only. */
-    private function participantOption(object $t, object $p, array $states = []): string
-    {
-        $snapshot=(object)R::entryRatings($p,$states);
-        $label=$p->first_name.' '.$p->last_name.' · '.$this->participantMeta($p)
-            .' · '.Ratings::seedLabel($t).' '.Ratings::seedValue($t,$snapshot);
-        return '<option value="'.(int)$p->id.'">'.S::h($label).'</option>';
-    }
     private function participantMeta(?object $p): string
     {
         return 'Jg. '.((int)($p->birth_year??0)?:'–').' · '.(['f'=>'weiblich','m'=>'männlich','d'=>'divers'][$p->gender??'']??'keine Geschlechtsangabe');
@@ -512,11 +515,8 @@ class AdminRenderer
             else {
                 if(!S::isSingleRoundRobin($t)&&!S::isSingleKnockout($t))$html.=SingleRenderer::form('change_round_count',$id,$action,true).'<label>Geplante Runden <input class="form-control" name="rounds" type="number" min="'.max(1,count(S::rounds($id))).'" max="30" value="'.(int)$t->rounds.'" required></label><button class="btn btn-secondary">Rundenzahl ändern</button></form>';
                 if ($canChange) {
-                    $html.=SingleRenderer::form('add_participants',$id,$action,true).'<input type="hidden" name="expected_rounds" value="'.count($rounds).'"><label>Teilnehmer aus dem Spielerbestand</label><select class="form-select" name="player_ids[]" multiple size="7">';
-                    $states=$t->discipline==='960' ? ModernRatings::states(array_keys($roster)) : [];
-                    foreach($roster as $p) if((int)$p->active && !isset($names[(int)$p->id])
-                        && ($pool===null || in_array((int)$p->id,$pool,true))) $html.=$this->participantOption($t,$p,$states[$p->id]??[]);
-                    $html.='</select><button class="btn btn-primary">Spieler hinzufügen</button></form>';
+                    $html.=SingleRenderer::form('add_participants',$id,$action,true).'<input type="hidden" name="expected_rounds" value="'.count($rounds).'">'
+                        .PlayerPicker::participants($t,$roster,$participants,$pool).'</form>';
                 }
             }
         }
@@ -560,7 +560,7 @@ class AdminRenderer
             );
         }
         if (S::isSingle($t)) return $this->singleDetail($t);
-        $tid=(int)$t->id; $participants=S::tournamentPlayers($tid,$t); $teams=S::fixedTeams($tid); $rounds=S::rounds($tid); $matches=S::matches($tid); $roster=[]; foreach(S::players(false) as $p)$roster[(int)$p->id]=$p; $players=array_filter($roster,static fn($p)=>(int)$p->active===1);
+        $tid=(int)$t->id; $participants=S::tournamentPlayers($tid,$t); $teams=S::fixedTeams($tid); $rounds=S::rounds($tid); $matches=S::matches($tid); $roster=[]; foreach(S::players(false) as $p)$roster[(int)$p->id]=$p;
         $used=[];foreach($teams as $team){$used[(int)$team->player1_id]=1;$used[(int)$team->player2_id]=1;}
         $canAddParticipants = S::participantWindow($t,$rounds)&&($rounds||!S::isRandom($t)||!$teams);
         $archiveControl = '';
@@ -588,17 +588,8 @@ class AdminRenderer
         }
         if ($canEdit && $canAddParticipants) {
             $html .= '<form method="post" class="mb-3">' . $this->form('add_participants', 'tournaments', $tid)
-                . '<input type="hidden" name="tournament_id" value="' . $tid . '"><input type="hidden" name="expected_rounds" value="'.count($rounds).'"><select class="form-select mb-2" multiple size="7" name="player_ids[]">';
-            foreach ($players as $p) {
-                $found = false;
-                foreach ($participants as $tp) {
-                    if ((int) $tp->player_id === (int) $p->id) $found = true;
-                }
-                if (!$found) {
-                    $html .= $this->participantOption($t,$p);
-                }
-            }
-            $html .= '</select><button class="btn btn-sm btn-primary">Spieler hinzufügen</button></form>';
+                . '<input type="hidden" name="tournament_id" value="' . $tid . '"><input type="hidden" name="expected_rounds" value="'.count($rounds).'">'
+                . PlayerPicker::participants($t,$roster,$participants).'</form>';
         } elseif ($t->status === 'planned' && S::isRandom($t) && $teams) {
             $html .= '<div class="alert alert-info py-2">Die Teilnehmerliste ist nach der Zufallsauslosung gesperrt. Entfernen Sie zunächst alle Teams, um weitere Spieler aufzunehmen und anschließend neu auszulosen.</div>';
         }
