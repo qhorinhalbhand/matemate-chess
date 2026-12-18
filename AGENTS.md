@@ -20,3 +20,9 @@
 - Use Superpowers test-driven development, systematic debugging, review and verification skills if available. Otherwise follow equivalent red/green regression testing and review. Use small focused commits and an isolated branch; never force-push or merge to main without user approval.
 - Baseline and final test suite: run all tests/*.php (stop on failure); run tests/admin-theme.py and tests/manual-selection.py if dependencies available. Lint all PHP, validate XML, inspect ZIP contents. Existing tests use doubles/SQLite and do not prove live Joomla or InnoDB behavior; report actual results, blocked checks and exact commands.
 - Update manifest, ReleaseInfo, README, CHANGELOG and roadmap consistently for release. Build installable ZIP from contents of com_matemate with matemate.xml at its root, plus source ZIP with docs/tests. Verify archives and report hashes. Do not mark a release production-ready without live integration evidence.
+
+## Age classes and interactive lists · 1.0.4
+
+Use the shared PHP class AgeClass for every sporting age decision, including new filters, prizes and future series rules. Use the event start year unless a season override applies. General lists use the current year. U-N includes birth years from reference year minus N onwards, N+ includes that year and earlier. Unknown birth years remain unclassified. Keep explicit birth-year cutoffs, actual birthdays and finalized awards distinct. Test both sides of each boundary and a change of year. Never recalculate archived awards.
+
+Prefer live filtering and sorting for comparable lists. Reuse the picker and Joomla Web Asset Manager. Keep selection independent of visibility and require explicit submission. Apply public visibility rules on the server before searching or sorting. Never send private fields to the browser to hide them there. Verify no navigation in a real browser and retain ACL, CSRF, eligibility and duplicate checks on submission.

@@ -461,7 +461,7 @@ class SiteRenderer
             'played'=>Text::_('COM_MATEMATE_RATED_GAMES'),'active'=>Text::_('COM_MATEMATE_PROFILE_STATUS'),
         ];
         $ratings = ['dwz','openskill','glicko2','elo','rapid_elo','blitz_elo'];
-        $sort = $input->getCmd('mm_sort');
+        $sort = (string) $input->getCmd('mm_sort', '');
         if ($ranking ? !in_array($sort,['name','nickname','rating','dwz','played','active'],true)
             : (!isset($labels[$sort]) || $sort==='played')) $sort='';
         $ascending = $input->getCmd('mm_dir')==='asc';

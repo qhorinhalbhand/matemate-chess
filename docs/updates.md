@@ -1,5 +1,11 @@
 # MateMate Chess aktualisieren
 
+## Update von 1.0.3 auf 1.0.4 Stable
+
+Dateien und Datenbank zusammen sichern und die Wiederherstellung auf einer Kopie prüfen. Den laufenden Spielbetrieb vor dem Update beenden. Im Joomla-Backend die Erweiterungsupdates neu suchen oder das geprüfte [Installationspaket](../README.md) hochladen. Die Voraussetzungen aus 1.0.3 gelten weiter. Keine Deinstallation.
+
+Neue Turnierfelder übernehmen standardmäßig das Startjahr (age_year = 0) und die globale Gruppierung (age_group = -1). Nach dem Update eine alte Preisliste und den neuen Spielerfilter kontrollieren. Für die Saison bei Bedarf ein Bezugsjahr hinterlegen. Bei Problemen den zusammengehörigen Sicherungsstand wiederherstellen.
+
 ## Update auf 1.0.3 Stable
 
 Zuerst den [Plattformwechsel](platform.md) auf einer getrennten Kopie prüfen. PHP 8.5.0 ist die neue Untergrenze. Bestehende MateMate-Daten und Migrationen bleiben erhalten. Anschließend die freigegebene Version in Joomla manuell installieren. Keine Deinstallation, keine manuelle Datenkonvertierung. Die folgenden Anleitungen beschreiben frühere Versionen.

@@ -1,5 +1,12 @@
 # MateMate Chess
 
+## 1.0.4 · 18.12.2026
+
+- #39 aus 1.1.0 vorgezogen. Gemeinsame Teilnehmerauswahl im Backend und im Spielleiter-Frontend mit Checkboxen, Trefferzahlen und einer Liste der verdeckten Auswahlen.
+- Kombinierte Live-Filter, Sortierung und tolerante Namenssuche in Teilnehmerauswahl, Spielerverwaltung, Verzeichnis und Ranglisten. Öffentliche Ansichten beachten die Profilfreigaben auch bei gefilterten Abfragen.
+- Einheitliche Jahrgangsgrenzen für Jugend und Senioren einschließlich Altersprüfungen bei Preisen. Optionales Saisonjahr und Gruppierung pro Turnier. Bestehende Jahrgangsgrenzen und vergebene Preise bleiben erhalten.
+- Unvollständig übertragene Auswahlen werden abgewiesen. [Prüfprotokoll](docs/tests-1.0.4.md)
+
 ## 1.0.3 · 17.12.2026
 
 PHP 8.5.0 als Mindeststand, Prüfung von InnoDB und nativem Joomla 6.2.2 oder neuer innerhalb 6.x. Aktualisierte Abfrage- und CSS-APIs sowie Behandlung offener Ergebnisse unter PHP 8.5. Getrennte Datenbankprüfungen mit Neuinstallation und Update. [Umstieg](docs/platform.md).
