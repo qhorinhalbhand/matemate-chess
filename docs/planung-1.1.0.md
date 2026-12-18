@@ -11,7 +11,7 @@
 | A | Datenformate, Sicherung und Wiederherstellung | Versioniertes Format, Referenzbestand, Wiederherstellungsprobe |
 | B | Spieler-, Turnier- und Serienimport und -export | Identitäten und Beziehungen nachweislich erhalten |
 | C | Vereinskalender, Kategorien, Veranstaltungsorte und Berechtigungen | Sichtbarkeit und Quellenzuordnung in allen Ansichten geprüft |
-| D | Jugendfilter und Chess960-Ausgangsstellungen | Bezugsjahr und veröffentlichte Stellungen reproduzierbar |
+| D | Chess960-Ausgangsstellungen | Bezugsjahr und veröffentlichte Stellungen reproduzierbar |
 | E | PDF-, TRF- und ICS-Ausgaben | Fachliche Referenzfälle, Branding und Datenschutz geprüft |
 | F | Integrationstests, Migration und abschließende Abnahme | Vollständiger Durchlauf mit allen in A bis E hinzugekommenen Strukturen und Funktionen |
 
@@ -75,7 +75,9 @@ Bei einer vereinbarten Verschiebung komplexer Serien genügt zunächst eine einf
 - In Outlook, Google Kalender, Apple Kalender und Thunderbird Dateiimport und Abonnement getrennt prüfen. Aktualisierung, Absage und erneuten Import mit unveränderter Kennung erproben. Unterschiede einzelner Programme dokumentieren.
 - Kalender, Kategorien, Zuordnungen und Orte in Sicherung und Datenaustausch aufnehmen. Nach einer Wiederherstellung auf fehlende Links, doppelte Termine und ungewollte Veröffentlichung prüfen.
 
-## Jugend- und Erwachsenenfilter
+## Jugend- und Erwachsenenfilter · vorgezogen auf 1.0.4 (#39)
+
+Für A, B und F bleiben Sicherung und Wiederherstellung sowie der verlustfreie Import und Export von age_year, age_group und der globalen Vorgabe zu testen. Vererbung und ausdrücklich deaktivierte Gruppierung unterscheiden. Die folgenden Regeln dienen der Regression.
 
 Für die Übernahme aus dem Spielerbestand global „Keine Gruppierung“, U18, U20 oder eine eigene Altersgrenze wählen. Pro Turnier abweichend einstellbar. Nach Möglichkeit zusätzlich U8, U10, U12, U14 und U16 als Filter anbieten. Bestehende Suche, Auswahl und berechtigte Geburtsjahranzeige erhalten.
 

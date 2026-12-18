@@ -5,7 +5,9 @@
  */
 use Joomla\CMS\Factory;
 use Joomla\Database\DatabaseInterface;
-use MateMate\Component\MateMate\Administrator\Service\AdminRenderer;
+use MateMate\Component\MateMate\Administrator\Shared\PlayerPicker;
+use MateMate\Component\MateMate\Administrator\Shared\RatingEngine;
+use MateMate\Component\MateMate\Administrator\Shared\AgeClass;
 use MateMate\Component\MateMate\Administrator\Shared\ModernRatings;
 use MateMate\Component\MateMate\Administrator\Shared\RatingRenderer;
 use MateMate\Component\MateMate\Administrator\Shared\MateMateService as S;
@@ -35,16 +37,18 @@ $title='Synthetic Chess960 '.$run;
 $tid=S::createTournament(['title'=>$title,'format'=>'single_swiss','discipline'=>'960','rounds'=>1,
     'nickname_only'=>2,'rating_mode'=>'glicko2','prizes'=>['rating1'=>14,'rating1_limit'=>1600]],1);
 $event=S::tournament($tid);
-$options=new ReflectionMethod(AdminRenderer::class,'participantOption');
-$renderer=new AdminRenderer();
 $ids=[];
 foreach ([['Zulu',1923.6,0],['Alpha',1470.4,2999]] as [$last,$rating,$mirror]) {
     $id=S::savePlayer(['first_name'=>'Synthetic '.$run,'last_name'=>$last,'active'=>1,'chess960_elo'=>$rating,
         'dwz'=>2200,'elo'=>2300,'rapid_elo'=>2400,'blitz_elo'=>2500,'tandem_elo'=>2600]);
     $db->setQuery('UPDATE #__matemate_players SET chess960_elo='.(int)$mirror.' WHERE id='.$id)->execute();
     $states=ModernRatings::states([$id])[$id];
-    $option=$options->invoke($renderer,$event,S::player($id),$states);
-    verify(str_contains($option,'Chess960-ELO '.round($rating).'</option>'),'Admin selection uses Glicko-2 with profile value '.$mirror);
+    $player=S::player($id);
+    $snapshot=(object)RatingEngine::entryRatings($player,$states);
+    $row=PlayerPicker::row($player,AgeClass::year($event),$snapshot->{RatingRenderer::seedField($event)});
+    verify(RatingRenderer::seedLabel($event)==='Chess960-ELO'
+        && RatingRenderer::seedValue($event,$snapshot)===(string)round($rating)
+        && str_contains($row,'data-rating="'.round($rating).'"'),'Admin selection uses Glicko-2 with profile value '.$mirror);
     $ids[]=$id;
 }
 [$high,$low]=$ids;

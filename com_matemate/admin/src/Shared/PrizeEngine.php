@@ -1,6 +1,7 @@
 <?php
 namespace MateMate\Component\MateMate\Administrator\Shared;
 \defined('_JEXEC') or die;
+require_once __DIR__.'/AgeClass.php';
 
 /** Prize priority is independent of chess points and rating. */
 final class PrizeEngine
@@ -36,7 +37,7 @@ final class PrizeEngine
                 if (!isset($input[$key.'_year']) && isset($input[$key.'_age'])) {
                     $age=self::ageLimit($input[$key.'_age']);
                     if ($eventDate===null) { $out[$key.'_age']=$age; $group='u-age'.$age; }
-                    else { $birth=(int)substr($eventDate,0,4)-$age+1; $out[$key.'_year']=$birth; $group='u'.$birth; }
+                    else { $birth=AgeClass::cutoff((int)substr($eventDate,0,4),$age); $out[$key.'_year']=$birth; $group='u'.$birth; }
                 } else {
                     $rawYear=$input[$key.'_year']??'';
                     if(!is_scalar($rawYear)||!preg_match('/^\d{4}$/D',(string)$rawYear)||(int)$rawYear<1900||(int)$rawYear>9999) throw new \InvalidArgumentException('Bitte einen vierstelligen U-Jahrgang ab 1900 angeben.');
@@ -66,14 +67,13 @@ final class PrizeEngine
         if(str_starts_with($key,'rating'))return 'Wertungspreis bis '.(int)$config[$key.'_limit'];
         if($key==='female') return 'Beste Spielerin';
         if($key[0]==='u')return 'Beste Person U-Jahrgang ab '.(int)($config[$key.'_year']??0);
-        return 'Beste Person Ü'.(int)($config[$key.'_age']??0);
+        return 'Beste Person '.(int)($config[$key.'_age']??0).'+';
     }
     /** $people is an ordered, unique list of individual participants. */
     public static function allocate(array $config,array $people,int|string $eventDate): array
     {
         if(!$config)return [];
-        // A year-only caller is treated conservatively as January 1.
-        if (is_int($eventDate)) $eventDate=sprintf('%04d-01-01',$eventDate);
+        $eventDate=(string)$eventDate;
         $year=(int)substr($eventDate,0,4);
         $config=self::validate($config,$eventDate);$prizes=[];$awarded=[];$out=[];
         foreach(self::KEYS as $key)if(isset($config[$key]))$prizes[$key]=$config[$key];
@@ -88,22 +88,10 @@ final class PrizeEngine
                 $id=(int)$p->id;if(isset($awarded[$id]))continue;
                 if (in_array($key[0], ['u','o'], true) && !(int)($p->age_prizes ?? 1)) continue;
                 $birth=(int)($p->birth_year??0);
-                $birthDate=(string)($p->birth_date??'');
                 if(str_starts_with($key,'rating')&&((float)($p->prize_rating??0)<=0||(float)$p->prize_rating>$config[$key.'_limit']))continue;
                 if($key==='female'&&($p->gender??'')!=='f')continue;
-                if($key[0]==='u'){
-                    if($birth<1900||$birth>$year||($birthDate!==''&&$birthDate>$eventDate))continue;
-                    $cutoff=$config[$key.'_year'];
-                    if($birth<$cutoff)continue;
-                }
-                if($key[0]==='o'){
-                    if($birth<1900||$birth>$year)continue;
-                    // Without a full birth date, December 31 is the latest possible birthday.
-                    // This is a conservative eligibility check, not a stored invented date.
-                    $birthday=$birthDate!==''?substr($birthDate,5):'12-31';
-                    $age=$year-$birth-(substr($eventDate,5)<$birthday?1:0);
-                    if($age<$config[$key.'_age'])continue;
-                }
+                if($key[0]==='u' && !AgeClass::fromYear($birth,$year,$config[$key.'_year']))continue;
+                if($key[0]==='o' && !AgeClass::senior($birth,$year,$config[$key.'_age']))continue;
                 $rank=$p->prize_rank??$id;
                 if ($bestRank!==null && $rank!==$bestRank) break;
                 $bestRank=$rank;

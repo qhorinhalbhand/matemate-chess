@@ -82,6 +82,7 @@ trait Consolation
             $child=self::createTournament([
                 'title'=>Text::_('COM_MATEMATE_CONSOLATION').' #'.$id.' · '.mb_substr($main->title,0,100),
                 'format'=>$mode==='ko'?self::FORMAT_SINGLE_KO:self::FORMAT_SINGLE_SWISS,
+                'age_year'=>$main->age_year,'age_group'=>$main->age_group,
                 'event_time'=>$time,'registration_minutes'=>$period,'officials'=>$officials,
                 'discipline'=>$main->discipline,'event_date'=>$main->event_date,'rounds'=>$rounds,
                 'nickname_only'=>$main->nickname_only,'rating_mode'=>'unrated','time_control'=>$main->time_control??'',

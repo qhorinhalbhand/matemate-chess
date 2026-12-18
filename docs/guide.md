@@ -1,5 +1,29 @@
 # MateMate Chess · Vereinshandbuch / User guide
 
+## Spieler auswählen · 1.0.4
+
+Öffne als Turnierleitung die Teilnehmerauswahl. Suche etwa nach einem Kampfnamen oder gib „Zizek“ für „Žižek“ ein. Kombiniere Jahrgang, Altersklasse, Verein und Geschlecht. Sortiere etwa nach der für das Turnier maßgeblichen Wertung. Die Schreibweise im Spielerbestand bleibt erhalten.
+
+Markiere einzelne Personen oder alle sichtbaren Treffer. Ändere danach den Filter für die nächste Gruppe. Prüfe vor dem Anmelden auch die Liste der aktuell ausgeblendeten Markierungen. Filter zurücksetzen erhält die Auswahl. Auswahl aufheben entfernt alle Häkchen. Erst „Spieler hinzufügen“ meldet die Auswahl an. Bereits angemeldete Personen werden nicht erneut angeboten.
+
+Die globale Gruppierung lässt sich pro Turnier übernehmen, ausschalten oder ändern. Sie schränkt die Teilnahme nicht ein. Für saisonübergreifende Wettbewerbe das Bezugsjahr am Turnier einstellen. Ansonsten gilt das Startjahr, bei allgemeinen Listen das laufende Kalenderjahr.
+
+| Klasse | 2026 | 2027 |
+|---|---|---|
+| U18 | ab 2008 | ab 2009 |
+| U20 | ab 2006 | ab 2007 |
+| 50+ | bis 1976 | bis 1977 |
+| 60+ | bis 1966 | bis 1967 |
+| 65+ | bis 1961 | bis 1962 |
+
+Beide Grenzen zählen mit. U12 gehört auch zu U18. Ein Geburtstag im Dezember wirkt wie einer im Januar desselben Jahres. Unbekannte Jahrgänge bleiben separat. Bei Preisen gelten zusätzlich die Teilnahmebedingungen und ausdrücklich eingestellte Jahrgangsgrenzen.
+
+## Player selection · 1.0.4
+
+In either manager view, combine name or alias, age class, year range, gender and club. Sort by the relevant rating or a name column. Select individuals or all visible matches. Resetting filters preserves checked players. Review hidden selections or clear the whole selection before confirming with “Add players”. Filtering alone never registers anyone.
+
+Override the default grouping and season year per event if needed. Grouping does not restrict entry. Age classes use the event start year, or the current year in general lists. In 2026 U18 includes players born in 2008 or later and 60+ includes 1966 or earlier. Unknown years remain separate. Individual prize conditions still apply.
+
 [Sicherer Umstieg nach 1.0.2](platform.md) · [Updateanleitung](updates.md). Die PHP-Version im Joomla-Systembericht prüfen. Der Webserver kann eine andere Version als die Kommandozeile verwenden.
 
 ## Neu in 1.0.1

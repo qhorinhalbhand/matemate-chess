@@ -53,3 +53,32 @@ check('Rounded Tandem ties use DWZ, then full surname and given name',function()
     preg_match_all('/RoundTest ([^<]+)</',$renderer->render('ranking'),$matches);
     return array_slice($matches[1],0,3)===['Zulu','Meyer','Meyer A'];
 });
+
+check('Public filters preserve rating places and only search visible names',function()use($renderer){
+    foreach ([['Černý','Péña',18,'full',1800],['Ábel','Đorđe',12,'full',1300],['SecretLast','SecretAlias',12,'first',1600],['HiddenLast','HiddenAlias',12,'hidden',1500]] as [$last,$alias,$age,$visibility,$rating]) {
+        S::savePlayer(['first_name'=>'PublicTest','last_name'=>$last,'nickname'=>$alias,'club'=>'FilterClub','gender'=>'d','birth_year'=>date('Y')-$age,'active'=>1,'public_visibility'=>$visibility,'dwz'=>$rating]);
+    }
+    try {
+        Factory::$request=['mm_club'=>'FilterClub','mm_gender'=>'d','mm_age'=>'u18','mm_q'=>'publictest','mm_sort'=>'name','mm_dir'=>'asc'];
+        $html=$renderer->render('ranking');
+        if (!str_contains($html,'data-mm-results') || !preg_match('~<td>2</td><td><a [^>]+>PublicTest Ábel<.*?<td>1</td><td><a [^>]+>PublicTest Černý<~s',$html)
+            || substr_count($html,'PublicTest')!==4) return false;
+        Factory::$request['mm_q']='Dorde';
+        $html=$renderer->render('ranking');
+        if (!preg_match('~<td>2</td><td><a [^>]+>PublicTest Ábel<~',$html) || str_contains($html,'PublicTest Černý')) return false;
+        Factory::$request['mm_q']='publictest';
+        Factory::$request['mm_age']='u14';
+        $html=$renderer->render('ranking');
+        if (!str_contains($html,'PublicTest Ábel') || str_contains($html,'PublicTest Černý')) return false;
+        foreach (['players','ranking'] as $view) {
+            Factory::$request=['mm_q'=>'pena'];
+            $html=$renderer->render($view);
+            if (!str_contains($html,'PublicTest Černý') || str_contains($html,'PublicTest Ábel')) return false;
+            foreach (['secretalias','secretlast','hiddenalias','hiddenlast'] as $q) {
+                Factory::$request=['mm_q'=>$q];
+                if (str_contains($renderer->render($view),'PublicTest')) return false;
+            }
+        }
+        return true;
+    } finally { Factory::$request=[]; }
+});

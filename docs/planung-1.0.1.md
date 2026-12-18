@@ -24,7 +24,8 @@ Die vorhandene ausklappbare Übersicht bleibt erhalten. Der Kopf nennt die **ins
 | 1.0.1 | Stabilität, Fehlerkorrekturen, Sicherheit und Bedienung | Stability, fixes, security and usability |
 | 1.0.1 | Tandemprognosen auch für ungewertete Begegnungen | Tandem predictions for unrated matches too |
 | 1.1.0 | Sicherung, Import, Export und PDF | Backups, import, export and PDF |
-| 1.1.0 | Vereinskalender, Jugendfilter und Chess960 | Club calendar, youth filters and Chess960 |
+| 1.0.4 | Spielerfilter und Altersklassen | Player filters and age classes |
+| 1.1.0 | Vereinskalender und Chess960 | Club calendar and Chess960 |
 | 1.2.0 | Gruppen, Mannschaftsturniere, K.-o. und Tandem | Groups, team events, knockouts and tandem |
 | 1.3.0 | Ligen, Kader, Spieltage und Profilbilder | Leagues, rosters, match days and profile photos |
 | 1.4.0 | Statistiken, OpenSkill-Analysen und DSB-Anbindung | Statistics, OpenSkill analysis and DSB integration |

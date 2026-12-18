@@ -77,6 +77,7 @@ jobs:
           python tests/manual-selection.py
           python tests/duel-editor.py
           python tests/rankings.py
+          python tests/player-picker.py
           python tests/schedule.py
       - name: Resolve newest stable Joomla 6 from official releases
         env:

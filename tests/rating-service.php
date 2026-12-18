@@ -421,6 +421,26 @@ PY;
             $html=$renderer->render('tournament',$tid);
             return S::tournament($tid)->prize_results===$saved&&str_contains($html,'Preisträger')&&str_contains($html,'Nicht vergeben')&&!str_contains($html,'AliasPrize');
         });
+        check('Season reference, group override and frozen age prizes',function(){
+            $ids=[];
+            foreach ([1966,1967,1968,1980] as $year) {
+                $ids[]=S::savePlayer(['first_name'=>'Season'.$year,'last_name'=>'Boundary','birth_year'=>$year,'active'=>1]);
+            }
+            $tid=S::createTournament(['title'=>'Season','format'=>'single_swiss','discipline'=>'rapid','rounds'=>1,
+                'event_date'=>'2026-12-01','event_time'=>'09:00','age_year'=>'2028','age_group'=>20,
+                'prizes'=>['rank1'=>10,'rank2'=>9,'rank3'=>8,'o1'=>14,'o1_age'=>60,'u1'=>7,'u1_year'=>2008]],1);
+            $t=S::tournament($tid);
+            if((int)$t->age_group!==20 || (int)$t->age_year!==2028)return false;
+            S::setEventDetails($tid,'2026-12-01','09:00','',ages:['age_year'=>'2027','age_group'=>'0']);
+            $t=S::tournament($tid);
+            if((int)$t->age_group!==0 || (int)$t->age_year!==2027 || json_decode($t->prize_config,true)['u1_year']!==2008)return false;
+            S::addParticipants($tid,$ids);S::nextRound($tid);
+            foreach(S::singleGames($tid) as $g)S::setSingleResult($tid,(int)$g->id,'draw','',1,true);
+            S::finalizeTournament($tid);
+            $saved=S::tournament($tid)->prize_results;
+            try{S::setEventDetails($tid,'2026-12-01','09:00','',ages:['age_year'=>2026]);return false;}catch(RuntimeException $e){}
+            return json_decode($saved,true)[0]['player_ids']===array_slice($ids,0,2) && S::tournament($tid)->prize_results===$saved;
+        });
         check('Tournament details survive edits, public rendering and finalization',function()use($ids,$renderer){
             foreach ([['tournament_type'=>'single'],['event_time'=>'']] as $missing) {
                 try { S::createTournament(['title'=>'No start','format'=>'single_swiss']+$missing,1); return false; }
@@ -556,9 +576,9 @@ PY;
             $admin=new \MateMate\Component\MateMate\Administrator\Service\AdminRenderer();
             foreach(['single_swiss','monster_dyp'] as $format){
                 $tid=S::createTournament(['title'=>'Metadata','format'=>$format,'published'=>1],1);
-                $html=$admin->render('tournaments',$tid);if(!str_contains($html,'PrivateMeta Example')||!str_contains($html,'Jg. 2014 · weiblich'))return false;
+                $html=$admin->render('tournaments',$tid);if(!str_contains($html,'PrivateMeta Example')||!str_contains($html,'data-born="2014" data-gender="f"')||!str_contains($html,'data-player="'.$pid.'"')||str_contains($html,'2014-04-03'))return false;
                 S::addParticipants($tid,[$pid]);$html=$admin->render('tournaments',$tid);$front=$renderer->render('tournament',$tid);
-                if(!str_contains($html,'Jg. 2014 · weiblich')||str_contains($front,'Jg. 2014')||str_contains($front,'2014-04-03')||str_contains($front,'weiblich'))return false;
+                if(str_contains($html,'data-player="'.$pid.'"')||!str_contains($html,'Jg. 2014 · weiblich')||str_contains($front,'Jg. 2014')||str_contains($front,'2014-04-03')||str_contains($front,'weiblich'))return false;
             }
             return true;
         });

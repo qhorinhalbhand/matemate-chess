@@ -3,7 +3,7 @@ use MateMate\Component\MateMate\Administrator\Shared\MateMateService as S;
 
 check('Consolation admits only eliminated entrants, supports late entry and protects the main bracket',function()use($ids){
     [$a,$b,$c,$d]=array_slice($ids,0,4);
-    $tid=S::createTournament(['title'=>'Cup','format'=>'single_ko'],1);
+    $tid=S::createTournament(['title'=>'Cup','format'=>'single_ko','event_date'=>'2026-10-10','age_year'=>2027,'age_group'=>20],1);
     S::addParticipants($tid,[$a,$b,$c,$d]);
     S::nextRound($tid,false,0,'manual',[[$a,$b],[$c,$d]]);
     [$first,$second]=S::singleGames($tid);
@@ -11,6 +11,7 @@ check('Consolation admits only eliminated entrants, supports late entry and prot
     try {S::createConsolation($tid,'rolling',3,1,'12:00'); return false;} catch(RuntimeException $expected){}
     S::setSingleResult($tid,(int)$second->id,'white','',1,true);
     $child=S::createConsolation($tid,'rolling',3,1,'12:00');
+    if ((int)S::tournament($child)->age_year!==2027 || (int)S::tournament($child)->age_group!==20) return false;
     try {S::createConsolation($tid,'ko',3,1,'12:00'); return false;} catch(RuntimeException $expected){}
     try {S::addParticipants($child,[$a]); return false;} catch(RuntimeException $expected){}
     if (S::addParticipants($child,[$b,$d])!==2 || S::tournament($child)->published) return false;
@@ -29,7 +30,7 @@ check('Consolation admits only eliminated entrants, supports late entry and prot
 
 check('Consolation reserves bronze contenders and a separate KO cannot alter main standings',function()use($ids){
     [$a,$b,$c,$d]=array_slice($ids,0,4);
-    $tid=S::createTournament(['title'=>'Cup','format'=>'single_ko','ko_rules'=>['placements'=>'3']],1);
+    $tid=S::createTournament(['title'=>'Cup','format'=>'single_ko','event_date'=>'2026-10-10','age_year'=>2027,'age_group'=>20,'ko_rules'=>['placements'=>'3']],1);
     S::addParticipants($tid,[$a,$b,$c,$d]);
     S::nextRound($tid,false,0,'manual',[[$a,$b],[$c,$d]]);
     foreach (S::singleGames($tid) as $g) S::setSingleResult($tid,(int)$g->id,'white','',1,true);

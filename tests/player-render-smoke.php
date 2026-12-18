@@ -4,7 +4,7 @@ namespace Joomla\CMS\Language { class Text {public static function _($key){retur
 namespace Joomla\CMS {
     class Factory { public static function getApplication(){return new class {
         function getInput(){return new class {function getCmd($key,$default=''){return $default;} function getString($key,$default=''){return $default;} function getInt($key,$default=0){return $default;}};}
-        function getDocument(){return new class {function getWebAssetManager(){return $this;} function registerAndUseStyle(...$args){}};}
+        function getDocument(){return new class {function getWebAssetManager(){return $this;} function registerAndUseScript(...$args){} function registerAndUseStyle(...$args){}};}
         function getIdentity(){return new class {function authorise($a,$c){return $a!=="core.admin";}};}
     };} }
 }
@@ -36,6 +36,7 @@ namespace MateMate\Component\MateMate\Administrator\Shared {
 }
 namespace {
     define('_JEXEC',1);
+    require_once __DIR__.'/../com_matemate/admin/src/Shared/PlayerSearch.php';
     require __DIR__.'/../com_matemate/admin/src/Shared/RatingEngine.php';
     require __DIR__.'/../com_matemate/admin/src/Service/AdminRenderer.php';
     $renderer=new \MateMate\Component\MateMate\Administrator\Service\AdminRenderer();
@@ -52,6 +53,7 @@ namespace {
         'deliberate uncertainty resets'=>str_contains($html,'name="reset_tandem"') && str_contains($html,'name="reset_chess960"') && !str_contains($html,'name="reset_tandem" checked'),
         'model details and escaped history'=>str_contains($html,'42.5') && str_contains($html,'0.06') && str_contains($html,'&lt;Private&gt;') && str_contains($html,'glicko-test'),
         'modern modes labelled'=>str_contains(\MateMate\Component\MateMate\Administrator\Shared\RatingEngine::modeLabel('glicko2'),'Chess960-ELO'),
+        'live player filters'=>str_contains($html,'data-picker="players"') && str_contains($html,'data-filter="age"') && str_contains($html,'data-player="1"'),
         'whole-number Elo in player table'=>str_contains($html,'<td>2200</td>'),
         'integer Elo in edit field'=>str_contains($html,'value="2200"'),
         'nickname escaped'=>str_contains($html,'&lt;script&gt;') && !str_contains($html,'<script>'),

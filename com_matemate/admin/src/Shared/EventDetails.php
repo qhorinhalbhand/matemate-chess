@@ -117,7 +117,7 @@ final class EventDetails
         $raw = json_decode((string)($t->prize_config ?? ''), true);
         if (!$raw && $t->status === 'completed') return '';
         try {
-            $config = PrizeEngine::validate(is_array($raw) ? $raw : PrizeEngine::DEFAULTS, $t->event_date);
+            $config = PrizeEngine::validate(is_array($raw) ? $raw : PrizeEngine::DEFAULTS, (string)AgeClass::year($t));
         } catch (\InvalidArgumentException) {
             return '';
         }
@@ -128,7 +128,10 @@ final class EventDetails
                 str_starts_with($key,'rank') => sprintf(Text::_('COM_MATEMATE_EVENT_RANK'), substr($key,4)),
                 $key === 'female' => Text::_('COM_MATEMATE_EVENT_FEMALE'),
                 $key[0] === 'u' => Text::_('COM_MATEMATE_EVENT_YOUTH').' '.$config[$key.'_year'],
-                $key[0] === 'o' => Text::_('COM_MATEMATE_EVENT_SENIOR').' '.$config[$key.'_age'],
+                // A completed event may have used the older birthday-based rule.
+                $key[0] === 'o' && $t->status==='completed' => $config[$key.'_age'].'+',
+                $key[0] === 'o' => sprintf(Text::_('COM_MATEMATE_AGE_OLDER'), $config[$key.'_age'],
+                    AgeClass::cutoff(AgeClass::year($t), $config[$key.'_age'])),
                 default => Text::_('COM_MATEMATE_EVENT_RATING').' '.$config[$key.'_limit'].' '.match ($t->discipline ?? 'tandem') {
                     'classic','opening' => strtoupper($config['rating_source']),
                     'rapid' => 'Rapid-ELO', 'blitz' => 'Blitz-ELO', '960' => 'Chess960-ELO', default => 'Tandem-ELO',

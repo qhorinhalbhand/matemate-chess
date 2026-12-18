@@ -1,5 +1,11 @@
 # MateMate Chess · Roadmap bis 2.0.0
 
+## [1.0.4 Stable](releases/1.0.4.md) · Spielerfilter und Altersklassen
+
+[Aufgabe #39](https://github.com/qhorinhalbhand/matemate-chess/issues/39) · [Meilenstein](https://github.com/qhorinhalbhand/matemate-chess/milestone/10)
+
+Aus 1.1.0 vorgezogen sind die Teilnehmerauswahl mit dauerhafter Mehrfachauswahl innerhalb der Ansicht, Live-Filter und einheitliche Altersklassen. Die Datenübernahme bleibt in 1.1.0.
+
 ## [1.0.3 Stable](releases/1.0.3.md) · Plattform und Kompatibilität
 
 [Plattformfreigabe #81](https://github.com/qhorinhalbhand/matemate-chess/issues/81) · [Meilenstein](https://github.com/qhorinhalbhand/matemate-chess/milestone/9). Die [neue Plattform](platform.md) gilt ab 1.0.3. Wartung in #33 und #66, Perspektive Joomla 7 und spätere PHP-Versionen in #65. Die Funktionsplanung bis 2.0.0 bleibt erhalten.
@@ -24,12 +30,12 @@ Profile, Sortierung, Vereinsimport, Offizielle, Voranmeldung, Korrekturen, Notfa
 
 ## 1.1.0 · Datenverwaltung und Vereinsorganisation
 
-[Anforderungen an Datenübernahme, Vereinskalender, Jugendfilter und Chess960](planung-1.1.0.md)
+[Anforderungen an Datenübernahme, Vereinskalender und Chess960](planung-1.1.0.md)
 
 - Spieler, vollständige Turniere und Turnierserien jeweils exportieren und wieder importieren. Komponentendaten sichern und wiederherstellen.
 - Teilnehmerlisten, Setzlisten, Paarungen, Ranglisten, Abschlusstabellen und Preisvergaben als PDF mit Vereinsbranding ausgeben. TRF-Export ergänzen.
 - Vereinskalender und Terminverwaltung einführen. ICS-Export erweitern und Änderungen in externen Kalendern praktisch überprüfen.
-- Jugendliche und Erwachsene gezielt auswählen und gruppieren. Chess960 um zufällige Ausgangsstellungen erweitern.
+- Chess960 um zufällige Ausgangsstellungen erweitern.
 
 ## 1.2.0 · Turnierformate
 
