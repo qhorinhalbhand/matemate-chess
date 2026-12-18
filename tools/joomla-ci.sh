@@ -52,6 +52,9 @@ done
 # Use the component's direct URL on this ephemeral site, independent of SEF rewrites.
 sed -i 's/public \$sef = true;/public $sef = false;/' "$site/configuration.php"
 grep -Fq 'public $sef = false;' "$site/configuration.php"
+# Pin the site root for assets on the standalone loopback PHP server.
+sed -i "s|public .*live_site = '';|public \$live_site = 'http://127.0.0.1:18080';|" "$site/configuration.php"
+grep -Fq "public \$live_site = 'http://127.0.0.1:18080';" "$site/configuration.php"
 php -S 127.0.0.1:18080 -t "$site" >"$site.server.log" 2>&1 &
 server=$!
 trap 'kill "$server"' EXIT

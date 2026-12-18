@@ -57,7 +57,11 @@ with sync_playwright() as pw:
     for secret in ("Hidden104", "SecretClub104", "SurnamePrivate104", "FirstAlias104", "NeverPublic104", "AliasPrivate104", "data-born="):
         assert secret not in page.content(), secret
     expect(results).to_contain_text("First104")
-    form.locator('[name=mm_age]').select_option("u18")
+    assert not errors, errors
+    assert page.evaluate("performance.getEntriesByType('resource').some(r=>new URL(r.name).pathname==='/media/com_matemate/js/directory.js' && r.decodedBodySize>0)"), "Missing Joomla directory script"
+    with page.expect_response(lambda r: "mm_age=u18" in r.url and r.request.resource_type == "fetch") as response:
+        form.locator('[name=mm_age]').select_option("u18")
+    assert response.value.ok, response.value.status
     expect(results).not_to_contain_text("First104")
     expect(results).not_to_contain_text("Møller")
     form.locator('[name=mm_gender]').select_option("f")
