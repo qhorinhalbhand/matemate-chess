@@ -114,7 +114,7 @@ class SiteRenderer
             'tournament' => $this->tournament($id),
             'series' => $this->series($id),
             'serieslist', 'seriesarchive', 'runningseries' => $this->seriesList($view),
-            'manage' => (new \MateMate\Component\MateMate\Administrator\Service\AdminRenderer())->renderManagement($id),
+            'manage' => $this->management($id),
             'player' => $this->player($id),
             'players' => $this->directory(false),
             'ranking' => $this->directory(true),
@@ -123,6 +123,14 @@ class SiteRenderer
         };
 
         return '<div class="matemate-public container">'.Branding::frontend('header').'<header class="matemate-head"><h1>'.S::h(Text::_('COM_MATEMATE_PUBLIC_TITLE')).'</h1><nav><a href="' . $this->url('tournaments') . '">Aktuelle Turniere</a><a href="' . $this->url('archive') . '">'.S::h(Text::_('COM_MATEMATE_COMPLETED_EVENTS')).'</a><a href="' . $this->url('serieslist') . '">' . S::h(Text::_('COM_MATEMATE_SERIES_CURRENT')) . '</a><a href="' . $this->url('seriesarchive') . '">' . S::h(Text::_('COM_MATEMATE_SERIES_ARCHIVED')) . '</a><a href="' . $this->url('players') . '">'.Text::_('COM_MATEMATE_PROFILE_DIRECTORY').'</a><a href="' . $this->url('ranking') . '">ELO · '.Text::_('COM_MATEMATE_PROFILE_RANKING').'</a>' . (Rules::canFrontendManage(Factory::getApplication()->getIdentity()) ? '<a href="'.$this->url('manage').'">Turnierleitung</a>' : '') . '</nav></header>' . $body . Branding::frontend('footer').'</div>';
+    }
+
+    private function management(int $id): string
+    {
+        $user=Factory::getApplication()->getIdentity();
+        $controls=Presentation::controls($user,$id);
+        if ($controls!=='' && (!Rules::canFrontendManage($user) || S::tournament($id)->status==='completed')) return $controls;
+        return $controls.(new \MateMate\Component\MateMate\Administrator\Service\AdminRenderer())->renderManagement($id);
     }
 
     private function overviewTabs(string $active): string
