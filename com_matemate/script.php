@@ -182,7 +182,9 @@ return new class implements InstallerScriptInterface {
                 'opening_plan' => "TEXT NULL",
             ],
             'rounds'=>[
-                'pairing_log' => "MEDIUMTEXT NULL",
+                'phase' => "VARCHAR(16) NULL",
+            'edit_no' => "INT UNSIGNED NOT NULL DEFAULT 0",
+            'pairing_log' => "MEDIUMTEXT NULL",
                 'opening_text' => "TEXT NULL",
             ],
         ];

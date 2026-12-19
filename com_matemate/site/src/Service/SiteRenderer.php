@@ -262,8 +262,9 @@ class SiteRenderer
         }
 
         $standings = S::standings($id);
-        $rounds = S::rounds($id);
-        $matches = S::matches($id);
+        $rounds = S::visibleRounds($id);
+        $visible=array_column($rounds,null,'id');
+        $matches = array_values(array_filter(S::matches($id),static fn($m)=>isset($visible[$m->round_id])));
         $isDyp = S::isDyp($t);
         $backTarget = $this->url((int) $t->archived ? 'archive' : 'tournaments');
         $html = '<div class="matemate-back"><a href="' . $backTarget . '">← Zur Turnierübersicht</a></div><section class="matemate-title"><div class="matemate-kicker">' . S::h(EventDetails::summary($t)) . ' · ' . S::h(S::formatLabel($t)) . ' · ' . S::h(R::modeLabel($t->rating_mode)) . '</div><h2>' . S::h($t->title) . '</h2><p>' . ((int) $t->archived ? 'Archiviertes Turnier' : S::h(match ($t->status) { 'completed' => 'Abgeschlossen', 'planned' => 'Geplant', default => 'Laufend' })) . '</p></section>';
@@ -332,7 +333,7 @@ class SiteRenderer
                 $html .= '<article class="matemate-match"><div class="matemate-match-main"><span class="matemate-match-no">' . (int) $m->match_no . '</span><div class="matemate-match-body"><div class="matemate-team-pair"><div class="matemate-team-side"><small>Team 1 – links · wählt als Zweites</small><strong>' . $a . '</strong></div><span class="matemate-vs">gegen</span><div class="matemate-team-side"><small>Team 2 – rechts · wählt zuerst</small><strong>' . $b . '</strong></div></div><small>' . ($winner ? $winner : 'Ergebnis offen') . '</small>'.\MateMate\Component\MateMate\Administrator\Shared\MatchForecast::render($m).'</div></div>';
                 $normalReport = $canReport && (int)$round->round_no === $latest;
                 $historical = !$normalReport && $canCorrect && (int)$m->winner_team_id > 0;
-                if ($normalReport || $historical) {
+                if (($round->phase??'')!=='confirmed' && ($normalReport || $historical)) {
                     if ($historical) $html .= '<p class="small">Nachträgliche Korrektur: Bereits ausgeloste Runden bleiben unverändert.' . '</p>';
                     $current = (int) $m->winner_team_id;
                     $html .= '<form class="matemate-report matemate-result-buttons" method="post" action="' . $this->url('tournament', '&id=' . $id) . '">' . $this->token()

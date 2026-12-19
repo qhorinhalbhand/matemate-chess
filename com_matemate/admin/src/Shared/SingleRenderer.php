@@ -8,6 +8,7 @@ use Joomla\CMS\Language\Text;
 use Joomla\CMS\HTML\HTMLHelper;
 
 /** Shared, escaped game and standing views; route and authorization supplied by caller. */
+require_once __DIR__.'/RoundPanel.php';
 final class SingleRenderer
 {
     public static function form(string $task,int $tid,string $action,bool $admin): string
@@ -21,7 +22,8 @@ final class SingleRenderer
     /** Both front and back use the same validated POST contract. */
     private static function drawControls(int $tid,int $latest,string $action,bool $admin,array $participants,callable $name,object $t): array
     {
-        $hidden='<input type="hidden" name="expected_rounds" value="'.$latest.'">'.PlayingDays::confirmation($t);
+        $hidden='<input type="hidden" name="expected_rounds" value="'.$latest.'">'.PlayingDays::confirmation($t)
+            .($admin&&!MateMateService::isSingleKnockout($t)?RoundPanel::draft():'');
         $qual=json_decode($t->ko_rules??'{}',true)['qual']??[];
         if ($qual && empty($t->ko_plan)) {
             $cut=$latest===Qualification::rounds($qual,count($participants));
@@ -99,6 +101,11 @@ final class SingleRenderer
     public static function games(object $t,callable $name,string $action,bool $admin,bool $canReport,bool $canCorrect,bool $canPair,bool $canFinalize,bool $management=false): string
     {
         $tid=(int)$t->id; $rounds=MateMateService::rounds($tid); $games=MateMateService::singleGames($tid);
+        if (!$admin) {
+            $rounds=MateMateService::visibleRounds($tid);
+            $visible=array_column($rounds,null,'id');
+            $games=array_values(array_filter($games,static fn($g)=>isset($visible[$g->round_id])));
+        }
         $plan=json_decode($t->ko_plan??'{}',true,512,JSON_THROW_ON_ERROR);
         $qual=json_decode($t->ko_rules??'{}',true)['qual']??[];
         $offset=$plan['offset']??($qual?count($rounds):0);
@@ -143,7 +150,7 @@ final class SingleRenderer
             if (!empty($round->opening_text)) {
                 $html.='<p class="matemate-event-comment"><strong>'.Text::_('COM_MATEMATE_OPENING').'</strong> '.MateMateService::h($round->opening_text).'</p>';
             }
-            if(!$qualification&&$admin&&!$closed&&$canCorrect&&!BergerSchedule::fixed($t)){$roundGames=array_values(array_filter($games,static fn($g)=>(int)$g->round_id===(int)$round->id));if($roundGames)$html.=self::correctionForm($round,$roundGames,MateMateService::individualByes((int)$round->id),$name,$tid,$action,MateMateService::isSingleDoubleSwiss($t),MateMateService::isSingleKnockout($t),!empty($t->ko_plan));}
+            if(($round->phase??'')!=='confirmed'&&!$qualification&&$admin&&!$closed&&$canCorrect&&!BergerSchedule::fixed($t)){$roundGames=array_values(array_filter($games,static fn($g)=>(int)$g->round_id===(int)$round->id));if($roundGames)$html.=self::correctionForm($round,$roundGames,MateMateService::individualByes((int)$round->id),$name,$tid,$action,MateMateService::isSingleDoubleSwiss($t),MateMateService::isSingleKnockout($t),!empty($t->ko_plan));}
             $rest=BergerSchedule::rest($t,(int)$round->round_no);
             if ($rest) $html.='<p>'.Text::_('COM_MATEMATE_RR_REST').' · '.$name($rest).' · '.Text::_('COM_MATEMATE_RR_ZERO').'</p>';
             $labels=$blocked=[];
@@ -166,7 +173,7 @@ final class SingleRenderer
                 $normal=!$closed&&$canReport&&(int)$round->round_no===$reportRound;
                 if (!empty($t->rule_profile) && $current!=='') $normal=false;
                 $history=!$qualification&&!$closed&&!$normal&&$canCorrect&&$current!=='';
-                if (($normal||$history) && !isset($blocked[(int)$g->id])) {
+                if (!in_array($round->phase??'',['draft','confirmed'],true) && ($normal||$history) && !isset($blocked[(int)$g->id])) {
                     $html.=self::form($history?'single_correct':'single_result',$tid,$action,$admin).'<input type="hidden" name="game_id" value="'.(int)$g->id.'"><input type="hidden" name="expected_result" value="'.MateMateService::h($current).'">';
                     if (!empty($t->rule_profile)) {
                         $html.='<label>'.Text::_('COM_MATEMATE_STRICT_REASON').'<input class="form-control" name="duel[reason]" maxlength="500"'.($history?' required':'').'></label>';

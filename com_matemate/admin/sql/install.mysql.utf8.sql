@@ -89,6 +89,8 @@ CREATE TABLE IF NOT EXISTS `#__matemate_tournament_players` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS `#__matemate_rounds` (
+  phase VARCHAR(16) NULL,
+  edit_no INT UNSIGNED NOT NULL DEFAULT 0,
   `pairing_log` MEDIUMTEXT NULL,
   `opening_text` TEXT NULL,
   `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,

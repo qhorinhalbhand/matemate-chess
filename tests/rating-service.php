@@ -139,6 +139,7 @@ PY;
     try {
         $ids=[];foreach([2400,1400,2200,1600,1500,1500,1500] as $i=>$elo)$ids[]=S::savePlayer(['first_name'=>'P'.$i,'last_name'=>'Test','tandem_elo'=>$elo,'active'=>1]);
         [$a,$b,$c,$d,$e,$f,$g]=$ids;
+        require __DIR__.'/integration/round-cases.php';
         oldEvent([$a,$e,$f,$g],array_fill(0,29,true));oldEvent([$b,$e,$f,$g],array_fill(0,100,false));
         check('Archived and unpublished OpenSkill rated matches count; new player has zero',fn()=>S::ratedMatchStats($a)===['played'=>29,'wins'=>29,'losses'=>0]&&S::ratedMatchStats($b)===['played'=>100,'wins'=>0,'losses'=>100]&&S::ratedMatchStats($c)['played']===0);
         $tid=createEvent();S::addParticipants($tid,[$a,$b,$c,$d]);seedMatches($tid,[$a,$b],[$c,$d],[true,false]);

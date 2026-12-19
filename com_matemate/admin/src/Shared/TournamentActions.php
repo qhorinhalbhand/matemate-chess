@@ -107,6 +107,21 @@ final class TournamentActions
                 break;
             case 'remove_participant':
                 Service::removeParticipant($input->post->getInt('tournament_id'),$input->post->getInt('player_id'));break;
+            case 'round_state':
+            case 'edit_round':
+                $op=$input->post->getCmd('op','');
+                $permitted=$task==='round_state'?['publish','start','confirm']:['reset','replace','reopen'];
+                if (!in_array($op,$permitted,true) || (in_array($op,['reset','replace'],true) && $input->post->getInt('ack')!==1)) {
+                    throw new \RuntimeException(\Joomla\CMS\Language\Text::_('COM_MATEMATE_ROUND_BLOCK'));
+                }
+                Service::roundAction($input->post->getInt('tournament_id'),$input->post->getInt('round_id'),$op,
+                    $input->post->getString('revision',''),$input->post->getInt('from'),$input->post->getInt('to'),$userId);
+                break;
+            case 'remove_adjustment':
+                if ($input->post->getInt('ack')!==1) throw new \RuntimeException(\Joomla\CMS\Language\Text::_('COM_MATEMATE_ROUND_BLOCK'));
+                Service::removeAdjustment($input->post->getInt('tournament_id'),$input->post->getInt('player_id'),
+                    $input->post->getInt('entry',-1),$input->post->getString('revision',''));
+                break;
             case 'add_point_adjustment':
                 Service::addPointAdjustment($input->post->getInt('tournament_id'),$input->post->getInt('player_id'),EventDetails::points($input->post->getString('points')),$input->post->getString('reason'),$userId);break;
             case 'correct_single_pairings':
@@ -142,7 +157,7 @@ final class TournamentActions
                 $expected=$input->post->getInt('expected_rounds',-1);
                 if($mode!=='swiss'&&$expected<0)throw new \RuntimeException('Ungültiger Rundenstand.');
                 Service::nextRound($input->post->getInt('tournament_id'),false,$expected>=0?$expected:null,$mode,$mode==='manual'?(array)$input->post->get('manual_pairs',[],'array'):[],$input->post->getInt('manual_bye',0),
-                    $input->post->getInt('confirm_schedule',0)===1);
+                    $input->post->getInt('confirm_schedule',0)===1,$input->post->getInt('draft',0)===1);
                 break;
             case 'delete_tournament':
                 Service::deleteTournament($input->post->getInt('tournament_id'));

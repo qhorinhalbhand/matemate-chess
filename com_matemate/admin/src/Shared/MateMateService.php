@@ -49,8 +49,11 @@ require_once __DIR__ . '/TeamKnockout.php';
 require_once __DIR__ . '/TandemRotation.php';
 require_once __DIR__ . '/RotationView.php';
 
+require_once __DIR__.'/RoundOperations.php';
+
 final class MateMateService
 {
+    use RoundOperations;
     use TeamKnockout;
     use TandemRotation;
     use Consolation;
@@ -749,6 +752,10 @@ final class MateMateService
     /** Participant state is local to the event, never the global player flag. */
     public static function participantWindow(object $t,array $rounds): bool
     {
+        if ($rounds && end($rounds)->status==='open' && !StrictRules::active($t)
+            && !BergerSchedule::fixed($t) && !self::isSingleKnockout($t) && $t->format!=='team_ko'
+            && !self::isSingleRoundRobin($t) && !self::isRoundRobin($t) && $t->format!=='monster_whist'
+            && $t->status==='active' && !$t->archived) return true;
         return (!$rounds||(!self::isSingleKnockout($t)&&$t->format!=='team_ko'))&&empty($t->ko_plan)&&!BergerSchedule::fixed($t)&&$t->status!=='completed'&&!(int)$t->archived&&(self::isRoundRobin($t)||self::isSingleRoundRobin($t)||self::isSingleKnockout($t)||count($rounds)<(int)$t->rounds)&&(!$rounds||end($rounds)->status==='completed');
     }
     private static function assertParticipantWindow(object $t,array $rounds): void
@@ -776,6 +783,7 @@ final class MateMateService
         self::transactional(static function()use($tid,$pid):void{
             $t=self::lockTournament($tid);if($t->status!=='planned'||self::rounds($tid))throw new \RuntimeException('Entfernen nur vor der ersten Runde möglich.');
             if(!in_array($pid,array_map('intval',array_column(self::tournamentPlayers($tid),'player_id')),true))throw new \RuntimeException('Person nicht im Turnier.');
+            foreach(self::tournamentPlayers($tid) as $p) if((int)$p->player_id===$pid) self::roundGuard(!self::adjustmentList($p));
             foreach(self::fixedTeams($tid) as $team)if(in_array($pid,[(int)$team->player1_id,(int)$team->player2_id],true))self::deleteTeamRecord((int)$team->id);
             $db=self::db();$db->setQuery('DELETE FROM '.$db->quoteName('#__matemate_tournament_players').' WHERE tournament_id = '.$tid.' AND player_id = '.$pid)->execute();
         });
@@ -1057,14 +1065,20 @@ final class MateMateService
         return $first;
     }
 
-    public static function nextRound(int $tournamentId, bool $publicOnly = false, ?int $expectedRounds = null,string $mode = 'swiss',array $manual = [],int $manualBye = 0, bool $confirmSchedule = true): int
+    public static function nextRound(int $tournamentId, bool $publicOnly = false, ?int $expectedRounds = null,string $mode = 'swiss',array $manual = [],int $manualBye = 0, bool $confirmSchedule = true, bool $draft = false): int
     {
-        return self::transactional(static function () use ($tournamentId,$publicOnly,$expectedRounds,$mode,$manual,$manualBye,$confirmSchedule) {
+        return self::transactional(static function () use ($tournamentId,$publicOnly,$expectedRounds,$mode,$manual,$manualBye,$confirmSchedule,$draft) {
             $t=self::lockTournament($tournamentId);
             $last=self::isSingle($t)?null:(int)self::db()->setQuery(
                 'SELECT MAX(id) FROM #__matemate_matches WHERE tournament_id='.$tournamentId
             )->loadResult();
+            $before=count(self::rounds($tournamentId));
+            self::roundGuard(count(self::visibleRounds($tournamentId))===$before);
+            if ($draft) self::roundGuard(!self::isSingleKnockout($t) && $t->format!=='team_ko');
             $id=self::buildNextRound($tournamentId,$publicOnly,$expectedRounds,$mode,$manual,$manualBye,$confirmSchedule);
+            foreach (array_slice(self::rounds($tournamentId),$before) as $round) {
+                self::update('rounds',(object)['id'=>$round->id,'phase'=>$draft?'draft':'published']);
+            }
             if ($last!==null) MatchForecast::capture($tournamentId,$last);
             return $id;
         });
@@ -1454,6 +1468,8 @@ final class MateMateService
     {
         self::transactional(static function()use($tid,$rid,$pairs,$bye,$revision):void{
             $t=self::lockTournament($tid);if(BergerSchedule::fixed($t)||!self::isSingle($t)||$t->status==='completed'||(int)$t->archived)throw new \RuntimeException('Paarungskorrektur gesperrt.');
+            $round=array_column(self::rounds($tid),null,'id')[$rid]??null;
+            self::roundGuard($round && !StrictRules::active($t) && ($round->phase??'')!=='confirmed');
             $games=array_values(array_filter(self::singleGames($tid),static fn($g)=>(int)$g->round_id===$rid));
             if (self::isSingleKnockout($t) && empty($games[0]->ko_meta)) throw new \RuntimeException('Qualifikationspaarungen sind festgelegt.');
             $oldByes=self::individualByes($rid);$oldBye=(int)($oldByes[0]->player_id??0);
@@ -1589,6 +1605,7 @@ final class MateMateService
             $game=null;
             foreach (self::singleGames($tid) as $g) if ((int)$g->id===$gameId) {$game=$g;break;}
             if (!$game || (string)$game->result!==$expected || ($historical && $expected==='')) throw new \RuntimeException('Partie oder Ergebnisstand ungültig. Bitte neu laden.');
+            self::resultStarted($tid,(int)$game->round_id);
             if (!$historical && (int)$game->round_no!==BergerSchedule::reportRound($t,self::rounds($tid))) throw new \RuntimeException('Ältere Ergebnisse sind gesperrt.');
             $ko=self::isSingleKnockout($t) && !empty($game->ko_meta);
             if (!$ko && self::isSingleKnockout($t) && (!empty($t->ko_plan)
@@ -1650,7 +1667,7 @@ final class MateMateService
     private static function individualByeCounts(int $tournamentId): array
     {
         $db=self::db();
-        $rows=self::fetchAll($db->createQuery()->select('player_id, COUNT(*) AS cnt')->from($db->quoteName('#__matemate_individual_byes'))
+        $rows=self::fetchAll($db->createQuery()->select('player_id, COUNT(*) AS cnt')->from($db->quoteName('#__matemate_individual_byes'))->where("round_id NOT IN (SELECT id FROM #__matemate_rounds WHERE phase='draft')")
             ->where('tournament_id = '.(int)$tournamentId)->group('player_id'));
         $out=[]; foreach($rows as $r) $out[(int)$r->player_id]=(int)$r->cnt;
         return $out;
@@ -1756,6 +1773,7 @@ final class MateMateService
         if ($tournament->format==='team_ko' && empty($tournament->ko_plan) && !empty(json_decode($tournament->ko_rules,true)['qual']['results'])) {
             throw new \RuntimeException('Qualifikationsstichkampf bereits begonnen.');
         }
+        self::resultStarted((int)$tournament->id,(int)$m->round_id);
         if ($canCorrectHistory && !$expectedWinner) throw new \RuntimeException('Nur bereits gemeldete Ergebnisse können korrigiert werden.');
         if ($tournament->status === 'completed') {
             throw new \RuntimeException('Ergebnisse abgeschlossener Turniere können nicht mehr geändert werden.');
@@ -1816,6 +1834,7 @@ final class MateMateService
     private static function buildTournamentFinalization(int $tournamentId): void
     {
         $t = self::lockTournament($tournamentId);
+        self::roundGuard(count(self::visibleRounds($tournamentId))===count(self::rounds($tournamentId)));
         if ($t->status === 'completed') throw new \RuntimeException('Das Turnier wurde bereits abgeschlossen.');
         if (self::ratingModeData($t->rating_mode,$t->discipline)['rating_mode'] !== $t->rating_mode) {
             throw new \RuntimeException('Ungültiger gespeicherter Wertungsmodus.');
@@ -1865,7 +1884,7 @@ final class MateMateService
 
     private static function teamByeCounts(int $tournamentId): array
     {
-        $rows = self::fetchAll(self::db()->createQuery()->select('team_id, COUNT(*) AS cnt')->from(self::db()->quoteName('#__matemate_byes'))
+        $rows = self::fetchAll(self::db()->createQuery()->select('team_id, COUNT(*) AS cnt')->from(self::db()->quoteName('#__matemate_byes'))->where("round_id NOT IN (SELECT id FROM #__matemate_rounds WHERE phase='draft')")
             ->where('tournament_id = ' . $tournamentId)->group('team_id'));
         $out=[]; foreach ($rows as $r) $out[(int)$r->team_id]=(int)$r->cnt; return $out;
     }
@@ -1889,7 +1908,7 @@ final class MateMateService
         if (!$teams) return [];
         $stats=[];
         foreach ($teams as $team) $stats[(int)$team->id]=(object)['team_id'=>(int)$team->id,'points'=>0.0,'buchholz'=>0.0,'sb'=>0.0,'rating'=>(float)$team->team_rating,'wins'=>0,'played_wins'=>0,'played'=>0];
-        $byes = self::fetchAll(self::db()->createQuery()->select('team_id')->from(self::db()->quoteName('#__matemate_byes'))->where('tournament_id = ' . $tournamentId));
+        $byes = self::fetchAll(self::db()->createQuery()->select('team_id')->from(self::db()->quoteName('#__matemate_byes'))->where("round_id NOT IN (SELECT id FROM #__matemate_rounds WHERE phase='draft')")->where('tournament_id = ' . $tournamentId));
         $value=self::byeValue(self::tournament($tournamentId));
         foreach ($byes as $b) if (isset($stats[(int)$b->team_id])) $stats[(int)$b->team_id]->points+=$value;
         $adjustments=[];foreach(self::tournamentPlayers($tournamentId) as $p)$adjustments[(int)$p->player_id]=self::adjustmentTotal($p);

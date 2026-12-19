@@ -1,5 +1,6 @@
 <?php
 namespace MateMate\Component\MateMate\Administrator\Service;
+use MateMate\Component\MateMate\Administrator\Shared\RoundPanel;
 \defined('_JEXEC') or die;
 use MateMate\Component\MateMate\Administrator\Shared\PlayerPicker;
 use MateMate\Component\MateMate\Administrator\Shared\AgeClass as PickerAge;
@@ -485,6 +486,7 @@ class AdminRenderer
                 .'<label>'.$label('REASON').' <input class="form-control form-control-sm" name="reason" maxlength="500"></label>'
                 .'<button class="btn btn-sm btn-primary">'.$label('SAVE_POINTS').'</button></form></details>';
         }
+        if(empty($t->rule_profile) && $t->status!=='completed' && !$t->archived) $html.=RoundPanel::adjustments($id,$p,$action);
         if(S::adjustmentList($p))$html.='<small>Punktkorrektur: '.S::h(S::adjustmentText($p)).'</small>';
         return $html;
     }
@@ -549,6 +551,7 @@ class AdminRenderer
                     .'<button class="btn btn-primary">'.S::h(Text::_('COM_MATEMATE_CONSOLATION_CREATE')).'</button></form></details>';
             }
         }
+        $html.=RoundPanel::render($t,$rounds,$participants,$action,$edit,$correct);
         return $html.SingleRenderer::games($t,$name,$action,true,$edit,$correct,$edit,$edit,$this->frontend).'</div></div>';
     }
 
@@ -576,6 +579,7 @@ class AdminRenderer
         $user = Factory::getApplication()->getIdentity();
         $canCorrect = $t->status !== 'completed' && $this->canCorrect();
         $canEdit = $this->canEdit();
+        $html.=RoundPanel::render($t,$rounds,$participants,$this->url('tournaments',$tid),$canEdit,$canCorrect);
         if ($canEdit) $html .= '<form method="post" class="mb-3">'.$this->form('change_nickname_only','tournaments',$tid).'<input type="hidden" name="tournament_id" value="'.$tid.'">'.$this->nameMode((int)$t->nickname_only,'edit').'<button class="btn btn-sm btn-primary">Namensanzeige speichern</button></form>';
         $html.=$this->eventControls($t).$this->prizeResults($t);
         if (\MateMate\Component\MateMate\Administrator\Shared\TournamentRules::canChangeRatingMode($t->status, count($rounds))) {
@@ -631,7 +635,7 @@ class AdminRenderer
         $reportRound=BergerSchedule::reportRound($t,$rounds);
         $startProblem = !$rounds ? S::startProblem($t,count(S::activeParticipants($tid)),count(S::activeTeams($tid))) : null;
         if ($startProblem !== null && $t->status !== 'completed') $html .= '<div class="alert alert-warning">'.S::h($startProblem).'</div>';
-        if($startProblem===null&&$t->status!=='completed'&&(count($rounds)<(int)$t->rounds||(!$rounds&&S::isRoundRobin($t))))$html.='<form method="post" class="mb-3">'.$this->form('generate_round','tournaments',$tid).PlayingDays::confirmation($t).S::teamControls($t,$rounds,$teamLabels).'<input type="hidden" name="expected_rounds" value="'.count($rounds).'">'. '<input type="hidden" name="tournament_id" value="'.$tid.'"><button class="btn btn-primary">'.(count($rounds)?'Nächste Runde erzeugen':(S::isRoundRobin($t)?Text::_('COM_MATEMATE_RR_DRAW'):'1. Runde erzeugen')).'</button></form>';
+        if($startProblem===null&&$t->status!=='completed'&&(count($rounds)<(int)$t->rounds||(!$rounds&&S::isRoundRobin($t))))$html.='<form method="post" class="mb-3">'.$this->form('generate_round','tournaments',$tid).($t->format!=='team_ko'?RoundPanel::draft():'').PlayingDays::confirmation($t).S::teamControls($t,$rounds,$teamLabels).'<input type="hidden" name="expected_rounds" value="'.count($rounds).'">'. '<input type="hidden" name="tournament_id" value="'.$tid.'"><button class="btn btn-primary">'.(count($rounds)?'Nächste Runde erzeugen':(S::isRoundRobin($t)?Text::_('COM_MATEMATE_RR_DRAW'):'1. Runde erzeugen')).'</button></form>';
         foreach($rounds as $r){
             $title=S::teamRoundLabel($t,(int)$r->round_no).' – '.S::h($r->status);
             $html.=$this->frontend
@@ -641,7 +645,7 @@ class AdminRenderer
             if ($m->forfeit) $res.=' ('.Text::_('COM_MATEMATE_RR_FORFEIT').')';
             $historical = !$editable && $canCorrect && (int)$m->winner_team_id > 0;
             $resultForm = '';
-            if ($editable || $historical) {
+            if (!in_array($r->phase??'',['draft','confirmed'],true) && ($editable || $historical)) {
                 $current = (int) $m->winner_team_id;
                 $resultForm = '<form method="post" class="d-flex flex-wrap gap-1">' . $this->form($historical ? 'correct_result' : 'set_result', 'tournaments', $tid)
                     . '<input type="hidden" name="match_id" value="' . (int) $m->id . '"><input type="hidden" name="expected_winner" value="' . $current . '">';
