@@ -184,6 +184,7 @@ return new class implements InstallerScriptInterface {
             'rounds'=>[
                 'pairing_log' => "MEDIUMTEXT NULL",
                 'opening_text' => "TEXT NULL",
+                'draw_scores' => "MEDIUMTEXT NULL",
             ],
         ];
         foreach ($additions as $suffix => $fields) {

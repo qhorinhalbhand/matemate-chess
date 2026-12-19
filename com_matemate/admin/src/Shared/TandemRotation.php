@@ -92,6 +92,14 @@ trait TandemRotation
         }
         if (count($players)<4) throw new \RuntimeException('Mindestens vier aktive Teilnehmer erforderlich.');
         $history=self::rotationHistory($tid,$rounds);
+        if ($mode==='swiss') {
+            $ranks=$ratings=[];
+            foreach (self::rotationStandings($t,Ranking::config($t)['active']) as $row) {
+                $id=(int)$row->player->player_id;
+                $ranks[$id]=$row->rank;
+                $ratings[$id]=(float)$row->player->entry_elo;
+            }
+        }
         $start=count($history)+1;
         $end=$start;
         $changes=['id'=>$tid,'status'=>'active','modified'=>Factory::getDate()->toSql()];
@@ -112,8 +120,12 @@ trait TandemRotation
         }
         for ($r=$start;$r<=$end;$r++) {
             $draw=Rotation::draw($mode,$players,$history,$r,$options);
+            if ($mode==='swiss') {
+                $draw['matches']=DrawScores::monster($draw['matches'],$points,$ranks,$ratings);
+            }
             $history[]=$draw;
             $rid=self::insert('rounds',(object)['tournament_id'=>$tid,'round_no'=>$r,'status'=>'open',
+                'draw_scores'=>json_encode($points,JSON_THROW_ON_ERROR),
                 'created'=>$changes['modified'],'pairing_log'=>json_encode($draw['log'],JSON_THROW_ON_ERROR)]);
             $first??=$rid;
             $row=['tournament_id'=>$tid,'round_id'=>$rid];

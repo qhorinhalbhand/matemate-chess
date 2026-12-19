@@ -9,6 +9,7 @@ use MateMate\Component\MateMate\Administrator\Shared\BergerSchedule;
 use MateMate\Component\MateMate\Administrator\Shared\PlayingDays;
 use Joomla\CMS\Factory;
 use MateMate\Component\MateMate\Administrator\Shared\Ranking;
+use MateMate\Component\MateMate\Administrator\Shared\DrawScores;
 use MateMate\Component\MateMate\Administrator\Shared\RankingView;
 use MateMate\Component\MateMate\Administrator\Shared\PublicIdentity;
 use MateMate\Component\MateMate\Administrator\Shared\Overview;
@@ -76,7 +77,7 @@ class SiteRenderer
         return true;
     }
 
-    private function teamLabel(object $match, bool $first): string
+    private function teamLabel(object $match, bool $first,object $round,bool $isDyp): string
     {
         $ids = $first
             ? [(int) $match->t1p1, (int) $match->t1p2]
@@ -88,10 +89,12 @@ class SiteRenderer
                 $labels[] = 'Unbekannt';
                 continue;
             }
-            $labels[] = $this->eventPlayer($id, $p->snapshot_first, $p->snapshot_last, $p->snapshot_nickname);
+            $labels[] = $this->eventPlayer($id, $p->snapshot_first, $p->snapshot_last, $p->snapshot_nickname)
+                .($isDyp?DrawScores::label($round,$id):'');
         }
         $teamName = trim((string) ($first ? ($match->team1_name ?? '') : ($match->team2_name ?? '')));
-        return ($this->showTeamName($ids) && $teamName !== '' ? '<span class="matemate-team-name">' . S::h($teamName) . ' · </span>' : '') . implode(' + ', $labels);
+        return ($this->showTeamName($ids) && $teamName !== '' ? '<span class="matemate-team-name">' . S::h($teamName) . ' · </span>' : '') . implode(' + ', $labels)
+            .($isDyp?'':DrawScores::label($round,(int)($first?$match->team1_id:$match->team2_id)));
     }
 
     private function playerListForTeam(int $teamId): string
@@ -314,6 +317,7 @@ class SiteRenderer
             $html .= RankingView::row($config,$row,$label,$adjust?'<br><small>Punktkorrektur: '.implode('; ',$adjust).'</small>':'');
         }
         $html .= '</tbody></table></div></section><section class="matemate-section"><h3>Paarungen und Ergebnisse</h3><p class="matemate-seat-rule"><strong>Sitzplatzwahl:</strong> Team 2 wählt zuerst (rechts), Team 1 wählt danach (links). Die Partner spielen an verschiedenen Brettern mit entgegengesetzten Farben. Die Reihenfolge der Namen legt keine Sitzplätze fest.</p>';
+        if ($rounds) $html.='<p class="small">'.Text::_('COM_MATEMATE_DRAW_NOTE').'</p>';
         $canReport = (bool) $t->published && $t->status !== 'completed' && !$user->guest && $user->authorise('matemate.report', 'com_matemate');
         $canCorrect = (bool)$t->published && $t->status !== 'completed' && !$user->guest && $user->authorise('matemate.correct','com_matemate');
         foreach ($rounds as $round) {
@@ -322,14 +326,14 @@ class SiteRenderer
                 if ((int) $m->round_id !== (int) $round->id) {
                     continue;
                 }
-                $a = $this->teamLabel($m, true);
-                $b = $this->teamLabel($m, false);
+                $a = $this->teamLabel($m, true,$round,$isDyp);
+                $b = $this->teamLabel($m, false,$round,$isDyp);
                 $winner = '';
                 if ($m->winner_team_id) {
                     $winner = (((int) $m->winner_team_id === (int) $m->team1_id) ? $a : $b) . ' gewinnt';
                 }
                 if ($m->forfeit) $winner.=' '.Text::_('COM_MATEMATE_RR_FORFEIT');
-                $html .= '<article class="matemate-match"><div class="matemate-match-main"><span class="matemate-match-no">' . (int) $m->match_no . '</span><div class="matemate-match-body"><div class="matemate-team-pair"><div class="matemate-team-side"><small>Team 1 – links · wählt als Zweites</small><strong>' . $a . '</strong></div><span class="matemate-vs">gegen</span><div class="matemate-team-side"><small>Team 2 – rechts · wählt zuerst</small><strong>' . $b . '</strong></div></div><small>' . ($winner ? $winner : 'Ergebnis offen') . '</small>'.\MateMate\Component\MateMate\Administrator\Shared\MatchForecast::render($m).'</div></div>';
+                $html .= '<article class="matemate-match"><div class="matemate-match-main"><span class="matemate-match-no">' . (int) $m->match_no . '</span><div class="matemate-match-body"><div class="matemate-team-pair"><div class="matemate-team-side"><small>Team 1 – links · wählt als Zweites</small><strong>' . $a . '</strong></div><span class="matemate-vs">gegen</span><div class="matemate-team-side"><small>Team 2 – rechts · wählt zuerst</small><strong>' . $b . '</strong></div></div><small>' . ($winner ? $winner : 'Ergebnis offen') . '</small>'.DrawScores::details($m,$this->participantIndex).'</div></div>';
                 $normalReport = $canReport && (int)$round->round_no === $latest;
                 $historical = !$normalReport && $canCorrect && (int)$m->winner_team_id > 0;
                 if ($normalReport || $historical) {
@@ -360,10 +364,10 @@ class SiteRenderer
                 $html.='<p>'.Text::_('COM_MATEMATE_RR_REST').' · '.implode(' / ',array_map(static fn($p)=>$name((int)$p->id),$members)).' · '.Text::_('COM_MATEMATE_RR_ZERO').'</p>';
             }
             if ($isDyp) foreach (S::individualByes((int)$round->id) as $bye) {
-                $html .= '<div class="matemate-bye"><strong>Freilos:</strong> '.$this->eventPlayer((int)$bye->player_id,$bye->snapshot_first,$bye->snapshot_last,$bye->snapshot_nickname).' · '.S::byeValue($t).' '.Text::_('COM_MATEMATE_RANK_POINTS').'</div>';
+                $html .= '<div class="matemate-bye"><strong>Freilos:</strong> '.$this->eventPlayer((int)$bye->player_id,$bye->snapshot_first,$bye->snapshot_last,$bye->snapshot_nickname).DrawScores::label($round,(int)$bye->player_id).' · '.S::byeValue($t).' '.Text::_('COM_MATEMATE_RANK_POINTS').'</div>';
             }
             foreach (S::byes((int) $round->id) as $bye) {
-                $html .= '<div class="matemate-bye"><strong>Freilos:</strong> ' . $this->playerListForTeam((int) $bye->team_id) . ' · '.S::byeValue($t).' '.Text::_('COM_MATEMATE_RANK_POINTS').'</div>';
+                $html .= '<div class="matemate-bye"><strong>Freilos:</strong> ' . $this->playerListForTeam((int) $bye->team_id) . DrawScores::label($round,(int)$bye->team_id) . ' · '.S::byeValue($t).' '.Text::_('COM_MATEMATE_RANK_POINTS').'</div>';
             }
             $html .= '</details>';
         }

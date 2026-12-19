@@ -9,7 +9,7 @@ $required = [
     'catalog'=>['birth_date','club'], 'catalog_status'=>['country','skipped'],
     'ratings'=>[], 'model_history'=>[], 'predictions'=>[], 'rating_starts'=>[],
     'rating_history'=>[], 'catalog_links'=>[], 'teams'=>[], 'matches'=>[],
-    'tournament_players'=>[], 'rounds'=>['pairing_log','opening_text'], 'byes'=>[], 'individual_byes'=>[],
+    'tournament_players'=>[], 'rounds'=>['pairing_log','opening_text','draw_scores'], 'byes'=>[], 'individual_byes'=>[],
     'single_games'=>['result_audit','ko_meta','ko_winner'], 'series'=>['ranking_order'], 'series_events'=>[], 'series_archive'=>[]
 ];
 foreach ($required as $table=>$fields) {

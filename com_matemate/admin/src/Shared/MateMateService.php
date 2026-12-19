@@ -10,6 +10,7 @@ namespace MateMate\Component\MateMate\Administrator\Shared;
 use Joomla\CMS\Factory;
 use Joomla\Database\DatabaseInterface;
 
+require_once __DIR__ . '/DrawScores.php';
 require_once __DIR__ . '/Maintenance.php';
 require_once __DIR__ . '/MatchForecast.php';
 require_once __DIR__ . '/StrictRules.php';
@@ -1030,11 +1031,14 @@ final class MateMateService
         } elseif (count($order)!==count($ids) || array_diff($ids,$order)) {
             throw new \RuntimeException('Teilnehmerfeld geändert. Bitte Startnummern erneut vergeben.');
         }
+        $scores=self::isSingle($t)
+            ? self::singleScores(SingleEngine::standings(self::tournamentPlayers($tid),[],[]))
+            : array_column(self::teamStandings($tid),'points','team_id');
         $schedule=BergerSchedule::rounds($order,$t->format===self::FORMAT_SINGLE_RR_DOUBLE);
         $created=Factory::getDate()->toSql();
         $first=0;
         foreach ($schedule as $index=>$pairs) {
-            $rid=self::insert('rounds',(object)['tournament_id'=>$tid,'round_no'=>$index+1,'status'=>'open','created'=>$created]);
+            $rid=self::insert('rounds',(object)['tournament_id'=>$tid,'round_no'=>$index+1,'draw_scores'=>json_encode($scores,JSON_THROW_ON_ERROR),'status'=>'open','created'=>$created]);
             if (!$first) $first=$rid;
             $board=0;
             foreach ($pairs as [$white,$black]) {
@@ -1141,12 +1145,10 @@ final class MateMateService
         if (count($teams) < 2) {
             throw new \RuntimeException('Ein Tandemturnier benötigt mindestens zwei vollständige Teams.');
         }
+        $points=array_column(self::teamStandings($tournamentId),'points','team_id');
         if (self::isRoundRobin($t)) {
             $pairs = self::remainingRoundRobin($tournamentId)[0]??[];
         } else {
-            $standing = self::teamStandings($tournamentId);
-            $points = [];
-            foreach ($standing as $s) $points[(int)$s->team_id] = (float)$s->points;
             $byeCounts = self::teamByeCounts($tournamentId);
             $items = [];
             foreach ($teams as $team) {
@@ -1158,9 +1160,11 @@ final class MateMateService
             $swiss = PairingEngine::swiss($items, $rematches);
             $byeTeam = $swiss['bye'];
             foreach ($swiss['pairs'] as $pair) $pairs[] = [(int)$pair[0]['id'], (int)$pair[1]['id']];
+            $pairs=DrawScores::swiss($pairs,$points,array_column($teams,'team_rating','id'));
         }
 
         $roundId = self::insert('rounds', (object) [
+            'draw_scores'=>json_encode($points,JSON_THROW_ON_ERROR),
             'tournament_id' => $tournamentId, 'round_no' => $roundNo,
             'status' => 'open', 'created' => Factory::getDate()->toSql(),
         ]);
@@ -1325,6 +1329,15 @@ final class MateMateService
         });
     }
 
+    private static function singleScores(array $rows): array
+    {
+        $scores=[];
+        foreach ($rows as $row) {
+            $scores[(int)$row->player->player_id]=$row->points;
+        }
+        return $scores;
+    }
+
     private static function buildSingleRound(object $t,array $rounds,string $mode,array $manual,int $manualBye): int
     {
         $tid=(int)$t->id;
@@ -1339,6 +1352,11 @@ final class MateMateService
         $active=array_filter($participants,static fn($p)=>(int)$p->tournament_active===1);
         if (!$rounds && ($error=self::startProblem($t,count($active),0))!==null) throw new \RuntimeException($error);
         $games=self::singleGames($tid); $byes=self::individualByeCounts($tid);
+        // Snapshot everyone registered, including paused players available for a later correction.
+        $rows=SingleEngine::standings($participants,$games,self::isSingleDoubleSwiss($t)
+            ? array_map(static fn($n)=>2*$n,$byes) : $byes);
+        $scores=self::singleScores($rows);
+        $swiss=false;
         $plan=null;
         $rules=json_decode($t->ko_rules??'{}',true,32,JSON_THROW_ON_ERROR);
         $q=$rules['qual']??[];
@@ -1351,6 +1369,7 @@ final class MateMateService
             if ($q['mode']==='rr') {
                 $draw=['pairs'=>SingleEngine::remainingRoundRobin(array_column($active,'player_id'),$games,false)[0]];
             } else {
+                $swiss=true;
                 $rows=SingleEngine::standings($active,$games,$byes);
                 $field=RatingRenderer::seedField($t);
                 foreach ($rows as $row) $row->player->entry_dwz=(int)$row->player->$field;
@@ -1393,12 +1412,7 @@ final class MateMateService
             if($mode!=='swiss'||$manual||$manualBye)throw new \RuntimeException('Rundenturniere werden automatisch geplant; Korrekturen sind im Backend möglich.');
             $remaining=self::singleRoundRobinRemaining($t);$draw=['pairs'=>$remaining[0],'bye'=>0];
         }else {
-            $rows=self::singleStandings($t,$participants,$games,$byes);
-            if(self::isSingleKnockout($t)){
-                $ids=array_map('intval',array_column(self::singleEligibleParticipants($t),'player_id'));
-                $rows=array_values(array_filter($rows,static fn($r)=>in_array((int)$r->player->player_id,$ids,true)));
-                foreach($rows as $r) $r->points=0.0;
-            }
+            $swiss=$mode==='swiss';
             $seedField = RatingRenderer::seedField($t);
             foreach ($rows as $r) {
                 // SingleEngine consumes entry_dwz on transient draw rows only.
@@ -1406,11 +1420,14 @@ final class MateMateService
             }
             $draw=SingleEngine::draw($rows,$games,$byes,$n,$mode,$manual,$manualBye);
         }
+        if ($swiss) {
+            $draw['pairs']=DrawScores::swiss($draw['pairs'],$scores,array_column($participants,'entry_dwz','player_id'));
+        }
         if(self::isSingleDoubleSwiss($t)){
             $double=[];foreach($draw['pairs'] as $pair){$double[]=$pair;$double[]=array_reverse($pair);}$draw['pairs']=$double;
         }
         $opening=$t->discipline==='opening' ? OpeningBook::draw($t,$rounds) : null;
-        $rid=self::insert('rounds',(object)['opening_text'=>$opening,'tournament_id'=>$tid,'round_no'=>$n,'status'=>'open','created'=>Factory::getDate()->toSql()]);
+        $rid=self::insert('rounds',(object)['opening_text'=>$opening,'draw_scores'=>json_encode($scores,JSON_THROW_ON_ERROR),'tournament_id'=>$tid,'round_no'=>$n,'status'=>'open','created'=>Factory::getDate()->toSql()]);
         if ($plan) {
             $draws=[1=>$draw['pairs']];
             foreach (KnockoutDuel::places($plan,$games,$local) as $place=>$ids) {

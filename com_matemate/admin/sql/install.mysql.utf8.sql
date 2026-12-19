@@ -91,6 +91,7 @@ CREATE TABLE IF NOT EXISTS `#__matemate_tournament_players` (
 CREATE TABLE IF NOT EXISTS `#__matemate_rounds` (
   `pairing_log` MEDIUMTEXT NULL,
   `opening_text` TEXT NULL,
+  `draw_scores` MEDIUMTEXT NULL,
   `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
   `tournament_id` INT UNSIGNED NOT NULL,
   `round_no` TINYINT UNSIGNED NOT NULL,

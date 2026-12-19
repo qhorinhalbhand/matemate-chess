@@ -254,7 +254,10 @@ PY;
                 S::addParticipants($tid,$pool); S::setTournamentFlag($tid,'published',1);
                 $seen=[];
                 for($i=0;$i<2;$i++){
+                    $before=[];
+                    foreach (S::standings($tid) as $row) $before[(int)$row->player->player_id]=$row->points;
                     $rid=S::nextRound($tid);$byes=S::individualByes($rid);$matches=S::matches($tid,$rid);
+                    if (json_decode(S::rounds($tid)[$i]->draw_scores,true)!=$before) return false;
                     if(count($byes)!==$n%4||count($matches)!==intdiv($n,4))return false;
                     $all=[];foreach($byes as $bye){$pid=(int)$bye->player_id;if(isset($seen[$pid]))return false;$seen[$pid]=true;$all[]=$pid;}
                     foreach($matches as $m){array_push($all,(int)$m->t1p1,(int)$m->t1p2,(int)$m->t2p1,(int)$m->t2p2);S::setMatchResult((int)$m->id,(int)$m->team1_id,1);}
@@ -344,6 +347,26 @@ PY;
             S::finalizeTournament($tid);
             try{S::setSingleResult($tid,(int)$games[0]->id,'white','draw',1,true,true);return false;}catch(RuntimeException $e){}
             return S::tournament($tid)->status==='completed' && $before===array_map(fn($id)=>S::player($id)->tandem_elo,$pool) && S::tournamentStandingForPlayer($tid,$pool[0])!==null;
+        });
+        check('Swiss board numbers and scores survive a result and point adjustment',function()use($ids,$renderer){
+            $tid=S::createTournament(['title'=>'Draw history','format'=>'single_swiss','discipline'=>'rapid','rounds'=>2],1);
+            $pool=array_slice($ids,0,6);
+            S::addParticipants($tid,$pool);
+            S::setTournamentFlag($tid,'published',1);
+            S::nextRound($tid);
+            foreach (S::singleGames($tid) as $g) S::setSingleResult($tid,(int)$g->id,'white','',1,true);
+            S::addPointAdjustment($tid,$pool[5],3.25,'test',1);
+            S::nextRound($tid);
+            $round=S::rounds($tid)[1];
+            $scores=json_decode($round->draw_scores,true);
+            $games=array_slice(S::singleGames($tid),3);
+            $first=$games[0];
+            if (!in_array($pool[5],[$first->white_id,$first->black_id]) || $scores[$pool[5]]<3.25) return false;
+            S::setSingleResult($tid,(int)$first->id,'draw','',1,true);
+            S::addPointAdjustment($tid,$pool[5],1,'later',1);
+            return S::rounds($tid)[1]->draw_scores===$round->draw_scores
+                && array_column(array_slice(S::singleGames($tid),3),'board_no','id')===array_column($games,'board_no','id')
+                && str_contains($renderer->render('tournament',$tid),' ('.number_format($scores[$pool[5]],2,',','').')');
         });
         check('Single game reporting is public only with permission, CSRF, matching tournament and stale result protection',function()use($ids,$controller,$renderer){
             $tid=S::createTournament(['title'=>'Public rapid','format'=>'single_swiss','discipline'=>'rapid','rounds'=>1],1);
