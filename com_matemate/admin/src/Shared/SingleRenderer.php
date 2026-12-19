@@ -113,7 +113,7 @@ final class SingleRenderer
         $de=empty($plan['double'])?null:DoubleElimination::state($plan,Qualification::bracket($games,$offset));
         $reportRound=BergerSchedule::reportRound($t,$rounds);
         $closed=$t->status==='completed'; $latest=count($rounds); $ready=!$rounds||end($rounds)->status==='completed';
-        $html=KnockoutRenderer::tree($t,$rounds,$games,$name).BergerSchedule::numbers($t,$name) . RankingView::header($t);
+        $html=KnockoutRenderer::tree($t,$rounds,$games,$name).(($admin||$rounds)?BergerSchedule::numbers($t,$name):'') . RankingView::header($t);
         if ($qual && isset($plan['ranks'])) {
             $summary='<details><summary>'.Text::_('COM_MATEMATE_KO_QUALIFICATION').'</summary><ul>';
             foreach ($plan['ranks'] as $pid=>$rank) $summary.='<li>'.(int)$rank.'. '.$name((int)$pid).'</li>';

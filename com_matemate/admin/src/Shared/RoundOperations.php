@@ -132,7 +132,7 @@ trait RoundOperations
                 unset($config['states'],$config['parameters'],$config['model']);
                 self::update('tournaments',(object)['id'=>$tid,'rotation_config'=>json_encode($config,JSON_THROW_ON_ERROR)]);
             }
-            $db->setQuery("DELETE FROM #__matemate_rating_starts WHERE tournament_id=$tid")->execute();
+            ModernRatings::cancel($tid);
             $db->setQuery("UPDATE #__matemate_tournaments SET status='planned',automatic_pairing='',rr_start_order=NULL WHERE id=$tid")->execute();
         }
     }
@@ -217,6 +217,12 @@ trait RoundOperations
         }
         self::roundGuard($found);
         if ($players[$to]->entry_round>$r->round_no) {
+            // A genuine late admission had no games or points at this earlier draw.
+            $scores=json_decode($r->draw_scores??'null',true);
+            if (is_array($scores) && !isset($scores[$to]) && !self::adjustmentList($players[$to])) {
+                $scores[$to]=0;
+                self::update('rounds',(object)['id'=>$rid,'draw_scores'=>json_encode($scores,JSON_THROW_ON_ERROR)]);
+            }
             self::update('tournament_players',(object)['id'=>$players[$to]->id,'entry_round'=>$r->round_no]);
         }
     }

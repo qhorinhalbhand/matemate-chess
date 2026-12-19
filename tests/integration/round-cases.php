@@ -77,3 +77,14 @@ check('Team correction moves complete sides and preserves winner side, individua
     }
     return true;
 });
+check('A withdrawn rated draw releases its own reservations and can start again',function()use($ids){
+    $tid=S::createTournament(['title'=>'Reserve','format'=>'single_swiss','discipline'=>'960','rounds'=>1,'rating_mode'=>'auto'],1);
+    $fresh=[];foreach(range(1,4) as $i) $fresh[]=S::savePlayer(['first_name'=>'Reserved'.$i,'last_name'=>'Fixture','active'=>1]);
+    S::addParticipants($tid,$fresh);
+    $rid=S::nextRound($tid,false,0,'swiss',[],0,true,true);
+    S::roundAction($tid,$rid,'reset',S::roundRevision($tid,$rid),0,0,1);
+    S::nextRound($tid);
+    foreach(S::singleGames($tid) as $g) S::setSingleResult($tid,$g->id,'draw','',1,true);
+    S::finalizeTournament($tid);
+    return S::tournament($tid)->status==='completed';
+});
