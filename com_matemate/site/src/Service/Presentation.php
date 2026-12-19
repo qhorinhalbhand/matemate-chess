@@ -194,7 +194,7 @@ final class Presentation
         if (S::isSingle($t)) {
             foreach (S::singleGames($tid) as $g) {
                 if ((int)$g->round_id!==$rid) continue;
-                $rows[]=[(int)$g->board_no,$scored($g->white_id),$scored($g->black_id),SingleEngine::RESULTS[$g->result]??'…'];
+                $rows[]=[(int)$g->board_no,$scored($g->white_id),$scored($g->black_id),SingleEngine::RESULTS[(string)$g->result]??'…'];
             }
         } else {
             $dyp=S::isDyp($t);

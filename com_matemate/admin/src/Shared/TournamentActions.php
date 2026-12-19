@@ -114,8 +114,8 @@ final class TournamentActions
                 if (!in_array($op,$permitted,true) || (in_array($op,['reset','replace'],true) && $input->post->getInt('ack')!==1)) {
                     throw new \RuntimeException(\Joomla\CMS\Language\Text::_('COM_MATEMATE_ROUND_BLOCK'));
                 }
-                Service::roundAction($input->post->getInt('tournament_id'),$input->post->getInt('round_id'),$op,
-                    $input->post->getString('revision',''),$input->post->getInt('from'),$input->post->getInt('to'),$userId);
+                Service::roundAction($input->post->getInt('tournament_id'),$input->post->getInt('round_id',0),$op,
+                    $input->post->getString('revision',''),$input->post->getInt('from',0),$input->post->getInt('to',0),$userId);
                 break;
             case 'remove_adjustment':
                 if ($input->post->getInt('ack')!==1) throw new \RuntimeException(\Joomla\CMS\Language\Text::_('COM_MATEMATE_ROUND_BLOCK'));
@@ -178,7 +178,7 @@ final class TournamentActions
                 break;
             case 'change_seed':
                 Service::changeSeed($input->post->getInt('tournament_id'),(array)$input->post->get('seed',[],'array'),
-                    $input->post->getInt('seed_player'),$input->post->getString('seed_manual'),$userId);
+                    $input->post->getInt('seed_player',0),$input->post->getString('seed_manual',''),$userId);
                 break;
             case 'change_prizes':
                 Service::setPrizeConfig($input->post->getInt('tournament_id'),(array)$input->post->get('prizes',[],'array'));
