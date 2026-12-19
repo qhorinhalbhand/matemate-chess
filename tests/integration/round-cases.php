@@ -48,3 +48,32 @@ check('Reset removes only unstarted round data, preserves corrections and permit
     }
     return true;
 });
+check('Team correction moves complete sides and preserves winner side, individual DYP corrections stay local',function()use($ids){
+    for($i=0;$i<4;$i++) $ids[]=S::savePlayer(['first_name'=>'Side'.$i,'last_name'=>'Extra'.substr(hash('sha256',implode(',',$ids)),0,6),'active'=>1]);
+    foreach (['swiss_fixed','monster_dyp'] as $format) {
+        $tid=S::createTournament(['title'=>'Teams','format'=>$format,'rounds'=>2,'rating_mode'=>'unrated'],1);
+        S::addParticipants($tid,array_merge(array_slice($ids,0,4),array_slice($ids,-4)));
+        if ($format==='swiss_fixed') {
+            foreach(array_chunk(array_slice($ids,-4),2) as [$x,$y]) S::createFixedTeam($tid,$x,$y);
+            S::createFixedTeam($tid,$ids[0],$ids[1]);
+            S::createFixedTeam($tid,$ids[2],$ids[3]);
+        }
+        $rid=S::nextRound($tid);
+        $m=S::matches($tid)[0];
+        S::setMatchResult($m->id,$m->team1_id,1,true,$tid);
+        S::addParticipants($tid,[$ids[4],$ids[5]],1);
+        $rev=S::roundRevision($tid,$rid);
+        if ($format==='swiss_fixed') {
+            $new=S::createFixedTeam($tid,$ids[4],$ids[5]);
+            S::roundAction($tid,$rid,'team',$rev,$m->team1_id,$new,1);
+            $after=S::matches($tid)[0];
+            if($after->team1_id!=$new || $after->winner_team_id!=$new) return false;
+        } else {
+            S::roundAction($tid,$rid,'replace',$rev,$m->t1p1,$ids[4],1);
+            $after=S::matches($tid)[0];
+            if($after->t1p1!=$ids[4]||$after->winner_team_id!=$m->team1_id)return false;
+        }
+        if($after->forecast!==null||!str_contains($after->result_log,'original_forecast'))return false;
+    }
+    return true;
+});

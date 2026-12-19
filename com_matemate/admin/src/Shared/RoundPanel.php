@@ -87,6 +87,27 @@ final class RoundPanel
                     $html.=self::check('seat_check').'<button class="btn btn-warning" name="op" value="replace">'.self::label('replace').'</button></form>';
                 } else $html.='<p>'.self::label('add_first').'</p>';
             }
+            if ($correct && $phase!=='confirmed' && in_array($t->format,['swiss_fixed','swiss_random'],true)) {
+                $paired=[];
+                foreach ($games as $m) if ((int)$m->round_id===$rid) {
+                    $paired[$m->team1_id]=$paired[$m->team2_id]=true;
+                }
+                $rest=array_map('intval',array_column(S::byes($rid),'team_id'));
+                $from=$to='';
+                foreach (S::fixedTeams($tid) as $team) {
+                    $id=(int)$team->id;
+                    if (in_array($id,$rest,true)) continue;
+                    $title=implode(' / ',array_map([S::class,'formatName'],S::teamPlayers($id)));
+                    $option='<option value="'.$id.'">'.S::h($title).' (#'.$id.')</option>';
+                    if (isset($paired[$id])) $from.=$option;
+                    $to.=$option;
+                }
+                $html.=$form('edit_round');
+                foreach (['side'=>$from,'other'=>$to] as $i=>$options) {
+                    $html.='<label>'.self::label($i).'<select class="form-select" name="'.($i==='side'?'from':'to').'" required><option value="">–</option>'.$options.'</select></label>';
+                }
+                $html.=self::check('team_check').'<button class="btn btn-warning" name="op" value="team">'.self::label('replace').'</button></form>';
+            }
             $html.='</details>';
         }
         return $html.'</div>';

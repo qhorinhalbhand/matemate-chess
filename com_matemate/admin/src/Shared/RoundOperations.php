@@ -81,10 +81,11 @@ trait RoundOperations
                 self::resetDraw($t,$rounds,$r);
                 return;
             }
-            if ($op==='replace') {
+            if ($op==='replace'||$op==='team') {
                 self::roundGuard(!StrictRules::active($t) && $phase!=='confirmed' && !BergerSchedule::fixed($t)
                     && !self::isSingleKnockout($t) && $t->format!=='team_ko' && $t->format!=='monster_whist');
-                self::replaceSeat($t,$r,$from,$to,$user);
+                if ($op==='team') self::correctTeam($t,$r,$from,$to,$user);
+                else self::replaceSeat($t,$r,$from,$to,$user);
                 $next=$r->phase??'running';
             } else {
                 $next=match($op.'-'.$phase) {
@@ -136,6 +137,40 @@ trait RoundOperations
         }
     }
 
+    private static function correctTeam(object $t,object $round,int $from,int $to,int $user): void
+    {
+        $tid=(int)$t->id;
+        $rid=(int)$round->id;
+        $teams=array_column(self::fixedTeams($tid),null,'id');
+        self::roundGuard(in_array($t->format,['swiss_fixed','swiss_random'],true) && $from!==$to
+            && isset($teams[$from],$teams[$to]));
+        $byeIds=array_map('intval',array_column(self::byes($rid),'team_id'));
+        self::roundGuard(!in_array($to,$byeIds,true));
+        $found=false;
+        foreach (self::matches($tid,$rid) as $m) {
+            $sides=[(int)$m->team1_id,(int)$m->team2_id];
+            $changed=[];
+            foreach ($sides as $i=>$team) {
+                if ($team!==$from && $team!==$to) continue;
+                if ($team===$from) $found=true;
+                $next=$team===$from?$to:$from;
+                $changed['team'.($i+1).'_id']=$next;
+                if ($team===(int)$m->winner_team_id) $changed['winner_team_id']=$next;
+            }
+            if (!$changed) continue;
+            $log=json_decode($m->result_log??'[]',true,32,JSON_THROW_ON_ERROR);
+            $log[]=compact('from','to','user','sides')+['original_forecast'=>$m->forecast,'winner'=>$m->winner_team_id];
+            self::update('matches',(object)($changed+['id'=>$m->id,'result_log'=>json_encode($log,JSON_THROW_ON_ERROR)]));
+            self::db()->setQuery("UPDATE #__matemate_matches SET forecast=NULL WHERE id=".(int)$m->id)->execute();
+        }
+        self::roundGuard($found);
+        foreach (self::tournamentPlayers($tid) as $p) {
+            if ($p->entry_round>$round->round_no && in_array($p->player_id,[$teams[$to]->player1_id,$teams[$to]->player2_id])) {
+                self::update('tournament_players',(object)['id'=>$p->id,'entry_round'=>$round->round_no]);
+            }
+        }
+    }
+
     private static function replaceSeat(object $t,object $r,int $from,int $to,int $user): void
     {
         $tid=(int)$t->id;
@@ -171,7 +206,7 @@ trait RoundOperations
                     $team[$slot]=$to;
                     self::update('teams',(object)['id'=>$id,'player'.($slot+1).'_id'=>$to,
                         'signature'=>PairingEngine::pairKey(...$team),
-                        'team_rating'=>($players[$team[0]]->entry_elo+$players[$team[1]]->entry_elo)/2]);
+                        'team_rating'=>SeedRating::team($players[$team[0]],$players[$team[1]])]);
                     $log=json_decode($m->result_log??'[]',true,32,JSON_THROW_ON_ERROR);
                     $log[]=compact('from','to','user','side')+['original_forecast'=>$m->forecast];
                     self::update('matches',(object)['id'=>$m->id,'result_log'=>json_encode($log,JSON_THROW_ON_ERROR)]);

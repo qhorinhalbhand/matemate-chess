@@ -465,7 +465,7 @@ final class MateMateService
             self::db()->updateObject('#__matemate_tournaments',$row,'id',true);
             if (SeedRating::config($t)) {
                 $t->rule_profile=$profile;
-                self::applySeed($t,[],0,'',(int)Factory::getApplication()->getIdentity()->id);
+                self::applySeed($t,[],0,'',(int)(Factory::getApplication()->getIdentity()?->id??0));
             }
         });
     }

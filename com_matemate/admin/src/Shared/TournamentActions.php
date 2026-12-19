@@ -110,8 +110,8 @@ final class TournamentActions
             case 'round_state':
             case 'edit_round':
                 $op=$input->post->getCmd('op','');
-                $permitted=$task==='round_state'?['publish','start','confirm']:['reset','replace','reopen'];
-                if (!in_array($op,$permitted,true) || (in_array($op,['reset','replace'],true) && $input->post->getInt('ack')!==1)) {
+                $permitted=$task==='round_state'?['publish','start','confirm']:['reset','replace','team','reopen'];
+                if (!in_array($op,$permitted,true) || (in_array($op,['reset','replace','team'],true) && $input->post->getInt('ack')!==1)) {
                     throw new \RuntimeException(\Joomla\CMS\Language\Text::_('COM_MATEMATE_ROUND_BLOCK'));
                 }
                 Service::roundAction($input->post->getInt('tournament_id'),$input->post->getInt('round_id',0),$op,
