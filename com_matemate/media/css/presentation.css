@@ -1,0 +1,34 @@
+.mm-controls { display:flex; flex-wrap:wrap; gap:.75rem; align-items:start; margin-block:1rem }
+.mm-controls label,.mm-controls button { display:inline-block; margin:.4rem }
+.mm-controls summary { cursor:pointer; padding:.45rem }
+body:has(.mm-screen) { overflow:hidden }
+.mm-screen {
+    --back:#071727; --ink:#f7fbff; --stripe:#132c43; --accent:#7de8d2;
+    position:fixed; inset:0; z-index:99999; padding:1vmin 1.5vmin; box-sizing:border-box;
+    background:var(--back); color:var(--ink); font:600 clamp(18px,2.25vmin,38px)/1.2 system-ui,sans-serif;
+    display:grid; grid-template-rows:auto minmax(0,1fr) auto; gap:1vmin;
+    font-variant-numeric:tabular-nums;
+}
+.mm-screen.mm-light { --back:#fff; --ink:#10223b; --stripe:#e7f0f7; --accent:#005b56 }
+.mm-screen header,.mm-screen footer { display:flex; align-items:center; justify-content:space-between; gap:1em; flex-wrap:wrap; background:inherit; color:inherit }
+.mm-screen header strong { font-size:1.35em; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; flex:1 1 10em }
+.mm-screen button { background:var(--stripe); color:inherit; font:inherit; border:1px solid; padding:.2em .5em; border-radius:.3em }
+.mm-screen output,.mm-screen [role=alert] { color:var(--accent) }
+.mm-columns { display:flex; align-items:start; gap:1.4vmin; min-width:0 }
+.mm-screen table { flex:1 1 0; width:0; min-width:0; table-layout:fixed; margin:0; color:inherit; background:transparent; border-collapse:collapse; font:inherit }
+.mm-screen caption { caption-side:top; color:var(--accent); padding:.25em; font-weight:700; text-align:left }
+.mm-screen tr:nth-child(odd) { background:var(--stripe) }
+.mm-screen td,.mm-screen th { box-sizing:border-box; text-align:left; color:inherit; padding:.15em .22em; border:none; overflow:hidden; overflow-wrap:anywhere; vertical-align:middle }
+.mm-screen th { white-space:nowrap; background:var(--accent); color:var(--back) }
+.mm-screen th:first-child:not(:nth-last-child(2)) { width:2.5em }
+.mm-screen th:last-child:not(:nth-child(2)) { width:3.8em }
+.mm-screen td { height:2.8em }
+.mm-screen td span { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; line-height:1.2 }
+.mm-screen .mm-long td { height:5.2em }
+.mm-screen .mm-long td span { -webkit-line-clamp:4 }
+@media(max-width:600px) {
+    .mm-screen { font-size:16px }
+    .mm-screen header,.mm-screen footer { gap:.25em }
+    .mm-screen td { height:5.2em }
+    .mm-screen td span { -webkit-line-clamp:4 }
+}

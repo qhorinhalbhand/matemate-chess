@@ -1,5 +1,13 @@
 # MateMate Chess aktualisieren
 
+## Testupdate von 1.0.5 auf 1.0.6-rc.1
+
+1. Eine isolierte Testkopie verwenden. Dateien und Datenbank zusammen sichern und die Wiederherstellung erproben. PHP 8.5 ab 8.5.0, Joomla 6 ab 6.2.2 und InnoDB prüfen.
+2. Das Installationspaket MateMate_Chess_1.0.6-rc.1.zip aus dem Pre-Release herunterladen und mit der SHA-256-Datei vergleichen. Das Quellarchiv ist kein Joomla-Paket.
+3. Im Joomla-Backend unter System → Installieren → Erweiterungen das ZIP hochladen. Bestehende Komponente installiert lassen. Bei einer Sperre durch ein laufendes Turnier den Spielbetrieb regulär beenden oder auf einer getrennten Kopie prüfen.
+4. Für den alternativen Updateweg nur auf der Testkopie den RC-Kanal wählen und in Joomla die Mindeststabilität Release Candidate zulassen. Der Stable-Kanal bleibt bei 1.0.5. Für ein Zurücksetzen die vollständige Sicherung einspielen.
+5. [Abnahme](tests-1.0.6-rc.1.md) durchführen. Keine Installation auf dem Produktivserver.
+
 ## Update von 1.0.4 auf 1.0.5
 
 Dateien und Datenbank zusammen sichern. Nach Freigabe über Joomla aktualisieren oder das geprüfte ZIP installieren. Das Update enthält keine Schemaänderung. Im Browser prüfen, ob die Teilnehmerfilter unterhalb der Überschrift erscheinen. Falls ein Template oder Proxy CSS bündelt, dessen Cache bei Bedarf neu aufbauen. Ohne Bündelung lautet der Dateiname im Netzwerkprotokoll picker.css?1.0.5.

@@ -67,7 +67,7 @@ final class TournamentActions
                     'allow_repeats'=>$input->post->getInt('allow_repeats',0),
                     'whist_short'=>$input->post->getInt('whist_short',0),
                     'ko_rules'=>(array)$input->post->get('ko_rules',[],'array'),
-                    'pairing_source'=>$input->post->getCmd('pairing_source','dwz'),
+                    'seed'=>(array)$input->post->get('seed',[],'array'),
                     'round_days'=>$input->post->get('round_days','','raw'),
                     'expected_entries'=>$input->post->getInt('expected_entries',0),
                     'registration_minutes'=>$input->post->get('registration_minutes','30','raw'),
@@ -107,6 +107,21 @@ final class TournamentActions
                 break;
             case 'remove_participant':
                 Service::removeParticipant($input->post->getInt('tournament_id'),$input->post->getInt('player_id'));break;
+            case 'round_state':
+            case 'edit_round':
+                $op=$input->post->getCmd('op','');
+                $permitted=$task==='round_state'?['publish','start','confirm']:['reset','replace','team','reopen'];
+                if (!in_array($op,$permitted,true) || (in_array($op,['reset','replace','team'],true) && $input->post->getInt('ack')!==1)) {
+                    throw new \RuntimeException(\Joomla\CMS\Language\Text::_('COM_MATEMATE_ROUND_BLOCK'));
+                }
+                Service::roundAction($input->post->getInt('tournament_id'),$input->post->getInt('round_id',0),$op,
+                    $input->post->getString('revision',''),$input->post->getInt('from',0),$input->post->getInt('to',0),$userId);
+                break;
+            case 'remove_adjustment':
+                if ($input->post->getInt('ack')!==1) throw new \RuntimeException(\Joomla\CMS\Language\Text::_('COM_MATEMATE_ROUND_BLOCK'));
+                Service::removeAdjustment($input->post->getInt('tournament_id'),$input->post->getInt('player_id'),
+                    $input->post->getInt('entry',-1),$input->post->getString('revision',''));
+                break;
             case 'add_point_adjustment':
                 Service::addPointAdjustment($input->post->getInt('tournament_id'),$input->post->getInt('player_id'),EventDetails::points($input->post->getString('points')),$input->post->getString('reason'),$userId);break;
             case 'correct_single_pairings':
@@ -142,7 +157,7 @@ final class TournamentActions
                 $expected=$input->post->getInt('expected_rounds',-1);
                 if($mode!=='swiss'&&$expected<0)throw new \RuntimeException('Ungültiger Rundenstand.');
                 Service::nextRound($input->post->getInt('tournament_id'),false,$expected>=0?$expected:null,$mode,$mode==='manual'?(array)$input->post->get('manual_pairs',[],'array'):[],$input->post->getInt('manual_bye',0),
-                    $input->post->getInt('confirm_schedule',0)===1);
+                    $input->post->getInt('confirm_schedule',0)===1,$input->post->getInt('draft',0)===1);
                 break;
             case 'delete_tournament':
                 Service::deleteTournament($input->post->getInt('tournament_id'));
@@ -160,6 +175,10 @@ final class TournamentActions
                 Service::setRanking($input->post->getInt('tournament_id'),(array)$input->post->get('ranking',[],'array'),
                     $input->post->getInt('confirm_ranking')===1,$userId,$input->post->getString('ranking_revision'),
                     $input->post->getString('ranking_template'),$input->post->getString('ranking_title'));
+                break;
+            case 'change_seed':
+                Service::changeSeed($input->post->getInt('tournament_id'),(array)$input->post->get('seed',[],'array'),
+                    $input->post->getInt('seed_player',0),$input->post->getString('seed_manual',''),$userId);
                 break;
             case 'change_prizes':
                 Service::setPrizeConfig($input->post->getInt('tournament_id'),(array)$input->post->get('prizes',[],'array'));

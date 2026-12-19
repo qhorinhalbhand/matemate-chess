@@ -27,15 +27,18 @@ if (!$tables) throw new RuntimeException('No tables');
 foreach ($tables as [$name,$storage]) {
     if ($storage!=='InnoDB' || !preg_match('/^[a-z0-9_]+$/D',$name)) throw new RuntimeException('Table mismatch');
     if ($mode==='snapshot') {
-        // A physical checksum changes when the migration adds columns. Compare all
-        // pre-existing fields in primary key order and verify both new defaults.
-        if ($name === $prefix.'tournaments') {
+        // Compare every pre-existing column, including season overrides on 1.0.5.
+        $added = [
+            'rounds'=>['phase','edit_no','draw_scores'],
+            'players'=>['automatic_960'],
+            'tournament_players'=>['seed_rating','seed_source','seed_manual','seed_internal','seed_audit'],
+        ][$suffix=substr($name,strlen($prefix))]??[];
+        if ($added) {
             $columns = array_column($db->query("SHOW COLUMNS FROM $name")->fetch_all(MYSQLI_ASSOC), 'Field');
-            $old = array_diff($columns, ['age_year','age_group']);
-            if (in_array('age_year', $columns, true)) {
-                if ($db->query("SELECT COUNT(*) FROM $name WHERE age_year<>0 OR age_group<>-1")->fetch_row()[0] != 0) {
-                    throw new RuntimeException('Unexpected age override during migration');
-                }
+            $old = array_diff($columns,$added);
+            if ($suffix==='rounds' && in_array('phase',$columns,true) &&
+                $db->query("SELECT COUNT(*) FROM $name WHERE phase IS NOT NULL OR draw_scores IS NOT NULL OR edit_no<>0")->fetch_row()[0]) {
+                throw new RuntimeException('Retroactive changes to legacy rounds');
             }
             $fields = implode(',',array_map(static fn($field)=>chr(96).str_replace(chr(96),str_repeat(chr(96),2),$field).chr(96),$old));
             $digest = hash('sha256',serialize($db->query("SELECT $fields FROM $name ORDER BY id")->fetch_all()));

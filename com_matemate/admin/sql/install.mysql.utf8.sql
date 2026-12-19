@@ -8,6 +8,7 @@ CREATE TABLE IF NOT EXISTS `#__matemate_players` (
   `elo` INT UNSIGNED NOT NULL DEFAULT 0,
   `rapid_elo` INT UNSIGNED NOT NULL DEFAULT 0,
   `blitz_elo` INT UNSIGNED NOT NULL DEFAULT 0,
+  `automatic_960` TINYINT NOT NULL DEFAULT 0,
   `chess960_elo` INT UNSIGNED NOT NULL DEFAULT 0,
   `club` VARCHAR(190) NOT NULL DEFAULT '',
   `age_prizes` TINYINT UNSIGNED NOT NULL DEFAULT 1,
@@ -78,6 +79,11 @@ CREATE TABLE IF NOT EXISTS `#__matemate_tournament_players` (
   `entry_blitz_elo` INT UNSIGNED NOT NULL DEFAULT 0,
   `entry_chess960_elo` INT UNSIGNED NOT NULL DEFAULT 0,
   `point_adjustments` TEXT DEFAULT NULL,
+  `seed_rating` DECIMAL(8,2) NULL,
+  `seed_source` VARCHAR(16) NOT NULL DEFAULT '',
+  `seed_manual` INT UNSIGNED NOT NULL DEFAULT 0,
+  `seed_internal` VARCHAR(12) NOT NULL DEFAULT '',
+  `seed_audit` MEDIUMTEXT NULL,
   `entry_dwz` INT UNSIGNED NOT NULL DEFAULT 0,
   `entry_elo` DECIMAL(8,2) NOT NULL DEFAULT 1500.00,
   `elo_change` DECIMAL(8,2) DEFAULT NULL,
@@ -89,8 +95,11 @@ CREATE TABLE IF NOT EXISTS `#__matemate_tournament_players` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS `#__matemate_rounds` (
+  phase VARCHAR(16) NULL,
+  edit_no INT UNSIGNED NOT NULL DEFAULT 0,
   `pairing_log` MEDIUMTEXT NULL,
   `opening_text` TEXT NULL,
+  `draw_scores` MEDIUMTEXT NULL,
   `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
   `tournament_id` INT UNSIGNED NOT NULL,
   `round_no` TINYINT UNSIGNED NOT NULL,

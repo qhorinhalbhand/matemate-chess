@@ -1,5 +1,11 @@
 # MateMate Chess · Vereinshandbuch / User guide
 
+## Release Candidate 1.0.6-rc.1
+
+Für das Testturnier zuerst die [Setzwertung](seed106.md) prüfen. Anschließend die [Rundenverwaltung](rounds106.md) nutzen und die [Brettverteilung](boards106.md) und die [Beameransicht](screen106.md) kontrollieren. Die Anzeige im Saal wird mit einem zweiten Tab desselben Browserprofils gesteuert. Auf dem Testserver vor dem ersten Start die [Abnahmeliste](tests-1.0.6-rc.1.md) lesen.
+
+For test events check the seed source first. Draw privately to review board numbers and points before release. See [round management](rounds106.md) and [presentation controls](screen106.md).
+
 ## Spieler auswählen · 1.0.4
 
 Öffne als Turnierleitung die Teilnehmerauswahl. Suche etwa nach einem Kampfnamen oder gib „Zizek“ für „Žižek“ ein. Kombiniere Jahrgang, Altersklasse, Verein und Geschlecht. Sortiere etwa nach der für das Turnier maßgeblichen Wertung. Die Schreibweise im Spielerbestand bleibt erhalten.

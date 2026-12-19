@@ -50,7 +50,7 @@ foreach ([
     });
 }
 
-check('Equal seeds use surname, first name and ID, missing value sorts last and stays missing', static function () {
+check('Equal seeds use surname, first name and ID, missing rapid stays missing and uses default seed', static function () {
     $tid=S::createTournament(['title'=>'Rapid tie','format'=>'single_swiss','discipline'=>'rapid','published'=>1],1);
     $ids=[];
     foreach ([['Ada','Zebra',1700],['Berta','Alpha',1700],['Anton','Alpha',1700],['Missing','Aardvark',0],['Anton','Alpha',1700]] as [$first,$last,$rating]) {
@@ -61,7 +61,26 @@ check('Equal seeds use surname, first name and ID, missing value sorts last and 
     $rows=S::tournamentPlayers($tid,S::tournament($tid));
     if (array_map('intval',array_column($rows,'player_id'))!==[$ids[2],$ids[4],$ids[1],$ids[0],$ids[3]]) return false;
     foreach ([(new AdminRenderer())->render('tournaments',$tid),(new SiteRenderer())->render('tournament',$tid)] as $html) {
-        if (!str_contains($html,'<td>–</td>')) return false;
+        if ($rows[4]->entry_rapid_elo!=0 || !str_contains($html,'<td>1200 · COM_MATEMATE_SEED_DEFAULT')) return false;
     }
     return true;
+});
+
+check('Tournament seed, manual correction, audit, frozen entry and historical lock',static function()use($db){
+    $pid=S::savePlayer(['first_name'=>'Rapid','last_name'=>'Fallback','active'=>1,'dwz'=>1600]);
+    $tid=S::createTournament(['title'=>'Rapid','format'=>'single_swiss','discipline'=>'rapid','rounds'=>1],1);
+    S::addParticipants($tid,[$pid]);
+    $entry=S::tournamentPlayers($tid)[0];
+    if ($entry->seed_source!=='dwz' || $entry->seed_rating!=1600 || $entry->entry_rapid_elo!=0) return false;
+    $db->sql('UPDATE #__matemate_players SET dwz=2200 WHERE id=?',[$pid]);
+    S::changeSeed($tid,['mode'=>'discipline'],0,'',1);
+    if (S::tournamentPlayers($tid)[0]->seed_source!=='missing') return false;
+    S::changeSeed($tid,[],$pid,'1300',1);
+    $entry=S::tournamentPlayers($tid)[0];
+    if ($entry->seed_source!=='manual' || $entry->seed_rating!=1300 || count(json_decode($entry->seed_audit,true))!==2) return false;
+    S::changeSeed($tid,['mode'=>'auto'],0,'',1);
+    if (S::tournamentPlayers($tid)[0]->seed_rating!=1600 || S::player($pid)->rapid_elo!=0) return false;
+    $db->sql("UPDATE #__matemate_tournaments SET status='completed' WHERE id=?",[$tid]);
+    try { S::changeSeed($tid,[],$pid,'1500',1); return false; }
+    catch (RuntimeException) { return S::tournamentPlayers($tid)[0]->seed_rating==1600; }
 });

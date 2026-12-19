@@ -82,8 +82,8 @@ trap - EXIT
 
 install_core "$upgrade" up_
 php tests/integration/platform-ci.php "$upgrade" "$1" "$2" disable
-curl -fsSL --retry 3 https://github.com/qhorinhalbhand/matemate-chess/releases/download/v1.0.3/MateMate_Chess_1.0.3.zip -o "$upgrade.zip"
-echo "e87ec0b348da0a49533d1ab8a4145f6a2db1fe142d54d4554a89bf3e767b1d38  $upgrade.zip" | sha256sum -c
+curl -fsSL --retry 3 https://github.com/qhorinhalbhand/matemate-chess/releases/download/v1.0.5/MateMate_Chess_1.0.5.zip -o "$upgrade.zip"
+echo "636ebb32e16a0794556ff5a98cdadbae3ebd268014e666f850419efdf435f600  $upgrade.zip" | sha256sum -c
 php "$upgrade/cli/joomla.php" extension:install --path="$upgrade.zip"
 for suite in matemate ratings openings; do
   php "tests/integration/joomla-$suite.php" "$upgrade" --synthetic-local-test
@@ -94,7 +94,7 @@ php -S 127.0.0.1:18081 -t "$upgrade" >"$upgrade.server.log" 2>&1 &
 server=$!
 trap 'kill "$server" 2>/dev/null || true' EXIT
 sleep 1
-python tests/integration/upgrade-browser.py http://127.0.0.1:18081 dist/*.zip --synthetic-local-test
+MM_QA_FROM=1.0.5 python tests/integration/upgrade-browser.py http://127.0.0.1:18081 dist/*.zip --synthetic-local-test
 check_web_log "$upgrade.server.log"
 php tests/integration/platform-ci.php "$upgrade" "$1" "$2" snapshot > "$upgrade.after"
 diff -u "$upgrade.before" "$upgrade.after"

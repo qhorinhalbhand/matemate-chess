@@ -86,7 +86,7 @@ trait Consolation
                 'event_time'=>$time,'registration_minutes'=>$period,'officials'=>$officials,
                 'discipline'=>$main->discipline,'event_date'=>$main->event_date,'rounds'=>$rounds,
                 'nickname_only'=>$main->nickname_only,'rating_mode'=>'unrated','time_control'=>$main->time_control??'',
-                'pairing_source'=>json_decode($main->rating_policy??'',true)['pairing_source']??'dwz',
+                'seed'=>SeedRating::config($main)??[],
             ],$userId);
             $rules=json_decode(self::tournament($child)->ko_rules??'{}',true,32,JSON_THROW_ON_ERROR);
             $rules['consolation']=['parent'=>$id,'mode'=>$mode];
