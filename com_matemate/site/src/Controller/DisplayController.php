@@ -99,6 +99,13 @@ class DisplayController extends BaseController
                 $app->setHeader('Cache-Control', 'private, no-store', true);
             }
         }
+        if ($view === 'manage' && $input->getInt('presentation') === 1) {
+            $live = $input->getCmd('format') === 'raw';
+            $content = \MateMate\Component\MateMate\Site\Service\Presentation::response($app->getIdentity(),$id,$live,$input);
+            if ($live) $app->getDocument()->setMimeEncoding('application/json');
+            echo $content;
+            return $this;
+        }
         $html = $renderer->render($view, $id);
         // Joomla's ComponentHelper captures echoed dispatcher output.
         echo $html;
