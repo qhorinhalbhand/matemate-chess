@@ -120,12 +120,15 @@ final class SingleRenderer
             $html=$summary.'</ul></details>'.$html;
         }
         $config = Ranking::config($t);
+        $ratings=[];
         foreach (MateMateService::standings($tid) as $r) {
+            $ratings[(int)$r->player->player_id]=RatingRenderer::seedValue($t,$r->player);
             $label = $name((int)$r->player->player_id).(!(int)$r->player->tournament_active?' <small>(pausiert)</small>':'');
             $adjust = MateMateService::adjustmentList($r->player)?'<br><small>Punktkorrektur: '.MateMateService::h(MateMateService::adjustmentText($r->player, !$admin)).'</small>':'';
             $html .= RankingView::row($config,$r,$label,$adjust);
         }
         $html.='</tbody></table></div></section><section class="matemate-section"><h3>Runden und Ergebnisse</h3>';
+        if ($rounds) $html.='<p class="small">'.Text::_('COM_MATEMATE_DRAW_NOTE').'</p>';
         if (!empty($t->rule_profile)) $html.='<p>'.Text::_('COM_MATEMATE_STRICT_SUMMARY').'</p>';
         elseif (!MateMateService::isSingleKnockout($t)) $html.='<p class="small">Vereinsmodus: keine FIDE-zertifizierte Paarung. Freilose und kampflose Partien tragen nicht direkt zu Buchholz oder Sonneborn-Berger bei.</p>';
         if(MateMateService::isSingleDoubleSwiss($t))$html.='<p>Doppelpartien: zwei Partien je Begegnung mit Farbwechsel; jede Partie zählt einzeln, Freilos zwei Punkte.</p>';
@@ -169,7 +172,9 @@ final class SingleRenderer
                 if ((int)$g->round_id!==(int)$round->id) continue;
                 $current=(string)$g->result;
                 $assign=$ko && KnockoutDuel::pending(KnockoutDuel::meta($g));
-                $html.='<article class="matemate-card matemate-single-game"><div><strong>'.($labels[(int)$g->id]??('Brett '.(int)$g->board_no)).'</strong> · '.($assign?'':Text::_('COM_MATEMATE_DUEL_WHITE').' ').$name((int)$g->white_id).' – '.($assign?'':Text::_('COM_MATEMATE_DUEL_BLACK').' ').$name((int)$g->black_id).'</div><p>'.MateMateService::h(SingleEngine::RESULTS[$current]??'Ergebnis offen').'</p>';
+                $html.='<article class="matemate-card matemate-single-game"><div><strong>'.($labels[(int)$g->id]??('Brett '.(int)$g->board_no)).'</strong> · '.($assign?'':Text::_('COM_MATEMATE_DUEL_WHITE').' ').$name((int)$g->white_id).DrawScores::label($round,(int)$g->white_id).' – '.($assign?'':Text::_('COM_MATEMATE_DUEL_BLACK').' ').$name((int)$g->black_id).DrawScores::label($round,(int)$g->black_id).'</div><p>'.MateMateService::h(SingleEngine::RESULTS[$current]??'Ergebnis offen').'</p>';
+                $html.='<details><summary>'.RatingRenderer::seedLabel($t).'</summary>'
+                    .($ratings[$g->white_id]??'–').' / '.($ratings[$g->black_id]??'–').'</details>';
                 $normal=!$closed&&$canReport&&(int)$round->round_no===$reportRound;
                 if (!empty($t->rule_profile) && $current!=='') $normal=false;
                 $history=!$qualification&&!$closed&&!$normal&&$canCorrect&&$current!=='';
@@ -196,7 +201,7 @@ final class SingleRenderer
                 }
                 $html.='</article>';
             }
-            foreach(MateMateService::individualByes((int)$round->id) as $bye) $html.='<div class="matemate-bye">Freilos: '.$name((int)$bye->player_id).' – '.($ko&&!$qualification?Text::_('COM_MATEMATE_DUEL_ADVANCE'):(MateMateService::isSingleDoubleSwiss($t)?'2 Punkte':'1 Punkt')).'</div>';
+            foreach(MateMateService::individualByes((int)$round->id) as $bye) $html.='<div class="matemate-bye">Freilos: '.$name((int)$bye->player_id).DrawScores::label($round,(int)$bye->player_id).' – '.($ko&&!$qualification?Text::_('COM_MATEMATE_DUEL_ADVANCE'):(MateMateService::isSingleDoubleSwiss($t)?'2 Punkte':'1 Punkt')).'</div>';
             $html.=$admin&&!$management?'</div>':'</details>';
         }
         if(!$admin&&$rounds&&$pairButton!=='')$html.=$pairButton.(MateMateService::isSingleRoundRobin($t)||$ko?'':'<a class="btn btn-outline-secondary" href="#matemate-manual-'.$tid.'">Zur manuellen Paarung</a>');

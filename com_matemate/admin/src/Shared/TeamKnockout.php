@@ -89,13 +89,13 @@ trait TeamKnockout
         if ($depth>255 || count($teams)<$q['count'] || $offset>=count($teams)+count($teams)%2) {
             throw new \RuntimeException('Teamzahl und Qualifikation prüfen.');
         }
+        $points=array_column(self::teamStandings($tid),'points','team_id');
         $bye=null;
         if ($q['mode']==='rr') {
             $ids=array_map('intval',array_column($teams,'id'));
             if (count($ids)%2) $ids[]=0;
             $pairs=array_filter(PairingEngine::roundRobin($ids)[$round-1],static fn($p)=>min($p)>0);
         } else {
-            $points=array_column(self::teamStandings($tid),'points','team_id');
             $counts=self::teamByeCounts($tid);
             $items=[];
             foreach ($teams as $team) {
@@ -104,10 +104,11 @@ trait TeamKnockout
             }
             $draw=PairingEngine::swiss($items,self::opponentHistory($tid));
             $pairs=array_map(static fn($p)=>[$p[0]['id'],$p[1]['id']],$draw['pairs']);
+            $pairs=DrawScores::swiss($pairs,$points,array_column($teams,'team_rating','id'));
             $bye=$draw['bye'];
         }
         $created=Factory::getDate()->toSql();
-        $rid=self::insert('rounds',(object)['tournament_id'=>$tid,'round_no'=>$round,'created'=>$created,'status'=>'open']);
+        $rid=self::insert('rounds',(object)['tournament_id'=>$tid,'round_no'=>$round,'draw_scores'=>json_encode($points,JSON_THROW_ON_ERROR),'created'=>$created,'status'=>'open']);
         if ($bye) self::insert('byes',(object)['tournament_id'=>$tid,'round_id'=>$rid,'team_id'=>$bye['id']]);
         $i=0;
         foreach ($pairs as [$a,$b]) self::insert('matches',(object)['tournament_id'=>$tid,'round_id'=>$rid,
@@ -162,7 +163,8 @@ trait TeamKnockout
             if (count($ids)>1) $pairs[$place]=Knockout::draw(Knockout::slots($ids))['pairs'];
         }
         $created=Factory::getDate()->toSql();
-        $rid=self::insert('rounds',(object)['tournament_id'=>$tid,'round_no'=>$n,'created'=>$created,'status'=>'open']);
+        $points=array_column(self::teamStandings($tid),'points','team_id');
+        $rid=self::insert('rounds',(object)['tournament_id'=>$tid,'round_no'=>$n,'draw_scores'=>json_encode($points,JSON_THROW_ON_ERROR),'created'=>$created,'status'=>'open']);
         foreach ($draw['byes'] as $team) self::insert('byes',(object)['tournament_id'=>$tid,'round_id'=>$rid,'team_id'=>$team]);
         $i=0;
         foreach ($pairs as $place=>$boards) foreach ($boards as [$a,$b]) {

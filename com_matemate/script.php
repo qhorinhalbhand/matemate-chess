@@ -186,6 +186,7 @@ return new class implements InstallerScriptInterface {
             'edit_no' => "INT UNSIGNED NOT NULL DEFAULT 0",
             'pairing_log' => "MEDIUMTEXT NULL",
                 'opening_text' => "TEXT NULL",
+                'draw_scores' => "MEDIUMTEXT NULL",
             ],
         ];
         foreach ($additions as $suffix => $fields) {

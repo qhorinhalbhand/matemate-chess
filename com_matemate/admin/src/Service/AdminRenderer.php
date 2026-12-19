@@ -8,6 +8,7 @@ require_once __DIR__.'/../Shared/PlayerPicker.php';
 use Joomla\CMS\Factory;
 use MateMate\Component\MateMate\Administrator\Shared\Maintenance;
 use MateMate\Component\MateMate\Administrator\Shared\Ranking;
+use MateMate\Component\MateMate\Administrator\Shared\DrawScores;
 use MateMate\Component\MateMate\Administrator\Shared\RankingView;
 use MateMate\Component\MateMate\Administrator\Shared\Overview;
 use MateMate\Component\MateMate\Administrator\Shared\Branding;
@@ -632,6 +633,8 @@ class AdminRenderer
         if ($canEdit && !$this->frontend) $html.=\MateMate\Component\MateMate\Administrator\Shared\Qualification::controls($t,$rounds,static fn($id)=>$teamLabels[$id]??'–',$this->url('tournaments',$tid));
         $html.=S::teamTree($t,$rounds,$teamLabels);
         if (S::isDyp($t) && $canEdit) $html.=\MateMate\Component\MateMate\Administrator\Shared\RotationView::report($t,$rounds);
+        if ($rounds) $html.='<p class="small">'.Text::_('COM_MATEMATE_DRAW_NOTE').'</p>';
+        $drawPlayers=array_column(S::tournamentPlayers($tid),null,'player_id');
         $reportRound=BergerSchedule::reportRound($t,$rounds);
         $startProblem = !$rounds ? S::startProblem($t,count(S::activeParticipants($tid)),count(S::activeTeams($tid))) : null;
         if ($startProblem !== null && $t->status !== 'completed') $html .= '<div class="alert alert-warning">'.S::h($startProblem).'</div>';
@@ -641,7 +644,15 @@ class AdminRenderer
             $html.=$this->frontend
                 ? '<details class="matemate-round"'.((int)$r->round_no===$reportRound?' open':'').'><summary>'.$title.'</summary>'
                 : '<h4 class="h6 mt-3">'.$title.'</h4>';
-            if($rest=BergerSchedule::rest($t,(int)$r->round_no)) $html.='<p>'.Text::_('COM_MATEMATE_RR_REST').' · '.S::h(implode(' / ',array_map([S::class,'formatName'],S::teamPlayers($rest)))).' · '.Text::_('COM_MATEMATE_RR_ZERO').'</p>';if(S::isDyp($t)) foreach(S::individualByes((int)$r->id) as $bye){$html.='<div class="alert alert-info py-2"><b>Freilos:</b> '.S::h(trim($bye->snapshot_first.' '.$bye->snapshot_last)).' · '.S::byeValue($t).' '.Text::_('COM_MATEMATE_RANK_POINTS').'</div>';}foreach(S::byes((int)$r->id) as $bye){$byeNames=implode(' / ',array_map([S::class,'formatName'],S::teamPlayers((int)$bye->team_id)));$html.='<div class="alert alert-info py-2"><b>Freilos:</b> '.S::h($byeNames).' · '.S::byeValue($t).' '.Text::_('COM_MATEMATE_RANK_POINTS').'</div>';}$html.='<div class="table-responsive"><table class="table table-sm table-bordered"><tbody>';foreach($matches as $m){if((int)$m->round_id!==(int)$r->id)continue;$a=implode(' / ',array_map([S::class,'formatName'],S::teamPlayers((int)$m->team1_id)));$b=implode(' / ',array_map([S::class,'formatName'],S::teamPlayers((int)$m->team2_id)));$res=$m->winner_team_id?'Sieger/-in: '.(((int)$m->winner_team_id===(int)$m->team1_id)?S::h($a):S::h($b)):'Noch offen';$editable = $canEdit && \MateMate\Component\MateMate\Administrator\Shared\PairingEngine::isResultEditable((int) $r->round_no, $reportRound, $t->status === 'completed');
+            if($rest=BergerSchedule::rest($t,(int)$r->round_no)) $html.='<p>'.Text::_('COM_MATEMATE_RR_REST').' · '.S::h(implode(' / ',array_map([S::class,'formatName'],S::teamPlayers($rest)))).' · '.Text::_('COM_MATEMATE_RR_ZERO').'</p>';if(S::isDyp($t)) foreach(S::individualByes((int)$r->id) as $bye){$html.='<div class="alert alert-info py-2"><b>Freilos:</b> '.S::h(trim($bye->snapshot_first.' '.$bye->snapshot_last)).DrawScores::label($r,(int)$bye->player_id).' · '.S::byeValue($t).' '.Text::_('COM_MATEMATE_RANK_POINTS').'</div>';}foreach(S::byes((int)$r->id) as $bye){$byeNames=implode(' / ',array_map([S::class,'formatName'],S::teamPlayers((int)$bye->team_id)));$html.='<div class="alert alert-info py-2"><b>Freilos:</b> '.S::h($byeNames).DrawScores::label($r,(int)$bye->team_id).' · '.S::byeValue($t).' '.Text::_('COM_MATEMATE_RANK_POINTS').'</div>';}$html.='<div class="table-responsive"><table class="table table-sm table-bordered"><tbody>';foreach($matches as $m){if((int)$m->round_id!==(int)$r->id)continue;
+            $teamLabel=static function(int $id) use ($t,$r): string {
+                $dyp=S::isDyp($t);
+                $names=array_map(static fn($p)=>S::formatName($p).($dyp?DrawScores::label($r,(int)$p->id):''),S::teamPlayers($id));
+                return implode(' / ',$names).($dyp?'':DrawScores::label($r,$id));
+            };
+            $a=$teamLabel((int)$m->team1_id);
+            $b=$teamLabel((int)$m->team2_id);
+            $res=$m->winner_team_id?'Sieger/-in: '.(((int)$m->winner_team_id===(int)$m->team1_id)?S::h($a):S::h($b)):'Noch offen';$editable = $canEdit && \MateMate\Component\MateMate\Administrator\Shared\PairingEngine::isResultEditable((int) $r->round_no, $reportRound, $t->status === 'completed');
             if ($m->forfeit) $res.=' ('.Text::_('COM_MATEMATE_RR_FORFEIT').')';
             $historical = !$editable && $canCorrect && (int)$m->winner_team_id > 0;
             $resultForm = '';
@@ -660,7 +671,7 @@ class AdminRenderer
                 $resultForm = '<span class="text-muted small">Ergebnis gesperrt</span>';
             }
             $html .= '<tr><td>' . (int) $m->match_no . '. ' . S::h($a) . ' <b>–</b> ' . S::h($b)
-                . \MateMate\Component\MateMate\Administrator\Shared\MatchForecast::render($m)
+                . DrawScores::details($m,$drawPlayers)
                 . '<div class="text-muted small">Sitzplatzwahl: Team 2 wählt zuerst (rechts), Team 1 wählt danach (links). Partner spielen an verschiedenen Brettern mit entgegengesetzten Farben.</div>'
                 . '<div class="text-muted small">' . $res . '</div></td><td>' . $resultForm . '</td></tr>';
 }$html.='</tbody></table></div>'.($this->frontend?'</details>':'');}
