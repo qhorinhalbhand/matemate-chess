@@ -79,6 +79,7 @@ jobs:
           python tests/rankings.py
           python tests/player-picker.py
           python tests/schedule.py
+          python tests/presentation.py
       - name: Resolve newest stable Joomla 6 from official releases
         env:
           GH_TOKEN: ${{ github.token }}
