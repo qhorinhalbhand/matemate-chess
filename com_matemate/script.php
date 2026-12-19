@@ -156,7 +156,15 @@ return new class implements InstallerScriptInterface {
                 'forecast' => "TEXT NULL",
                 'result_log' => "MEDIUMTEXT NULL",
             ],
+            'tournament_players'=>[
+                'seed_rating' => "DECIMAL(8,2) NULL",
+                'seed_source' => "VARCHAR(16) NOT NULL DEFAULT ''",
+                'seed_manual' => "INT UNSIGNED NOT NULL DEFAULT 0",
+                'seed_internal' => "VARCHAR(12) NOT NULL DEFAULT ''",
+                'seed_audit' => "MEDIUMTEXT NULL",
+            ],
             'players'=>[
+                'automatic_960' => "TINYINT NOT NULL DEFAULT 0",
                 'public_visibility' => "VARCHAR(12) NOT NULL DEFAULT 'full'",
             ],
             'single_games'=>[

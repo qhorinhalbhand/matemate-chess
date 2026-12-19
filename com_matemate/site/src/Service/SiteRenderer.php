@@ -268,7 +268,7 @@ class SiteRenderer
         $backTarget = $this->url((int) $t->archived ? 'archive' : 'tournaments');
         $html = '<div class="matemate-back"><a href="' . $backTarget . '">← Zur Turnierübersicht</a></div><section class="matemate-title"><div class="matemate-kicker">' . S::h(EventDetails::summary($t)) . ' · ' . S::h(S::formatLabel($t)) . ' · ' . S::h(R::modeLabel($t->rating_mode)) . '</div><h2>' . S::h($t->title) . '</h2><p>' . ((int) $t->archived ? 'Archiviertes Turnier' : S::h(match ($t->status) { 'completed' => 'Abgeschlossen', 'planned' => 'Geplant', default => 'Laufend' })) . '</p></section>';
 
-        $html .= BergerSchedule::numbers($t,$name).$offers.'<section class="matemate-section"><h3>Teilnehmer (' . count($participants) . ')</h3><div class="matemate-table-wrap"><table class="matemate-table"><thead><tr><th>Spieler/-in</th><th>Tandem-ELO bei Anmeldung</th></tr></thead><tbody>';
+        $html .= BergerSchedule::numbers($t,$name).$offers.'<section class="matemate-section"><h3>Teilnehmer (' . count($participants) . ')</h3><div class="matemate-table-wrap"><table class="matemate-table"><thead><tr><th>Spieler/-in</th><th>'.Ratings::seedLabel($t).' bei Anmeldung</th></tr></thead><tbody>';
         foreach ($participants as $p) {
             $html .= '<tr><td>' . $this->eventPlayer((int)$p->player_id, $p->snapshot_first, $p->snapshot_last, $p->snapshot_nickname) . (!(int)$p->tournament_active?' <small>(pausiert)</small>':'').((int)$p->entry_round>1?' <small>(ab Runde '.(int)$p->entry_round.')</small>':'').' </td><td>' . Ratings::seedValue($t,$p) . '</td></tr>';
         }

@@ -89,6 +89,7 @@ trait TandemRotation
         foreach (self::activeParticipants($tid) as $p) {
             $id=(int)$p->player_id;
             $players[$id]=$options['states'][$id]+['points'=>$points[$id]??0];
+            if (isset($p->seed_rating)) $players[$id]['rating']=(float)$p->seed_rating;
         }
         if (count($players)<4) throw new \RuntimeException('Mindestens vier aktive Teilnehmer erforderlich.');
         $history=self::rotationHistory($tid,$rounds);
