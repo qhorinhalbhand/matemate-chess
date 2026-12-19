@@ -44,10 +44,10 @@ foreach ([['Zulu',1923.6,0],['Alpha',1470.4,2999]] as [$last,$rating,$mirror]) {
     $db->setQuery('UPDATE #__matemate_players SET chess960_elo='.(int)$mirror.' WHERE id='.$id)->execute();
     $states=ModernRatings::states([$id])[$id];
     $player=S::player($id);
-    $snapshot=(object)RatingEngine::entryRatings($player,$states);
+    $snapshot=(object)\MateMate\Component\MateMate\Administrator\Shared\SeedRating::capture($event,$player,$states);
     $row=PlayerPicker::row($player,AgeClass::year($event),$snapshot->{RatingRenderer::seedField($event)});
-    verify(RatingRenderer::seedLabel($event)==='Chess960-ELO'
-        && RatingRenderer::seedValue($event,$snapshot)===(string)round($rating)
+    verify(RatingRenderer::seedField($event)==='seed_rating' && $snapshot->seed_source==='estimate'
+        && str_starts_with(RatingRenderer::seedValue($event,$snapshot),round($rating).' · ')
         && str_contains($row,'data-rating="'.round($rating).'"'),'Admin selection uses Glicko-2 with profile value '.$mirror);
     $ids[]=$id;
 }
@@ -79,7 +79,7 @@ if ($baseUrl!==null) {
     $html=file_get_contents($profileUrl);
     verify(str_contains($html,'Chess960-ELO: '.RatingRenderer::change($before,$after)),'Public profile displays before, after and signed difference');
     $html=file_get_contents($baseUrl.'/index.php?option=com_matemate&tmpl=component&view=tournament&id='.$tid);
-    verify((bool)preg_match('~Chess960-ELO bei Anmeldung</th>.*?Zulu.*?<td>1924</td>.*?Alpha.*?<td>1470</td>~s',$html),
+    verify((bool)preg_match('~bei Anmeldung</th>.*?Zulu.*?<td>1924 · [^<]+</td>.*?Alpha.*?<td>1470 · [^<]+</td>~s',$html),
         'Public roster retains sorted entry ratings after finalization');
 }
 echo 'Joomla '.JVERSION.'; synthetic tournament '.$tid.PHP_EOL;

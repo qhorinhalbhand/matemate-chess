@@ -67,7 +67,7 @@ final class TournamentActions
                     'allow_repeats'=>$input->post->getInt('allow_repeats',0),
                     'whist_short'=>$input->post->getInt('whist_short',0),
                     'ko_rules'=>(array)$input->post->get('ko_rules',[],'array'),
-                    'pairing_source'=>$input->post->getCmd('pairing_source','dwz'),
+                    'seed'=>(array)$input->post->get('seed',[],'array'),
                     'round_days'=>$input->post->get('round_days','','raw'),
                     'expected_entries'=>$input->post->getInt('expected_entries',0),
                     'registration_minutes'=>$input->post->get('registration_minutes','30','raw'),
@@ -175,6 +175,10 @@ final class TournamentActions
                 Service::setRanking($input->post->getInt('tournament_id'),(array)$input->post->get('ranking',[],'array'),
                     $input->post->getInt('confirm_ranking')===1,$userId,$input->post->getString('ranking_revision'),
                     $input->post->getString('ranking_template'),$input->post->getString('ranking_title'));
+                break;
+            case 'change_seed':
+                Service::changeSeed($input->post->getInt('tournament_id'),(array)$input->post->get('seed',[],'array'),
+                    $input->post->getInt('seed_player'),$input->post->getString('seed_manual'),$userId);
                 break;
             case 'change_prizes':
                 Service::setPrizeConfig($input->post->getInt('tournament_id'),(array)$input->post->get('prizes',[],'array'));

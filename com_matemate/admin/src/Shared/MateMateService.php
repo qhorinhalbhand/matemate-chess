@@ -133,7 +133,7 @@ final class MateMateService
         $system = match ($discipline) {'960'=>'glicko2', 'tandem'=>'openskill', default=>'unrated'};
         if ($mode==='auto') $mode=$system;
         if ($mode!=='unrated' && $mode!==$system) throw new \InvalidArgumentException('Ungültiger Wertungsmodus für diese Disziplin.');
-        return ['rating_mode'=>$mode, 'rating_policy'=>''];
+        return ['rating_mode'=>$mode];
     }
 
     public static function changeRatingMode(int $id, string $mode): void
@@ -388,6 +388,7 @@ final class MateMateService
                 if ($year!==(int)$old->birth_year) $obj->birth_date=null;
             }
             foreach(['elo','rapid_elo','blitz_elo'] as $field) if(array_key_exists($field,$data)) $obj->$field=max(0,min(5000,(int)$data[$field]));
+            if (isset($data['chess960_elo']) && (float)$old->chess960_elo!==(float)$data['chess960_elo']) $obj->automatic_960=0;
             if (isset($data['chess960_elo'])) $obj->chess960_elo=(int)round((float)$data['chess960_elo']);
             if (array_key_exists('club',$data)) $obj->club=$club;
             if (array_key_exists('gender',$data)) $obj->gender=$gender;
@@ -404,6 +405,7 @@ final class MateMateService
         $initial960 = !empty($data['estimate_960'])
             ? RatingEngine::initial960((array)$obj + $data)
             : (float)($data['chess960_elo'] ?? 1500);
+        $obj->automatic_960=(int)(!empty($data['estimate_960']) && ($obj->rapid_elo || $obj->elo || $obj->dwz || $obj->blitz_elo));
         $obj->chess960_elo = (int)round($initial960);
         if (isset($data['chess960_elo']) && (!is_finite((float)$data['chess960_elo']) || $data['chess960_elo']<0 || $data['chess960_elo']>5000)) {
             throw new \InvalidArgumentException('Ungültige Chess960-ELO.');
@@ -461,6 +463,10 @@ final class MateMateService
             $new=$profile?StrictRules::DEFAULTS:['active'=>Ranking::STANDARD,'info'=>[]];
             $row=(object)['id'=>$id,'rule_profile'=>$profile,'ranking_config'=>json_encode($new,JSON_THROW_ON_ERROR),'rr_start_order'=>null];
             self::db()->updateObject('#__matemate_tournaments',$row,'id',true);
+            if (SeedRating::config($t)) {
+                $t->rule_profile=$profile;
+                self::applySeed($t,[],0,'',(int)Factory::getApplication()->getIdentity()->id);
+            }
         });
     }
 
@@ -506,9 +512,10 @@ final class MateMateService
         if ($discipline==='opening' && !in_array($format,[self::FORMAT_SINGLE_SWISS,self::FORMAT_SINGLE_SWISS_DOUBLE],true)) {
             throw new \InvalidArgumentException('Vorgabeturniere erfordern das Schweizer System.');
         }
-        if (in_array($discipline,['classic','opening'],true)) {
-            $rating['rating_policy']=json_encode(['pairing_source'=>($data['pairing_source']??'dwz')==='elo'?'elo':'dwz'],JSON_THROW_ON_ERROR);
-        }
+        // Existing callers can still explicitly request the old registration policy.
+        $rating['rating_policy']=isset($data['pairing_source']) && !isset($data['seed']) && !$profile
+            ? json_encode(['pairing_source'=>$data['pairing_source']==='elo'?'elo':'dwz'],JSON_THROW_ON_ERROR)
+            : SeedRating::policy((array)($data['seed']??[]),(bool)$profile);
         return self::insert('tournaments', (object) ($ages+[
             'event_comment'=>OpeningBook::comment($data['event_comment']??''),
             'ko_rules'=>self::isSingleKnockout((object)['format'=>$format])
@@ -636,6 +643,45 @@ final class MateMateService
         });
     }
 
+    public static function changeSeed(int $id,array $input,int $player,string $manual,int $user): void
+    {
+        self::transactional(static function() use ($id,$input,$player,$manual,$user) {
+            self::applySeed(self::lockTournament($id),$input,$player,$manual,$user);
+        });
+    }
+
+    private static function applySeed(object $t,array $input,int $player,string $manual,int $user): void
+    {
+        $id=(int)$t->id;
+        if ($t->archived || $t->status==='completed' || !SeedRating::config($t) || !empty($t->ko_plan)
+            || ($t->status!=='planned' || self::rounds($id)) && (!$player || StrictRules::active($t))) {
+            throw new \RuntimeException(\Joomla\CMS\Language\Text::_('COM_MATEMATE_SEED_LOCKED'));
+        }
+        if (!$player) {
+            $t->rating_policy=SeedRating::policy($input,StrictRules::active($t));
+            self::update('tournaments',(object)['id'=>$id,'rating_policy'=>$t->rating_policy]);
+        }
+        $people=[];
+        foreach (self::tournamentPlayers($id) as $p) {
+            $pid=(int)$p->player_id;
+            $people[$pid]=$p;
+            if ($player && $pid!==$player) continue;
+            $data=SeedRating::resolve($t,$p,$player?SeedRating::number($manual):(int)$p->seed_manual);
+            $before=array_intersect_key((array)$p,$data);
+            if ($before==$data) continue;
+            $audit=json_decode($p->seed_audit??'[]',true,512,JSON_THROW_ON_ERROR);
+            $audit[]=['by'=>$user,'at'=>Factory::getDate()->toSql(),'before'=>$before,'after'=>$data];
+            self::update('tournament_players',(object)($data+['id'=>(int)$p->id,'seed_audit'=>json_encode($audit,JSON_THROW_ON_ERROR)]));
+            $p->seed_rating=$data['seed_rating'];
+        }
+        if ($player && !isset($people[$player])) throw new \RuntimeException(\Joomla\CMS\Language\Text::_('COM_MATEMATE_SEED_INVALID'));
+        foreach (self::fixedTeams($id) as $team) {
+            if ($player && !in_array($player,[(int)$team->player1_id,(int)$team->player2_id],true)) continue;
+            self::update('teams',(object)['id'=>(int)$team->id,
+                'team_rating'=>SeedRating::team($people[$team->player1_id],$people[$team->player2_id])]);
+        }
+    }
+
     public static function setPrizeConfig(int $id,array $config): void
     {
         self::transactional(static function()use($id,$config):void{
@@ -728,7 +774,7 @@ final class MateMateService
         }
         $added = 0;
         $db = self::db();
-        $seeds = $t->discipline==='960' ? ModernRatings::states($playerIds) : [];
+        $seeds = ($t->discipline==='960'||($t->discipline==='tandem' && SeedRating::config($t))) ? ModernRatings::states($playerIds) : [];
         foreach (array_unique(array_map('intval', $playerIds)) as $playerId) {
             $p = self::player($playerId);
             if (!$p || !(int) $p->active) continue;
@@ -736,7 +782,7 @@ final class MateMateService
                 ->where('tournament_id = ' . $tournamentId . ' AND player_id = ' . $playerId);
             $db->setQuery($query);
             if ((int) $db->loadResult() > 0) continue;
-            self::insert('tournament_players', (object) (RatingEngine::entryRatings($p,$seeds[$playerId] ?? []) + [
+            self::insert('tournament_players', (object) (SeedRating::capture($t,$p,$seeds[$playerId] ?? []) + [
                 'tournament_id' => $tournamentId, 'player_id' => $playerId,
                 'snapshot_first' => $p->first_name, 'snapshot_last' => $p->last_name,
                 'snapshot_nickname' => $p->nickname, 'tournament_active'=>1, 'entry_round'=>count($rounds)+1,
@@ -852,7 +898,7 @@ final class MateMateService
             throw new \RuntimeException('Die Spielerdaten für dieses Turnier fehlen.');
         }
         // Team rating must use the registration snapshot, not a later edited player value.
-        $elo = ((float) $snapshotById[$player1]->entry_elo + (float) $snapshotById[$player2]->entry_elo) / 2;
+        $elo = SeedRating::team($snapshotById[$player1],$snapshotById[$player2]);
         $teamId=self::insert('teams', (object) [
             'tournament_id' => $tournamentId, 'round_id' => null,
             'team_name' => mb_substr(trim(strip_tags($teamName)), 0, 120), 'player1_id' => $player1,
@@ -905,7 +951,7 @@ final class MateMateService
                     'tournament_id' => $tournamentId, 'round_id' => null,
                     'team_name' => '', 'player1_id' => (int) $a->player_id,
                     'player2_id' => (int) $b->player_id,
-                    'team_rating' => ((float) $a->entry_elo + (float) $b->entry_elo) / 2,
+                    'team_rating' => SeedRating::team($a,$b),
                     'signature' => PairingEngine::pairKey($a->player_id, $b->player_id),
                 ]);
                 $created++;
@@ -946,7 +992,7 @@ final class MateMateService
                 'tournament_id' => $tid, 'round_id' => null,
                 'team_name' => '', 'player1_id' => (int) $a->player_id,
                 'player2_id' => (int) $b->player_id,
-                'team_rating' => ((float) $a->entry_elo + (float) $b->entry_elo) / 2,
+                'team_rating' => SeedRating::team($a,$b),
                 'signature' => PairingEngine::pairKey($a->player_id, $b->player_id),
             ]);
         }
