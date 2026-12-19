@@ -1,5 +1,13 @@
 # MateMate Chess · Technik und Datenhaltung
 
+## Änderungen in 1.0.6-rc.1
+
+Die Neuinstallation und die wiederholbare Spaltenergänzung in script.php verwenden dieselben Felder. Neue Runden erhalten phase, edit_no und draw_scores. Der bisherige Status open/completed bleibt für Ergebnisvollständigkeit und Paarungslogik erhalten. Ohne Phase werden offene Altdaten vor Rücknahme geschützt. Bei alten Punkteständen bleibt die Anzeige neutral. Die Turnierkonfiguration nutzt rating_policy, die Anmeldung zusätzlich seed_rating, seed_source, seed_manual, seed_internal und seed_audit. Das Spielerfeld automatic_960 kennzeichnet neue automatische Startwerte.
+
+RoundOperations sperrt das Turnier vor Änderungen in der Transaktion. Eine Prüfsumme über Runden und Begegnungen schützt die Verwaltungsformulare vor zwischenzeitlich geänderten Daten. Für Punktbuchungen wird die ursprüngliche Buchungsliste verglichen. Bei einer Rücknahme der ersten Auslosung gibt ModernRatings::cancel die Reservierungen dieses Turniers frei. Beim Wechsel der Tandembesetzung wird die alte Prognose im internen Ergebnisprotokoll gesichert und aus der Anzeige entfernt. Es gibt keine nachträglich erfundene Prognose für die korrigierte Besetzung.
+
+Die geschützte Präsentation fragt etwa alle drei Sekunden Änderungen ab. Eine zusammengefasste Datenbankabfrage vergleicht den Turnierstand. Ohne Änderung entfällt der erneute Tabellenaufbau. Sowohl die HTML- als auch die JSON-Anfrage erfordern eine autorisierte Joomla-Sitzung. Siehe [Betrieb und Grenzen](screen106.md).
+
 [Plattformprüfung ab 1.0.3](platform.md) · Die eingehende release.json liefert die Mindeststände. script.php prüft sie vor dem Laden des Anwendungscodes und vor der Installation. Die vorhandenen Joomla-Updatekanäle lesen php_minimum je Release.
 
 ## Schema und Zugriff in 1.0.1

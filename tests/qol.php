@@ -8,6 +8,17 @@ check('Youth role can create and manage events, not player records',function()us
 check('Frontend-only director cannot administer or create/delete events',function()use($identity){$u=$identity(['matemate.run']);return T::canFrontendManage($u)&&T::canFrontendTask($u,'add_participants')&&T::canFrontendTask($u,'finalize_tournament')&&!T::canFrontendTask($u,'create_tournament')&&!T::canFrontendTask($u,'delete_tournament')&&!T::canFrontendTask($u,'save_player')&&!T::canAdminTask($u,'add_participants');});
 check('Guest cannot enter management even if ACL is misconfigured',function()use($identity){$u=$identity(['matemate.run']);$u->guest=true;return !T::canFrontendManage($u)&&!T::canFrontendTask($u,'add_participants');});
 check('Legacy admin rights and separate corrections are preserved',function()use($identity){$u=$identity(['core.manage','core.edit','core.create']);return T::canAdminTask($u,'save_player',1)&&T::canAdminTask($u,'create_tournament')&&!T::canAdminTask($u,'correct_result')&&!T::canFrontendManage($u);});
+check('Round and adjustment actions require the right Joomla role',function()use($identity){
+    $guest=$identity(['matemate.run']); $guest->guest=true;
+    foreach (['edit_round','remove_adjustment','round_state'] as $task) {
+        if (T::canFrontendTask($identity(['matemate.report']),$task)
+            || T::canFrontendTask($guest,$task)
+            || T::canAdminTask($identity(['core.manage']),$task)
+            || !T::canAdminTask($identity(['core.manage','matemate.organize']),$task)
+            || !T::canFrontendTask($identity(['matemate.run']),$task)) return false;
+    }
+    return true;
+});
 class ReleaseTestLanguage {
     public static function _($key) {
         $labels = parse_ini_file(__DIR__.'/../com_matemate/admin/language/de-DE/com_matemate.ini', false, INI_SCANNER_RAW);

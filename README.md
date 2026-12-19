@@ -4,6 +4,12 @@
 
 **Good games. Great mates.** Open-Source-Schachturnierverwaltung für Vereine und Veranstalter · Open Source Chess Tournament Manager.
 
+## 1.0.6-rc.1 · Nur zum Testen / Test only
+
+[Rundenverwaltung](docs/rounds106.md) · [Bretter und Punkte](docs/boards106.md) · [Beamer](docs/screen106.md) · [Setzwertungen](docs/seed106.md) · [Abnahme](docs/tests-1.0.6-rc.1.md) · [Vorabversion](https://github.com/qhorinhalbhand/matemate-chess/releases/tag/v1.0.6-rc.1)
+
+Aktualisierung nur auf einer gesicherten Testkopie. Der Stable-Kanal bleibt unverändert. Test on a separate copy with a full backup.
+
 ## 1.0.5 Stable
 
 [Installationspaket herunterladen](https://github.com/qhorinhalbhand/matemate-chess/releases/download/v1.0.5/MateMate_Chess_1.0.5.zip) · [SHA-256](https://github.com/qhorinhalbhand/matemate-chess/releases/download/v1.0.5/MateMate_Chess_1.0.5.zip.sha256)

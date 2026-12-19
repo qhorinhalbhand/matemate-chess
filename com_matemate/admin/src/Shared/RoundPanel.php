@@ -53,6 +53,7 @@ final class RoundPanel
             }
         }
         $html='<div class="my-2"><strong>'.self::label('control').'</strong>';
+        if (!$fixed && !$ko) $html.='<p class="small">'.self::label('late').'</p>';
         foreach (array_reverse($rounds) as $r) {
             $rid=(int)$r->id;
             $phase=S::roundPhase($r);

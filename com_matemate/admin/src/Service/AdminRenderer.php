@@ -582,7 +582,7 @@ class AdminRenderer
             $html.='</td><td>'.Ratings::seedValue($t,$p).($this->canEdit()?$this->seedEditor($t,$p):'').'</td></tr>';
         }
         $html.='</tbody></table></div>';
-        if($edit&&!$canChange&&$t->status!=='completed'&&!S::isSingleRoundRobin($t)&&empty($t->ko_plan))$html.='<p>Nachmeldungen und Pausen sind zwischen den Runden möglich.</p>';
+        if($edit&&!$canChange&&$t->status!=='completed'&&!S::isSingleRoundRobin($t)&&empty($t->ko_plan))$html.='<p>'.Text::_('COM_MATEMATE_ROUND_LOCKED').'</p>';
         if ($pool!==null) {
             $mode=json_decode($t->ko_rules,true)['consolation']['mode'];
             $html.='<p>'.S::h(Text::_('COM_MATEMATE_CONSOLATION_'.strtoupper($mode))).' · '.S::h(Text::_('COM_MATEMATE_CONSOLATION_INFO')).'</p>';
@@ -649,7 +649,7 @@ class AdminRenderer
             $html .= '<div class="alert alert-info py-2">Die Teilnehmerliste ist nach der Zufallsauslosung gesperrt. Entfernen Sie zunächst alle Teams, um weitere Spieler aufzunehmen und anschließend neu auszulosen.</div>';
         }
         $html.=$this->prizeControls($t);
-        if($canEdit&&$t->status!=='completed'&&!BergerSchedule::fixed($t))$html.='<p class="small">Nachmeldungen und Pausen sind zwischen den Runden möglich. Bei festen Teams pausieren beide Teammitglieder gemeinsam. Punktkorrekturen werden zum Teamergebnis addiert. Bei festem Rundenplan sind Teilnehmeränderungen nach der Auslosung gesperrt.</p>';
+        if($canEdit&&$t->status!=='completed'&&!BergerSchedule::fixed($t))$html.='<p class="small">'.Text::_('COM_MATEMATE_ROUND_ENTRY').'</p>';
         if ($canEdit) $html.=$this->seedEditor($t);
         $html.='<div class="table-responsive"><table class="table table-sm"><thead><tr><th>Spieler/-in</th><th>'.Ratings::seedLabel($t).' bei Anmeldung</th></tr></thead><tbody>';foreach($participants as $p)$html.='<tr><td>'.S::h($p->snapshot_first.' '.$p->snapshot_last).($p->snapshot_nickname?' ('.S::h($p->snapshot_nickname).')':'').'<br><small>'.S::h($this->participantMeta($roster[(int)$p->player_id]??null)).'</small><br>'.((int)$p->tournament_active?'Aktiv':'Pausiert').((int)$p->entry_round>1?' · ab Runde '.(int)$p->entry_round:'').($canEdit?$this->participantActions($t,$p,$rounds):'') .'</td><td>'.Ratings::seedValue($t,$p).($this->canEdit()?$this->seedEditor($t,$p):'').'</td></tr>';if(!$participants)$html.='<tr><td colspan="2">Noch keine Teilnehmer hinzugefügt.</td></tr>';$html.='</tbody></table></div>';
         if($canEdit&&S::participantWindow($t,$rounds)&&!S::isDyp($t)&&(!S::isRandom($t)||$rounds)){$eligible=[];foreach($participants as $p)if((int)$p->tournament_active&&!isset($used[(int)$p->player_id]))$eligible[]=$p;$html.='<hr><h3 class="h5">Feste Teams</h3><form method="post">'.$this->form('create_fixed_team','tournaments',$tid).'<input type="hidden" name="tournament_id" value="'.$tid.'"><label class="form-label">Spieler/-in 1</label><select class="form-select mb-2" name="player1_id">';foreach($eligible as $p)$html.='<option value="'.(int)$p->player_id.'">'.S::h($p->snapshot_first.' '.$p->snapshot_last).'</option>';$html.='</select><label class="form-label">Spieler/-in 2</label><select class="form-select mb-2" name="player2_id">';foreach($eligible as $p)$html.='<option value="'.(int)$p->player_id.'">'.S::h($p->snapshot_first.' '.$p->snapshot_last).'</option>';$html.='</select>'.$this->field('Teamname (optional)','team_name','').'<button class="btn btn-sm btn-primary">Team speichern</button></form>';}

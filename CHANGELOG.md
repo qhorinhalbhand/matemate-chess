@@ -1,5 +1,14 @@
 # MateMate Chess
 
+## 1.0.6-rc.1 · 19.12.2026 · Vorabversion
+
+- Auslosungen privat prüfen, veröffentlichen, starten, bestätigen und bei Bedarf wieder öffnen. Unbegonnene Auslosungen kontrolliert zurücknehmen. Nachmeldungen und Korrekturen der Besetzung auch bei später bemerkten Fehlern ermöglichen.
+- Einzelne Punktbuchungen nach Bestätigung entfernen. Übrige Buchungen und spätere Partien erhalten.
+- Schweizer Begegnungen vor dem Speichern anordnen. Punkte zum Auslosungszeitpunkt ablegen und in den Ansichten zeigen.
+- Geschützte Live-Ansicht für Turniersaal, getrennte Steuerung, Seitenwechsel und Vollbild.
+- Setzwertung und Quelle je Anmeldung speichern. Automatische Ersatzwerte, manuelle Schätzungen und strenge Vorgaben trennen.
+- [Grenzen und Testbericht](docs/tests-1.0.6-rc.1.md). Keine Stable-Freigabe.
+
 ## 1.0.5 · 18.12.2026
 
 - Die Filter in der Turnierleitung erscheinen unter der Überschrift und nutzen die Breite ihrer Spalte. Eine breite Spielertabelle drückt die Filter im Backend nicht mehr über den Rand.

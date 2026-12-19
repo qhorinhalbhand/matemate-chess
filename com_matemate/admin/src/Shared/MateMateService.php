@@ -800,7 +800,7 @@ final class MateMateService
     /** Participant state is local to the event, never the global player flag. */
     public static function participantWindow(object $t,array $rounds): bool
     {
-        if ($rounds && end($rounds)->status==='open' && !StrictRules::active($t)
+        if ($rounds && !StrictRules::active($t) && empty($t->ko_plan)
             && !BergerSchedule::fixed($t) && !self::isSingleKnockout($t) && $t->format!=='team_ko'
             && !self::isSingleRoundRobin($t) && !self::isRoundRobin($t) && $t->format!=='monster_whist'
             && $t->status==='active' && !$t->archived) return true;

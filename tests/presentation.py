@@ -23,6 +23,10 @@ with sync_playwright() as pw:
     page.wait_for_selector('tbody tr')
     assert page.locator('table').count()==2
     assert page.locator('output').inner_text().startswith('1 / ')
+    page.locator('footer button').click()
+    page.wait_for_function("document.fullscreenElement === document.querySelector('.mm-screen')")
+    page.locator('footer button').click()
+    page.wait_for_function("!document.fullscreenElement")
     page.evaluate("() => dispatchEvent(new StorageEvent('storage', {key:'test'}))")
     page.wait_for_function("document.querySelector('output').textContent.startsWith('2 / ')", timeout=13000)
     state.update(scene='combined',revision='b',panels=[pairs,ranking])

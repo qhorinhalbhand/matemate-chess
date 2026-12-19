@@ -1,5 +1,14 @@
 # MateMate Chess · Roadmap bis 2.0.0
 
+## 1.0.6-rc.1 · Turnierpraxis und Saalanzeige
+
+Der [Meilenstein 1.0.6](https://github.com/qhorinhalbhand/matemate-chess/milestone/11) bleibt bis zur praktischen Freigabe offen. Die Zwischenversion folgt dem gewünschten Schema 1.0.x und ist wegen des erweiterten Funktionsumfangs eine Ausnahme von der bisherigen Patch-Planung. Die übrigen Meilensteine behalten ihre Nummern.
+
+- [#86](https://github.com/qhorinhalbhand/matemate-chess/issues/86) Runden und Besetzungen, [#87](https://github.com/qhorinhalbhand/matemate-chess/issues/87) manuelle Punkte.
+- [#88](https://github.com/qhorinhalbhand/matemate-chess/issues/88) Schweizer Brettvergabe und historische Punkte, [#89](https://github.com/qhorinhalbhand/matemate-chess/issues/89) Beamer, [#90](https://github.com/qhorinhalbhand/matemate-chess/issues/90) Ersatzwertungen.
+
+Abnahme anhand des [Prüfprotokolls](tests-1.0.6-rc.1.md). Die spätere Datensicherung muss auch die neuen Felder erhalten. Strenges Schweizer System mitsamt dem Ausnahmeverfahren nach C.04.2 § 4.4 bleibt Teil der späteren Regelentwicklung (#61 und #62).
+
 ## [1.0.5](releases/1.0.5.md) · Layoutkorrektur
 
 Responsive Teilnehmerfilter und Breitenprüfung des Spielerbestands. Die [Geometrieprüfungen](tests-1.0.5.md) ergänzen die bestehenden Funktionstests. Die weitere Versionsplanung bleibt unverändert.

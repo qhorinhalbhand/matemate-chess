@@ -9,16 +9,22 @@ check('Replacement in round one, later games and independent adjustments', funct
         S::roundAction($tid,$rid,$op,S::roundRevision($tid,$rid),$old,$new,1);
     };
     if (S::visibleRounds($tid)) return false;
+    $rev=S::roundRevision($tid,$rid);
     $act('publish');
+    try {S::roundAction($tid,$rid,'reset',$rev,0,0,1);return false;}catch(RuntimeException $ex){}
     $act('start');
     try {$act('reset');return false;}catch(RuntimeException $ex){}
     S::addParticipants($tid,[$e],1);
+    if(array_column(S::tournamentPlayers($tid),null,'player_id')[$e]->entry_round!=2)return false;
     foreach(S::singleGames($tid) as $g) S::setSingleResult($tid,$g->id,'white','',1,true);
     S::addPointAdjustment($tid,$a,1,'first',1);
     S::addPointAdjustment($tid,$a,-0.5,'second',1);
     S::nextRound($tid);
     $later=S::singleGames($tid)[2];
     S::setSingleResult($tid,$later->id,'draw','',1,true);
+    $act('confirm');
+    if(S::roundPhase(S::rounds($tid)[0])!=='confirmed') return false;
+    try {$act('replace',$a,$e);return false;}catch(RuntimeException $ex){}
     $act('reopen');
     try {$act('replace',$a,$c);return false;}catch(RuntimeException $ex){}
     $act('replace',$a,$e);
@@ -26,6 +32,9 @@ check('Replacement in round one, later games and independent adjustments', funct
     $p=array_column(S::tournamentPlayers($tid),null,'player_id')[$a];
     if(S::adjustmentTotal($p)!=0.5 || $games[0]->white_id!=$e || $games[0]->result!=='white'
         || $games[2]->id!=$later->id || $games[2]->result!=='draw')return false;
+    $row=S::tournamentStandingForPlayer($tid,$e);
+    $opponent=S::tournamentStandingForPlayer($tid,$b);
+    if ($row->wins!=1 || $row->sb!=$opponent->points || $row->buchholz<$opponent->points) return false;
     $rev=S::adjustmentRevision($p);
     S::removeAdjustment($tid,$a,0,$rev);
     try {S::removeAdjustment($tid,$a,0,$rev);return false;}catch(RuntimeException $ex){}
