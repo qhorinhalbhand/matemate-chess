@@ -517,12 +517,12 @@ PY;
             try{S::nextRound($tid,false,0,'random');return false;}catch(RuntimeException $x){}
             return count(S::rounds($tid))===1;
         });
-        check('Beta14 participant changes only between rounds; random draw preserves history and excludes paused players',function()use($ids){
+        check('Late entry during open round; random draw preserves history and excludes paused players',function()use($ids){
             $tid=S::createTournament(['title'=>'Late arrivals','format'=>'single_swiss','rounds'=>3],1);
             [$a,$b,$c,$d,$e,$f]=array_slice($ids,0,6);S::addParticipants($tid,[$a,$b,$c,$d]);
             S::nextRound($tid,false,0,'random');$first=S::singleGames($tid);
-            try{S::addParticipants($tid,[$e]);return false;}catch(RuntimeException $x){}
-            try{S::setParticipantActive($tid,$a,false,1);return false;}catch(RuntimeException $x){}
+            if(S::addParticipants($tid,[$e])!==1 || array_column(S::tournamentPlayers($tid),null,"player_id")[$e]->entry_round!=2)return false;
+            S::setParticipantActive($tid,$a,false,1);if(S::singleGames($tid)!=$first)return false;
             foreach($first as $g)S::setSingleResult($tid,(int)$g->id,'draw','',1,true);
             S::setParticipantActive($tid,$a,false,1);S::addParticipants($tid,[$e,$f]);
             $row=S::tournamentStandingForPlayer($tid,$e);if($row->points!=0)return false;

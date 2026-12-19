@@ -126,6 +126,11 @@ trait RoundOperations
         $count=count($rounds)-count($drop);
         $db->setQuery("UPDATE #__matemate_tournament_players SET entry_round=".($count+1)." WHERE tournament_id=$tid AND entry_round>".($count+1))->execute();
         if (!$count) {
+            if (self::isDyp($t)) {
+                $config=self::rotationConfig($t);
+                unset($config['states'],$config['parameters'],$config['model']);
+                self::update('tournaments',(object)['id'=>$tid,'rotation_config'=>json_encode($config,JSON_THROW_ON_ERROR)]);
+            }
             $db->setQuery("DELETE FROM #__matemate_rating_starts WHERE tournament_id=$tid")->execute();
             $db->setQuery("UPDATE #__matemate_tournaments SET status='planned',automatic_pairing='',rr_start_order=NULL WHERE id=$tid")->execute();
         }

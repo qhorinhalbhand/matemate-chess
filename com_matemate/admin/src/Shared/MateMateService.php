@@ -99,6 +99,7 @@ final class MateMateService
 
     private static function update(string $table, object $data): void
     {
+        if ($table==='rounds' && ($data->status??'')==='completed') $data->phase='ended';
         self::db()->updateObject('#__matemate_' . $table, $data, 'id');
     }
 

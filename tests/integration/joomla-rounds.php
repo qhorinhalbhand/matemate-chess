@@ -80,3 +80,6 @@ if (($argv[3] ?? '') === '--prepare-upgrade') {
     verify(S::tournament($tid)->status === 'active', 'Active fixture for installer guard');
 }
 echo 'Joomla '.JVERSION.PHP_EOL;
+function check(string $label,callable $test): void { verify($test(),$label); }
+$ids=$players;
+require __DIR__.'/round-cases.php';
