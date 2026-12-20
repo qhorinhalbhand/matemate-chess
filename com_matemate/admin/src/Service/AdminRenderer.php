@@ -6,6 +6,7 @@ use MateMate\Component\MateMate\Administrator\Shared\PlayerPicker;
 use MateMate\Component\MateMate\Administrator\Shared\AgeClass as PickerAge;
 require_once __DIR__.'/../Shared/PlayerPicker.php';
 use Joomla\CMS\Factory;
+use MateMate\Component\MateMate\Administrator\Shared\InitialRating;
 use MateMate\Component\MateMate\Administrator\Shared\SeedRating;
 use MateMate\Component\MateMate\Administrator\Shared\Maintenance;
 use MateMate\Component\MateMate\Administrator\Shared\Ranking;
@@ -406,15 +407,15 @@ class AdminRenderer
     {
         $html = '';
         foreach (['openskill'=>'tandem', 'glicko2'=>'chess960'] as $system=>$key) {
-            $value = R::display($states[$system]['rating'] ?? 1500);
+            $value = R::display($states[$system]['rating'] ?? InitialRating::config($key)['fixed']);
             $html .= '<div>'.$this->field(Ratings::LABELS[$system], $key.'_elo', $value, 'number', true, 'step="any"');
+            $html .= '<input type="hidden" name="original_'.$key.'_elo" value="'.$value.'">';
             if (!$states && $system==='glicko2') {
                 $html .= '<label><input class="form-check-input" type="checkbox" name="estimate_960" value="1"> '
                     .S::h(Text::_('COM_MATEMATE_ESTIMATE_960')).'</label>';
             }
             if ($states) {
-                $html .= '<input type="hidden" name="original_'.$key.'_elo" value="'.$value.'">'
-                    .'<label><input class="form-check-input" type="checkbox" name="reset_'.$key.'" value="1"> '
+                $html .= '<label><input class="form-check-input" type="checkbox" name="reset_'.$key.'" value="1"> '
                     .Text::_('COM_MATEMATE_RESET_UNCERTAINTY').' ('.Ratings::LABELS[$system].')</label>';
             }
             $html .= '</div>';

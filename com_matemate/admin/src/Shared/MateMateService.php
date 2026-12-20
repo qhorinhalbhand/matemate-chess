@@ -333,15 +333,13 @@ final class MateMateService
     }
 
     /** Caller owns the transaction covering player creation and any linked records. */
-    public static function savePlayerRecord(array $data, int $id): int
+    public static function savePlayerRecord(array $data, int $id, string $origin = 'manual'): int
     {
         $first = trim(strip_tags((string) ($data['first_name'] ?? '')));
         $last = trim(strip_tags((string) ($data['last_name'] ?? '')));
         $nick = trim(strip_tags((string) ($data['nickname'] ?? '')));
         if ($first === '' || $last === '') throw new \RuntimeException('Vorname und Nachname sind Pflichtfelder.');
         $dwz = max(0, min(4000, (int) ($data['dwz'] ?? 0)));
-        $elo = (float) ($data['tandem_elo'] ?? 1500);
-        if (!is_finite($elo) || $elo < 100 || $elo > 5000) throw new \RuntimeException('Die Tandem-ELO muss zwischen 100 und 5000 liegen.');
         $active = !empty($data['active']) ? 1 : 0;
         $year = (int)($data['birth_year'] ?? 0);
         $gender = (string)($data['gender'] ?? '');
@@ -395,6 +393,11 @@ final class MateMateService
             $db->updateObject('#__matemate_players', $obj, 'id', true);
             return $id;
         }
+        $initial = [
+            'openskill'=>InitialRating::resolve('tandem',$data,$origin),
+            'glicko2'=>InitialRating::resolve('chess960',$data,$origin),
+        ];
+        $elo = $initial['openskill']['value'];
         $obj = (object) [
             'first_name' => $first, 'last_name' => $last, 'nickname' => $nick,
             'public_visibility'=>PublicIdentity::validate($data['public_visibility'] ?? 'full'),
@@ -402,17 +405,12 @@ final class MateMateService
             'created' => Factory::getDate()->toSql(), 'modified' => Factory::getDate()->toSql(),
         ];
         foreach(['elo','rapid_elo','blitz_elo'] as $field) $obj->$field=max(0,min(5000,(int)($data[$field]??0)));
-        $initial960 = !empty($data['estimate_960'])
-            ? RatingEngine::initial960((array)$obj + $data)
-            : (float)($data['chess960_elo'] ?? 1500);
-        $obj->automatic_960=(int)(!empty($data['estimate_960']) && ($obj->rapid_elo || $obj->elo || $obj->dwz || $obj->blitz_elo));
+        $initial960 = $initial['glicko2']['value'];
+        $obj->automatic_960 = (int)!in_array($initial['glicko2']['source'],['manual','fixed'],true);
         $obj->chess960_elo = (int)round($initial960);
-        if (isset($data['chess960_elo']) && (!is_finite((float)$data['chess960_elo']) || $data['chess960_elo']<0 || $data['chess960_elo']>5000)) {
-            throw new \InvalidArgumentException('Ungültige Chess960-ELO.');
-        }
         $id = self::insert('players', $obj);
         $obj->chess960_elo = $initial960;
-        ModernRatings::initialize($obj);
+        ModernRatings::initialize($obj,$initial);
         return $id;
     }
 

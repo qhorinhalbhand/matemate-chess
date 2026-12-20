@@ -26,6 +26,7 @@ $pool = [];
 foreach (range(1,4) as $i) {
     $pool[] = S::savePlayer(['first_name'=>'Synthetic'.$i,'last_name'=>'Model','active'=>1,'dwz'=>1600,'elo'=>1700]);
 }
+$default = class_exists(\MateMate\Component\MateMate\Administrator\Shared\InitialRating::class) ? 1200 : 1500;
 foreach (['monster_dyp'=>'openskill','single_swiss'=>'glicko2'] as $format=>$system) {
     $data = ['title'=>'Local test '.$system,'format'=>$format,'discipline'=>'960','rounds'=>1,'rating_mode'=>'auto','published'=>1];
     $tid = S::createTournament($data,1);
@@ -43,11 +44,11 @@ foreach (['monster_dyp'=>'openskill','single_swiss'=>'glicko2'] as $format=>$sys
     } else {
         foreach (S::singleGames($tid) as $g) S::setSingleResult($tid,(int)$g->id,'white','',1,true);
     }
-    verify(!M::state($pool[0],$system)['played'],'No early publication '.$system);
+    verify(M::state($pool[0],$system)['rating']==$default && !M::state($pool[0],$system)['played'],'No early publication '.$system);
     S::finalizeTournament($tid);
     foreach ($pool as $pid) {
         $state = M::state($pid,$system);
-        verify($state['played']===1 && $state['uncertainty']<350 && $state['rating']!=1500
+        verify($state['played']===1 && $state['uncertainty']<350 && $state['rating']!=$default
             && S::player($pid)->dwz==1600 && M::history($pid,true)[0]->system===$system,'Final state '.$system.' '.$pid);
     }
     if ($system==='openskill') {
@@ -61,7 +62,7 @@ foreach (['monster_dyp'=>'openskill','single_swiss'=>'glicko2'] as $format=>$sys
 foreach ($pool as $pid) {
     $stats=S::playerRatingStats(S::player($pid));
     verify($stats['played']===1 && $stats['chess960']['played']===1
-        && $stats['peak']>=1500 && $stats['chess960']['peak']>=1500,'Profile statistics for both models');
+        && $stats['peak']>=$default && $stats['chess960']['peak']>=$default,'Profile statistics for both models');
 }
 if ($file=getenv('MM_PROFILE_FILE')) file_put_contents($file,(string)$pool[0]);
 echo 'Joomla '.JVERSION.' / PHP '.PHP_VERSION.' / '.$db->getVersion().PHP_EOL;

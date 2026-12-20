@@ -24,6 +24,40 @@
       <option value="footer">COM_MATEMATE_POSITION_FOOTER</option>
     </field>
   </fieldset>
+  <fieldset name="initial_tandem" label="COM_MATEMATE_INITIAL_TANDEM" description="COM_MATEMATE_INITIAL_DESC">
+    <field name="initial_tandem_fixed" type="number" label="COM_MATEMATE_INITIAL_FIXED" default="1200" min="100" max="5000" step="1" filter="integer" validate="number" required="true" />
+    <field name="initial_tandem_mode" type="list" label="COM_MATEMATE_INITIAL_MODE" default="weighted" filter="cmd" validate="options">
+      <option value="weighted">COM_MATEMATE_INITIAL_WEIGHTED</option>
+      <option value="dwz">COM_MATEMATE_INITIAL_DWZ</option>
+      <option value="classic">COM_MATEMATE_INITIAL_CLASSIC</option>
+      <option value="fixed">COM_MATEMATE_INITIAL_ONLY_FIXED</option>
+    </field>
+    <field name="initial_tandem_weight" type="number" label="COM_MATEMATE_INITIAL_WEIGHT" description="COM_MATEMATE_INITIAL_SHARE" default="80" min="0" max="100" step="1" filter="integer" validate="number" required="true" showon="initial_tandem_mode:weighted" />
+    <field name="initial_tandem_order" type="list" label="COM_MATEMATE_INITIAL_ORDER" default="rapid_blitz" filter="cmd" validate="options" showon="initial_tandem_mode!:fixed">
+      <option value="rapid_blitz">COM_MATEMATE_INITIAL_RAPID_BLITZ</option>
+      <option value="blitz_rapid">COM_MATEMATE_INITIAL_BLITZ_RAPID</option>
+      <option value="rapid">COM_MATEMATE_INITIAL_RAPID</option>
+      <option value="blitz">COM_MATEMATE_INITIAL_BLITZ</option>
+      <option value="fixed">COM_MATEMATE_INITIAL_ONLY_FIXED</option>
+    </field>
+  </fieldset>
+  <fieldset name="initial_chess960" label="COM_MATEMATE_INITIAL_CHESS960" description="COM_MATEMATE_INITIAL_DESC">
+    <field name="initial_chess960_fixed" type="number" label="COM_MATEMATE_INITIAL_FIXED" default="1200" min="100" max="5000" step="1" filter="integer" validate="number" required="true" />
+    <field name="initial_chess960_mode" type="list" label="COM_MATEMATE_INITIAL_MODE" default="weighted" filter="cmd" validate="options">
+      <option value="weighted">COM_MATEMATE_INITIAL_WEIGHTED</option>
+      <option value="dwz">COM_MATEMATE_INITIAL_DWZ</option>
+      <option value="classic">COM_MATEMATE_INITIAL_CLASSIC</option>
+      <option value="fixed">COM_MATEMATE_INITIAL_ONLY_FIXED</option>
+    </field>
+    <field name="initial_chess960_weight" type="number" label="COM_MATEMATE_INITIAL_WEIGHT" description="COM_MATEMATE_INITIAL_SHARE" default="80" min="0" max="100" step="1" filter="integer" validate="number" required="true" showon="initial_chess960_mode:weighted" />
+    <field name="initial_chess960_order" type="list" label="COM_MATEMATE_INITIAL_ORDER" default="rapid_blitz" filter="cmd" validate="options" showon="initial_chess960_mode!:fixed">
+      <option value="rapid_blitz">COM_MATEMATE_INITIAL_RAPID_BLITZ</option>
+      <option value="blitz_rapid">COM_MATEMATE_INITIAL_BLITZ_RAPID</option>
+      <option value="rapid">COM_MATEMATE_INITIAL_RAPID</option>
+      <option value="blitz">COM_MATEMATE_INITIAL_BLITZ</option>
+      <option value="fixed">COM_MATEMATE_INITIAL_ONLY_FIXED</option>
+    </field>
+  </fieldset>
   <fieldset name="modern_ratings" label="COM_MATEMATE_MODEL_STATUS">
     <field name="os_beta" type="number" label="COM_MATEMATE_OS_BETA" default="4.166666666666667" min="0.01" max="100" step="0.000000000000001" filter="float" validate="number" required="true" />
     <field name="os_tau" type="number" label="COM_MATEMATE_OS_TAU" default="0.08333333333333333" min="0" max="10" step="0.00000000000000001" filter="float" validate="number" required="true" />
