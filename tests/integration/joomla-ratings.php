@@ -26,8 +26,9 @@ $pool = [];
 foreach (range(1,4) as $i) {
     $pool[] = S::savePlayer(['first_name'=>'Synthetic'.$i,'last_name'=>'Model','active'=>1,'dwz'=>1600,'elo'=>1700]);
 }
-$default = class_exists(\MateMate\Component\MateMate\Administrator\Shared\InitialRating::class) ? 1200 : 1500;
+$initial = class_exists(\MateMate\Component\MateMate\Administrator\Shared\InitialRating::class) ? 1200 : 1500;
 foreach (['monster_dyp'=>'openskill','single_swiss'=>'glicko2'] as $format=>$system) {
+    $default = $system==='glicko2' && is_file(JPATH_ADMINISTRATOR.'/components/com_matemate/src/Shared/Chess960Migration.php') ? 1620 : $initial;
     $data = ['title'=>'Local test '.$system,'format'=>$format,'discipline'=>'960','rounds'=>1,'rating_mode'=>'auto','published'=>1];
     $tid = S::createTournament($data,1);
     $duplicate = S::createTournament($data,1);
@@ -62,7 +63,7 @@ foreach (['monster_dyp'=>'openskill','single_swiss'=>'glicko2'] as $format=>$sys
 foreach ($pool as $pid) {
     $stats=S::playerRatingStats(S::player($pid));
     verify($stats['played']===1 && $stats['chess960']['played']===1
-        && $stats['peak']>=$default && $stats['chess960']['peak']>=$default,'Profile statistics for both models');
+        && $stats['peak']>=$initial && $stats['chess960']['peak']>=$default,'Profile statistics for both models');
 }
 if ($file=getenv('MM_PROFILE_FILE')) file_put_contents($file,(string)$pool[0]);
 echo 'Joomla '.JVERSION.' / PHP '.PHP_VERSION.' / '.$db->getVersion().PHP_EOL;

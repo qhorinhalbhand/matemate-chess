@@ -8,9 +8,13 @@ rows = [[i, 'Name One (1) + Name Two (2)', 'Name Three (3) + Name Four (4)', 'â€
 pairs = dict(title='Paarungen', head=['Nr.', 'Team 1', 'Team 2', 'Erg.'], rows=rows)
 ranking = dict(title='Rangliste', head=['#', 'Name', 'Pkt.'], rows=[[1, 'Name', 3]])
 state = dict(revision='a', title='Event', meta='1/7', scene='pairs', panels=[pairs])
+layout = '''<select name="layout"><option>auto</option><option>manual</option><option>fit</option></select>
+<select name="density"><option>normal</option><option>compact</option><option>spacious</option></select>
+<input name="scale" type="range" min="70" max="150" step="5" value="100"><span data-scale></span>
+<button data-default="scale">Reset scale</button><button data-default="all">Reset layout</button>'''
 html = f"""<style>{style}</style><section class="mm-screen" data-screen-key="test" data-url="/poll"
 data-stale="stale" data-denied="denied"><header><img hidden data-brand src="/brand.png"><img hidden data-logo><strong></strong><span></span></header>
-<div class="mm-columns"></div><footer><button>Full</button><span role="alert"></span><output></output></footer>
+<div class="mm-columns"></div><footer><button>Full</button><span role="alert"></span><output></output><details><summary>Layout</summary><div class="mm-layout">{layout}</div></details></footer>
 </section><script>{script}</script>"""
 
 with sync_playwright() as pw:
@@ -31,10 +35,10 @@ with sync_playwright() as pw:
     fields=''.join(f'<select name="{k}" data-color>{options}</select>' for k in ['ink','back','stripe','accent','heading'])
     controls.route('https://test.invalid/settings',lambda r: r.fulfill(content_type='text/html',body=f"""
         <style>{style}</style><div class="mm-controls" data-screen-key="test">
-        <select name="mode"><option>auto</option></select><select name="round"></select>
+        <select name="seconds"><option>10</option><option>0</option></select><select name="mode"><option>auto</option></select><select name="round"></select>
         <select name="theme"><option>dark</option><option>light</option></select>
         <input type="checkbox" name="brand" checked><input type="checkbox" name="logo" checked>
-        {fields}<button data-reset>Reset</button><div class="mm-preview"></div></div><script>{script}</script>"""))
+        {layout}{fields}<button data-reset>Reset</button><div class="mm-preview"></div></div><script>{script}</script>"""))
     controls.goto('https://test.invalid/settings')
     for logo in ['brand','logo']:
         controls.locator(f'[name={logo}]').uncheck()
@@ -66,17 +70,18 @@ with sync_playwright() as pw:
     assert controls.input_value('[name=accent]')=='0' and controls.input_value('[name=theme]')=='dark'
     assert page.locator('table').count()==2
     assert page.locator('output').inner_text().startswith('1 / ')
-    page.locator('footer button').click()
+    page.locator('footer > button').click()
     page.wait_for_function("document.fullscreenElement === document.querySelector('.mm-screen')")
-    page.locator('footer button').click()
+    page.locator('footer > button').click()
     page.wait_for_function("!document.fullscreenElement")
     page.evaluate("() => dispatchEvent(new StorageEvent('storage', {key:'test'}))")
     page.wait_for_function("document.querySelector('output').textContent.startsWith('2 / ')", timeout=13000)
+    controls.select_option('[name=seconds]','0')
     state.update(scene='combined',revision='b',panels=[pairs,ranking])
     rows[0][3]='1:0'
     page.wait_for_selector('text=Rangliste',timeout=5000)
     assert page.locator('tbody tr').first.inner_text().endswith('1:0')
-    for width,height in [(1920,1080),(1366,768),(768,600),(375,700)]:
+    for width,height in [(3840,2160),(1920,1080),(1366,768),(768,600),(375,700)]:
         page.set_viewport_size(dict(width=width,height=height))
         page.wait_for_function(f"document.querySelectorAll('table').length=={2 if width>=1500 else 1}")
         page.wait_for_timeout(100)
@@ -90,13 +95,48 @@ with sync_playwright() as pw:
     assert page.locator('table').count()==1
     page.keyboard.press('ArrowLeft')
     assert page.locator('caption').first.inner_text()=='Rangliste'
-    controls.evaluate("localStorage.setItem('test',JSON.stringify({mode:'final'}))")
+    controls.evaluate("localStorage.setItem('test',JSON.stringify({mode:'final',seconds:'0'}))")
     page.wait_for_selector('text=Ceremony',timeout=3000)
     assert page.evaluate("""() => {
         const [a,b]=document.querySelectorAll('table');
         return a.getBoundingClientRect().bottom<=b.getBoundingClientRect().top &&
             b.getBoundingClientRect().bottom<=document.querySelector('footer').getBoundingClientRect().top;
     }""")
+    roster=[[i,'Player Name',1800] for i in range(1,39)]
+    state.update(scene='participants',revision='d',panels=[dict(title='Roster',head=['#','Name','DWZ'],rows=roster)])
+    page.set_viewport_size(dict(width=1080,height=768))
+    page.wait_for_selector('text=Roster',timeout=6000)
+    assert page.locator('tbody tr').count()>=20
+    with_dwz=page.locator('tbody tr').count()
+    assert with_dwz < len(roster)
+    first = page.locator('tbody tr td:first-child').all_text_contents()
+    page.keyboard.press('ArrowRight')
+    second = page.locator('tbody tr td:first-child').all_text_contents()
+    assert [int(n) for n in first + second] == list(range(1,39))
+    page.keyboard.press('ArrowLeft')
+    state.update(revision='d2',panels=[dict(title='No rating',head=['#','Name'],rows=[r[:2] for r in roster])])
+    page.wait_for_selector('text=No rating',timeout=6000)
+    assert page.locator('tbody tr').count()==with_dwz, (with_dwz,page.locator('tbody tr').count(),page.locator('output').inner_text())
+    controls.select_option('[name=layout]','manual')
+    controls.select_option('[name=density]','spacious')
+    controls.fill('[name=scale]','150')
+    page.wait_for_function("document.querySelector('[name=scale]').value==='150'",timeout=2000)
+    assert page.locator('tbody tr').count()<19
+    page.reload()
+    page.wait_for_selector('tbody tr')
+    assert page.input_value('[name=density]')=='spacious'
+    page.click('summary')
+    page.click('[data-default=scale]')
+    controls.wait_for_function("document.querySelector('[name=scale]').value==='100'",timeout=2000)
+    page.select_option('[name=layout]','fit')
+    assert page.locator('tbody tr').count()==38
+    page.click('[data-default=all]')
+    assert page.input_value('[name=density]')=='normal'
+    page.keyboard.press('ArrowRight')
+    before=page.locator('output').inner_text()
+    state.update(revision='e',title='Updated')
+    page.wait_for_selector('text=Updated',timeout=6000)
+    assert page.locator('output').inner_text()==before and before.startswith('2 / ')
     status=503
     page.wait_for_selector('text=stale',timeout=6000)
     status=200

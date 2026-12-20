@@ -1,4 +1,6 @@
-# Runden und Korrekturen · 1.0.6-rc.1
+# Runden und Korrekturen · 1.0.7
+
+[Änderungen vor Turnierbeginn und Rücknahme einer ungespielten ersten K.-o.-Runde](edit107.md)
 
 ## Am Turniertag
 

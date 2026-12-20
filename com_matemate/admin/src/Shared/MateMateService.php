@@ -37,6 +37,7 @@ require_once __DIR__ . '/RankingTemplates.php';
 require_once __DIR__ . '/SingleRenderer.php';
 require_once __DIR__ . '/EventDetails.php';
 require_once __DIR__ . '/OpeningBook.php';
+require_once __DIR__.'/Venues.php';
 require_once __DIR__ . '/AgeClass.php';
 require_once __DIR__ . '/PlayerSearch.php';
 require_once __DIR__ . '/PrizeEngine.php';
@@ -52,8 +53,11 @@ require_once __DIR__ . '/RotationView.php';
 
 require_once __DIR__.'/RoundOperations.php';
 
+require_once __DIR__.'/EventEdit.php';
+
 final class MateMateService
 {
+    use EventEdit;
     use RoundOperations;
     use TeamKnockout;
     use TandemRotation;
@@ -470,6 +474,32 @@ final class MateMateService
 
     public static function createTournament(array $data, int $userId): int
     {
+        if (isset($data['venue']) || !empty($data['new_series'])) {
+            return self::transactional(static function () use ($data,$userId): int {
+                $sid=(int)($data['new_series']??0);
+                $series=$sid ? SeriesService::lockForCreation($sid) : null;
+                $choice=$data['venue']??[];
+                $snapshot=$series && ($choice['mode']??'inherit')==='inherit'
+                    ? ($series->venue_snapshot??'') : Venues::resolve($choice);
+                $id=self::insertTournament($data,$userId,$snapshot);
+                if ($sid) self::db()->setQuery("INSERT INTO #__matemate_series_events (series_id,tournament_id) VALUES ($sid,$id)")->execute();
+                return $id;
+            });
+        }
+        return self::insertTournament($data,$userId,'');
+    }
+
+    public static function setVenue(int $id,array $choice): void
+    {
+        self::transactional(static function () use ($id,$choice): void {
+            $t=self::lockTournament($id);
+            if ($t->status==='completed' || $t->archived) throw new \DomainException('COM_MATEMATE_VENUE_INVALID');
+            self::update('tournaments',(object)['id'=>$id,'venue_snapshot'=>Venues::resolve($choice)]);
+        });
+    }
+
+    private static function insertTournament(array $data,int $userId,string $snapshot): int
+    {
         $title = trim(strip_tags((string) ($data['title'] ?? '')));
         if ($title === '') throw new \RuntimeException('Bitte einen Turniernamen angeben.');
         $format = (string) ($data['format'] ?? self::FORMAT_SWISS_FIXED);
@@ -515,6 +545,7 @@ final class MateMateService
             ? json_encode(['pairing_source'=>$data['pairing_source']==='elo'?'elo':'dwz'],JSON_THROW_ON_ERROR)
             : SeedRating::policy((array)($data['seed']??[]),(bool)$profile);
         return self::insert('tournaments', (object) ($ages+[
+            'venue_snapshot'=>$snapshot,
             'event_comment'=>OpeningBook::comment($data['event_comment']??''),
             'ko_rules'=>self::isSingleKnockout((object)['format'=>$format])
                 ? json_encode(KnockoutDuel::config((array)($data['ko_rules']??[]),self::koLegs((object)['format'=>$format]),$discipline),JSON_THROW_ON_ERROR)

@@ -15,22 +15,26 @@ body:has(.mm-screen) { overflow:hidden }
 .mm-screen button { background:var(--stripe); color:inherit; font:inherit; border:1px solid; padding:.2em .5em; border-radius:.3em }
 .mm-screen output,.mm-screen [role=alert] { color:var(--accent) }
 .mm-columns { display:flex; align-items:start; gap:1.4vmin; min-width:0 }
-.mm-screen table { flex:1 1 0; width:0; min-width:0; table-layout:fixed; margin:0; color:inherit; background:transparent; border-collapse:collapse; font:inherit }
+.mm-screen table { flex:none; min-width:0; table-layout:auto; margin:0; color:inherit; background:transparent; border-collapse:collapse; font:inherit }
 .mm-screen caption { caption-side:top; color:var(--accent); padding:.25em; font-weight:700; text-align:left }
 .mm-screen tr:nth-child(odd) { background:var(--stripe) }
-.mm-screen td,.mm-screen th { box-sizing:border-box; text-align:left; color:inherit; padding:.15em .22em; border:none; overflow:hidden; overflow-wrap:anywhere; vertical-align:middle }
-.mm-screen th { white-space:nowrap; background:var(--heading,var(--accent)); color:var(--back) }
-.mm-screen th:first-child:not(:nth-last-child(2)) { width:2.5em }
-.mm-screen th:last-child:not(:nth-child(2)) { width:3.8em }
-.mm-screen td { height:2.8em }
-.mm-screen td span { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; line-height:1.2 }
-.mm-screen .mm-long td { height:5.2em }
-.mm-screen .mm-long td span { -webkit-line-clamp:4 }
+.mm-screen td,.mm-screen th { box-sizing:border-box; text-align:left; color:inherit; padding:var(--pad,.15em .22em); border:none; overflow:hidden; overflow-wrap:anywhere; vertical-align:middle }
+.mm-screen th { background:var(--heading,var(--accent)); color:var(--back) }
+.mm-screen th.mm-value { width:1% }
+.mm-screen .mm-value { white-space:nowrap }
+.mm-screen td span { display:block; line-height:1.2 }
+.mm-columns[data-density=compact] { --pad:.045em .13em; gap:.8vmin }
+.mm-columns[data-density=spacious] { --pad:.36em .32em; gap:1.8vmin }
+.mm-screen footer { font-size:.85em }
+.mm-screen footer summary { cursor:pointer }
+.mm-screen .mm-layout { position:absolute; bottom:3.5em; left:50%; transform:translateX(-50%); width:max-content; max-width:90vw; background:var(--back); color:var(--ink); padding:1em; border:1px solid }
+.mm-layout div { margin-block:.3em }
+.mm-screen .mm-layout select { background:var(--stripe); color:inherit; font:inherit }
+.mm-screen header span { font-size:.82em; overflow-wrap:anywhere }
 @media(max-width:600px) {
     .mm-screen { font-size:16px }
     .mm-screen header,.mm-screen footer { gap:.25em }
-    .mm-screen td { height:5.2em }
-    .mm-screen td span { -webkit-line-clamp:4 }
+    .mm-screen .mm-value { white-space:normal }
 }
 
 .mm-controls .mm-preview { background:var(--back); color:var(--ink); padding:.75em; margin:.4em; max-width:32rem }
@@ -42,12 +46,7 @@ body:has(.mm-screen) { overflow:hidden }
 .mm-screen header img[hidden] { display:none }
 .mm-screen .mm-stacked { flex-direction:column }
 .mm-screen .mm-stacked table { flex:none; width:100% }
-.mm-screen table.mm-awards th:first-child { width:36% }
-.mm-screen table.mm-awards th:nth-child(3) { width:2.5em }
 .mm-screen .mm-awards td:nth-child(2) { color:var(--accent); font-weight:750 }
-.mm-screen table.mm-awards th:nth-child(2) { white-space:normal }
-@media(max-width:600px) {
-    .mm-screen table.mm-awards th:first-child { width:32% }
-    .mm-screen table.mm-awards th:nth-child(3) { width:2em }
-    .mm-screen table.mm-awards th:last-child { width:3em }
-}
+.mm-screen .mm-narrow .mm-value { white-space:normal }
+.mm-screen .mm-narrow th.mm-value { width:auto }
+.mm-screen .mm-layout { max-height:72vh; overflow:auto; min-width:0; box-sizing:border-box }

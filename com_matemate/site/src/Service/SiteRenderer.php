@@ -265,7 +265,7 @@ class SiteRenderer
                 $p=$this->participantIndex[$pid]??null;
                 return $p?$this->eventPlayer($pid,$p->snapshot_first,$p->snapshot_last,$p->snapshot_nickname):'Unbekannt';
             };
-        $offers=EventDetails::contacts($t).OpeningBook::commentHtml($t).PlayingDays::summary($t).EventDetails::offers($t);
+        $offers=\MateMate\Component\MateMate\Administrator\Shared\Venues::html($t).EventDetails::contacts($t).OpeningBook::commentHtml($t).PlayingDays::summary($t).EventDetails::offers($t);
         $prizes=\MateMate\Component\MateMate\Administrator\Shared\PrizeEngine::render($t,$name,false);
         if (S::isSingle($t)) {
             $html='<div class="matemate-back"><a href="'.$this->url('tournaments').'">Zur Turnierübersicht</a></div><section class="matemate-title"><h2>'.S::h($t->title).'</h2><p>'.S::h(S::formatLabel($t)).' · '.S::h(EventDetails::summary($t)).' · '.S::h(R::modeLabel($t->rating_mode)).'</p></section>'.$offers.'<h3>Teilnehmer ('.count($participants).')</h3><div class="matemate-table-wrap"><table class="matemate-table"><thead><tr><th>Spieler/-in</th><th>'.Ratings::seedLabel($t).' bei Anmeldung</th></tr></thead><tbody>';

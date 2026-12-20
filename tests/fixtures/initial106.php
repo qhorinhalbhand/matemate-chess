@@ -13,15 +13,16 @@ check('Initial ratings are provisional, independent and separate from event seed
         $data=['first_name'=>'Initial','last_name'=>'Test','dwz'=>1800,'elo'=>1900,'active'=>1];
         $id=S::savePlayer($data);
         $states=M::states([$id])[$id];
-        foreach ($states as $state) {
-            if ($state['rating']!=1200 || !$state['provisional'] || $state['played'] || $state['initial']['source']!=='fixed') return false;
+        foreach ($states as $system=>$state) {
+            [$value,$source]=$system==='openskill' ? [1200,'fixed'] : [1820,'weighted'];
+            if ($state['rating']!=$value || !$state['provisional'] || $state['played'] || $state['initial']['source']!==$source) return false;
         }
         $entry=SeedRating::capture((object)['discipline'=>'tandem','rating_policy'=>'{"mode":"auto"}'],S::player($id),$states);
         if ($entry['seed_rating']!=1800 || M::history($id,false)) return false;
         ComponentHelper::$params=['initial_tandem_fixed'=>'1100','initial_chess960_fixed'=>'1150',
             'initial_chess960_mode'=>'classic','initial_tandem_weight'=>'25'];
         $id=S::savePlayer($data);
-        if (S::player($id)->tandem_elo!=1100 || S::player($id)->chess960_elo!=1150) return false;
+        if (S::player($id)->tandem_elo!=1100 || S::player($id)->chess960_elo!=1900) return false;
         $db->sql("INSERT INTO #__matemate_catalog (source,external_id,name,dwz,elo) VALUES ('dsb','NU8100','Initial',1800,1900)");
         $id=C::create('dsb','NU8100',C::digest(C::search('NU8100')[0]),'Initial','Test');
         $states=M::states([$id])[$id];
@@ -64,4 +65,53 @@ check('Catalog creation uses every fallback once, preserving models on repeated 
         if ($adopt()!==$id || M::states([$id])!==$states || M::history($id,false) || S::player($id)->dwz!=2100) return false;
     }
     return true;
+});
+check('Chess107 manual creation, explicit override and profile updates',static function(){
+    $data=['first_name'=>'Manual','last_name'=>'Chess','active'=>1];
+    foreach ([[1767,1699,0,0,1753],[950,0,0,0,950],[0,1700,0,0,1700],[0,0,1600,1450,1600],[0,0,0,1450,1450],[0,0,0,0,1200]] as $row) {
+        [$dwz,$elo,$rapid_elo,$blitz_elo,$expected]=$row;
+        $id=S::savePlayer($data+compact('dwz','elo','rapid_elo','blitz_elo'));
+        S::savePlayer($data+['dwz'=>2000],$id);
+        if (S::player($id)->chess960_elo!=$expected || M::state($id,'glicko2')['rating']!=$expected || M::history($id,false)) return false;
+    }
+    $id=S::savePlayer($data+['chess960_elo'=>1200,'dwz'=>1850]);
+    return M::state($id,'glicko2')['initial']['source']==='manual' && S::player($id)->chess960_elo==1200;
+});
+
+check('Chess960 migration protects played, reserved, manual, ambiguous and historical ratings and runs once',static function()use($db){
+    $db->sql('CREATE TABLE #__matemate_migrations (migration_id TEXT PRIMARY KEY)');
+    $data=['first_name'=>'Legacy','last_name'=>'Chess','active'=>1,'dwz'=>1500,'estimate_960'=>1];
+    foreach (['auto','missing','manual','ambiguous','played','reserved','history','revision','unchanged','fixed','frozen','unknown'] as $name) {
+        $id=$ids[$name]=S::savePlayer($name==='manual' ? ['chess960_elo'=>1500,'estimate_960'=>0]+$data : $data);
+        $db->sql('UPDATE #__matemate_players SET dwz=?,elo=? WHERE id=?', $name==='unchanged' ? [1500,1500,$id] : [1800,1900,$id]);
+        $where=" WHERE player_id=$id AND `system`='glicko2'";
+        $model=M::state($id,'glicko2');
+        unset($model['provisional']);
+        if ($name==='played') $model['played']=1;
+        if ($name==='ambiguous') unset($model['initial']);
+        if ($name==='fixed') $model['initial']=['source'=>'fixed','value'=>1500,'origin'=>'manual'];
+        if ($name==='unknown') $model['initial']['source']='unknown';
+        $db->sql("UPDATE #__matemate_ratings SET model=?".$where,[json_encode($model)]);
+        if ($name==='missing') $db->sql("DELETE FROM #__matemate_ratings".$where);
+        if ($name==='ambiguous' || $name==='fixed') $db->sql("UPDATE #__matemate_players SET automatic_960=0 WHERE id=$id");
+        if ($name==='reserved' || $name==='revision') $db->sql("UPDATE #__matemate_ratings SET $name=1".$where);
+        if ($name==='frozen') $db->sql("INSERT INTO #__matemate_rating_starts (player_id,tournament_id,`system`,revision,before_state,parameters) VALUES ($id,999999,'glicko2',0,'{}','{}')");
+        if ($name==='history') $db->sql("INSERT INTO #__matemate_model_history (player_id,`system`,algorithm,games,before_state,after_state,change_value,parameters,created) VALUES ($id,'glicko2','manual',0,'{}','{}',0,'{}',UTC_TIMESTAMP())");
+    }
+    $before=M::states($ids);
+    require_once __DIR__.'/../../com_matemate/admin/src/Shared/Chess960Migration.php';
+    $run=static fn()=>\MateMate\Component\MateMate\Administrator\Shared\Chess960Migration::run($db);
+    $run();
+    $after=M::states($ids);
+    foreach ($ids as $name=>$id) {
+        if ($after[$id]['openskill']!==$before[$id]['openskill']) return false;
+        if (in_array($name,['auto','missing','fixed'],true)) {
+            $state=$after[$id]['glicko2'];
+            if ($state['rating']!=1820 || !$state['provisional'] || $state['played'] || M::history($id,false)
+                || S::playerRatingStats(S::player($id))['chess960']['peak']!=1820) return false;
+        } elseif ($name!=='unchanged' && $after[$id]!==$before[$id]) return false;
+    }
+    $db->sql('UPDATE #__matemate_players SET dwz=1000 WHERE id='.$ids['unchanged']);
+    $run();
+    return M::states($ids)===$after;
 });

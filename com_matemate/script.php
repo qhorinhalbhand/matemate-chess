@@ -173,6 +173,7 @@ return new class implements InstallerScriptInterface {
                 'ko_winner' => "INT UNSIGNED NULL",
             ],
             'series'=>[
+                'venue_snapshot' => "TEXT NULL",
                 'ranking_order' => "VARCHAR(80) NULL",
             ],
             'tournaments'=>[
@@ -187,6 +188,7 @@ return new class implements InstallerScriptInterface {
                 'expected_entries' => "INT UNSIGNED NOT NULL DEFAULT 0",
                 'ko_plan' => "MEDIUMTEXT NULL",
                 'event_comment' => "TEXT NULL",
+                'venue_snapshot' => "TEXT NULL",
                 'opening_plan' => "TEXT NULL",
             ],
             'rounds'=>[
@@ -213,6 +215,12 @@ return new class implements InstallerScriptInterface {
         if (!$db->setQuery("SHOW INDEX FROM $catalog WHERE Key_name = 'idx_catalog_club'")->loadObject()) {
             $db->setQuery("ALTER TABLE $catalog ADD INDEX idx_catalog_club (source,club_id,club)")->execute();
         }
+        $db->setQuery('CREATE TABLE IF NOT EXISTS `#__matemate_migrations` (
+            `migration_id` VARCHAR(80) NOT NULL PRIMARY KEY
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4')->execute();
+        require_once JPATH_ADMINISTRATOR.'/components/com_matemate/src/Shared/Chess960Migration.php';
+        $counts = \MateMate\Component\MateMate\Administrator\Shared\Chess960Migration::run($db);
+        if ($counts) $this->details .= ' chess960='.json_encode($counts);
         return true;
     }
 

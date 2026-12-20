@@ -56,7 +56,9 @@ namespace {
     $new = $renderer->render('players');
     $checks=[
         'independent defaults for new players'=>str_contains($new,'name="original_tandem_elo" value="1200"')
-            && str_contains($new,'name="original_chess960_elo" value="1250"'),
+            && str_contains($new,'name="chess960_elo" type="number" value=""')
+            && str_contains($new,'aria-describedby="estimate-960"')
+            && !str_contains($new,'name="original_chess960_elo"'),
         'Chess960 peak and draws'=>str_contains($html,'1820')&&str_contains($html,'COM_MATEMATE_PROFILE_DRAWS'),
         'ranking filter controls'=>str_contains($directory,'name="mm_age"')&&str_contains($directory,'name="mm_regular"'),
         'aligned labelled player flags'=>str_contains($html,'class="form-check-input" type="checkbox" name="age_prizes"') && str_contains($html,'class="form-check-label" for="age_prizes"') && str_contains($html,'class="form-check-input" type="checkbox" name="active"'),

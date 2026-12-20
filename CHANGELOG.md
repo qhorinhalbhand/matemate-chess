@@ -1,5 +1,12 @@
 # MateMate Chess
 
+## [1.0.7 Stable](docs/releases/1.0.7.md) · 20.12.2026
+
+- Adaptive Beamerseiten, Textgröße, Dichte, nummerierte Teilnehmerlisten, aktive Personen, Brettbedarf und Freilose.
+- Namenskorrekturen sowie bestätigter Formatwechsel vor Spielbeginn mit erneuter Setzung und Schutz bestehender Planungen.
+- Chess960-Schätzung bei manueller Anlage und einmalige konservative Bestandsmigration.
+- Veranstaltungsortverzeichnis mit unabhängigen öffentlichen Adresskopien je Serie und Turnier.
+
 ## [1.0.6 Stable](docs/releases/1.0.6.md) · 20.12.2026
 
 - Enthält die Rundenverwaltung, Punktebuchungen, Schweizer Brettvergabe, Setzwertungen und Saalanzeige aus dem RC.

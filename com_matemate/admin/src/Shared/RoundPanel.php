@@ -64,7 +64,7 @@ final class RoundPanel
             if ($op && ($op==='reopen'?$correct:$edit) && ($op!=='start'||(int)$r->round_no===BergerSchedule::reportRound($t,$rounds))) {
                 $html.=$form($op==='reopen'?'edit_round':'round_state').'<button class="btn btn-sm btn-primary" name="op" value="'.$op.'">'.self::label($op).'</button></form>';
             }
-            if ($correct && !$ko && ($fixed || (int)end($rounds)->id===$rid)
+            if ($correct && (!$ko || S::canResetBracket($t,$rounds)) && ($fixed || (int)end($rounds)->id===$rid)
                 && ($phase==='draft'||($phase==='published'&&!StrictRules::active($t)))
                 && (!$fixed || !array_filter($rounds,static fn($item)=>!in_array(S::roundPhase($item),['published','draft'],true)))) {
                 $html.=$form('edit_round').self::check($fixed?'schedule_check':'reset_check')

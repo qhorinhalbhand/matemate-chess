@@ -24,6 +24,9 @@ echo "behaviour/compat6 enabled=0 ($mode)\n";
 if ($mode === 'disable') exit;
 $prefix = $c->dbprefix.'matemate_';
 $tables = $db->query("SELECT TABLE_NAME, ENGINE FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND LEFT(TABLE_NAME,".strlen($prefix).")='$prefix' ORDER BY TABLE_NAME")->fetch_all();
+if ($mode==='verify' && (int)$db->query("SELECT COUNT(*) FROM {$prefix}migrations WHERE migration_id='chess960_initial_107'")->fetch_row()[0]!==1) {
+    throw new RuntimeException('Missing migration marker');
+}
 if (!$tables) throw new RuntimeException('No tables');
 foreach ($tables as [$name,$storage]) {
     if ($storage!=='InnoDB' || !preg_match('/^[a-z0-9_]+$/D',$name)) throw new RuntimeException('Table mismatch');
@@ -35,6 +38,14 @@ foreach ($tables as [$name,$storage]) {
             'tournament_players'=>['seed_rating','seed_source','seed_manual','seed_internal','seed_audit'],
         ][$suffix=substr($name,strlen($prefix))]??[];
         if ($c->dbprefix==='rc_') $added=[];
+        if (in_array($suffix,['venues','migrations'],true)) continue;
+        if (in_array($suffix,['series','tournaments'],true)) {
+            $added[]='venue_snapshot';
+            $columns=$db->query("SHOW COLUMNS FROM $name LIKE 'venue_snapshot'");
+            if ($columns->num_rows && $db->query("SELECT COUNT(*) FROM $name WHERE venue_snapshot IS NOT NULL")->fetch_row()[0]) {
+                throw new RuntimeException('Retroactive venue');
+            }
+        }
         if ($added) {
             $columns = array_column($db->query("SHOW COLUMNS FROM $name")->fetch_all(MYSQLI_ASSOC), 'Field');
             $old = array_diff($columns,$added);

@@ -35,11 +35,11 @@ final class RatingRenderer
         };
     }
 
-    public static function seedValue(object $t, object $snapshot): string
+    public static function seedValue(object $t, object $snapshot, bool $showSource=true): string
     {
         $value = (float)($snapshot->{self::seedField($t)} ?? 0);
         $label=$value > 0 ? RatingEngine::display($value) : '–';
-        return empty($snapshot->seed_source)?$label:$label.' · '.Text::_('COM_MATEMATE_SEED_'.strtoupper($snapshot->seed_source));
+        return (!$showSource || empty($snapshot->seed_source))?$label:$label.' · '.Text::_('COM_MATEMATE_SEED_'.strtoupper($snapshot->seed_source));
     }
 
     public static function change(float $before, float $after): string

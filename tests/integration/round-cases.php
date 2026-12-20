@@ -1,4 +1,5 @@
 <?php
+require __DIR__.'/edit-cases.php';
 use MateMate\Component\MateMate\Administrator\Shared\MateMateService as S;
 check('Replacement in round one, later games and independent adjustments', function() use ($ids) {
     [$a,$b,$c,$d,$e]=$ids;
