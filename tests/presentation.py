@@ -81,7 +81,7 @@ with sync_playwright() as pw:
     rows[0][3]='1:0'
     page.wait_for_selector('text=Rangliste',timeout=5000)
     assert page.locator('tbody tr').first.inner_text().endswith('1:0')
-    for width,height in [(1920,1080),(1366,768),(768,600),(375,700)]:
+    for width,height in [(3840,2160),(1920,1080),(1366,768),(768,600),(375,700)]:
         page.set_viewport_size(dict(width=width,height=height))
         page.wait_for_function(f"document.querySelectorAll('table').length=={2 if width>=1500 else 1}")
         page.wait_for_timeout(100)
@@ -108,6 +108,12 @@ with sync_playwright() as pw:
     page.wait_for_selector('text=Roster',timeout=6000)
     assert page.locator('tbody tr').count()>=20
     with_dwz=page.locator('tbody tr').count()
+    assert with_dwz < len(roster)
+    first = page.locator('tbody tr td:first-child').all_text_contents()
+    page.keyboard.press('ArrowRight')
+    second = page.locator('tbody tr td:first-child').all_text_contents()
+    assert [int(n) for n in first + second] == list(range(1,39))
+    page.keyboard.press('ArrowLeft')
     state.update(revision='d2',panels=[dict(title='No rating',head=['#','Name'],rows=[r[:2] for r in roster])])
     page.wait_for_selector('text=No rating',timeout=6000)
     assert page.locator('tbody tr').count()==with_dwz, (with_dwz,page.locator('tbody tr').count(),page.locator('output').inner_text())

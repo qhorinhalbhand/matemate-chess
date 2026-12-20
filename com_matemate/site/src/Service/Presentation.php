@@ -200,7 +200,7 @@ final class Presentation
             $pid=(int)$p->player_id;
             $private=PublicIdentity::restrictedLabel($p);
             $names[$pid]=$private??((int)$t->nickname_only===1?$aliases[$pid]:trim($p->snapshot_first.' '.$p->snapshot_last));
-            if ($ratings) $values[$pid]=$private===null?RatingRenderer::seedValue($t,$p):'–';
+            if ($ratings) $values[$pid]=$private===null?RatingRenderer::seedValue($t,$p,false):'–';
         }
         if ($mode==='participants') {
             $head=[self::label('number'),self::label('player')];

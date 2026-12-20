@@ -1,5 +1,11 @@
 # MateMate Chess aktualisieren
 
+## Update auf 1.0.7
+
+Laufende Turniere abschließen. Joomla-Dateien und MySQL-Datenbank zusammen sichern und getrennt wiederherstellen. Auf der Kopie über die Erweiterungsverwaltung nach Updates suchen oder das geprüfte [Installationspaket](releases/1.0.7.md) hochladen. Beide Kanäle enthalten Stable.
+
+Die Installation ergänzt ein Ortsverzeichnis, optionale Adresskopien in Turnieren und Serien und ein Migrationsprotokoll. Die [einmalige Chess960-Anpassung](initial106.md) schreibt nur belegte automatische Startwerte und ergänzt fehlende Modelle ohne historische Konflikte. Nach dem Update ausgewählte Profile, Tandem-Werte, Spielpläne und historische Adressen prüfen. Alte Turniere erhalten keinen Ort. Bei einem Fehler Dateien und Datenbank gemeinsam aus der Sicherung wiederherstellen.
+
 ## Update auf 1.0.6 Stable von 1.0.5 oder 1.0.6-rc.1
 
 1. [Plattform prüfen](platform.md). Ab jetzt ausschließlich MySQL mit InnoDB. Turniere zuerst abschließen, Sicherung von Dateien und Datenbank getrennt wiederherstellen und auf dieser Kopie testen.

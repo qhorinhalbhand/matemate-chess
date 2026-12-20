@@ -1,5 +1,11 @@
 # MateMate Chess · Roadmap bis 2.0.0
 
+## [1.0.7 Stable](releases/1.0.7.md) · Praxisoptimierungen
+
+[Meilenstein 12](https://github.com/qhorinhalbhand/matemate-chess/milestone/12) umfasst die Beameroptimierung, Organisation und Turnierkorrekturen sowie die Chess960-Startwerte. Die [Veranstaltungsorte](venues107.md) aus Abschnitt C von 1.1.0 stehen bereits für Turniere und Serien zur Verfügung.
+
+Für 1.1.0 in A/B und F Verzeichnis, interne Notizen mit Zugriffsschutz, Adresskopien und Migrationsstatus bei Sicherung, Wiederherstellung und Datenaustausch berücksichtigen. Abschnitt C verwendet dieselben Stammdaten und die vorhandene Adressvalidierung. [#37](https://github.com/qhorinhalbhand/matemate-chess/issues/37) bleibt für Kategorien, Heimvorgabe, Treffpunkte, Kartenlink und Kalenderintegration offen. Später auch für Mannschaften, Spieltage, Ausschreibungen und Kalenderexport nutzen. Keine zweite Ortsverwaltung anlegen.
+
 ## 1.0.6 Stable · Turnierpraxis und Saalanzeige
 
 Der [Meilenstein 1.0.6](https://github.com/qhorinhalbhand/matemate-chess/milestone/11) umfasst auch [Anfangswertungen](initial106.md), [Zeitplanung und Preise](planner106.md) sowie die Siegerehrung. [Ab Stable gilt ausschließlich MySQL](platform.md). Die Zwischenversion folgt dem gewünschten Schema 1.0.x und ist wegen des erweiterten Funktionsumfangs eine Ausnahme von der bisherigen Patch-Planung. Die übrigen Meilensteine behalten ihre Nummern.

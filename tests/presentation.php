@@ -27,7 +27,7 @@ namespace MateMate\Component\MateMate\Administrator\Shared {
         }
         public static function tournamentPlayers($id,$t) {
             self::$loads++;
-            return [(object)['id'=>1,'player_id'=>1,'snapshot_first'=>'Alex','snapshot_last'=>'Test','snapshot_nickname'=>'A'],
+            return [(object)['id'=>1,'player_id'=>1,'snapshot_first'=>'Alex','snapshot_last'=>'Test','snapshot_nickname'=>'A','entry_dwz'=>1950,'seed_source'=>'dwz'],
                 (object)['id'=>2,'player_id'=>2,'snapshot_first'=>'Sam','snapshot_last'=>'Private','snapshot_nickname'=>'Secret',
                     'public_visibility'=>'first','public_first_name'=>'Sam','birth_date'=>'2000-01-01']];
         }
@@ -60,6 +60,8 @@ namespace {
     use MateMate\Component\MateMate\Site\Service\Presentation;
     define('_JEXEC',1);
     define('JPATH_ROOT',__DIR__.'/../com_matemate/media');
+    require __DIR__.'/../com_matemate/admin/src/Shared/RatingEngine.php';
+    require __DIR__.'/../com_matemate/admin/src/Shared/RatingRenderer.php';
     require __DIR__.'/../com_matemate/admin/src/Shared/Branding.php';
     require __DIR__.'/../com_matemate/admin/src/Shared/TournamentRules.php';
     require __DIR__.'/../com_matemate/admin/src/Shared/BergerSchedule.php';
@@ -96,7 +98,8 @@ namespace {
     $input=new class {
         public string $image='', $revision='', $mode='combined';
         public function getString($key,$default='') { return $this->image; }
-        public function getInt($key,$default=0) { return $default; }
+        public int $ratings=0;
+        public function getInt($key,$default=0) { return $key==='ratings'?$this->ratings:$default; }
         public function getCmd($key,$default='') { return $key==='mode'?$this->mode:$this->revision; }
     };
     $json=Presentation::response($user,42,true,$input);
@@ -111,6 +114,11 @@ namespace {
     $service=\MateMate\Component\MateMate\Administrator\Shared\MateMateService::class;
     $input->mode='participants';
     check($panels()[0]['rows']===[[1,'Alex Test'],[2,'Sam']],'sequential participant numbers with privacy');
+    $input->mode='awards';
+    $input->ratings=1;
+    $input->mode='participants';
+    check($panels()[0]['rows']===[[1,'Alex Test','1950'],[2,'Sam','–']],'compact numeric rating without detailed source and private scores');
+    $input->ratings=0;
     $input->mode='awards';
     $info=\MateMate\Component\MateMate\Administrator\Shared\ParticipantInfo::class;
     $event=(object)['id'=>42];
