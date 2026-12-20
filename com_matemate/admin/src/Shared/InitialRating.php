@@ -41,7 +41,7 @@ final class InitialRating
     {
         $config = self::config($discipline);
         $field = $discipline.'_elo';
-        if ($origin==='manual' && !($discipline==='chess960' && !empty($data['estimate_960']))) {
+        if ($origin==='manual' && ($discipline!=='chess960' || (isset($data[$field]) && empty($data['estimate_960'])))) {
             $value = $data[$field] ?? $config['fixed'];
             if (!is_numeric($value) || !is_finite((float)$value) || $value<100 || $value>5000) {
                 throw new \InvalidArgumentException(Text::_('COM_MATEMATE_INITIAL_INVALID'));
