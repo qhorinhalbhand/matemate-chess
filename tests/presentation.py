@@ -35,7 +35,7 @@ with sync_playwright() as pw:
     fields=''.join(f'<select name="{k}" data-color>{options}</select>' for k in ['ink','back','stripe','accent','heading'])
     controls.route('https://test.invalid/settings',lambda r: r.fulfill(content_type='text/html',body=f"""
         <style>{style}</style><div class="mm-controls" data-screen-key="test">
-        <select name="mode"><option>auto</option></select><select name="round"></select>
+        <select name="seconds"><option>10</option><option>0</option></select><select name="mode"><option>auto</option></select><select name="round"></select>
         <select name="theme"><option>dark</option><option>light</option></select>
         <input type="checkbox" name="brand" checked><input type="checkbox" name="logo" checked>
         {layout}{fields}<button data-reset>Reset</button><div class="mm-preview"></div></div><script>{script}</script>"""))
@@ -76,6 +76,7 @@ with sync_playwright() as pw:
     page.wait_for_function("!document.fullscreenElement")
     page.evaluate("() => dispatchEvent(new StorageEvent('storage', {key:'test'}))")
     page.wait_for_function("document.querySelector('output').textContent.startsWith('2 / ')", timeout=13000)
+    controls.select_option('[name=seconds]','0')
     state.update(scene='combined',revision='b',panels=[pairs,ranking])
     rows[0][3]='1:0'
     page.wait_for_selector('text=Rangliste',timeout=5000)
@@ -94,7 +95,7 @@ with sync_playwright() as pw:
     assert page.locator('table').count()==1
     page.keyboard.press('ArrowLeft')
     assert page.locator('caption').first.inner_text()=='Rangliste'
-    controls.evaluate("localStorage.setItem('test',JSON.stringify({mode:'final'}))")
+    controls.evaluate("localStorage.setItem('test',JSON.stringify({mode:'final',seconds:'0'}))")
     page.wait_for_selector('text=Ceremony',timeout=3000)
     assert page.evaluate("""() => {
         const [a,b]=document.querySelectorAll('table');
@@ -109,7 +110,7 @@ with sync_playwright() as pw:
     with_dwz=page.locator('tbody tr').count()
     state.update(revision='d2',panels=[dict(title='No rating',head=['#','Name'],rows=[r[:2] for r in roster])])
     page.wait_for_selector('text=No rating',timeout=6000)
-    assert page.locator('tbody tr').count()==with_dwz
+    assert page.locator('tbody tr').count()==with_dwz, (with_dwz,page.locator('tbody tr').count(),page.locator('output').inner_text())
     controls.select_option('[name=layout]','manual')
     controls.select_option('[name=density]','spacious')
     controls.fill('[name=scale]','150')
