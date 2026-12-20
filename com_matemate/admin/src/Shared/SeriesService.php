@@ -71,7 +71,7 @@ final class SeriesService
         )->loadObjectList();
     }
 
-    public static function save(int $id, string $title, mixed $planned, mixed $drops, mixed $bonus, string $points, bool $published, ?array $order=null): int
+    public static function save(int $id, string $title, mixed $planned, mixed $drops, mixed $bonus, string $points, bool $published, ?array $order=null, ?string $venue=null): int
     {
         $title = trim($title);
         if ($id < 0 || !preg_match('/\A.{1,190}\z/us', $title)) {
@@ -83,6 +83,7 @@ final class SeriesService
             'bonus' => $settings['bonus'], 'placement_points' => implode(',', $settings['points']),
             'published' => (int) $published,
         ];
+        if ($venue!==null) $row->venue_snapshot=$venue;
         if ($order!==null) $row->ranking_order = implode(',',SeriesScoring::order($order));
         if ($id === 0) {
             MateMateService::db()->insertObject('#__matemate_series', $row, 'id');
@@ -96,6 +97,16 @@ final class SeriesService
             MateMateService::db()->updateObject('#__matemate_series', $row, 'id');
         });
         return $id;
+    }
+
+    /** Caller owns the transaction covering insertion of the new event and its link. */
+    public static function lockForCreation(int $id): object
+    {
+        $series=MateMateService::db()->setQuery('SELECT * FROM #__matemate_series WHERE id='.$id.' FOR UPDATE')->loadObject();
+        if (!$series || self::find($id)->archived || count(self::events($id)) >= (int)$series->planned) {
+            throw new DomainException('COM_MATEMATE_VENUE_SERIES_INVALID');
+        }
+        return $series;
     }
 
     public static function link(int $id, int $eventId): void

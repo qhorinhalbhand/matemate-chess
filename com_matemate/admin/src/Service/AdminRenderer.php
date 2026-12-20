@@ -23,6 +23,9 @@ require_once __DIR__.'/../Shared/PublicIdentity.php';
 use Joomla\CMS\HTML\HTMLHelper;
 use Joomla\CMS\Language\Text;
 use MateMate\Component\MateMate\Administrator\Shared\OpeningBook;
+use MateMate\Component\MateMate\Administrator\Shared\Venues;
+use MateMate\Component\MateMate\Administrator\Shared\VenueView;
+require_once __DIR__.'/../Shared/VenueView.php';
 use MateMate\Component\MateMate\Administrator\Shared\BergerSchedule;
 use MateMate\Component\MateMate\Administrator\Shared\PlayingDays;
 use MateMate\Component\MateMate\Administrator\Shared\EventDetails;
@@ -279,6 +282,12 @@ class AdminRenderer
     private function eventControls(object $t): string
     {
         $id=(int)$t->id;$user=Factory::getApplication()->getIdentity();$html=$this->editEvent($t).OpeningBook::commentHtml($t).PlayingDays::summary($t,!$this->frontend && $this->canEdit());
+        $html.=Venues::html($t);
+        if ($this->canEdit() && !$t->archived && $t->status!=='completed') {
+            $html.='<details class="mb-3"><summary>'.Text::_('COM_MATEMATE_VENUE_EDIT').'</summary><form method="post">'
+                .$this->form('change_venue','tournaments',$id).'<input type="hidden" name="tournament_id" value="'.$id.'">'
+                .VenueView::picker($t,'edit').'<button class="btn btn-primary">'.Text::_('COM_MATEMATE_VENUE_SAVE').'</button></form></details>';
+        }
         if (!$this->frontend && $this->canEdit() && !$t->archived && $t->status==='planned'
             && in_array($t->discipline,\MateMate\Component\MateMate\Administrator\Shared\StrictRules::FORMATS[$t->format]??[],true)) {
             $html.='<details><summary>'.Text::_('COM_MATEMATE_STRICT_MODE').'</summary><form method="post">'
@@ -335,9 +344,10 @@ class AdminRenderer
         $assets->registerAndUseStyle('com_matemate.site', 'com_matemate/site.css', ['version'=>'auto']);
         $assets->registerAndUseStyle('com_matemate.branding', 'com_matemate/branding.css', ['version'=>'auto']);
         $this->frontend=false;
-        $body=match($view){'players'=>$this->players($id),'tournaments'=>$this->tournaments($id),'series'=>$this->series($id),default=>$this->dashboard()};
+        $body=match($view){'venues'=>VenueView::library($id,fn($task)=>$this->form($task,'venues'),fn($key)=>$this->url('venues',$key)),'players'=>$this->players($id),'tournaments'=>$this->tournaments($id),'series'=>$this->series($id),default=>$this->dashboard()};
         $options = '';
         if (Rules::canManageSeries(Factory::getApplication()->getIdentity())) {
+            $options .= '<a class="btn btn-primary" href="'.S::h($this->url('venues')).'">'.Text::_('COM_MATEMATE_VENUES').'</a>';
             $options .= '<a class="btn btn-primary" href="'.S::h($this->url('series')).'">'.S::h(Text::_('COM_MATEMATE_SERIES')).'</a>';
         }
         if (Factory::getApplication()->getIdentity()->authorise('core.admin', 'com_matemate')) {
@@ -373,11 +383,15 @@ class AdminRenderer
             .$this->field(Text::_('COM_MATEMATE_SERIES_DROPS'), 'drops', $series->drops ?? 0, 'number', true, 'min="0" max="65533"')
             .$this->field(Text::_('COM_MATEMATE_SERIES_BONUS'), 'bonus', $series->bonus ?? 0, 'number', true, 'min="0" max="65535"')
             .$this->field(Text::_('COM_MATEMATE_SERIES_SCHEDULE'), 'placement_points', $series->placement_points ?? SeriesScoring::DEFAULT_POINTS, 'text', true, 'maxlength="1529"')
+            .VenueView::picker($series,'series')
             .RankingView::seriesFields($series->ranking_order??'total')
             .'<p class="form-text">'.$text('HELP').'</p><label class="form-check mb-3"><input class="form-check-input"'
             .' type="checkbox" name="published" value="1"'.(!empty($series->published) ? ' checked' : '').'> '.$text('PUBLISHED').'</label>'
             .'<button class="btn btn-primary">'.$text('SAVE').'</button></form>';
         if ($series) {
+            if (!$series->archived && count(SeriesService::events($id))<(int)$series->planned) {
+                $html.='<a class="btn btn-primary my-2" href="'.S::h(Route::_('index.php?option=com_matemate&view=tournaments&new_series='.$id,false)).'">'.Text::_('COM_MATEMATE_VENUE_NEW_EVENT').'</a>';
+            }
             $html .= $this->seriesEvents($series, $text);
             if (!$this->frontend) $html.=Maintenance::panel('series',$series,$this->form('maintenance_purge','series'));
             $task = $series->archived ? 'series_unarchive' : 'series_archive';
@@ -515,8 +529,11 @@ class AdminRenderer
         Factory::getApplication()->getDocument()->getWebAssetManager()->registerAndUseScript(
             'com_matemate.schedule', 'com_matemate/schedule.js', ['version'=>'auto'], ['defer'=>true]
         );
+        $sid=Rules::canManageSeries(Factory::getApplication()->getIdentity()) ? Factory::getApplication()->getInput()->getInt('new_series') : 0;
+        $series=$sid ? SeriesService::find($sid) : null;
+        $query=$series ? '&new_series='.$sid : '';
         $kind=Factory::getApplication()->getInput()->getCmd('kind','tandem')==='single'?'single':'tandem';
-        $html='<div class="row g-3 matemate-tournament-overview"><div class="col-lg-4"><div class="card"><div class="card-header">Neues Turnier</div><div class="card-body"><p>1. Turnierart wählen</p><div class="btn-group mb-3"><a class="btn '.($kind==='tandem'?'btn-primary':'btn-outline-secondary').'" href="'.Route::_('index.php?option=com_matemate&view=tournaments&kind=tandem',false).'">Tandem</a><a class="btn '.($kind==='single'?'btn-primary':'btn-outline-secondary').'" href="'.Route::_('index.php?option=com_matemate&view=tournaments&kind=single',false).'">Schach (Einzel)</a></div><form method="post">'.$this->form('create_tournament','tournaments').'<input type="hidden" name="tournament_type" value="'.$kind.'">'.$this->field('Turniername','title','','text',true).$this->eventFields($kind);
+        $html='<div class="row g-3 matemate-tournament-overview"><div class="col-lg-4"><div class="card"><div class="card-header">Neues Turnier</div><div class="card-body"><p>1. Turnierart wählen</p><div class="btn-group mb-3"><a class="btn '.($kind==='tandem'?'btn-primary':'btn-outline-secondary').'" href="'.Route::_('index.php?option=com_matemate&view=tournaments&kind=tandem'.$query,false).'">Tandem</a><a class="btn '.($kind==='single'?'btn-primary':'btn-outline-secondary').'" href="'.Route::_('index.php?option=com_matemate&view=tournaments&kind=single'.$query,false).'">Schach (Einzel)</a></div><form method="post">'.$this->form('create_tournament','tournaments').'<input type="hidden" name="tournament_type" value="'.$kind.'">'.$this->field('Turniername','title','','text',true).$this->eventFields($kind).VenueView::picker($series,'create');
         if($kind==='single'){
             $html.=\MateMate\Component\MateMate\Administrator\Shared\StrictRules::fields();
             $html.='<div class="mb-3"><label class="form-label" for="event-discipline">2. Disziplin</label><select id="event-discipline" class="form-select" name="discipline">';
