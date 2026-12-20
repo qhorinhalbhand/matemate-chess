@@ -74,18 +74,18 @@ class Release(unittest.TestCase):
     def test_policy(self):
         feeds = runpy.run_path(str(TOOLS / 'feeds.py'))
         current = json.loads((ROOT / 'com_matemate/release.json').read_bytes())
-        for field in ('php', 'mysql', 'mariadb', 'engine', 'joomla'):
+        for field in ('php', 'mysql', 'engine', 'joomla'):
             with self.assertRaises(ValueError):
                 feeds['validate_platform'](dict(current, **{field: '0'}))
         with tempfile.TemporaryDirectory() as tmp:
             records = [dict(current, version=v, php=php, sha256='a'*64)
-                       for v, php in [('1.0.2','8.3.0'),('1.0.3-rc.1','8.5.0'),('1.0.3','8.5.0')]]
+                       for v, php in [('1.0.2','8.3.0'),('1.0.6','8.5.0'),('1.0.7-rc.1','8.5.0')]]
             feeds['write'](Path(tmp), records)
             for channel in ['stable','rc']:
                 for node in ET.parse(Path(tmp)/(channel+'.xml')).findall('update'):
                     expected = '8.3.0' if node.findtext('version') == '1.0.2' else '8.5.0'
                     self.assertEqual(node.findtext('php_minimum'), expected)
-                    self.assertEqual(node.find('supported_databases').attrib, dict(mysql='8.0.13',mariadb='10.6'))
+                    self.assertEqual(node.find('supported_databases').attrib, dict(mysql='8.0.13'))
 
     def test_channels(self):
         self.assertTrue((TOOLS / 'feeds.py').exists())

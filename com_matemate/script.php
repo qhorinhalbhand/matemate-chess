@@ -33,7 +33,7 @@ return new class implements InstallerScriptInterface {
             $meta = json_decode(file_get_contents($source.'/release.json'), true, 16, JSON_THROW_ON_ERROR);
             $accept = require $source.'/admin/src/Shared/platform-check.php';
             if ($db->getServerType() !== 'mysql'
-                || !$accept($meta, JVERSION, PHP_VERSION, $db->isMariaDb() ? 'mariadb' : 'mysql', $db->getVersion())
+                || !$accept($meta, JVERSION, PHP_VERSION, $db->getServerType(), $db->getVersion())
                 || ($meta['engine'] ?? '') !== 'InnoDB') {
                 throw new DomainException('PLATFORM');
             }

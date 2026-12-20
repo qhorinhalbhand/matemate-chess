@@ -23,14 +23,14 @@ jobs:
       fail-fast: false
       matrix:
         joomla: ['6.2.2']
-        database: [mysql, mariadb]
+        database: [mysql]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           fetch-depth: 2
       - name: Parse only changed rejection entry points on Joomla 6's original PHP floor
-        if: github.event_name == 'pull_request' && matrix.database == 'mysql'
+        if: github.event_name == 'pull_request'
         run: |
           for file in com_matemate/script.php com_matemate/admin/src/Shared/platform-check.php; do
             if ! git diff --quiet HEAD^1 HEAD -- "$file"; then
@@ -53,7 +53,6 @@ jobs:
           python3 tools/build.py
           (cd dist && sha256sum --check *.sha256)
       - name: Syntax, regression and policy checks
-        if: matrix.database == 'mysql'
         run: |
           find com_matemate tests -name '*.php' -print0 | xargs -0 -n1 php -l 2>&1 | tee "$RUNNER_TEMP/lint"
           if git grep -nE '\b(eval|shell_exec|unserialize|passthru)\s*\(' -- 'com_matemate/*.php'; then exit 1; fi
@@ -68,7 +67,6 @@ jobs:
           pip check
           playwright install chromium
       - name: Browser and reference tests
-        if: matrix.database == 'mysql'
         run: |
           source "$RUNNER_TEMP/venv/bin/activate"
           python tests/openskill-reference.py

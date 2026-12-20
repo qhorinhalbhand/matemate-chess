@@ -89,7 +89,7 @@ PY;
         }
         public function __destruct(){foreach($this->pipes as $p)if(is_resource($p))fclose($p);if(is_resource($this->process))proc_close($this->process);}
         public function sql(string $sql,array $args=[]): array {
-            // SQLite has no MySQL connection locks. Exercise contention separately on MariaDB.
+            // SQLite has no MySQL connection locks. Exercise contention separately on MySQL.
             if (preg_match('/^SELECT (?:GET|RELEASE)_LOCK\(/',$sql)) return ['rows'=>[[1]]];
             $sql=str_replace('#__','test_',$sql);$sql=preg_replace('/\s+FOR UPDATE\s*$/i','',$sql);
             fwrite($this->pipes[0],json_encode(['sql'=>$sql,'args'=>$args],JSON_THROW_ON_ERROR)."\n");
