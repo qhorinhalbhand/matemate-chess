@@ -1,4 +1,12 @@
 <?php
+namespace Joomla\CMS\Component {
+    class ComponentHelper { public static string $logo='';
+        public static function getParams($component) { return new self(); }
+        public function get($name,$default) { return self::$logo; } }
+}
+namespace Joomla\CMS\Uri {
+    class Uri { public static function root($pathOnly) { return '/chess'; } }
+}
 namespace Joomla\CMS\Language {
     class Text { public static function _($key) { return $key; } }
 }
@@ -6,11 +14,13 @@ namespace MateMate\Component\MateMate\Administrator\Shared {
     class DrawScores { public static function label($round,$id) { return " ($id)"; } }
     class MateMateService {
         public static int $loads=0;
+        public static string $status='running';
+        public static array $awards=[];
         public static function db() { return new self(); }
         public function setQuery($query) { return $this; }
         public function loadRow() { return [1]; }
         public static function tournament($id) {
-            return (object)['id'=>$id,'published'=>0,'status'=>'running','nickname_only'=>2,'title'=>'Test','rounds'=>3,'time_control'=>'5+3'];
+            return (object)['id'=>$id,'published'=>0,'status'=>self::$status,'prize_results'=>json_encode(self::$awards),'nickname_only'=>2,'title'=>'Test','rounds'=>3,'time_control'=>'5+3'];
         }
         public static function rounds($id) {
             return [(object)['id'=>1,'round_no'=>1,'status'=>'open','phase'=>'running']];
@@ -34,6 +44,8 @@ namespace MateMate\Component\MateMate\Administrator\Shared {
 namespace {
     use MateMate\Component\MateMate\Site\Service\Presentation;
     define('_JEXEC',1);
+    define('JPATH_ROOT',__DIR__.'/../com_matemate/media');
+    require __DIR__.'/../com_matemate/admin/src/Shared/Branding.php';
     require __DIR__.'/../com_matemate/admin/src/Shared/TournamentRules.php';
     require __DIR__.'/../com_matemate/admin/src/Shared/BergerSchedule.php';
     require __DIR__.'/../com_matemate/admin/src/Shared/PublicIdentity.php';
@@ -47,8 +59,8 @@ namespace {
     $user = new class {
         public int $id = 123;
         public bool $guest = false;
-        public array $rights = [];
-        public function authorise($action,$asset) { return $asset==='com_matemate' && in_array($action,$this->rights,true); }
+        public array $rights = [], $media=[];
+        public function authorise($action,$asset) { return ($asset==='com_media' && in_array($action,$this->media,true)) || $asset==='com_matemate' && in_array($action,$this->rights,true); }
     };
     foreach ([[],['matemate.report'],['core.manage']] as $rights) {
         $user->rights=$rights;
@@ -66,9 +78,10 @@ namespace {
         check(Presentation::allowed($user),'director or administrator');
     }
     $input=new class {
-        public string $revision='';
+        public string $image='', $revision='', $mode='combined';
+        public function getString($key,$default='') { return $this->image; }
         public function getInt($key,$default=0) { return $default; }
-        public function getCmd($key,$default='') { return $key==='mode'?'combined':$this->revision; }
+        public function getCmd($key,$default='') { return $key==='mode'?$this->mode:$this->revision; }
     };
     $json=Presentation::response($user,42,true,$input);
     $feed=json_decode($json,true,512,JSON_THROW_ON_ERROR);
@@ -77,6 +90,36 @@ namespace {
     check(!preg_match('/Private|Secret|7123|2000-01-01/',$json),'no personal or reporting metadata');
     $input->revision=$feed['revision'];
     check(Presentation::response($user,42,true,$input)==='{}' && \MateMate\Component\MateMate\Administrator\Shared\MateMateService::$loads===1,'skip unchanged snapshot');
+    $input->mode='awards';
+    $panels=static fn()=>json_decode(Presentation::response($user,42,true,$input),true)['panels'];
+    $service=\MateMate\Component\MateMate\Administrator\Shared\MateMateService::class;
+    $service::$awards=[['label'=>'Shared','player_ids'=>[1,2]],['label'=>'Open','player_id'=>null]];
+    check($panels()[0]['title']==='COM_MATEMATE_SCREEN_STANDINGS','no prizes before completion');
+    $service::$status='completed';
+    $awards=$panels();
+    check(count($awards)===1 && $awards[0]['rows']===[
+        ['Shared','Alex Test',1,1],['Shared','Sam','–','–'],['Open','–','–','–']
+    ],'ceremony displays frozen ties with private names and available rank and points');
+    foreach (['auto','final'] as $mode) {
+        $input->mode=$mode;
+        check(count($panels())===2 && $panels()[0]===$awards[0],'awards before standings in '.$mode);
+    }
+    $service::$awards=[];
+    $input->mode='awards';
+    check(count($panels())===1 && $panels()[0]['title']==='COM_MATEMATE_SCREEN_FINAL','no empty ceremony');
+    $logo=static fn()=>json_decode(Presentation::response($user,42,true,$input),true)['logo'];
+    $base='images/branding/matemate-chess-icon-';
+    \Joomla\CMS\Component\ComponentHelper::$logo=$base.'64.png';
+    $input->image=$base.'128.png#joomlaImage://local-images/';
+    check($logo()==='/chess/'.$base.'64.png','no custom override without Joomla media permissions');
+    foreach (['core.manage','core.create'] as $permission) {
+        $user->media=[$permission];
+        check($logo()==='/chess/'.$base.'128.png','event media override for '.$permission);
+    }
+    foreach (['https://example.org/a.png','images/../logo.png','images/test.svg','images/missing.png'] as $invalid) {
+        $input->image=$invalid;
+        check($logo()==='','ignore unsafe or missing logo');
+    }
     $user->guest=true;
     check(!Presentation::allowed($user),'guest denied');
     $t=(object)['status'=>'running'];

@@ -8,11 +8,25 @@
 4. Bei langen Listen läuft alle zehn Sekunden die nächste Seite. Das Intervall lässt sich ändern oder auf **Manuell** stellen. Die beiden Seitentasten oder die Pfeiltasten im Beamerfenster blättern weiter. In schmalen Fenstern wechseln kombinierte Tabellen seitenweise.
 5. Die Steuerung benötigt denselben Browser, dasselbe Profil, dieselbe Website und aktivierten lokalen Speicher. Sie speichert nur Anzeigeoptionen je Konto und Turnier. Nach dem Wechsel des Kontos die Beameransicht schließen und neu öffnen. Bei einer Verbindungswarnung können die sichtbaren Daten veraltet sein. Die Anzeige versucht selbstständig, die Verbindung wiederherzustellen.
 
+### Farben, Logos und Siegerehrung
+
+- Unter **Beamer steuern** den hellen oder dunklen Modus und je eine von fünf Farben für Schrift, Hintergrund, Wechselzeilen, Tabellenkopf und Akzente wählen. Vorschau und offener Beamer reagieren direkt. **Standarddesign wiederherstellen** setzt Modus und Farben auf das dunkle Standarddesign zurück. Logos, Rundenauswahl und Blätterintervall bleiben erhalten.
+- Das MateMate-Logo ist anfangs sichtbar. Ein eigenes Standardlogo lässt sich in den Komponentenoptionen im Bereich für das Erscheinungsbild über **Standardlogo für den Beamer** hinterlegen. Beide Logos lassen sich einzeln abschalten. Wer Zugriff auf die Joomla-Medienverwaltung hat, kann unter **Turnierlogo** ein anderes lokales Bild wählen. Das Feld leeren, um zum Standardlogo zurückzukehren. Unterstützt werden PNG, JPEG, GIF, WebP und AVIF unter `images/`. Die Einstellungen im Steuerfenster gelten je Browserprofil, Benutzerkonto und Turnier. Die öffentliche Turnierseite bleibt unverändert.
+- Nach Abschluss zeigt **Endergebnis** die gespeicherten Preise oberhalb der Endrangliste. Bei zu wenig Höhe erscheinen sie auf eigenen Seiten. **Automatisch** wechselt zwischen Preis- und Ranglistenseiten. **Siegerehrung** zeigt ausschließlich die Preise und erscheint nur bei vorliegenden Preisergebnissen. Geteilte Preise erhalten je eine Zeile pro Person, ein Strich steht für einen offenen Preis oder eine fehlende Angabe. Rang und Punkte beziehen sich auf die Endrangliste.
+
 ## English
 
 Open the event under tournament management, select **Open presentation view**, move that tab to the second screen and select **Full screen**. Use **Presentation controls** in the original tab. Automatic mode follows released pairings, shows current standings between rounds and includes prizes once the event is complete. Draft rounds are unavailable. Manual selection pins a round for pairings, while standings remain current. Parentheses show pre-round points, with a dash for unavailable history. Ratings and forecasts are initially hidden.
 
 Large lists rotate every ten seconds by default. Change the interval or choose **Manual** and use the page buttons or arrow keys. Narrow screens alternate combined tables. Use the same browser profile and website with local storage enabled. Close the display before changing accounts. A warning marks stale data during outages. Updates resume automatically.
+
+### Colours, logos and awards
+
+Use **Presentation controls** to choose light or dark and five shades each for text, background, alternating rows, table headers and highlights. The preview and open display update immediately. **Restore default design** restores the dark theme and colours while keeping the logos, round and rotation settings.
+
+The MateMate icon is enabled by default. Choose an optional **Default presentation logo** in the component branding options. Toggle the two logos separately. Users with Joomla Media access can choose an **Event logo** or clear the field to inherit the default. Use local PNG, JPEG, GIF, WebP or AVIF images under `images/`. These browser preferences apply per account and tournament and leave public pages unchanged.
+
+After completion, **Final standings** shows archived awards above the rankings or on separate pages when space is limited. **Automatic** alternates between awards and rankings. **Awards ceremony** shows just the awards and is available only for finalized prize results. Shared awards list each recipient separately. A dash indicates an unallocated prize or unavailable information. Rank and points refer to the final standings.
 
 ## Technical notes
 
