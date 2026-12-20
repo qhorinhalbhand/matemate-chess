@@ -31,8 +31,22 @@ namespace MateMate\Component\MateMate\Administrator\Shared {
                 (object)['id'=>2,'player_id'=>2,'snapshot_first'=>'Sam','snapshot_last'=>'Private','snapshot_nickname'=>'Secret',
                     'public_visibility'=>'first','public_first_name'=>'Sam','birth_date'=>'2000-01-01']];
         }
-        public static function isSingle($t) { return true; }
+        public static function isSingle($t) { return ($t->kind??'single')==='single'; }
+        public static function isDyp($t) { return ($t->kind??'')==='dyp'; }
+        public static function isRandom($t) { return false; }
+        public static function activeTeams($id) { return array_fill(0,8,null); }
+        public static function byes($id) { return [(object)['team_id'=>3]]; }
+        public static function matches($tid,$rid) {
+            return [(object)['team1_id'=>1,'team2_id'=>2,'forfeit'=>0],
+                    (object)['team1_id'=>4,'team2_id'=>5,'forfeit'=>1]];
+        }
         public static function singleGames($id) {
+            if ($id===43) return [
+                (object)['round_id'=>2,'white_id'=>1,'black_id'=>2,'result'=>'white'],
+                (object)['round_id'=>2,'white_id'=>2,'black_id'=>1,'result'=>''],
+                (object)['round_id'=>2,'white_id'=>3,'black_id'=>4,'result'=>'white_forfeit'],
+                (object)['round_id'=>1,'white_id'=>3,'black_id'=>4,'result'=>'white']
+            ];
             return [(object)['round_id'=>1,'board_no'=>2,'white_id'=>1,'black_id'=>2,'result'=>'white','reported_by'=>7123]];
         }
         public static function individualByes($id) { return []; }
@@ -50,6 +64,7 @@ namespace {
     require __DIR__.'/../com_matemate/admin/src/Shared/BergerSchedule.php';
     require __DIR__.'/../com_matemate/admin/src/Shared/PublicIdentity.php';
     require __DIR__.'/../com_matemate/admin/src/Shared/SingleEngine.php';
+    require __DIR__.'/../com_matemate/admin/src/Shared/ParticipantInfo.php';
     require __DIR__.'/../com_matemate/site/src/Service/Presentation.php';
 
     function check(bool $ok, string $test): void {
@@ -93,6 +108,24 @@ namespace {
     $input->mode='awards';
     $panels=static fn()=>json_decode(Presentation::response($user,42,true,$input),true)['panels'];
     $service=\MateMate\Component\MateMate\Administrator\Shared\MateMateService::class;
+    $input->mode='participants';
+    check($panels()[0]['rows']===[[1,'Alex Test'],[2,'Sam']],'sequential participant numbers with privacy');
+    $input->mode='awards';
+    $info=\MateMate\Component\MateMate\Administrator\Shared\ParticipantInfo::class;
+    $event=(object)['id'=>42];
+    $entries=array_fill(0,16,(object)['tournament_active'=>1]);
+    check($info::counts($event,$entries,null)['boards']===8,'16 players need eight boards');
+    $entries[]=(object)['tournament_active'=>1];
+    $entries[]=(object)['tournament_active'=>0];
+    $counts=$info::counts($event,$entries,null);
+    check($counts['boards']===8 && $counts['byes']===1 && $counts['inactive']===1,'odd Swiss estimate excluding inactive');
+    $event->kind='fixed';
+    check($info::counts($event,$entries,null)['boards']===8,'eight active teams');
+    $event->kind='dyp';
+    check($info::counts($event,$entries,null)['boards']===8,'four DYP matches');
+    $actual=$info::counts($event,$entries,(object)['id'=>2]);
+    check($actual['boards']===2 && $actual['byes']===1,'one played tandem match, one forfeit and a team bye');
+    check($info::counts((object)['id'=>43],$entries,(object)['id'=>2])['boards']===1,'return legs share a board and forfeits use none');
     $service::$awards=[['label'=>'Shared','player_ids'=>[1,2]],['label'=>'Open','player_id'=>null]];
     check($panels()[0]['title']==='COM_MATEMATE_SCREEN_STANDINGS','no prizes before completion');
     $service::$status='completed';

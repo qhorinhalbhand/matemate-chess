@@ -29,8 +29,38 @@
             element.style.setProperty('--' + field, values[index] || values[0]);
         }
     }
-    if (root.classList.contains('mm-controls')) {
-        const fields = [...root.querySelectorAll('[name]')];
+    const defaults = {layout:'auto', density:'normal', scale:'100'};
+    const remote = root.classList.contains('mm-controls');
+    const fields = [...root.querySelectorAll('[name]')];
+    function syncLayout(options) {
+        for (const f of fields) {
+            if (!(f.name in defaults)) continue;
+            f.value = options[f.name] ?? defaults[f.name];
+            if (!f.value) f.value = defaults[f.name];
+            if (f.name === 'scale') root.querySelector('[data-scale]').textContent = f.value + '%';
+        }
+    }
+    function updateLayout(patch) {
+        const options = {...read(), ...patch, step:0, changed:Date.now()};
+        syncLayout(options);
+        localStorage.setItem(key, JSON.stringify(options));
+        if (!remote) { settings = options; draw(); }
+    }
+    syncLayout(read());
+    for (const field of fields.filter(f => f.name in defaults)) {
+        field.addEventListener(field.type === 'range' ? 'input' : 'change', () => {
+            updateLayout({layout:'manual', [field.name]:field.value});
+        });
+    }
+    for (const b of root.querySelectorAll('[data-default]')) {
+        b.addEventListener('click', () => {
+            const field = b.dataset.default;
+            updateLayout(field === 'all' ? defaults : {[field]:defaults[field]});
+        });
+    }
+    if (remote) {
+        window.addEventListener('storage', e => { if (e.key === key) syncLayout(read()); });
+
         const initial = read();
         const lock = () => {
             root.querySelector('[name=round]').disabled = root.querySelector('[name=mode]').value === 'auto';
@@ -43,6 +73,7 @@
             localStorage.setItem(key, JSON.stringify(options));
         };
         for (const f of fields) {
+            if (f.name in defaults) continue;
             if (f.type === 'checkbox') f.checked = initial[f.name] == null ? f.defaultChecked : initial[f.name] === 1;
             else if (f.name === 'screenImage') f.value = initial[f.name] || '';
             else if ([...f.options].some(o => o.value === initial[f.name])) f.value = initial[f.name];
@@ -82,67 +113,123 @@
         showImages();
         root.classList.toggle('mm-light', settings.theme === 'light');
         if (!data) return;
-        const long = data.panels.some(panel => panel.rows.some(row => row.some(value => String(value).length > 38)));
-        const ceremony = data.panels[0].awards && data.panels.length > 1;
-        const stacked = ceremony && settings.mode === 'final' && grid.clientHeight >= (long ? 440 : 320);
-        grid.classList.toggle('mm-stacked', Boolean(stacked));
-        const columns = !ceremony && grid.clientWidth >= 1500 && !(long && data.panels.length === 1) ? 2 : 1;
-        grid.classList.toggle('mm-long', long && grid.clientWidth / columns < 1300);
-        const separate = !stacked && data.panels.length > columns;
-        const perPanel = separate || stacked ? 1 : Math.floor(columns / data.panels.length);
-        const deck = [];
-        grid.replaceChildren();
-        for (const panel of data.panels) {
-            const tables = [];
-            for (let i = 0; i < perPanel; i++) {
-                const table = document.createElement('table');
-                if (panel.awards) table.className = 'mm-awards';
-                table.append(node('caption', panel.title));
-                const header = table.createTHead().insertRow();
-                for (const name of panel.head) header.append(node('th', name));
-                table.createTBody();
-                grid.append(table);
-                tables.push(table);
-            }
-            deck.push({panel, tables});
+        if (step && renderPage) { renderPage(step); return; }
+        const manual = settings.layout === 'manual';
+        const density = manual ? settings.density : 'normal';
+        const scale = manual ? Math.max(70, Math.min(150, Number(settings.scale) || 100)) : 100;
+        const summary = data.panels.find(p => p.summary)?.summary;
+        root.querySelector('header span').textContent = data.meta + (summary ? ' · ' + summary : '');
+        // Fit tries the largest readable type first. Manual mode never overrides the director.
+        const attempts = [[scale,density]];
+        if (settings.layout === 'fit') {
+            for (let size = 100; size >= 70; size -= 5) attempts.push([size,'compact']);
         }
-        // Measure the actual template font and heading, then reserve a constant row
-        // height so the page boundaries stay put when a result arrives.
-        const first = deck[0].tables[0];
-        const row = first.tBodies[0].insertRow();
-        row.insertCell().textContent = '1';
-        const height = row.getBoundingClientRect().height;
-        const heading = first.offsetHeight - height;
-        const space = grid.clientHeight - heading - 2;
-        const available = stacked ? space - heading - parseFloat(getComputedStyle(grid).rowGap) : space;
-        const count = Math.max(1, Math.floor(available / height));
-        row.remove();
-        const awardCount = Math.min(deck[0].panel.rows.length, Math.max(1, Math.floor(count / 2)));
-        const counts = stacked ? [awardCount, Math.max(1, count - awardCount)] : deck.map(() => count);
-        const lengths = deck.map((d,i) => Math.max(1, Math.ceil(d.panel.rows.length / (counts[i] * perPanel))));
-        pages = separate ? lengths.reduce((a,b) => a+b) : Math.max(...lengths);
-        page = (page + step + pages) % pages;
-        let offset = 0;
-        deck.forEach(({panel,tables}, index) => {
-            const local = separate ? page - offset : page % lengths[index];
-            offset += lengths[index];
-            tables.forEach((table, i) => {
-                if (local < 0 || local >= lengths[index]) { table.remove(); return; }
-                const count = counts[index];
-                const start = (local * perPanel + i) * count;
-                const body = table.tBodies[0];
-                for (const values of panel.rows.slice(start, start + count)) {
-                    const tr = body.insertRow();
-                    for (const value of values) tr.insertCell().append(node('span', value));
-                }
-                if (!panel.rows.length && !i) {
-                    const cell = body.insertRow().insertCell();
-                    cell.colSpan = panel.head.length;
-                    cell.textContent = panel.empty;
-                } else if (!body.rows.length && i) table.remove();
+        for (const [size,spacing] of attempts) {
+            grid.style.fontSize = 'max(14px, ' + size + '%)';
+            grid.dataset.density = spacing;
+            const layout = measure();
+            renderPage = layout.render;
+            pages = layout.pages;
+            if (pages === 1) break;
+        }
+        renderPage(0);
+    }
+
+    let renderPage;
+    function measure() {
+        const panels = data.panels;
+        const ceremony = panels[0].awards && panels.length > 1;
+        const style = getComputedStyle(grid);
+        const em = parseFloat(style.fontSize);
+        const gap = parseFloat(style.rowGap);
+        const space = grid.clientHeight - 1;
+        const stacked = ceremony && settings.mode === 'final' && space >= 18 * em;
+        const wide = panels.some(p => p.head.length >= 4 && !p.ranking);
+        const columns = !ceremony && grid.clientWidth >= (wide ? 76 : 62) * em + gap ? 2 : 1;
+        const separate = !stacked && panels.length > columns;
+        const split = columns === 2 && panels.length === 1;
+        const width = (grid.clientWidth - gap * (columns - 1)) / columns;
+        grid.classList.toggle('mm-narrow', width < 30 * em);
+        grid.classList.toggle('mm-stacked', Boolean(stacked));
+        grid.replaceChildren();
+        // Measure complete tables at their final width. Freeze column widths before
+        // removing off-page rows, so late results and short pages don't resize names.
+        const deck = panels.map(panel => {
+            const table = document.createElement('table');
+            table.style.width = width + 'px';
+            if (panel.awards) table.className = 'mm-awards';
+            table.append(node('caption', panel.title));
+            const header = table.createTHead().insertRow();
+            panel.head.forEach((name,i) => {
+                const th = node('th', name);
+                const compact = panel.awards ? i >= 2 : i === 0 || (i > 1 && (panel.ranking || i === panel.head.length - 1));
+                if (compact) th.className = 'mm-value';
+                header.append(th);
             });
+            const body = table.createTBody();
+            for (const values of panel.rows) {
+                const row = body.insertRow();
+                values.forEach((value,i) => {
+                    const cell = row.insertCell();
+                    cell.className = header.cells[i].className;
+                    cell.append(node('span', value));
+                });
+            }
+            if (!panel.rows.length) {
+                const cell = body.insertRow().insertCell();
+                cell.colSpan = panel.head.length;
+                cell.textContent = panel.empty;
+            }
+            grid.append(table);
+            return {table,header,rows:[...body.rows]};
         });
-        root.querySelector('output').textContent = (page + 1) + ' / ' + pages;
+        for (const {table,header} of deck) {
+            const ratio = Math.min(1, width / table.getBoundingClientRect().width);
+            const widths = [...header.cells].map(cell => cell.getBoundingClientRect().width * ratio);
+            table.style.tableLayout = 'fixed';
+            widths.forEach((w,i) => header.cells[i].style.width = w + 'px');
+        }
+        for (const d of deck) {
+            const body = d.table.tBodies[0].getBoundingClientRect();
+            d.heading = d.table.getBoundingClientRect().height - body.height;
+            d.heights = d.rows.map(row => row.getBoundingClientRect().height);
+            d.total = body.height;
+        }
+        const shared = stacked ? space - gap - deck[0].heading - deck[1].heading : 0;
+        const awards = stacked ? Math.min(deck[0].total, Math.max(shared / 2, shared - deck[1].total)) : 0;
+        const lengths = deck.map((d,i) => {
+            const capacity = stacked ? (i ? shared - awards : awards) : space - d.heading;
+            d.chunks = [];
+            let remaining = 0;
+            d.rows.forEach((row,index) => {
+                if (!index || d.heights[index] > remaining) {
+                    d.chunks.push([]);
+                    remaining = capacity;
+                }
+                d.chunks.at(-1).push(row);
+                remaining -= d.heights[index];
+            });
+            d.table.tBodies[0].replaceChildren();
+            d.tables = split ? [d.table, d.table.cloneNode(true)] : [d.table];
+            return Math.ceil(d.chunks.length / d.tables.length);
+        });
+        const pages = separate ? lengths.reduce((a,b) => a+b) : Math.max(...lengths);
+        return {pages, render(step) {
+            page = step ? (page + step + pages) % pages : Math.min(page, pages - 1);
+            let offset = 0;
+            grid.replaceChildren();
+            deck.forEach(({tables,chunks},i) => {
+                const local = separate ? page - offset : page % lengths[i];
+                offset += lengths[i];
+                tables.forEach((table,j) => {
+                    const chunk = chunks[local * tables.length + j];
+                    if (!chunk) return;
+                    table.tBodies[0].replaceChildren(...chunk);
+                    grid.append(table);
+                });
+            });
+            root.querySelector('output').textContent = (page + 1) + ' / ' + pages;
+        }};
     }
 
     async function poll() {
@@ -159,7 +246,7 @@
             const result = await fetch(url, {cache:'no-store', signal:current.signal});
             if (request !== current) return;
             if ([401,403,404].includes(result.status) || result.redirected) {
-                data = null;
+                data = renderPage = null;
                 logo.removeAttribute('src');
                 showImages();
                 grid.replaceChildren();
@@ -171,6 +258,7 @@
             if (!result.ok) throw Error();
             const next = await result.json();
             if (current !== request) return;
+            if (warning.textContent && !next.revision) { warning.textContent = ''; draw(); }
             warning.textContent = '';
             if (next.revision) {
                 if (next.scene !== data?.scene) page = 0;
@@ -198,13 +286,18 @@
     }
     window.addEventListener('storage', event => {
         if (event.key !== key) return;
+        const previous = settings;
         settings = read();
-        rotate();
+        syncLayout(settings);
+        if (previous.seconds !== settings.seconds) rotate();
         draw(Number(settings.step) || 0);
-        poll();
+        if (['mode','round','ratings','screenImage'].some(k => settings[k] !== previous[k])) poll();
     });
-    window.addEventListener('resize', () => draw());
+    new ResizeObserver(() => draw()).observe(grid);
+    document.addEventListener('fullscreenchange', () => draw());
+    document.fonts.ready.then(() => draw());
     window.addEventListener('keydown', e => {
+        if (e.target.closest?.('input,select')) return;
         if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') draw(e.key === 'ArrowRight' ? 1 : -1);
     });
     root.querySelector('button').addEventListener('click', () =>
