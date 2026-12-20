@@ -30,6 +30,16 @@ namespace Joomla\CMS {
         public static function getDate(){return new class {public function toSql(){return '2026-12-06 12:00:00';} public function format($fmt){return '2026-12-06';}};}
     }
 }
+namespace Joomla\CMS\Form {
+    class Form {
+        private \SimpleXMLElement $xml;
+        public function __construct(string $name) {}
+        public function setDatabase(\Joomla\Database\DatabaseInterface $db) {}
+        public function load(string $xml) { $this->xml=new \SimpleXMLElement($xml); }
+        public function getLabel(string $key) { return (string)$this->xml->field['label']; }
+        public function getInput(string $key) { return '<input name="'.$this->xml->field['name'].'">'; }
+    }
+}
 namespace Joomla\CMS\MVC\Controller { class BaseController {} }
 namespace Joomla\CMS\Session { class Session {public static bool $valid=true; public static function checkToken($method){return self::$valid;}} }
 namespace Joomla\CMS\HTML { class HTMLHelper {public static function _($name){return '<input type="hidden" name="test-token" value="1">';}} }

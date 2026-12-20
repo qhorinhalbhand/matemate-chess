@@ -92,7 +92,8 @@ final class Presentation
         }
         if (self::canSelectImage($user)) {
             $form=new Form('com_matemate.screen');
-            $form->load('<form><field name="screenImage" type="media" types="images" asset="com_matemate" preview="false" label="COM_MATEMATE_SCREEN_OVERRIDE" /></form>');
+            $form->setDatabase(S::db());
+            $form->load('<form><field name="screenImage" type="media" types="images" asset_id="com_matemate" preview="false" label="COM_MATEMATE_SCREEN_OVERRIDE" /></form>');
             $html.=$form->getLabel('screenImage').$form->getInput('screenImage');
         }
         return $html.'</fieldset></details></div>';
