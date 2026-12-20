@@ -192,7 +192,10 @@ for (const panel of document.querySelectorAll('[data-duel]')) {
         if (preset === 'blitzcup') {
             field('qual_time').value = '3+2';
             const mainTime = form.elements.namedItem('time_control');
-            if (mainTime) mainTime.value = '3+2';
+            if (mainTime) {
+                mainTime.value = '3+2';
+                mainTime.dispatchEvent(new Event('input'));
+            }
         }
         field('discipline').value = 'auto';
         field('rating').value = preset === 'blitzcup' ? 'blitz' : 'event';
@@ -247,4 +250,33 @@ for (const panel of document.querySelectorAll('[data-rules]')) {
     mode.addEventListener('change',syncRules);
     discipline?.addEventListener('change',syncRules);
     syncRules();
+}
+
+for (const panel of document.querySelectorAll('details[data-prizes]')) {
+    const refresh = () => {
+        const used = new Set();
+        let count = 0;
+        for (const priority of panel.querySelectorAll('[data-priority]')) {
+            const active = priority.valueAsNumber > 0;
+            if (active) count++;
+            const check = (input,group) => {
+                const key = group + input.valueAsNumber;
+                const enabled = active && input.valueAsNumber > 0;
+                input.setCustomValidity(enabled && used.has(key) ? panel.dataset.duplicate : '');
+                if (enabled) used.add(key);
+            };
+            check(priority,'priority');
+            const limit = priority.closest('.row').querySelector('input[type=number]:not([data-priority])');
+            if (limit) {
+                limit.required = active;
+                // Separate age groups by type. Rating ceilings need not be unique.
+                if (!limit.name.endsWith('_limit]')) check(limit,limit.name.split('_').at(-1));
+            }
+        }
+        panel.querySelector('[data-prize-count]').textContent = count;
+    };
+    panel.addEventListener('input',refresh);
+    panel.addEventListener('change',refresh);
+    panel.addEventListener('invalid',()=>{ panel.open=true; },true);
+    refresh();
 }

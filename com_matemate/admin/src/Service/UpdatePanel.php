@@ -108,7 +108,7 @@ final class UpdatePanel
         $form = static fn(string $task): string => '<form method="post" class="my-2">'.HTMLHelper::_('form.token')
             .'<input type="hidden" name="matemate_task" value="software_'.$task.'">';
         $html = '<details class="matemate-section mt-3"><summary>'.$t('TITLE').' · '.ReleaseInfo::VERSION.'</summary>'
-            .'<p>'.$t('BACKUP').'</p><p>Joomla 6.2.2 – 6.x · PHP ≥ 8.5.0 · MySQL ≥ 8.0.13 / MariaDB ≥ 10.6 · InnoDB</p>';
+            .'<p>'.$t('BACKUP').'</p><p>Joomla 6.2.2 – 6.x · PHP ≥ 8.5.0 · MySQL ≥ 8.0.13 · InnoDB</p>';
         $version = '';
         try {
             $site = self::site();

@@ -6,6 +6,7 @@ use MateMate\Component\MateMate\Administrator\Shared\PlayerPicker;
 use MateMate\Component\MateMate\Administrator\Shared\AgeClass as PickerAge;
 require_once __DIR__.'/../Shared/PlayerPicker.php';
 use Joomla\CMS\Factory;
+use MateMate\Component\MateMate\Administrator\Shared\InitialRating;
 use MateMate\Component\MateMate\Administrator\Shared\SeedRating;
 use MateMate\Component\MateMate\Administrator\Shared\Maintenance;
 use MateMate\Component\MateMate\Administrator\Shared\Ranking;
@@ -98,6 +99,9 @@ class AdminRenderer
     {
         if (!Rules::canFrontendManage(Factory::getApplication()->getIdentity())) throw new \RuntimeException('Keine Berechtigung zur Turnierleitung.',403);
         $this->frontend=true;
+        Factory::getApplication()->getDocument()->getWebAssetManager()->registerAndUseScript(
+            'com_matemate.time-control', 'com_matemate/time-control.js', ['version'=>'auto'], ['defer'=>true]
+        );
         if ($id) {
             $t=S::tournament($id);
             if (!$t || $t->status === 'completed') return '<p>Turnier nicht gefunden.</p>';
@@ -141,11 +145,15 @@ class AdminRenderer
         foreach([''=>'Keine Angabe','f'=>'Weiblich','m'=>'Männlich','d'=>'Divers'] as $k=>$label)$html.='<option value="'.$k.'"'.($value===$k?' selected':'').'>'.$label.'</option>';
         return $html.'</select></div>';
     }
-    private function prizeFields(?object $t=null, string $kind='single'): string
+    private function prizeFields(?object $t=null, string $kind='single', bool $open=false): string
     {
         $c=$t?json_decode((string)($t->prize_config??''),true):PrizeEngine::NEW_TOURNAMENT_DEFAULTS;
         $c=PrizeEngine::validate(is_array($c)?$c:PrizeEngine::DEFAULTS,$t?(string)PickerAge::year($t):null);
-        $html='<fieldset class="mb-3"><legend class="h6">Preise</legend><p class="small">Punktwerte 1–14, keine Doppelvergabe. 0 bedeutet kein Sonderpreis. '.(class_exists(Text::class) ? S::h(Text::_('COM_MATEMATE_AGE_PRIZE_RULE')) : '').' Ein Preis je Person; höherer Punktwert hat Vorrang. Gleichplatzierte teilen sich den Preis, sofern keine Entscheidung hinterlegt ist.</p>';
+        $count=count(array_intersect_key($c,array_flip(PrizeEngine::KEYS)));
+        $label=static fn($key)=>class_exists(Text::class) ? S::h(Text::_('COM_MATEMATE_PRIZE_'.$key)) : $key;
+        $html='<details class="mb-3" data-prizes data-duplicate="'.$label('DUPLICATE').'"'.($open?' open':'').'>'
+            .'<summary>'.$label('CATEGORIES').' – <span data-prize-count>'.$count.'</span> '.$label('CONFIGURED').'</summary>'
+            .'<fieldset class="mt-2"><legend class="visually-hidden">'.$label('CATEGORIES').'</legend><p class="small">Punktwerte 1–14, keine Doppelvergabe. 0 bedeutet kein Sonderpreis. '.(class_exists(Text::class) ? S::h(Text::_('COM_MATEMATE_AGE_PRIZE_RULE')) : '').' Ein Preis je Person; höherer Punktwert hat Vorrang. Gleichplatzierte teilen sich den Preis, sofern keine Entscheidung hinterlegt ist.</p>';
         if ($t && !isset($t->ranking_config) && isset($t->id)) {
             $html .= '<label><input type="checkbox" name="prizes[share_ties]" value="1"'.(!empty($c['share_ties'])?' checked':'').'> '
                 .Text::_('COM_MATEMATE_RANK_LEGACY').'</label>';
@@ -162,7 +170,7 @@ class AdminRenderer
             if($age){$u=$key[0]==='u';$suffix=$u?'_year':'_age';$fieldLabel=$u?'Jahrgang':'Alter';
                 $html.='<div class="col-3"><input aria-label="'.$fieldLabel.' '.S::h($label).'" class="form-control" type="number" min="'.($u?1900:1).'" max="'.($u?9999:120).'" name="prizes['.$key.$suffix.']" value="'.((int)($c[$key.$suffix]??0)?:'').'" placeholder="'.$fieldLabel.'"></div>';
             }
-            $html.='<div class="col"><input aria-label="Punktwert '.S::h($label).'" class="form-control" type="number" required min="'.($rank?1:0).'" max="14" name="prizes['.$key.']" value="' .(int)($c[$key]??0).'"></div>'
+            $html.='<div class="col"><input data-priority aria-label="Punktwert '.S::h($label).'" class="form-control" type="number" required min="'.($rank?1:0).'" max="14" name="prizes['.$key.']" value="' .(int)($c[$key]??0).'"></div>'
                 .'<div class="col-12"><label class="d-block small">'.S::h($amountLabel).'<input class="form-control" maxlength="60" name="prizes['.$key.'_amount]" value="'.S::h($c[$key.'_amount']??'').'" aria-label="'.S::h($amountLabel.' '.$label).'"></label></div></div>';
             if ($contenders && !empty($c[$key])) {
                 $html .= '<label>'.Text::_('COM_MATEMATE_RANK_PRIZE').' · '.S::h($label)
@@ -183,7 +191,8 @@ class AdminRenderer
             if (in_array($source,['classic','opening'],true)) continue;
             $html.='<p data-rating-discipline="'.S::h($source).'"'.($source===$discipline?'':' hidden').'>Wertungspreis · '.Ratings::seedLabel((object)['discipline'=>$source]).'</p>';
         }
-        return $html.'</fieldset>';
+        if ($t && isset($t->id)) $html.='<button class="btn btn-primary">'.S::h(Text::_('COM_MATEMATE_PRIZE_SAVE')).'</button>';
+        return $html.'</fieldset></details>';
     }
     private function organisationFields(?object $t): string
     {
@@ -267,7 +276,7 @@ class AdminRenderer
     private function prizeControls(object $t): string
     {
         $id=(int)$t->id;$user=Factory::getApplication()->getIdentity();$html='';
-        if($t->status!=='completed'&&$this->canEdit())$html.='<details class="mb-3"><summary>Preise konfigurieren</summary><form method="post">'.$this->form('change_prizes','tournaments',$id).'<input type="hidden" name="tournament_id" value="'.$id.'">'.$this->prizeFields($t).'<button class="btn btn-primary">Preise speichern</button></form></details>';
+        if($t->status!=='completed'&&$this->canEdit())$html.='<form method="post">'.$this->form('change_prizes','tournaments',$id).'<input type="hidden" name="tournament_id" value="'.$id.'">'.$this->prizeFields($t,'single',Factory::getApplication()->getInput()->getCmd('prize_error')==='edit').'</form>';
         return $html;
     }
     private function prizeResults(object $t): string
@@ -398,15 +407,15 @@ class AdminRenderer
     {
         $html = '';
         foreach (['openskill'=>'tandem', 'glicko2'=>'chess960'] as $system=>$key) {
-            $value = R::display($states[$system]['rating'] ?? 1500);
+            $value = R::display($states[$system]['rating'] ?? InitialRating::config($key)['fixed']);
             $html .= '<div>'.$this->field(Ratings::LABELS[$system], $key.'_elo', $value, 'number', true, 'step="any"');
+            $html .= '<input type="hidden" name="original_'.$key.'_elo" value="'.$value.'">';
             if (!$states && $system==='glicko2') {
                 $html .= '<label><input class="form-check-input" type="checkbox" name="estimate_960" value="1"> '
                     .S::h(Text::_('COM_MATEMATE_ESTIMATE_960')).'</label>';
             }
             if ($states) {
-                $html .= '<input type="hidden" name="original_'.$key.'_elo" value="'.$value.'">'
-                    .'<label><input class="form-check-input" type="checkbox" name="reset_'.$key.'" value="1"> '
+                $html .= '<label><input class="form-check-input" type="checkbox" name="reset_'.$key.'" value="1"> '
                     .Text::_('COM_MATEMATE_RESET_UNCERTAINTY').' ('.Ratings::LABELS[$system].')</label>';
             }
             $html .= '</div>';
@@ -501,7 +510,7 @@ class AdminRenderer
             $html.='</select></label>'.\MateMate\Component\MateMate\Administrator\Shared\Qualification::fields().'</fieldset>'.$this->ratingModeField();
         }
         $html.=$this->seedFields(null);
-        $html.=$this->field('Runden (Schweizer System / MonsterDYP)','rounds',5,'number',true,'min="1" max="30"').$this->nameMode($kind==='tandem'?1:2).OpeningBook::commentField(null).$this->prizeFields(null,$kind).'<div class="form-check mb-3"><input class="form-check-input" type="checkbox" name="published" id="pub" value="1"><label class="form-check-label" for="pub">Auf Webseite anzeigen</label></div><button class="btn btn-primary">Turnier anlegen</button></form></div></div></div>';
+        $html.=$this->field('Runden (Schweizer System / MonsterDYP)','rounds',5,'number',true,'min="1" max="30"').$this->nameMode($kind==='tandem'?1:2).OpeningBook::commentField(null).$this->prizeFields(null,$kind,Factory::getApplication()->getInput()->getCmd('prize_error')==='create').'<div class="form-check mb-3"><input class="form-check-input" type="checkbox" name="published" id="pub" value="1"><label class="form-check-label" for="pub">Auf Webseite anzeigen</label></div><button class="btn btn-primary">Turnier anlegen</button></form></div></div></div>';
         $html.='<div class="col-lg-8"><div class="card"><div class="card-header">Turnierübersicht</div>'.$this->overviewFilters('tournaments').'<div class="table-responsive"><table class="table table-striped mb-0"><thead><tr><th>Turnier</th><th>Datum</th><th>Modus</th><th>Status</th><th></th></tr></thead><tbody>';
         foreach($list as $x)$html.='<tr><td>'.S::h($x->title).'</td><td>'.S::h(EventDetails::overviewSummary($x)).'</td><td>'.S::h(S::formatLabel($x)).'<br><small>'.S::h(R::modeLabel($x->rating_mode)).'</small></td><td>'.S::h(Text::_('COM_MATEMATE_FILTER_'.strtoupper($x->status))).((int)$x->archived?' · Archiv':'').'</td><td><a class="btn btn-sm btn-primary" href="'.$this->url('tournaments',(int)$x->id).'">Öffnen</a></td></tr>';
         if(!$list)$html.='<tr><td colspan="5">Noch keine Turniere vorhanden.</td></tr>';

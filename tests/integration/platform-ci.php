@@ -4,16 +4,17 @@ if (PHP_SAPI !== 'cli' || getenv('GITHUB_ACTIONS') !== 'true' || $argc !== 5) ex
 [, $site, $expected, $engine, $mode] = $argv;
 require $site.'/configuration.php';
 $c = new JConfig();
-if ($c->db !== 'mmci'.str_replace('.','',$expected) || !in_array($c->host,['localhost','127.0.0.1:43306'],true)
-    || !in_array($c->dbprefix,['ci_','up_'],true)) exit(2);
+if ($c->db !== 'mmci'.str_replace('.','',$expected) || $c->host!=='localhost'
+    || !in_array($c->dbprefix,['ci_','up_','rc_'],true)) exit(2);
 define('_JEXEC',1);
 require $site.'/libraries/src/Version.php';
 $v = \Joomla\CMS\Version::MAJOR_VERSION.'.'.\Joomla\CMS\Version::MINOR_VERSION.'.'.\Joomla\CMS\Version::PATCH_VERSION;
 $db = new mysqli($c->host,$c->user,$c->password,$c->db);
 $version = $db->query('SELECT VERSION()')->fetch_row()[0];
-$actual = stripos($version,'MariaDB') !== false ? 'mariadb' : 'mysql';
+$actual = $db->query("SELECT @@version_comment")->fetch_row()[0];
+if ($engine!=='mysql' || $db->server_version<80013 || !preg_match('/^\d+\.\d+\.\d+(?:-|$)/',$version)) exit(3);
 echo "Joomla $v / PHP ".PHP_VERSION." / $actual $version\n";
-if ($v !== $expected || $actual !== $engine || PHP_MAJOR_VERSION !== 8 || PHP_MINOR_VERSION !== 5) exit(3);
+if ($v !== $expected || PHP_MAJOR_VERSION !== 8 || PHP_MINOR_VERSION !== 5) exit(3);
 $table = $c->dbprefix.'extensions';
 $plugin = " WHERE type='plugin' AND folder='behaviour' AND element='compat6'";
 if ($mode === 'disable') $db->query("UPDATE $table SET enabled=0".$plugin);
@@ -33,6 +34,7 @@ foreach ($tables as [$name,$storage]) {
             'players'=>['automatic_960'],
             'tournament_players'=>['seed_rating','seed_source','seed_manual','seed_internal','seed_audit'],
         ][$suffix=substr($name,strlen($prefix))]??[];
+        if ($c->dbprefix==='rc_') $added=[];
         if ($added) {
             $columns = array_column($db->query("SHOW COLUMNS FROM $name")->fetch_all(MYSQLI_ASSOC), 'Field');
             $old = array_diff($columns,$added);
@@ -42,6 +44,9 @@ foreach ($tables as [$name,$storage]) {
             }
             $fields = implode(',',array_map(static fn($field)=>chr(96).str_replace(chr(96),str_repeat(chr(96),2),$field).chr(96),$old));
             $digest = hash('sha256',serialize($db->query("SELECT $fields FROM $name ORDER BY id")->fetch_all()));
+        } elseif ($c->dbprefix==='rc_' && $name===$prefix.'players') {
+            // Column defaults can change without rewriting any stored player value.
+            $digest=hash('sha256',serialize($db->query("SELECT * FROM $name ORDER BY id")->fetch_all()));
         } else {
             $digest = $db->query("CHECKSUM TABLE $name")->fetch_row()[1];
         }

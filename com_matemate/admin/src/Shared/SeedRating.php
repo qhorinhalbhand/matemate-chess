@@ -54,6 +54,12 @@ final class SeedRating
         if ($system) {
             $value=$entry[$system==='glicko2'?'entry_chess960_elo':'entry_elo'];
             if (!empty($states[$system]['played'])) $internal='played';
+            elseif (isset($states[$system]['initial'])) {
+                if ($states[$system]['initial']['source']==='manual' || !empty($states[$system]['manual_estimate'])) {
+                    $internal='estimate';
+                }
+            }
+            // Older models have no source metadata. Preserve their existing seeding convention.
             elseif ($value!=1500 && ($system!=='glicko2' || empty($player->automatic_960))) $internal='estimate';
         }
         $entry['seed_internal']=$internal;

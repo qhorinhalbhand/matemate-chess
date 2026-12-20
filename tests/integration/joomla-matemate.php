@@ -98,4 +98,13 @@ verify($p->club==='Testclub' && $p->birth_date==='1997-02-12' && $p->dwz==1580
 feed('dsb',$csv);
 C::refreshAll();
 verify(S::player($dsbId)->birth_date==='1997-02-12' && S::player($dsbId)->club==='Testclub','Keep precise date and missing club');
+if (class_exists(\MateMate\Component\MateMate\Administrator\Shared\InitialRating::class)) {
+    foreach ([$dsbId=>1540,$newId=>2000] as $pid=>$expected) {
+        foreach (['openskill','glicko2'] as $system) {
+            $state=M::state($pid,$system);
+            verify($state['rating']==$expected && $state['initial']['value']==$expected && $state['provisional']
+                && !$state['played'] && !M::history($pid,false),'One-time catalog rating after refresh '.$system);
+        }
+    }
+}
 echo 'Joomla '.JVERSION.PHP_EOL;

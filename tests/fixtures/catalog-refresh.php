@@ -63,6 +63,7 @@ check('Club selection, repeated import, cross-source identity conflicts and loca
     if ($run(['NU21'])!==[1,0,0,0] || $run(['NU22','NU23'])!==[2,0,0,0]) return false;
     if ($run(array_column($rows,'external_id'))!==[0,0,3,2]) return false;
     $id = (int)C::search('NU21')[0]->player_id;
+    if (S::player($id)->tandem_elo!=1505 || S::player($id)->chess960_elo!=1505) return false;
     C::unlink($id,'fide','550');
     try { C::create('fide','550',C::digest(C::search('550')[0]),'One','Club'); return false; }
     catch (DomainException $ok) {}

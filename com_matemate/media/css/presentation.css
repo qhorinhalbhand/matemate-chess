@@ -19,7 +19,7 @@ body:has(.mm-screen) { overflow:hidden }
 .mm-screen caption { caption-side:top; color:var(--accent); padding:.25em; font-weight:700; text-align:left }
 .mm-screen tr:nth-child(odd) { background:var(--stripe) }
 .mm-screen td,.mm-screen th { box-sizing:border-box; text-align:left; color:inherit; padding:.15em .22em; border:none; overflow:hidden; overflow-wrap:anywhere; vertical-align:middle }
-.mm-screen th { white-space:nowrap; background:var(--accent); color:var(--back) }
+.mm-screen th { white-space:nowrap; background:var(--heading,var(--accent)); color:var(--back) }
 .mm-screen th:first-child:not(:nth-last-child(2)) { width:2.5em }
 .mm-screen th:last-child:not(:nth-child(2)) { width:3.8em }
 .mm-screen td { height:2.8em }
@@ -31,4 +31,23 @@ body:has(.mm-screen) { overflow:hidden }
     .mm-screen header,.mm-screen footer { gap:.25em }
     .mm-screen td { height:5.2em }
     .mm-screen td span { -webkit-line-clamp:4 }
+}
+
+.mm-controls .mm-preview { background:var(--back); color:var(--ink); padding:.75em; margin:.4em; max-width:32rem }
+.mm-preview strong { color:var(--accent) }
+.mm-preview div { padding:.2em .5em }
+.mm-preview div:first-of-type { background:var(--heading); color:var(--back); font-weight:bold }
+.mm-preview div:nth-of-type(even) { background:var(--stripe) }
+.mm-screen header img { height:2.25em; max-width:14vw; object-fit:contain; background:white; border-radius:.2em; padding:.1em }
+.mm-screen header img[hidden] { display:none }
+.mm-screen .mm-stacked { flex-direction:column }
+.mm-screen .mm-stacked table { flex:none; width:100% }
+.mm-screen table.mm-awards th:first-child { width:36% }
+.mm-screen table.mm-awards th:nth-child(3) { width:2.5em }
+.mm-screen .mm-awards td:nth-child(2) { color:var(--accent); font-weight:750 }
+.mm-screen table.mm-awards th:nth-child(2) { white-space:normal }
+@media(max-width:600px) {
+    .mm-screen table.mm-awards th:first-child { width:32% }
+    .mm-screen table.mm-awards th:nth-child(3) { width:2em }
+    .mm-screen table.mm-awards th:last-child { width:3em }
 }

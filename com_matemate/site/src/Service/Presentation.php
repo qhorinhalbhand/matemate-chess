@@ -3,7 +3,11 @@ namespace MateMate\Component\MateMate\Site\Service;
 
 \defined('_JEXEC') or die;
 
+use Joomla\CMS\Component\ComponentHelper;
 use Joomla\CMS\Factory;
+use Joomla\CMS\Form\Form;
+use Joomla\CMS\Uri\Uri;
+use MateMate\Component\MateMate\Administrator\Shared\Branding;
 use Joomla\CMS\Language\Text;
 use Joomla\CMS\Router\Route;
 use MateMate\Component\MateMate\Administrator\Shared\BergerSchedule;
@@ -17,13 +21,18 @@ use MateMate\Component\MateMate\Administrator\Shared\TournamentRules as Rules;
 /** Read-only projection. Only display strings cross the live endpoint. */
 final class Presentation
 {
-    private const MODES = ['auto','pairs','standings','combined','final'];
+    private const MODES = ['auto','pairs','standings','combined','final','awards'];
 
     public static function allowed(object $user): bool
     {
         return !$user->guest && (Rules::canFrontendManage($user)
             || $user->authorise('core.admin','com_matemate')
             || ($user->authorise('core.manage','com_matemate') && $user->authorise('core.edit','com_matemate')));
+    }
+
+    private static function canSelectImage(object $user): bool
+    {
+        return $user->authorise('core.manage','com_media') || $user->authorise('core.create','com_media');
     }
 
     private static function label(string $key): string
@@ -47,7 +56,7 @@ final class Presentation
 
     public static function controls(object $user, int $id): string
     {
-        if (!self::allowed($user) || $id<1 || !S::tournament($id)) return '';
+        if (!self::allowed($user) || $id<1 || !($t=S::tournament($id))) return '';
         $html='<div class="mm-controls"'.self::assets($user,$id).'><a class="btn btn-primary" target="_blank" rel="noopener" href="'
             .self::url($id,false).'">'.self::label('open').'</a><details><summary>'.self::label('controls').'</summary>';
         $rounds=[0=>self::label('latest')];
@@ -55,7 +64,9 @@ final class Presentation
             $no=(int)$round->round_no;
             if (self::released($round)) $rounds[$no]=$no;
         }
-        foreach (['mode'=>array_combine(self::MODES,array_map(self::label(...),self::MODES)), 'round'=>$rounds,
+        $modes=self::MODES;
+        if (!self::awards($t)) $modes=array_values(array_diff($modes,['awards']));
+        foreach (['mode'=>array_combine($modes,array_map(self::label(...),$modes)), 'round'=>$rounds,
             'theme'=>['dark'=>self::label('dark'),'light'=>self::label('light')],
             'seconds'=>[10=>'10 s',5=>'5 s',20=>'20 s',30=>'30 s',0=>self::label('manual')]] as $key=>$values) {
             $html.='<label>'.self::label($key).' <select name="'.$key.'">';
@@ -64,7 +75,28 @@ final class Presentation
         }
         $html.='<label><input type="checkbox" name="ratings"> '.self::label('ratings').'</label>';
         foreach (['prev','next'] as $action) $html.='<button type="button" class="btn btn-secondary" data-step="'.($action==='prev'?-1:1).'">'.self::label($action).'</button>';
-        return $html.'</details></div>';
+        $html.='<fieldset><legend>'.self::label('design').'</legend>';
+        foreach (['ink','back','stripe','heading','accent'] as $field) {
+            $html.='<label>'.self::label($field).' <select name="'.$field.'" data-color>';
+            foreach (['turquoise','blue','green','gold','purple'] as $index=>$color) {
+                if (!$index && !in_array($field,['heading','accent'],true)) $color='default';
+                $html.='<option value="'.$index.'">'.self::label($color).'</option>';
+            }
+            $html.='</select></label>';
+        }
+        $html.='<button type="button" class="btn btn-secondary" data-reset>'.self::label('reset').'</button>'
+            .'<div class="mm-preview"><strong>'.self::label('standings').'</strong><div>'.self::label('player').'</div>'
+            .'<div>1 · Alex</div><div>2 · Sam</div></div>';
+        foreach (['brand','logo'] as $field) {
+            $html.='<label><input type="checkbox" checked name="'.$field.'"> '.self::label($field).'</label>';
+        }
+        if (self::canSelectImage($user)) {
+            $form=new Form('com_matemate.screen');
+            $form->setDatabase(S::db());
+            $form->load('<form><field name="screenImage" type="media" types="images" asset_id="com_matemate" preview="false" label="COM_MATEMATE_SCREEN_OVERRIDE" /></form>');
+            $html.=$form->getLabel('screenImage').$form->getInput('screenImage');
+        }
+        return $html.'</fieldset></details></div>';
     }
 
     public static function response(object $user,int $id,bool $live,?object $input): string
@@ -75,7 +107,8 @@ final class Presentation
         if (!$live) {
             return '<section class="mm-screen"'.self::assets($user,$id).' data-url="'.self::url($id,true).'" data-stale="'
                 .S::h(self::label('stale')).'" data-denied="'.S::h(self::label('denied')).'">'
-                .'<header><strong></strong><span></span></header><div class="mm-columns"></div>'
+                .'<header><img hidden data-brand src="'.S::h(Uri::root(true).'/media/com_matemate/images/branding/matemate-chess-icon-128.png').'" alt="MateMate Chess">'
+                .'<strong></strong><span></span><img hidden data-logo alt="'.S::h(self::label('logo')).'"></header><div class="mm-columns"></div>'
                 .'<footer><button type="button">'.self::label('fullscreen').'</button><span role="alert"></span>'
                 .'<span>'.self::label('page').' <output></output></span></footer></section>';
         }
@@ -83,17 +116,21 @@ final class Presentation
         if (!in_array($mode,self::MODES,true)) $mode='auto';
         $number=$mode==='auto'?0:$input->getInt('round',0);
         $ratings=$input->getInt('ratings')===1;
-        $revision=self::revision($t,[$user->id,$mode,$number,$ratings]);
+        $image=self::canSelectImage($user)?$input->getString('screenImage',''):'';
+        if ($image==='') $image=(string)ComponentHelper::getParams('com_matemate')->get('screen_logo','');
+        $revision=self::revision($t,[$user->id,$mode,$number,$ratings,$image]);
         if ($revision===$input->getCmd('revision','')) return '{}';
         $round=self::selectRound($t,S::rounds($id),$number);
         if ($mode==='auto') $mode=self::automatic($t,$round);
+        $logo=$image!=='' && strlen($image)<=1024?Branding::localLogo($image):'';
+        if ($mode==='awards' && !self::awards($t)) $mode='final';
         if ($mode==='final' && $t->status!=='completed') $mode='standings';
         $panels=self::panels($t,$round,$mode,$ratings);
         $title=$t->title;
         $status=self::label(match ($t->status) {'completed'=>'completed','planned'=>'planned',default=>'running'});
         $meta=$status.' · '.self::label('round').' '.(int)($round->round_no??0).'/'.(int)$t->rounds.' · '.$t->time_control;
         $scene=$mode.'.'.($round->id??0);
-        return json_encode(compact('revision','title','meta','scene','panels'),JSON_THROW_ON_ERROR|JSON_HEX_TAG);
+        return json_encode(compact('revision','title','meta','scene','panels','logo'),JSON_THROW_ON_ERROR|JSON_HEX_TAG);
     }
 
     // One scoped aggregate request on unchanged polls. Include same-second changes,
@@ -145,6 +182,13 @@ final class Presentation
             ?'standings':'pairs';
     }
 
+    // Never re-run allocation here. The archived awards already resolve ties and eligibility.
+    private static function awards(object $t): array
+    {
+        if ($t->status!=='completed') return [];
+        return json_decode((string)($t->prize_results??''),true)?:[];
+    }
+
     private static function panels(object $t,?object $round,string $mode,bool $ratings): array
     {
         $tid=(int)$t->id;
@@ -166,21 +210,26 @@ final class Presentation
             $panels[]=['title'=>self::label('pairs'),'head'=>[self::label('board'),self::label($single?'white':'team1'),
                 self::label($single?'black':'team2'),self::label('score')],'rows'=>$rows,'empty'=>self::label('waiting')];
         }
-        if ($mode!=='pairs') {
-            $rows=[];
-            foreach (S::visibleStandings($tid) as $row) {
-                $rows[]=[(int)$row->rank,isset($row->player)?$name((int)$row->player->player_id):$team($row->players),$row->points];
+        if ($mode==='pairs') return $panels;
+        $rows=$scores=[];
+        foreach (S::visibleStandings($tid) as $row) {
+            $ids=isset($row->player)?[$row->player->player_id]:array_column($row->players,'id');
+            foreach ($ids as $pid) $scores[$pid]=[(int)$row->rank,$row->points];
+            $rows[]=[(int)$row->rank,isset($row->player)?$name((int)$row->player->player_id):$team($row->players),$row->points];
+        }
+        if (in_array($mode,['final','awards'],true)) {
+            $winners=[];
+            foreach (self::awards($t) as $award) {
+                foreach ($award['player_ids']??[$award['player_id']??0] as $pid) {
+                    $winners[]=[$award['label'],$name((int)$pid),...($scores[$pid]??['–','–'])];
+                }
             }
+            if ($winners) $panels[]=['title'=>self::label('awards'),'awards'=>true,
+                'head'=>[self::label('prize'),self::label('winner'),'#',self::label('points')],'rows'=>$winners];
+        }
+        if ($mode!=='awards') {
             $panels[]=['title'=>self::label($mode==='final'?'final':'standings'),
                 'head'=>['#',self::label($single||S::isDyp($t)?'player':'team'),self::label('points')],'rows'=>$rows,'empty'=>self::label('waiting')];
-        }
-        if ($mode==='final') {
-            $rows=[];
-            foreach (json_decode((string)($t->prize_results??''),true)?:[] as $award) {
-                $ids=$award['player_ids']??array_filter([$award['player_id']??null]);
-                $rows[]=[$award['label'],implode(' + ',array_map($name,$ids))?:'–'];
-            }
-            if ($rows) $panels[]=['title'=>self::label('prizes'),'head'=>[self::label('prize'),self::label('winner')],'rows'=>$rows];
         }
         return $panels;
     }

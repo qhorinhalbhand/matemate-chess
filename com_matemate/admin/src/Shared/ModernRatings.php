@@ -74,17 +74,17 @@ final class ModernRatings
         return $state;
     }
 
-    public static function initialize(object $player): void
+    public static function initialize(object $player,array $initial): void
     {
         $pid = (int)$player->id;
         $now = Factory::getDate()->toSql();
         foreach (self::SYSTEMS as $system=>$field) {
             $config = self::config($system);
-            $rating = (float)$player->$field ?: 1500.0;
+            $rating = (float)$player->$field;
             $state = $system === 'openskill'
                 ? ['mu'=>OpenSkill::toMu($rating),'sigma'=>$config['max_sigma']]
                 : ['rating'=>$rating,'rd'=>$config['rd'],'volatility'=>$config['volatility']];
-            $state += ['played'=>0,'initialized'=>$now,'last_played'=>null,'updated'=>$now,'anchor'=>$now];
+            $state += ['initial'=>$initial[$system],'played'=>0,'initialized'=>$now,'last_played'=>null,'updated'=>$now,'anchor'=>$now];
             self::insert('ratings',['player_id'=>$pid,'system'=>$system,'revision'=>0,'reserved'=>0,
                 'model'=>self::json(self::normalize($state))]);
         }
@@ -149,6 +149,7 @@ final class ModernRatings
             if ($change) {
                 $rating = (float)$data[$field];
                 if (!is_finite($rating) || $rating < 100 || $rating > 5000) throw new \InvalidArgumentException('Wertung außerhalb des Bereichs 100–5000.');
+                if (isset($after['initial'])) $after['manual_estimate']=true;
                 if ($system==='openskill') $after['mu'] = OpenSkill::toMu($rating);
                 else $after['rating'] = $rating;
             }

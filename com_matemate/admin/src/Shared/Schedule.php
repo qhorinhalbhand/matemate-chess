@@ -11,7 +11,7 @@ require_once __DIR__.'/ScheduleLinks.php';
 final class Schedule
 {
     use ScheduleLinks;
-    public const LABELS = 'invalid badtime baddate limit stale locked phase confirm script mode single individual consecutive recurring partial add day sort date copy remove name note internal tentative extra reserve game tie armageddon third placement qualifier consolation winners losers grand reset planned conditional after cancelled private event kind time end state done started drawn next before proposal apply cancel move fill wizard start until max duration pause lunch resume repeat daily weekly fortnight monthly ordinal days weeks interval generate shift delta minutes all change export locale required omitted playoff duel leg stage capacity merge replace keep daycount combine suggest risk';
+    public const LABELS = 'invalid badtime baddate limit stale locked phase confirm script mode single individual consecutive recurring partial add day sort date copy remove name note internal tentative extra reserve game tie armageddon third placement qualifier consolation winners losers grand reset planned conditional after cancelled private event kind time end state done started drawn next before proposal apply cancel move fill wizard start until max duration calculate pause lunch resume repeat daily weekly fortnight monthly ordinal days weeks interval generate shift delta minutes all change export locale required omitted playoff duel leg stage capacity merge replace keep daycount combine suggest risk';
 
     private static function check(bool $valid, string $key='invalid'): void
     {

@@ -1,13 +1,12 @@
-# Plattform ab MateMate Chess 1.0.3
+# Plattform ab MateMate Chess 1.0.6
 
-[1.0.3 Stable](releases/1.0.3.md) setzt die neuen Mindestanforderungen um. Die interne Testversion wurde nicht veröffentlicht. Frühere Pakete behalten ihre ursprünglichen Anforderungen.
+[1.0.6 Stable](releases/1.0.6.md) beendet die Unterstützung für MariaDB dauerhaft. Ausschließlich MySQL mit InnoDB wird entwickelt, getestet und über die Updatequellen unterstützt. Keine automatische Datenbankumstellung und keine zusätzliche Herstellersperre bei manueller Installation. Frühere Pakete behalten ihre ursprünglichen Anforderungen.
 
 | Komponente | Untergrenze | Teststrategie |
 | --- | --- | --- |
 | Joomla | 6.2.2 innerhalb 6.x | Minimum und neueste stabile 6.x, identische Version nur einmal |
 | PHP | 8.5.0 | Aktueller stabiler 8.5-Patch, alle Warnungen auswerten |
 | MySQL | 8.0.13 | Eigener InnoDB-Lauf |
-| MariaDB | 10.6 | Eigener InnoDB-Lauf |
 
 [Joomla 6.2](https://manual.joomla.org/docs/get-started/technical-requirements/) nennt PHP 8.3 als Untergrenze und empfiehlt 8.4. PHP 8.5 ist die zusätzliche Projektanforderung. [PHP-Support](https://www.php.net/supported-versions.php) und [Änderungen in 8.5](https://www.php.net/manual/en/migration85.deprecated.php) vor jeder Freigabe prüfen. Eine Untergrenze ist keine Zusicherung für noch ungeprüfte spätere PHP-Zweige. Joomla 7 bleibt ausgeschlossen.
 
@@ -27,6 +26,10 @@
 - Releaseüberprüfung und Wartung in #66 und #68. PHP 8.6 und spätere Stände nach bestätigter Joomla-Eignung isoliert testen. Erst nach Abnahme Unterstützung zusagen. Joomla 7 separat unter #65 verfolgen. Keine eigenständige Änderung der Mindeststände.
 
 ## Nachweise und Grenzen
+
+[Aktuelle MySQL-Prüfungen](tests-1.0.6.md)
+
+### Historische Prüfung von 1.0.3
 
 Nur isolierte Joomla-Installationen und synthetische Spieler. Die erste [GitHub-Prüfung](https://github.com/qhorinhalbhand/matemate-chess/actions/runs/50128583320) lief unter Joomla 6.2.2, PHP 8.5.14, MySQL 8.0.46 und MariaDB 11.4.14. Neuinstallation, HTTP-Spielerprofil und Update des unveränderten Pakets 1.0.2 über den Joomla-Installer erfolgreich. Der Test setzt behaviour/compat6 ausschließlich in CI auf 0 und prüft diesen Zustand nochmals. Die Mindestversion war zugleich die neueste stabile Joomla 6.
 

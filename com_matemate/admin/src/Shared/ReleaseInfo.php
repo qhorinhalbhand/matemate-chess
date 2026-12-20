@@ -5,7 +5,7 @@ use Joomla\CMS\Language\Text;
 
 final class ReleaseInfo
 {
-    public const VERSION = '1.0.6-rc.1';
+    public const VERSION = '1.0.6';
 
     /** Local release snapshot. Only an explicit release retires a planned entry. */
     private const PLAN = [

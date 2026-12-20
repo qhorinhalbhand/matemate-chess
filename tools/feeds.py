@@ -33,8 +33,12 @@ def validate_platform(record):
     # Never reinterpret immutable assets through the requirements of a later release.
     if order(record['version']) <= order('1.0.2'):
         return
-    required = dict(php='8.5.0', mysql='8.0.13', mariadb='10.6', engine='InnoDB',
+    required = dict(php='8.5.0', mysql='8.0.13', engine='InnoDB',
                     joomla=r'6\.(?:2\.(?:[2-9]|[1-9][0-9]+)|(?:[3-9]|[1-9][0-9]+)\.[0-9]+)$')
+    if order(record['version']) < order('1.0.6'):
+        required['mariadb'] = '10.6'
+    elif 'mariadb' in record:
+        raise ValueError('Unexpected database in release metadata')
     if any(record.get(key) != value for key, value in required.items()):
         raise ValueError('Platform policy mismatch')
 
@@ -90,7 +94,9 @@ def write(out, records):
         ET.SubElement(ET.SubElement(update, 'tags'), 'tag').text = stage
         ET.SubElement(update, 'targetplatform', name='joomla', version=record['joomla'])
         ET.SubElement(update, 'php_minimum').text = record['php']
-        ET.SubElement(update, 'supported_databases', mysql=record['mysql'], mariadb=record['mariadb'])
+        databases = ET.SubElement(update, 'supported_databases', mysql=record['mysql'])
+        if order(v) < order('1.0.6') and 'mariadb' in record:
+            databases.set('mariadb', record['mariadb'])
         if record['security']:
             ET.SubElement(update, 'security').text = str(record['security'])
         if stage == 'stable':

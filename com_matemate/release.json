@@ -1,10 +1,9 @@
 {
-  "version": "1.0.6-rc.1",
-  "summary": "Test release for round management, board order, tournament seeds and live presentation. Back up files and database before testing.",
+  "version": "1.0.6",
+  "summary": "Round management, seeding, initial ratings, scheduling and live awards. MySQL 8.0.13+ with InnoDB only. Back up files and database before updating.",
   "security": 0,
   "php": "8.5.0",
   "mysql": "8.0.13",
-  "mariadb": "10.6",
   "joomla": "6\\.(?:2\\.(?:[2-9]|[1-9][0-9]+)|(?:[3-9]|[1-9][0-9]+)\\.[0-9]+)$",
   "engine": "InnoDB"
 }

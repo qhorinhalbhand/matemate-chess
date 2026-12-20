@@ -1,5 +1,12 @@
 # MateMate Chess
 
+## [1.0.6 Stable](docs/releases/1.0.6.md) · 20.12.2026
+
+- Enthält die Rundenverwaltung, Punktebuchungen, Schweizer Brettvergabe, Setzwertungen und Saalanzeige aus dem RC.
+- Neue Tandem- und Chess960-Wertungen mit Startwert 1200 oder konfigurierbarer Katalogschätzung. Bestehende Profile bleiben erhalten.
+- Planungsvorschläge, Rundendauer und kompakte Preisverwaltung. Beamer mit Vorschau, Farben, Logos und Siegerehrung.
+- Dauerhaft ausschließlich MySQL mit InnoDB. CI prüft die Migration von 1.0.5 und 1.0.6-rc.1 getrennt.
+
 ## 1.0.6-rc.1 · 19.12.2026 · Vorabversion
 
 - Auslosungen privat prüfen, veröffentlichen, starten, bestätigen und bei Bedarf wieder öffnen. Unbegonnene Auslosungen kontrolliert zurücknehmen. Nachmeldungen und Korrekturen der Besetzung auch bei später bemerkten Fehlern ermöglichen.

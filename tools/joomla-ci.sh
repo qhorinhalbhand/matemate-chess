@@ -15,24 +15,11 @@ upgrade=$(mktemp -d)
 unzip -q "$site.zip" -d "$upgrade"
 dbpass=$(openssl rand -hex 20)
 dbname="mmci${1//./}"
-case "$2" in
-  mysql)
-    sudo systemctl start mysql
-    mysql -uroot -proot -e "CREATE DATABASE $dbname; CREATE USER '$dbname'@'localhost' IDENTIFIED BY '$dbpass'; GRANT ALL ON $dbname.* TO '$dbname'@'localhost';"
-    mysql -uroot -proot -e 'SELECT VERSION()'
-    dbhost=localhost ;;
-  mariadb)
-    docker run --rm --detach --name mmdb -p 127.0.0.1:43306:3306 \
-      -e MARIADB_RANDOM_ROOT_PASSWORD=1 -e MARIADB_DATABASE="$dbname" -e MARIADB_USER="$dbname" \
-      -e MARIADB_PASSWORD="$dbpass" mariadb:11.4
-    for attempt in {1..60}; do
-      if docker exec mmdb healthcheck.sh --connect --innodb_initialized; then break; fi
-      sleep 2
-    done
-    docker exec mmdb healthcheck.sh --connect --innodb_initialized
-    dbhost=127.0.0.1:43306 ;;
-  *) exit 2 ;;
-esac
+[[ "$2" == mysql ]]
+sudo systemctl start mysql
+mysql -uroot -proot -e "CREATE DATABASE $dbname; CREATE USER '$dbname'@'localhost' IDENTIFIED BY '$dbpass'; GRANT ALL ON $dbname.* TO '$dbname'@'localhost';"
+mysql -uroot -proot -e 'SELECT VERSION()'
+dbhost=localhost
 export MM_QA_USER=ciuser MM_QA_PASSWORD="$(openssl rand -hex 20)"
 echo "::add-mask::$MM_QA_PASSWORD"
 install_core() {
@@ -80,24 +67,37 @@ kill "$server"
 wait "$server" || true
 trap - EXIT
 
-install_core "$upgrade" up_
-php tests/integration/platform-ci.php "$upgrade" "$1" "$2" disable
-curl -fsSL --retry 3 https://github.com/qhorinhalbhand/matemate-chess/releases/download/v1.0.5/MateMate_Chess_1.0.5.zip -o "$upgrade.zip"
-echo "636ebb32e16a0794556ff5a98cdadbae3ebd268014e666f850419efdf435f600  $upgrade.zip" | sha256sum -c
-php "$upgrade/cli/joomla.php" extension:install --path="$upgrade.zip"
-for suite in matemate ratings openings; do
-  php "tests/integration/joomla-$suite.php" "$upgrade" --synthetic-local-test
+# Both published bases have independent Joomla tables and test data.
+for base in 1.0.5 1.0.6-rc.1; do
+  if [[ "$base" == 1.0.5 ]]; then
+    port=18081
+    prefix=up_
+    checksum=636ebb32e16a0794556ff5a98cdadbae3ebd268014e666f850419efdf435f600
+  else
+    port=18082
+    prefix=rc_
+    checksum=5bc496c0e0d2af9472afb42fca44b83afac72e20d0cb7137861abc89088d551d
+    upgrade=$(mktemp -d)
+    unzip -q "$site.zip" -d "$upgrade"
+  fi
+  install_core "$upgrade" "$prefix"
+  php tests/integration/platform-ci.php "$upgrade" "$1" "$2" disable
+  curl -fsSL --retry 3 "https://github.com/qhorinhalbhand/matemate-chess/releases/download/v$base/MateMate_Chess_$base.zip" -o "$upgrade.zip"
+  echo "$checksum  $upgrade.zip" | sha256sum -c
+  php "$upgrade/cli/joomla.php" extension:install --path="$upgrade.zip"
+  for suite in matemate ratings openings; do
+    php "tests/integration/joomla-$suite.php" "$upgrade" --synthetic-local-test
+  done
+  php tests/integration/platform-ci.php "$upgrade" "$1" "$2" snapshot > "$upgrade.before"
+  sed -i 's/public \$sef = true;/public $sef = false;/' "$upgrade/configuration.php"
+  php -S 127.0.0.1:$port -t "$upgrade" >"$upgrade.server.log" 2>&1 &
+  server=$!
+  trap 'kill "$server" 2>/dev/null || true' EXIT
+  sleep 1
+  MM_QA_FROM="$base" python tests/integration/upgrade-browser.py http://127.0.0.1:$port dist/*.zip --synthetic-local-test
+  check_web_log "$upgrade.server.log"
+  php tests/integration/platform-ci.php "$upgrade" "$1" "$2" snapshot > "$upgrade.after"
+  diff -u "$upgrade.before" "$upgrade.after"
+  php tests/integration/platform-ci.php "$upgrade" "$1" "$2" verify
+  echo "Upgrade from $base verified with unchanged MateMate data"
 done
-php tests/integration/platform-ci.php "$upgrade" "$1" "$2" snapshot > "$upgrade.before"
-sed -i 's/public \$sef = true;/public $sef = false;/' "$upgrade/configuration.php"
-php -S 127.0.0.1:18081 -t "$upgrade" >"$upgrade.server.log" 2>&1 &
-server=$!
-trap 'kill "$server" 2>/dev/null || true' EXIT
-sleep 1
-MM_QA_FROM=1.0.5 python tests/integration/upgrade-browser.py http://127.0.0.1:18081 dist/*.zip --synthetic-local-test
-check_web_log "$upgrade.server.log"
-php tests/integration/platform-ci.php "$upgrade" "$1" "$2" snapshot > "$upgrade.after"
-diff -u "$upgrade.before" "$upgrade.after"
-php tests/integration/platform-ci.php "$upgrade" "$1" "$2" verify
-echo "Upgrade verified with unchanged MateMate data"
-if [[ "$2" == mariadb ]]; then docker stop mmdb; fi
