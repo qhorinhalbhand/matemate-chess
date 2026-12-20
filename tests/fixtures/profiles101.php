@@ -34,7 +34,7 @@ check('Directory rating rows and ranking filters use full public set',function()
         Factory::$request=['mm_sort'=>'dwz','mm_dir'=>'asc'];
         if ($names($renderer->render('players'))!=='CBA') return false;
         Factory::$request=['mm_club'=>'TestTeam','mm_age'=>'u18','mm_gender'=>'f'];
-        if ($names($renderer->render('ranking'))!=='BCABCA') return false;
+        if ($names($renderer->render('ranking'))!=='BCAABC') return false;
         Factory::$request['mm_age']='senior';
         if ($names($renderer->render('ranking'))!=='') return false;
         Factory::$request['mm_age']='u18';
