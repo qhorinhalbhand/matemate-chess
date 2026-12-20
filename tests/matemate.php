@@ -18,12 +18,14 @@ foreach (['5.4.7','6.0.0','6.1.9','6.2.0','6.2.1','6.2.2','6.2.10','6.3.0','6.10
     $supported=version_compare($candidate,'6.2.2','>=') && version_compare($candidate,'7.0.0','<');
     verifyMate((bool)preg_match('/^'.$release['joomla'].'/',$candidate)===$supported,'Update platform '.$candidate);
 }
-$input=['rapid_elo'=>1910,'elo'=>1920,'dwz'=>1930,'blitz_elo'=>1940,'chess960_elo'=>1580];
-foreach ($input as $key=>$expected) {
-    verifyMate(RatingEngine::initial960($input)===$expected,'Initial Chess960 estimate from '.$key);
-    unset($input[$key]);
+foreach ([
+    [1800,1900,1820],[2000,1850,1970],[1400,null,1400],[null,1750,1750],[950,0,950],
+    [0,-5,1200],['abc',1900,1900],['1450x',6000,1200],[1800,1903,1821],
+] as [$dwz,$elo,$expected]) {
+    verifyMate(RatingEngine::initial960(compact('dwz','elo'))===$expected,'Initial rating '.$expected);
 }
-verifyMate(RatingEngine::initial960(['elo'=>0,'dwz'=>-1])===1500,'Fallback start value');
+verifyMate(RatingEngine::initial960(['rapid_elo'=>1280,'blitz_elo'=>1450])===1280,'Prefer rapid');
+verifyMate(RatingEngine::initial960(['rapid_elo'=>0,'blitz_elo'=>990])===990,'Fallback blitz');
 foreach (['admin/src/Service/AdminRenderer.php','site/src/Service/SiteRenderer.php'] as $name) {
     $content=file_get_contents($root.$name);
     verifyMate(str_contains($content,'Branding::') && !str_contains($content,'Tournament-Companion'),'Shared branding in '.$name);
