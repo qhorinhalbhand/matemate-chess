@@ -129,9 +129,11 @@ final class TournamentRules
     public static function permissionForTask(string $task, int $playerId = 0): string
     {
         return match ($task) {
+            'save_venue'=>'matemate.organize',
+            'delete_venue'=>'core.delete',
             'save_opening', 'save_player' => $playerId > 0 ? 'core.edit' : 'core.create',
             'create_tournament' => 'core.create',
-            'change_rule_profile' => 'core.edit',
+            'change_venue', 'change_rule_profile' => 'core.edit',
             'create_consolation' => 'core.create',
             'delete_opening', 'delete_player', 'delete_tournament' => 'core.delete',
             'edit_round', 'correct_result', 'single_correct', 'correct_single_pairings' => 'matemate.correct',
@@ -146,6 +148,9 @@ final class TournamentRules
     public static function canAdminTask(object $user, string $task, int $playerId = 0): bool
     {
         if (($user->guest ?? false) || !$user->authorise('core.manage', 'com_matemate')) return false;
+        if (in_array($task,['save_venue','delete_venue'],true)) {
+            return self::canManageSeries($user) && ($task==='save_venue' || $user->authorise('core.delete','com_matemate'));
+        }
         $permission = self::permissionForTask($task, $playerId);
         if ($user->authorise($permission, 'com_matemate')) return true;
         if (in_array($task, ['save_player','delete_player','delete_tournament'], true)) return false;
@@ -176,7 +181,7 @@ final class TournamentRules
             'round_state','edit_round','remove_adjustment','add_participants','set_participant_active','remove_participant','add_point_adjustment',
             'create_fixed_team','delete_team','randomize_teams','set_start_numbers','set_team_name','generate_round',
             'set_result','single_result','correct_result','single_correct','correct_single_pairings',
-            'finalize_tournament','change_ranking','change_prizes','change_seed','change_nickname_only','change_round_count','change_rating_mode',
+            'finalize_tournament','change_venue','change_ranking','change_prizes','change_seed','change_nickname_only','change_round_count','change_rating_mode',
             'toggle_published','toggle_archived',
         ], true);
     }

@@ -72,7 +72,7 @@ class DisplayController extends BaseController
                 }
             } catch (\Throwable $e) {
                 $message = $e->getMessage();
-                $app->enqueueMessage(str_starts_with($message,'COM_MATEMATE_RANK_') ? \Joomla\CMS\Language\Text::_($message) : $message, 'error');
+                $app->enqueueMessage((str_starts_with($message,'COM_MATEMATE_RANK_') || str_starts_with($message,'COM_MATEMATE_VENUE_')) ? \Joomla\CMS\Language\Text::_($message) : $message, 'error');
             } finally {
                 if ($locked ?? false) UpdateGuard::unlock(Service::db());
             }

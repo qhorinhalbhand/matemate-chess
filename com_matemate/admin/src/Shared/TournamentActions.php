@@ -44,6 +44,16 @@ final class TournamentActions
             case 'delete_player':
                 Service::deletePlayer($input->post->getInt('id'));
                 break;
+            case 'save_venue':
+                Venues::save($input->post->getInt('id'),(array)$input->post->get('venue',[],'raw'));
+                break;
+            case 'delete_venue':
+                Venues::remove($input->post->getInt('id'));
+                break;
+            case 'change_venue':
+                Service::setVenue($input->post->getInt('tournament_id'),
+                    Venues::choice($input->post,Factory::getApplication()->getIdentity(),true));
+                break;
             case 'save_opening':
                 OpeningBook::save($input->post->getInt('id'),$input->post->getString('opening_name'),$input->post->getString('opening_moves'));
                 break;
@@ -59,7 +69,11 @@ final class TournamentActions
                     $input->post->getInt('rules_confirm')===1,$input->post->getString('rules_revision'));
                 break;
             case 'create_tournament':
+                $user=Factory::getApplication()->getIdentity();
+                $sid=$input->post->getInt('new_series');
+                if ($sid && !TournamentRules::canManageSeries($user)) throw new \DomainException('COM_MATEMATE_VENUE_INVALID');
                 $id = Service::createTournament([
+                    'new_series'=>$sid,'venue'=>Venues::choice($input->post,$user,true),
                     'rule_mode'=>$input->post->getCmd('rule_mode','club'),'rules_confirm'=>$input->post->getInt('rules_confirm'),
                     'official'=>$input->post->getCmd('official','none'),'acceleration'=>$input->post->getCmd('acceleration','none'),
                     'event_comment'=>$input->post->getString('event_comment',''),

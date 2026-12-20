@@ -173,6 +173,7 @@ return new class implements InstallerScriptInterface {
                 'ko_winner' => "INT UNSIGNED NULL",
             ],
             'series'=>[
+                'venue_snapshot' => "TEXT NULL",
                 'ranking_order' => "VARCHAR(80) NULL",
             ],
             'tournaments'=>[
@@ -187,6 +188,7 @@ return new class implements InstallerScriptInterface {
                 'expected_entries' => "INT UNSIGNED NOT NULL DEFAULT 0",
                 'ko_plan' => "MEDIUMTEXT NULL",
                 'event_comment' => "TEXT NULL",
+                'venue_snapshot' => "TEXT NULL",
                 'opening_plan' => "TEXT NULL",
             ],
             'rounds'=>[
