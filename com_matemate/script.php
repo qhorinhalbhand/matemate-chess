@@ -213,6 +213,12 @@ return new class implements InstallerScriptInterface {
         if (!$db->setQuery("SHOW INDEX FROM $catalog WHERE Key_name = 'idx_catalog_club'")->loadObject()) {
             $db->setQuery("ALTER TABLE $catalog ADD INDEX idx_catalog_club (source,club_id,club)")->execute();
         }
+        $db->setQuery('CREATE TABLE IF NOT EXISTS `#__matemate_migrations` (
+            `migration_id` VARCHAR(80) NOT NULL PRIMARY KEY
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4')->execute();
+        require_once JPATH_ADMINISTRATOR.'/components/com_matemate/src/Shared/Chess960Migration.php';
+        $counts = \MateMate\Component\MateMate\Administrator\Shared\Chess960Migration::run($db);
+        if ($counts) $this->details .= ' chess960='.json_encode($counts);
         return true;
     }
 

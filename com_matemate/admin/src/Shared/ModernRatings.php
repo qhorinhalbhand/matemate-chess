@@ -79,15 +79,21 @@ final class ModernRatings
         $pid = (int)$player->id;
         $now = Factory::getDate()->toSql();
         foreach (self::SYSTEMS as $system=>$field) {
-            $config = self::config($system);
-            $rating = (float)$player->$field;
-            $state = $system === 'openskill'
-                ? ['mu'=>OpenSkill::toMu($rating),'sigma'=>$config['max_sigma']]
-                : ['rating'=>$rating,'rd'=>$config['rd'],'volatility'=>$config['volatility']];
-            $state += ['initial'=>$initial[$system],'played'=>0,'initialized'=>$now,'last_played'=>null,'updated'=>$now,'anchor'=>$now];
+            $state = self::initialModel($system,(float)$player->$field,$now,$initial[$system]);
             self::insert('ratings',['player_id'=>$pid,'system'=>$system,'revision'=>0,'reserved'=>0,
-                'model'=>self::json(self::normalize($state))]);
+                'model'=>self::json($state)]);
         }
+    }
+
+    public static function initialModel(string $system,float $rating,string $now,?array $initial): array
+    {
+        $config = self::config($system);
+        $state = $system === 'openskill'
+            ? ['mu'=>OpenSkill::toMu($rating),'sigma'=>$config['max_sigma']]
+            : ['rating'=>$rating,'rd'=>$config['rd'],'volatility'=>$config['volatility']];
+        if ($initial !== null) $state['initial']=$initial;
+        $state += ['played'=>0,'initialized'=>$now,'last_played'=>null,'updated'=>$now,'anchor'=>$now];
+        return self::normalize($state);
     }
 
     public static function states(array $playerIds): array

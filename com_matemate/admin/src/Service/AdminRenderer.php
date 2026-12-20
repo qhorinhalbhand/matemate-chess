@@ -435,13 +435,15 @@ class AdminRenderer
     {
         $html = '';
         foreach (['openskill'=>'tandem', 'glicko2'=>'chess960'] as $system=>$key) {
+            if (!$states && $system==='glicko2') {
+                $html .= '<div>'.$this->field(Ratings::LABELS[$system], 'chess960_elo', '', 'number', false,
+                    'step="any" min="100" max="5000" aria-describedby="estimate-960"')
+                    .'<div id="estimate-960" class="form-text">'.S::h(Text::_('COM_MATEMATE_ESTIMATE_960')).'</div></div>';
+                continue;
+            }
             $value = R::display($states[$system]['rating'] ?? InitialRating::config($key)['fixed']);
             $html .= '<div>'.$this->field(Ratings::LABELS[$system], $key.'_elo', $value, 'number', true, 'step="any"');
             $html .= '<input type="hidden" name="original_'.$key.'_elo" value="'.$value.'">';
-            if (!$states && $system==='glicko2') {
-                $html .= '<label><input class="form-check-input" type="checkbox" name="estimate_960" value="1"> '
-                    .S::h(Text::_('COM_MATEMATE_ESTIMATE_960')).'</label>';
-            }
             if ($states) {
                 $html .= '<label><input class="form-check-input" type="checkbox" name="reset_'.$key.'" value="1"> '
                     .Text::_('COM_MATEMATE_RESET_UNCERTAINTY').' ('.Ratings::LABELS[$system].')</label>';
