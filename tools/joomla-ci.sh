@@ -70,9 +70,11 @@ trap - EXIT
 # Both published bases have independent Joomla tables and test data.
 for base in 1.0.5 1.0.6-rc.1; do
   if [[ "$base" == 1.0.5 ]]; then
+    port=18081
     prefix=up_
     checksum=636ebb32e16a0794556ff5a98cdadbae3ebd268014e666f850419efdf435f600
   else
+    port=18082
     prefix=rc_
     checksum=5bc496c0e0d2af9472afb42fca44b83afac72e20d0cb7137861abc89088d551d
     upgrade=$(mktemp -d)
@@ -88,11 +90,11 @@ for base in 1.0.5 1.0.6-rc.1; do
   done
   php tests/integration/platform-ci.php "$upgrade" "$1" "$2" snapshot > "$upgrade.before"
   sed -i 's/public \$sef = true;/public $sef = false;/' "$upgrade/configuration.php"
-  php -S 127.0.0.1:18081 -t "$upgrade" >"$upgrade.server.log" 2>&1 &
+  php -S 127.0.0.1:$port -t "$upgrade" >"$upgrade.server.log" 2>&1 &
   server=$!
   trap 'kill "$server" 2>/dev/null || true' EXIT
   sleep 1
-  MM_QA_FROM="$base" python tests/integration/upgrade-browser.py http://127.0.0.1:18081 dist/*.zip --synthetic-local-test
+  MM_QA_FROM="$base" python tests/integration/upgrade-browser.py http://127.0.0.1:$port dist/*.zip --synthetic-local-test
   check_web_log "$upgrade.server.log"
   php tests/integration/platform-ci.php "$upgrade" "$1" "$2" snapshot > "$upgrade.after"
   diff -u "$upgrade.before" "$upgrade.after"
