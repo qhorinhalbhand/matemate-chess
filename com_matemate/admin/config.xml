@@ -4,6 +4,7 @@
     <field name="age_group" type="number" label="COM_MATEMATE_AGE_GROUP" description="COM_MATEMATE_AGE_GLOBAL_HINT" default="0" min="0" max="120" step="1" filter="integer" validate="number" />
   </fieldset>
   <fieldset name="branding" label="COM_MATEMATE_BRANDING" description="COM_MATEMATE_BRANDING_DESC">
+    <field name="screen_logo" type="media" types="images" label="COM_MATEMATE_SCREEN_DEFAULT_LOGO" description="COM_MATEMATE_ORGANIZER_LOGO_DESC" filter="string" preview="false" />
     <field name="show_organizer" type="radio" layout="joomla.form.field.radio.switcher" label="COM_MATEMATE_SHOW_ORGANIZER" default="0" filter="integer">
       <option value="0">JNO</option>
       <option value="1">JYES</option>
