@@ -11,6 +11,7 @@ $people=[person(1,1980,'m'),person(2,1970,'m'),person(3,2012,'f'),person(4,2010,
 test('Creation form uses new podium values and editing preserves historic values',function(){
     $renderer=new AdminRenderer();
     $fields=new ReflectionMethod($renderer,'prizeFields');
+    if (!str_contains($fields->invoke($renderer,null,'single',true),' open>')) return false;
     $legacy=(object)['event_date'=>'2025-01-01','prize_config'=>null];
     $custom=(object)['event_date'=>'2025-01-01','prize_config'=>'{"rank1":5,"rank2":4,"rank3":3}'];
     foreach([[$fields->invoke($renderer),[14,13,12]],[$fields->invoke($renderer,$legacy),[10,9,8]],[$fields->invoke($renderer,$custom),[5,4,3]]] as [$html,$expected]){

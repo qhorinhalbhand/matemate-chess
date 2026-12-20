@@ -13,11 +13,11 @@ with sync_playwright() as p:
         page.set_default_timeout(2500)
         page.set_content(f"""<html lang="de" style="color-scheme:{'dark' if width==360 else 'light'}">
             <main class="matemate-admin"><form>
-            <input name="rounds" type="number" value="7">
+            <input name="time_control"><input name="rounds" type="number" value="7">
             <input name="event_date" type="date" value="2027-01-15">
             <input name="event_time" type="time" value="23:45">
             <input name="registration_minutes" type="number" value="30" min="0">
-            <select name="format"><option>single_swiss</option><option>single_ko</option></select>
+            <select name="format"><option>single_swiss</option><option>single_ko</option><option>single_rr_double</option><option>monster_whist</option></select>
             {fields}</form></main></html>""")
         page.add_style_tag(path=root/'com_matemate/media/css/site.css')
         page.add_script_tag(path=root/'com_matemate/media/js/schedule.js')
@@ -31,6 +31,28 @@ with sync_playwright() as p:
         page.locator('[name=event_time]').fill('17:00')
         page.locator('[name=registration_minutes]').fill('15')
         assert get('timeFirst').input_value() == '17:15'
+        assert get('until').input_value() == '2027-01-15'
+        assert get('max').input_value() == '7'
+        page.locator('[name=event_date]').fill('2027-01-18')
+        assert get('start').input_value() == get('until').input_value() == '2027-01-18'
+        page.locator('[name=event_date]').fill('2027-01-15')
+        assert get('duration').input_value() == '60'
+        control = page.locator('[name=time_control]')
+        for raw, duration in {'1+0':5,'3+0':10,'3+2':10,'5+0':10,'5+3':15,
+                '10+0':20,'10+3':25,'10+5':30,'15+10':45,'25+10':65,'30+0':60,
+                '60+30':180,'90+30':240,'90/40 + 30/Rest + 30 s':300,
+                '100/40 + 50/Rest + 30 s':360,' 7 min + 4 s ':20,'???':60}.items():
+            control.fill(raw)
+            assert int(get('duration').input_value()) == duration, raw
+        page.locator('[name=format]').select_option('single_rr_double')
+        page.locator('[name=expected_entries]').fill('8')
+        assert get('max').input_value() == '14'
+        page.locator('[name=format]').select_option('monster_whist')
+        assert get('max').input_value() == '7'
+        page.locator('[name=format]').select_option('single_swiss')
+        for n in ('5','9','15','7'):
+            page.locator('[name=rounds]').fill(n)
+            assert get('max').input_value() == n
         get('mode').select_option('individual')
         get('add').press('Enter')
         get('rounds').fill('2')
@@ -50,6 +72,10 @@ with sync_playwright() as p:
         get('max').fill('3')
         get('timeFirst').fill('10:00')
         get('duration').fill('180')
+        control.fill('3+2')
+        page.locator('[name=event_time]').fill('18:30')
+        assert get('timeFirst').input_value() == '10:00'
+        assert get('duration').input_value() == '180'
         get('pause').fill('60')
         get('generate').click()
         assert data()==saved
@@ -76,6 +102,45 @@ with sync_playwright() as p:
         get('proposal').click()
         get('apply').click()
         assert data()[0]['date']=='2027-03-26'
+        get('until').fill('2028-08-01')
+        get('roundsTotal').fill('6')
+        page.locator('[name=rounds]').fill('9')
+        page.locator('[name=event_date]').fill('2027-02-01')
+        assert get('start').input_value()=='2027-03-19' and get('until').input_value()=='2028-08-01'
+        assert get('roundsTotal').input_value()=='6' and get('max').input_value()=='1'
+        saved=data()
+        get('calculate').click()
+        assert get('duration').input_value()=='10'
+        control.fill('90+30')
+        assert get('duration').input_value()=='240' and data()==saved
+        stored=check_output(['php', str(root/'tests/schedule.php'), 'saved']).decode()
+        page.set_content(f'<form><input name="event_date" type="date" value="2027-01-15"><input name="time_control">{stored}</form>')
+        page.add_script_tag(path=root/'com_matemate/media/js/schedule.js')
+        assert get('mode').input_value()=='individual'
+        assert get('until').input_value()=='' and get('max').input_value()=='1'
+        saved=data()
+        assert len(saved)==3 and saved[0]['times']==['09:00','']
+        page.locator('[name=time_control]').fill('15+10')
+        page.locator('[name=event_date]').fill('2027-01-14')
+        assert data()==saved
+        prizes=check_output(['php', str(root/'tests/schedule.php'), 'prizes']).decode()
+        page.set_content(f'<form>{prizes}<button>Save</button></form>')
+        page.add_script_tag(path=root/'com_matemate/media/js/time-control.js')
+        panel=page.locator('details[data-prizes]')
+        assert panel.get_attribute('open') is None
+        summary=panel.locator('summary')
+        assert '3 eingerichtet' in summary.inner_text()
+        summary.click()
+        page.locator('[name="prizes[u1]"]').fill('11')
+        assert '4 eingerichtet' in summary.inner_text()
+        summary.click()
+        page.locator('button').click()
+        assert panel.get_attribute('open') is not None
+        page.locator('[name="prizes[u1_year]"]').fill('2011')
+        page.locator('[name="prizes[u1]"]').fill('14')
+        summary.click()
+        page.locator('button').click()
+        assert panel.get_attribute('open') is not None
         page.set_content('<form><input name="points" data-step="0.5"><button type="button" data-adjust="-1">-</button><button type="button" data-adjust="1">+</button></form>')
         page.add_script_tag(path=root/'com_matemate/media/js/adjust.js')
         points=page.locator('[name=points]')

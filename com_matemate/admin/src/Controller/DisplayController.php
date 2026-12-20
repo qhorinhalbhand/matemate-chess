@@ -100,6 +100,12 @@ class DisplayController extends BaseController
             $view = $seriesAction ? 'series' : $input->post->getCmd('return_view', 'dashboard');
             $id = $seriesAction ? $seriesId : $input->post->getInt('return_id', 0);
             $url = 'index.php?option=com_matemate&view=' . rawurlencode($view) . ($id ? '&id=' . $id : '');
+            if (($e??null) instanceof \MateMate\Component\MateMate\Administrator\Shared\PrizeValidationException) {
+                if ($task==='change_prizes') $url.='&prize_error=edit';
+                if ($task==='create_tournament') {
+                    $url.='&prize_error=create&kind='.($input->post->getCmd('tournament_type')==='single'?'single':'tandem');
+                }
+            }
             $app->redirect(Route::_($url, false));
             return $this;
         }

@@ -154,7 +154,14 @@ final class PlayingDays
         for ($i=1;$i<=31;$i++) $labels['ko'.$i]=Knockout::roundName(1,$i,0);
         $labels['prelim']=Knockout::roundName(1,2,3);
         $settings=json_decode($t->ko_rules??'{}',true);
-        $data=['labels'=>$labels,'qual'=>$settings['qual']??null,'double'=>$settings['double']??'','format'=>$t->format??'','actual'=>$plan['actual']??0,'players'=>$plan['entries']??0,
+        $whist=[];
+        if (!$t || ($t->format??'')==='monster_whist') {
+            require_once __DIR__.'/Rotation.php';
+            for ($n=4;$n<=128;$n++) {
+                if ($rounds=Rotation::whistRounds($n)) $whist[$n]=$rounds;
+            }
+        }
+        $data=['labels'=>$labels,'whist'=>$whist,'qual'=>$settings['qual']??null,'double'=>$settings['double']??'','format'=>$t->format??'','actual'=>$plan['actual']??0,'players'=>$plan['entries']??0,
             'rules'=>$settings,'shortened'=>!empty(json_decode($t->rotation_config??'{}',true)['shortened']),
             'states'=>Schedule::states($t),'revision'=>$t ? Schedule::revision($t) : null];
         $escape=static fn($value)=>MateMateService::h(json_encode($value,JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE));

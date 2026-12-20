@@ -77,7 +77,8 @@ class DisplayController extends BaseController
                 if ($locked ?? false) UpdateGuard::unlock(Service::db());
             }
             if ($input->post->getCmd('return_view','') === 'tournaments') {
-                $app->redirect(Route::_('index.php?option=com_matemate&view=manage&id='.$input->post->getInt('return_id'),false));
+                $flag=$task==='change_prizes' ? '&prize_error=edit' : '';
+                $app->redirect(Route::_('index.php?option=com_matemate&view=manage&id='.$input->post->getInt('return_id').$flag,false));
                 return $this;
             }
             $tid = $input->post->getInt('tournament_id');
