@@ -33,3 +33,23 @@ After completion, **Final standings** shows archived awards above the rankings o
 The component-only page and raw feed share the manage route with presentation=1. Each request checks the authenticated Joomla identity before event lookup, including unpublished events. The component accepts management permissions, core.admin or core.manage together with core.edit. The display uses the current privacy policy for participant names. Browser settings cannot publish data or mutate tournament records. The read-only feed validates mode and round and excludes drafts. Every three seconds it checks a revision based on the tournament, display options and per-event SQL aggregates. Unchanged responses skip player, pairing and standings reconstruction. The digest is a change detector only. Access loss clears the display on a 401, 403 or 404 response.
 
 Run `php tests/presentation.php` and `python tests/presentation.py` with Playwright Chromium installed. The latter uses synthetic data and mocked HTTP responses.
+
+## Layout und Teilnehmerliste
+
+Im Beamerfenster unten **Layout** öffnen oder in der Turnierleitung **Beamer steuern** wählen. Änderungen gelten im selben Browserprofil sofort für dieses Turnier und bleiben nach dem Neuladen erhalten. Der Pfeil ↺ setzt eine Einstellung zurück, **Layout zurücksetzen** alle drei. Die Farben bleiben dabei erhalten.
+
+- **Automatisch** verwendet eine an die Fenstergröße angepasste Grundschrift mit normalen Abständen. Je nach verfügbarer Breite gibt es eine oder zwei Tabellen. Die Anzeige misst die Zeilen einschließlich umgebrochener Namen einzeln. Für die Seiten bleibt die Spaltenbreite gleich.
+- **Manuell** wird beim Ändern der Schriftgröße (70 bis 150 Prozent in Fünferschritten) oder der Dichte (kompakt, normal oder großzügig) aktiviert. Die Tabellenschrift bleibt mindestens 14 CSS-Pixel groß.
+- **Möglichst eine Seite** probiert zunächst normale, dann kompakte Abstände und verkleinert die Schrift schrittweise bis zur Untergrenze. Reicht die Fläche nicht, geht es auf der nächsten Seite weiter.
+
+Unter **Anzeige** die **Teilnehmerliste** wählen. Wie bei der Turnierleitung nummeriert sie die angemeldeten Personen ab 1. Diese Nummer hat keine sportliche Bedeutung. Pausierte Personen zählen zur Gesamtzahl. Bei festen Teams zählen für die Planung nur Teams mit zwei aktiven Spielern. Vor der Auslosung gilt die Schätzung für gleichzeitig bespielte Bretter. Bei Monster-DYP ergeben vier Personen eine Begegnung mit zwei Brettern. Nach Freigabe gilt die ausgewählte Runde. Rückpartien derselben Einzelspieler teilen ein Brett. Kampflose Ergebnisse und Freilose brauchen keines. Eine spielfreie Runde im Rundenturnier zählt nicht als Freilos.
+
+## Layout and participants
+
+Open **Layout** in the display footer or use the director's remote controls. Changes are shared immediately within the same browser profile and stored per event and account. Use ↺ to restore one option or **Reset layout** for all three without affecting colours.
+
+- **Automatic** uses responsive type and normal spacing. Row heights include wrapped names. Column widths remain consistent between pages.
+- Moving the font slider (70–150% in steps of five) or choosing compact, normal or spacious density switches to **Manual**. Table text has a 14 CSS pixel minimum.
+- **Fit on one page** tries tighter spacing and then smaller text. When the minimum is reached, extra pages are retained.
+
+Choose **Participants** to see a continuous list number independent of seeding. Totals include paused players. Fixed teams require two active players. Estimated board counts assume simultaneous play, with two boards per four Monster DYP players. After publication the count follows the selected round. Return games between the same two players share a board. Forfeits and byes require none. Round-robin rests are separate from byes.
