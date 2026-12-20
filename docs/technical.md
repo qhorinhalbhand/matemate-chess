@@ -57,7 +57,7 @@ Das bestehende ko_plan enthält die eingefrorenen Setznummern und gegebenenfalls
 
 ## RC2 – Update von RC1
 
-Die Neuinstallation enthält alle Spalten und Tabellen. Bei einem Upgrade erzeugt das [versionierte SQL-Skript](../com_matemate/admin/sql/updates/mysql/1.0.0-rc.2.sql) die Eröffnungsliste. Die [Joomla-Installationsroutine](../com_matemate/script.php) prüft in update() je Tabelle die Spalten über getTableColumns und ergänzt nur fehlende Spalten. Damit ist der Ablauf auch bei erneuter Ausführung der DDL-Schritte auf MySQL und MariaDB möglich. Die Upgradeprüfung selbst verlangt weiterhin eine höhere Version. Es gibt keine Rückmigration.
+Die Neuinstallation enthält alle Spalten und Tabellen. Bei einem Upgrade erzeugt das [versionierte SQL-Skript](../com_matemate/admin/sql/updates/mysql/1.0.0-rc.2.sql) die Eröffnungsliste. Die [Joomla-Installationsroutine](../com_matemate/script.php) prüft in update() je Tabelle die Spalten über getTableColumns und ergänzt nur fehlende Spalten. Damit ist der Ablauf auch bei erneuter Ausführung der DDL-Schritte auf MySQL möglich. Die Upgradeprüfung selbst verlangt weiterhin eine höhere Version. Es gibt keine Rückmigration.
 
 - players.public_visibility übernimmt für Bestandsdaten full. first und hidden werden bei der öffentlichen Ausgabe auch auf alte Turnierteilnahmen angewandt. Gespeicherte Namen bleiben für die berechtigte Verwaltung erhalten. Nach dem Update bestehende Seiten- und Proxy-Caches leeren.
 - tournaments.expected_entries speichert die Prognose. Der Bedarf wird unabhängig von round_days und round_times berechnet.
