@@ -181,6 +181,15 @@ with sync_playwright() as pw:
         assert response.status in (302,303), response.status
         start(url)
 
+    rename = page.locator('form:has(input[value="rename_event"])')
+    send(rename, title='Renamed 107')
+    assert rename.locator('[name=title]').input_value() == 'Renamed 107'
+    change = page.locator('form:has(input[value="change_format"])')
+    send(change, target_format='single_swiss:blitz', confirm_format=1)
+    assert not change.locator('option[value="single_swiss:blitz"]').count()
+    send(change, target_format='single_swiss:rapid', confirm_format=1)
+    assert not change.locator('option[value="single_swiss:rapid"]').count()
+    print("PASS rename and switch discipline in Joomla without changing URL")
     send(page.locator("form:has([name=draft]):has(select[name=pairing_mode])").first,
          draft=1, pairing_mode="swiss", confirm_schedule=1)
     publish = page.locator('button[name=op][value=publish]')

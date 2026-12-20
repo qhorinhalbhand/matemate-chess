@@ -38,6 +38,7 @@ namespace MateMate\Component\MateMate\Administrator\Shared {
         public static function byes($id) { return [(object)['team_id'=>3]]; }
         public static function matches($tid,$rid) {
             return [(object)['team1_id'=>1,'team2_id'=>2,'forfeit'=>0],
+                    (object)['team1_id'=>2,'team2_id'=>1,'forfeit'=>0],
                     (object)['team1_id'=>4,'team2_id'=>5,'forfeit'=>1]];
         }
         public static function singleGames($id) {

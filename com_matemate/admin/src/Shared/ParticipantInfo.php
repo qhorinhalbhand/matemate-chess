@@ -69,8 +69,13 @@ final class ParticipantInfo
                 $boards=count($pairs);
             } else {
                 $byes+=count(S::byes($rid));
-                $boards=2*count(array_filter(S::matches((int)$t->id,$rid),
-                    static fn($m)=>$m->team1_id && $m->team2_id && !$m->forfeit));
+                $pairs=[];
+                foreach (S::matches((int)$t->id,$rid) as $match) {
+                    $a=(int)$match->team1_id;
+                    $b=(int)$match->team2_id;
+                    if ($a && $b && !$match->forfeit) $pairs[min($a,$b).':'.max($a,$b)]=true;
+                }
+                $boards=2*count($pairs);
             }
         }
         return compact('total','active','inactive','teams','boards','byes');

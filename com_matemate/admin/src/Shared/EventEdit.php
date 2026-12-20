@@ -49,6 +49,28 @@ trait EventEdit
         return $out;
     }
 
+    /** Keep qualification, placement and tie-break settings on a change of discipline. */
+    private static function revisedDuel(object $t,object $next): string
+    {
+        $legs=self::koLegs($next);
+        if (!self::isSingleKnockout($t) || empty($t->ko_rules)) {
+            return json_encode(KnockoutDuel::config([],$legs,$next->discipline),JSON_THROW_ON_ERROR);
+        }
+        $config=json_decode($t->ko_rules,true,32,JSON_THROW_ON_ERROR);
+        $adapt=static function(array &$rules) use($t,$next,$legs) {
+            if ($rules['main']['games']===self::koLegs($t)) $rules['main']['games']=$legs;
+            foreach (['rating','discipline'] as $field) {
+                if ($rules['main'][$field]===$t->discipline) $rules['main'][$field]=$next->discipline;
+            }
+            foreach ($rules['stages'] as &$stage) {
+                if ($stage['rating']==='960' && $next->discipline!=='960') $stage['rating']='none';
+            }
+        };
+        $adapt($config);
+        foreach (array_keys($config['overrides']??[]) as $key) $adapt($config['overrides'][$key]);
+        return json_encode($config,JSON_THROW_ON_ERROR);
+    }
+
     public static function changeFormat(int $id,string $target,string $revision,bool $confirmed,int $user): void
     {
         self::transactional(static function() use($id,$target,$revision,$confirmed,$user){
@@ -78,15 +100,18 @@ trait EventEdit
             if ($t->format===$format && $t->discipline===$discipline && self::isRandom($t)===self::isRandom($next)) return;
 
             $next->ko_rules=match(true) {
-                self::isSingleKnockout($next)=>json_encode(KnockoutDuel::config([],self::koLegs($next),$discipline),JSON_THROW_ON_ERROR),
+                self::isSingleKnockout($next)=>self::revisedDuel($t,$next),
                 $format==='team_ko'=>$t->format==='team_ko'?$t->ko_rules:self::teamRules([]),
                 default=>null,
             };
             $ranking=Ranking::config($t);
-            $criteria=array_merge($ranking['active'],$ranking['info']);
-            if (!$ranking['active'] || array_diff($criteria,Ranking::available($next))
-                || (str_starts_with($format,'monster_') && $ranking===['active'=>Ranking::STANDARD,'info'=>[]])) {
-                $ranking=['active'=>str_starts_with($format,'monster_')?Ranking::MONSTER:Ranking::STANDARD,'info'=>[]];
+            $allowed=Ranking::available($next);
+            foreach (['active','info'] as $list) {
+                $ranking[$list]=array_values(array_intersect($ranking[$list],$allowed));
+            }
+            if (!$ranking['active'] || (str_starts_with($format,'monster_') && $ranking===['active'=>Ranking::STANDARD,'info'=>[]])) {
+                $ranking['active']=str_starts_with($format,'monster_')?Ranking::MONSTER:Ranking::STANDARD;
+                $ranking['info']=array_values(array_diff($ranking['info'],$ranking['active']));
             }
             $next->ranking_config=json_encode($ranking,JSON_THROW_ON_ERROR);
             $next->rating_mode=self::ratingModeData($t->rating_mode==='unrated' && in_array($t->discipline,['960','tandem'],true)?'unrated':'auto',$discipline)['rating_mode'];

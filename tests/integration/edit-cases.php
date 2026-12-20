@@ -47,3 +47,34 @@ check('Reject invalid formats and bypasses of strict rule mode',static function(
     }
     return S::tournament($id)->discipline==='rapid';
 });
+
+check('Reset the first untouched knockout draw only, retain compatible settings and roster',static function(){
+    $ids=[];
+    foreach (range(1,4) as $i) $ids[]=S::savePlayer(['first_name'=>'Bracket'.$i,'last_name'=>'Edit','active'=>1]);
+    foreach (['single_ko','team_ko'] as $format) {
+        $single=$format==='single_ko';
+        $id=S::createTournament(['title'=>'Draw','format'=>$format,'discipline'=>'rapid','ko_rules'=>['placements'=>'3','games'=>3]],1);
+        S::addParticipants($id,$ids);
+        if (!$single) {
+            S::createFixedTeam($id,$ids[0],$ids[1]);
+            S::createFixedTeam($id,$ids[2],$ids[3]);
+        }
+        $rid=S::nextRound($id);
+        S::roundAction($id,$rid,'reset',S::roundRevision($id,$rid),0,0,1);
+        $t=S::tournament($id);
+        if (!empty($t->ko_plan)||S::rounds($id)||$t->status!=='planned')return false;
+        S::changeFormat($id,$single?'single_ko:blitz':'swiss_fixed:tandem',S::editRevision($t),true,1);
+        if ($single) {
+            $rules=json_decode(S::tournament($id)->ko_rules,true);
+            if ($rules['placements']!=='3'||$rules['main']['games']!==3||$rules['main']['rating']!=='blitz') return false;
+        } elseif (count(S::fixedTeams($id))!==2) return false;
+    }
+    return true;
+});
+check('Retain compatible tie-break and information columns in order',static function(){
+    $id=S::createTournament(['title'=>'Criteria','format'=>'single_swiss','discipline'=>'rapid'],1);
+    $row=(object)['id'=>$id,'ranking_config'=>'{"active":["points","black_wins","played_wins"],"info":["all_wins"]}'];
+    S::db()->updateObject('#__matemate_tournaments',$row,'id');
+    S::changeFormat($id,'swiss_fixed:tandem',S::editRevision(S::tournament($id)),true,1);
+    return json_decode(S::tournament($id)->ranking_config,true)===['active'=>['points','played_wins'],'info'=>['all_wins']];
+});

@@ -103,12 +103,22 @@ trait RoundOperations
         });
     }
 
+    public static function canResetBracket(object $t,array $rounds): bool
+    {
+        return count($rounds)===1 && (int)$rounds[0]->round_no===1
+            && empty(json_decode($t->ko_rules??'{}',true)['qual']['results'])
+            && !self::consolationLink($t) && !self::consolationChild((int)$t->id);
+    }
+
     private static function resetDraw(object $t,array $rounds,object $round): void
     {
         $tid=(int)$t->id;
         $schedule=BergerSchedule::fixed($t);
-        self::roundGuard(!self::isSingleKnockout($t) && $t->format!=='team_ko'
-            && ($schedule || (int)end($rounds)->id===(int)$round->id));
+        self::roundGuard($schedule || (int)end($rounds)->id===(int)$round->id);
+        if (self::isSingleKnockout($t) || $t->format==='team_ko') {
+            self::roundGuard(self::canResetBracket($t,$rounds));
+            self::roundGuard(!self::db()->setQuery("SELECT COUNT(*) FROM #__matemate_single_games WHERE tournament_id=$tid AND ko_winner IS NOT NULL")->loadResult());
+        }
         $drop=$schedule?$rounds:[$round];
         foreach ($drop as $r) {
             self::roundGuard(self::roundPhase($r)==='draft' ||
@@ -133,7 +143,7 @@ trait RoundOperations
                 self::update('tournaments',(object)['id'=>$tid,'rotation_config'=>json_encode($config,JSON_THROW_ON_ERROR)]);
             }
             ModernRatings::cancel($tid);
-            $db->setQuery("UPDATE #__matemate_tournaments SET status='planned',automatic_pairing='',rr_start_order=NULL WHERE id=$tid")->execute();
+            $db->setQuery("UPDATE #__matemate_tournaments SET status='planned',automatic_pairing='',rr_start_order=NULL,ko_plan=NULL WHERE id=$tid")->execute();
         }
     }
 
