@@ -32,7 +32,7 @@ install_core "$site" ci_
 php tests/integration/platform-ci.php "$site" "$1" "$2" disable
 php "$site/cli/joomla.php" extension:install --path="$(realpath dist/*.zip)"
 test -f "$site/media/com_matemate/images/branding/matemate-chess-icon.png"
-for suite in matemate ratings rounds registration update-lock openings knockout team-ko strict club stable101; do
+for suite in matemate ratings rounds registration update-lock openings knockout team-ko strict club stable101 venues chess107; do
   MM_PROFILE_FILE="$site.player" php "tests/integration/joomla-$suite.php" "$site" --synthetic-local-test
 done
 
@@ -68,7 +68,7 @@ wait "$server" || true
 trap - EXIT
 
 # Both published bases have independent Joomla tables and test data.
-for base in 1.0.5 1.0.6-rc.1; do
+for base in 1.0.5 1.0.6; do
   if [[ "$base" == 1.0.5 ]]; then
     port=18081
     prefix=up_
@@ -76,7 +76,7 @@ for base in 1.0.5 1.0.6-rc.1; do
   else
     port=18082
     prefix=rc_
-    checksum=5bc496c0e0d2af9472afb42fca44b83afac72e20d0cb7137861abc89088d551d
+    checksum=09f07c5a3cc2f82578b171017768ca070c31ae7ba88532423b3fd0fd2cfb35b5
     upgrade=$(mktemp -d)
     unzip -q "$site.zip" -d "$upgrade"
   fi
@@ -89,6 +89,9 @@ for base in 1.0.5 1.0.6-rc.1; do
     php "tests/integration/joomla-$suite.php" "$upgrade" --synthetic-local-test
   done
   php tests/integration/platform-ci.php "$upgrade" "$1" "$2" snapshot > "$upgrade.before"
+  if [[ "$base" == 1.0.6 ]]; then
+    php tests/integration/joomla-chess107.php "$upgrade" --synthetic-local-test before
+  fi
   sed -i 's/public \$sef = true;/public $sef = false;/' "$upgrade/configuration.php"
   php -S 127.0.0.1:$port -t "$upgrade" >"$upgrade.server.log" 2>&1 &
   server=$!
@@ -96,8 +99,12 @@ for base in 1.0.5 1.0.6-rc.1; do
   sleep 1
   MM_QA_FROM="$base" python tests/integration/upgrade-browser.py http://127.0.0.1:$port dist/*.zip --synthetic-local-test
   check_web_log "$upgrade.server.log"
+  if [[ "$base" == 1.0.6 ]]; then
+    php tests/integration/joomla-chess107.php "$upgrade" --synthetic-local-test after
+  fi
   php tests/integration/platform-ci.php "$upgrade" "$1" "$2" snapshot > "$upgrade.after"
   diff -u "$upgrade.before" "$upgrade.after"
   php tests/integration/platform-ci.php "$upgrade" "$1" "$2" verify
+  php tests/integration/joomla-venues.php "$upgrade" --synthetic-local-test
   echo "Upgrade from $base verified with unchanged MateMate data"
 done

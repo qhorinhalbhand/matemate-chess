@@ -52,8 +52,11 @@ require_once __DIR__ . '/RotationView.php';
 
 require_once __DIR__.'/RoundOperations.php';
 
+require_once __DIR__.'/EventEdit.php';
+
 final class MateMateService
 {
+    use EventEdit;
     use RoundOperations;
     use TeamKnockout;
     use TandemRotation;

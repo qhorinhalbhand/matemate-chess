@@ -1,6 +1,6 @@
 {
-  "version": "1.0.6",
-  "summary": "Round management, seeding, initial ratings, scheduling and live awards. MySQL 8.0.13+ with InnoDB only. Back up files and database before updating.",
+  "version": "1.0.7",
+  "summary": "Adaptive presentation, board counts, pre-draw tournament editing, Chess960 initial ratings and reusable venues. Back up files and database before updating.",
   "security": 0,
   "php": "8.5.0",
   "mysql": "8.0.13",

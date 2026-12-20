@@ -131,7 +131,7 @@ final class TournamentRules
         return match ($task) {
             'save_opening', 'save_player' => $playerId > 0 ? 'core.edit' : 'core.create',
             'create_tournament' => 'core.create',
-            'change_rule_profile' => 'core.edit',
+            'rename_event','change_format','change_rule_profile' => 'core.edit',
             'create_consolation' => 'core.create',
             'delete_opening', 'delete_player', 'delete_tournament' => 'core.delete',
             'edit_round', 'correct_result', 'single_correct', 'correct_single_pairings' => 'matemate.correct',
@@ -176,7 +176,7 @@ final class TournamentRules
             'round_state','edit_round','remove_adjustment','add_participants','set_participant_active','remove_participant','add_point_adjustment',
             'create_fixed_team','delete_team','randomize_teams','set_start_numbers','set_team_name','generate_round',
             'set_result','single_result','correct_result','single_correct','correct_single_pairings',
-            'finalize_tournament','change_ranking','change_prizes','change_seed','change_nickname_only','change_round_count','change_rating_mode',
+            'rename_event','change_format','finalize_tournament','change_ranking','change_prizes','change_seed','change_nickname_only','change_round_count','change_rating_mode',
             'toggle_published','toggle_archived',
         ], true);
     }

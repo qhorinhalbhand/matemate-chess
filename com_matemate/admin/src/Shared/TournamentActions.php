@@ -50,6 +50,14 @@ final class TournamentActions
             case 'delete_opening':
                 OpeningBook::remove($input->post->getInt('id'));
                 break;
+            case 'rename_event':
+                Service::renameEvent($input->post->getInt('tournament_id'),$input->post->getString('title'),
+                    $input->post->getString('event_revision'),Factory::getApplication()->getIdentity()->authorise('core.admin','com_matemate'));
+                break;
+            case 'change_format':
+                Service::changeFormat($input->post->getInt('tournament_id'),$input->post->getString('target_format'),
+                    $input->post->getString('event_revision'),$input->post->getInt('confirm_format')===1,$userId);
+                break;
             case 'change_comment':
                 Service::setComment($input->post->getInt('tournament_id'),$input->post->getString('event_comment',''),
                     $input->post->get('opening_plan',[],'array'),$input->post->getInt('drawn',0));

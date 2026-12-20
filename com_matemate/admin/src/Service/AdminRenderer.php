@@ -248,9 +248,35 @@ class AdminRenderer
         return $html.'</datalist>'.PlayingDays::fields($t);
     }
 
+    private function editEvent(object $t): string
+    {
+        $id=(int)$t->id;
+        $admin=Factory::getApplication()->getIdentity()->authorise('core.admin','com_matemate');
+        if (!$this->canEdit() || (!$admin && ($t->status==='completed' || $t->archived))) return '';
+        $hidden='<input type="hidden" name="tournament_id" value="'.$id.'">'
+            .'<input type="hidden" name="event_revision" value="'.S::editRevision($t).'">';
+        $html='<details class="mb-3"><summary>'.Text::_('COM_MATEMATE_EDIT_NAME').'</summary>'
+            .'<form method="post">'.$this->form('rename_event','tournaments',$id).$hidden
+            .$this->field(Text::_('COM_MATEMATE_EDIT_NAME'),'title',$t->title,'text',true,'maxlength="190"')
+            .'<button class="btn btn-primary">'.Text::_('JSAVE').'</button></form></details>';
+        if ($t->status!=='planned' || $t->archived || !empty($t->rule_profile) || !empty($t->ko_plan)
+            || isset(json_decode($t->ko_rules??'{}',true)['consolation'])) return $html;
+        $current=($t->format==='team_ko' && S::isRandom($t)?'team_ko_random':$t->format).':'.$t->discipline;
+        $label=Text::_('COM_MATEMATE_EDIT_FORMAT');
+        $html.='<details class="mb-3"><summary>'.$label.'</summary><form method="post">'
+            .$this->form('change_format','tournaments',$id).$hidden.'<label class="w-100">'.$label
+            .'<select required class="form-select" name="target_format"><option value="">'.Text::_('JSELECT').'</option>';
+        foreach (S::editTargets() as $key=>$name) {
+            if ($current!==$key) $html.='<option value="'.$key.'">'.S::h($name).'</option>';
+        }
+        return $html.'</select></label><p>'.Text::_('COM_MATEMATE_EDIT_NOTICE').'</p>'
+            .'<label><input type="checkbox" required name="confirm_format" value="1"> '.Text::_('COM_MATEMATE_EDIT_CONFIRM').'</label>'
+            .'<div><button class="btn btn-primary">'.Text::_('JSAVE').'</button></div></form></details>';
+    }
+
     private function eventControls(object $t): string
     {
-        $id=(int)$t->id;$user=Factory::getApplication()->getIdentity();$html=OpeningBook::commentHtml($t).PlayingDays::summary($t,!$this->frontend && $this->canEdit());
+        $id=(int)$t->id;$user=Factory::getApplication()->getIdentity();$html=$this->editEvent($t).OpeningBook::commentHtml($t).PlayingDays::summary($t,!$this->frontend && $this->canEdit());
         if (!$this->frontend && $this->canEdit() && !$t->archived && $t->status==='planned'
             && in_array($t->discipline,\MateMate\Component\MateMate\Administrator\Shared\StrictRules::FORMATS[$t->format]??[],true)) {
             $html.='<details><summary>'.Text::_('COM_MATEMATE_STRICT_MODE').'</summary><form method="post">'
