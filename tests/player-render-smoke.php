@@ -4,7 +4,7 @@ namespace Joomla\CMS\Component {
     class ComponentHelper {
         public static function getParams($component) {
             return new class {
-                public function get($key,$default) { return $key==='initial_chess960_fixed'?1250:$default; }
+                public function get($key,$default=null) { return $key==='initial_chess960_fixed'?1250:$default; }
             };
         }
     }
@@ -36,8 +36,17 @@ namespace MateMate\Component\MateMate\Administrator\Shared {
         }
     }
     class MateMateService {
+        public static function db(){return new class {
+            private string $sql;
+            public function setQuery($sql){$this->sql=$sql;return $this;}
+            public function loadObjectList(){
+                if (str_contains($this->sql,'FROM #__matemate_players')) return MateMateService::players();
+                if (str_contains($this->sql,'FROM #__matemate_catalog_links') || str_contains($this->sql,'FROM #__matemate_external_history')) return [];
+                throw new \LogicException($this->sql);
+            }
+        };}
         public static function h($x){return htmlspecialchars((string)$x, ENT_QUOTES, 'UTF-8');}
-        public static function players($active=false){return [(object)['id'=>1,'first_name'=>'Test','last_name'=>'Spieler','nickname'=>'<script>','dwz'=>1842,'tandem_elo'=>'2200.00','active'=>1]];}
+        public static function players($active=false){return [(object)['id'=>1,'membership_status'=>'unknown','first_name'=>'Test','last_name'=>'Spieler','nickname'=>'<script>','dwz'=>1842,'tandem_elo'=>'2200.00','active'=>1]];}
         public static function playerGameStats($id,$public){return array_fill_keys(['tandem','classic','rapid','blitz','960','opening'],['events'=>0,'played'=>0,'wins'=>0,'draws'=>0,'losses'=>0]);}
         public static function playerRatingStats($p){return ['chess960'=>['peak'=>1820,'played'=>3,'wins'=>1,'losses'=>1,'draws'=>1],'peak'=>2400,'played'=>31,'wins'=>20,'losses'=>11,'k'=>24,'status'=>'Etabliert'];}
         public static function player($id){return self::players()[0];}
@@ -67,6 +76,8 @@ namespace {
         'deliberate uncertainty resets'=>str_contains($html,'name="reset_tandem"') && str_contains($html,'name="reset_chess960"') && !str_contains($html,'name="reset_tandem" checked'),
         'model details and escaped history'=>str_contains($html,'42.5') && str_contains($html,'0.06') && str_contains($html,'&lt;Private&gt;') && str_contains($html,'glicko-test'),
         'modern modes labelled'=>str_contains(\MateMate\Component\MateMate\Administrator\Shared\RatingEngine::modeLabel('glicko2'),'Chess960-ELO'),
+        'profile status and source filters'=>str_contains($html,'data-filter="membership"') && str_contains($html,'data-dsb="unlinked"')
+            && str_contains($html,'data-filter="fide"') && str_contains($html,'name="eligible_from"') && str_contains($html,'name="joined_on"'),
         'live player filters'=>str_contains($html,'data-picker="players"') && str_contains($html,'data-filter="age"') && str_contains($html,'data-player="1"'),
         'whole-number Elo in player table'=>str_contains($html,'<td>2200</td>'),
         'integer Elo in edit field'=>str_contains($html,'value="2200"'),
