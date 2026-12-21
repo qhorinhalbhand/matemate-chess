@@ -222,7 +222,8 @@ final class TournamentActions
                 Service::setEventDetails($input->post->getInt('tournament_id'), $input->post->getString('event_date'),
                     $input->post->getString('event_time',''), $input->post->getString('time_control',''),$input->post->get('round_days','','raw'),
                     $input->post->getInt('expected_entries',0),
-                    $input->post->get('registration_minutes',null,'raw'),$input->post->get('officials',null,'array'),
+                    $input->post->get('registration_minutes',null,'raw'),(!Rights::configured() || Rights::allows(Factory::getApplication()->getIdentity(),'C13',['tournament'=>$input->post->getInt('tournament_id')]))
+                        ?$input->post->get('officials',null,'array'):null,
                     ['age_year'=>$input->post->get('age_year',null,'raw'),'age_group'=>$input->post->get('age_group',null,'raw')]);
                 break;
             case 'change_ranking':

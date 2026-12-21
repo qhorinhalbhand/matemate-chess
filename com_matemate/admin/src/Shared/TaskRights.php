@@ -18,7 +18,9 @@ final class TaskRights
         $tid=$post->getInt('tournament_id',0);
         if (in_array($task,['single_result','set_result','single_correct','correct_result'],true)
             && $dispatcher) {
-            $tid=$post->getInt('return_id');
+            $target=$post->getInt('return_id');
+            if ($target<=0 || ($tid && $tid!==$target)) throw new \RuntimeException('Ungültiges Turnier.',403);
+            $tid=$target;
         }
         $scope=['tournament'=>$tid];
         $codes=match($task){
@@ -33,7 +35,7 @@ final class TaskRights
             'change_format'=>'C09','change_round_count'=>'C10',
             'change_ranking','change_rule_profile'=>'C11',
             'change_rating_mode'=>'C12','change_venue'=>'C14 I01',
-            'change_event_details'=>'C10 C13 C15','change_prizes'=>'C16',
+            'change_event_details'=>'C10 C15','change_prizes'=>'C16',
             'add_participants'=>MateMateService::tournament($tid)?->status==='planned'?'D02':'D06',
             'onsite_player'=>'D02 D03','remove_participant'=>'D04','set_participant_active'=>'D07',
             'create_fixed_team','delete_team','randomize_teams','set_team_name'=>'D10',
@@ -58,6 +60,7 @@ final class TaskRights
         }
         if (in_array($task,['save_player','delete_player'],true)) $scope=[];
         if (in_array($task,['save_venue','delete_venue'],true)) $scope=['venue'=>$id];
+        if ($task==='change_ranking' && $post->getString('ranking_title')!=='') $codes.=' J07';
         if ($task==='create_tournament') {
             $scope=[];
             if ($post->getInt('new_series')) $codes.=' G04';
@@ -69,6 +72,7 @@ final class TaskRights
             if ($amounts((array)$post->get('prizes',[],'array'))!=$amounts((array)$previous)) $codes.=' C17';
         }
         if ($codes==='E08' || $codes==='E09') {
+            if ($tid<=0) throw new \RuntimeException('Ungültiges Turnier.',403);
             if ($post->getString('expected_result','')!=='' || $post->getInt('expected_winner')) $codes.=' E09';
             if ($post->getInt('forfeit') || str_contains($post->getCmd('result',''),'forfeit')) $codes.=' E10';
             if ($post->getCmd('result','')==='assign') $codes.=' E04';
@@ -79,5 +83,10 @@ final class TaskRights
             throw new \RuntimeException('Ungültiges Team.',403);
         }
         foreach (explode(' ',$codes) as $code) self::demand($user,$code,$scope);
+        if ($dispatcher && (str_starts_with($codes,'E08') || str_starts_with($codes,'E09'))) {
+            $event=MateMateService::tournament($tid);
+            if (!$event || $event->archived || $event->status!=='active') throw new \RuntimeException('Turnier gesperrt.',403);
+            if (!$event->published) self::demand($user,'C01',$scope);
+        }
     }
 }

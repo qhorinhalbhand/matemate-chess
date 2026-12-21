@@ -117,7 +117,7 @@ class AdminRenderer
         );
         if ($id) {
             $t=S::tournament($id);
-            if (!$t || $t->status === 'completed') return '<p>Turnier nicht gefunden.</p>';
+            if (!$t || $t->status === 'completed' || (Rights::configured() && ($t->archived || (!$t->published && !Rights::allows($account,'C01',['tournament'=>$id]))))) return '<p>Turnier nicht gefunden.</p>';
             $extra='';
             if (Rights::configured()) {
                 $extra=EventDesk::render($account,$t,$this->url('tournaments',$id));
@@ -126,7 +126,7 @@ class AdminRenderer
             return $extra.'<div class="matemate-admin"><p><a href="'.S::h($this->url('tournaments')).'">← Turnierverwaltung</a> · <a href="'.S::h(Route::_('index.php?option=com_matemate&view=tournament&id='.$id,false)).'">Öffentliche Ansicht</a></p>'.($t?$this->tournamentDetail($t):'<p>Turnier nicht gefunden.</p>').'</div>';
         }
         $html='<h2>Turnierverwaltung</h2><p>Auch nicht veröffentlichte Turniere sind hier sichtbar.</p><ul>';
-        foreach(S::tournaments(null,false) as $t) if ($t->status !== 'completed' && $available((int)$t->id)) $html.='<li><a href="'.S::h($this->url('tournaments',(int)$t->id)).'">'.S::h($t->title).'</a> · '.S::h(EventDetails::summary($t)).' · '.S::h($t->status).'</li>';
+        foreach(S::tournaments(null,false) as $t) if ($t->status !== 'completed' && $available((int)$t->id) && (!Rights::configured() || (!$t->archived && ($t->published || Rights::allows($account,'C01',['tournament'=>(int)$t->id]))))) $html.='<li><a href="'.S::h($this->url('tournaments',(int)$t->id)).'">'.S::h($t->title).'</a> · '.S::h(EventDetails::summary($t)).' · '.S::h($t->status).'</li>';
         return $html.'</ul>';
     }
     private function url(string $view, int $id=0): string { if($this->frontend)$view='manage'; return Route::_('index.php?option=com_matemate&view='.$view.($id?'&id='.$id:''),false); }
