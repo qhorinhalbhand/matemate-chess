@@ -31,6 +31,21 @@ final class ArchiveSettings
         return array_diff_key($current,self::fields())+self::select($saved);
     }
 
+    /** Never let an existing grant silently point at another object after a restore. */
+    public static function sameAssignments(array $bindings,array $live,array $copy): bool
+    {
+        foreach (['player'=>'players','tournament'=>'tournaments','venue'=>'venues','series'=>'series','team'=>'teams'] as $scope=>$table) {
+            $before=array_column($live[$table]??[],'uuid','id');
+            $after=array_column($copy[$table]??[],'uuid','id');
+            foreach ($bindings as $binding) {
+                foreach ($binding[$scope]??[] as $id) {
+                    if (($before[$id]??null)!==($after[$id]??null)) return false;
+                }
+            }
+        }
+        return true;
+    }
+
     private static function params(object $db,bool $lock): array
     {
         $row=$db->setQuery('SELECT params FROM #__extensions'.self::WHERE.($lock?' FOR UPDATE':''))->loadResult();

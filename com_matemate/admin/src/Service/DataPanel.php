@@ -109,6 +109,11 @@ final class DataPanel
                 $payload = ($players || $history) ? self::upload($input) : Archive::load($db,$id);
                 $data = ($players || $history) ? ArchiveZip::read($payload,$players?'players':$kind) : Archive::inspect($db,$payload);
                 $local = Archive::rows($db,$players ? PlayerTransfer::TABLES : Archive::TABLES);
+                if (!$players && !$history) {
+                    ArchiveZip::check(\MateMate\Component\MateMate\Administrator\Shared\ArchiveSettings::sameAssignments(
+                        Rights::bindings()??[], $local, $data
+                    ));
+                }
                 $summary = array_map('count',$data);
                 if ($players) $summary['+'] = count(PlayerTransfer::plan($local,$data));
                 if ($history) $summary['+'] = (int)(bool)HistoryTransfer::plan($local,$data,$kind);
