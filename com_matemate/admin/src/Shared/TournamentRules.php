@@ -4,6 +4,8 @@
  */
 namespace MateMate\Component\MateMate\Administrator\Shared;
 
+require_once __DIR__.'/TaskRights.php';
+
 final class TournamentRules
 {
     /** Stable v1 pool: keep these names unchanged to preserve historical aliases. */
@@ -149,6 +151,10 @@ final class TournamentRules
     {
         if (($user->guest ?? false) || !$user->authorise('core.manage', 'com_matemate')) return false;
         if (in_array($task,['save_venue','delete_venue'],true)) {
+            if (Rights::configured()) {
+                return Rights::allows($user,'I02') && Rights::allows($user,$task==='delete_venue'?'I06':($playerId?'I04':'I03'),['venue'=>$playerId])
+                    && ($task!=='delete_venue' || $user->authorise('core.delete','com_matemate'));
+            }
             return self::canManageSeries($user) && ($task==='save_venue' || $user->authorise('core.delete','com_matemate'));
         }
         $permission = self::permissionForTask($task, $playerId);
@@ -172,13 +178,13 @@ final class TournamentRules
 
     public static function canFrontendManage(object $user): bool
     {
-        return !($user->guest ?? false) && ($user->authorise('matemate.run','com_matemate') || $user->authorise('matemate.organize','com_matemate'));
+        return !($user->guest ?? false) && (!Rights::configured() || Rights::allows($user,'A03')) && ($user->authorise('matemate.run','com_matemate') || $user->authorise('matemate.organize','com_matemate'));
     }
 
     public static function canFrontendTask(object $user, string $task): bool
     {
         return self::canFrontendManage($user) && in_array($task, [
-            'round_state','edit_round','remove_adjustment','add_participants','set_participant_active','remove_participant','add_point_adjustment',
+            'onsite_player','record_decision','round_state','edit_round','remove_adjustment','add_participants','set_participant_active','remove_participant','add_point_adjustment',
             'create_fixed_team','delete_team','randomize_teams','set_start_numbers','set_team_name','generate_round',
             'set_result','single_result','correct_result','single_correct','correct_single_pairings',
             'rename_event','change_format','change_venue','finalize_tournament','change_ranking','change_prizes','change_seed','change_nickname_only','change_round_count','change_rating_mode',

@@ -5,6 +5,7 @@ namespace MateMate\Component\MateMate\Site\Service;
 
 use Joomla\CMS\Component\ComponentHelper;
 use Joomla\CMS\Factory;
+use MateMate\Component\MateMate\Administrator\Shared\Rights;
 use MateMate\Component\MateMate\Administrator\Shared\ParticipantInfo;
 use Joomla\CMS\Form\Form;
 use Joomla\CMS\Uri\Uri;
@@ -33,7 +34,8 @@ final class Presentation
 
     private static function canSelectImage(object $user): bool
     {
-        return $user->authorise('core.manage','com_media') || $user->authorise('core.create','com_media');
+        return (!Rights::configured() || Rights::allows($user,'F08'))
+            && ($user->authorise('core.manage','com_media') || $user->authorise('core.create','com_media'));
     }
 
     private static function label(string $key): string
@@ -74,7 +76,7 @@ final class Presentation
 
     public static function controls(object $user, int $id): string
     {
-        if (!self::allowed($user) || $id<1 || !($t=S::tournament($id))) return '';
+        if (!self::allowed($user) || (Rights::configured() && !Rights::allows($user,'F01',['tournament'=>$id])) || $id<1 || !($t=S::tournament($id))) return '';
         $html='<div class="mm-controls"'.self::assets($user,$id).'><a class="btn btn-primary" target="_blank" rel="noopener" href="'
             .self::url($id,false).'">'.self::label('open').'</a><details><summary>'.self::label('controls').'</summary>';
         $rounds=[0=>self::label('latest')];
@@ -91,7 +93,7 @@ final class Presentation
             foreach ($values as $value=>$label) $html.='<option value="'.$value.'">'.$label.'</option>';
             $html.='</select></label>';
         }
-        $html.='<label><input type="checkbox" name="ratings"> '.self::label('ratings').'</label>';
+        if (!Rights::configured() || Rights::allows($user,'F04',['tournament'=>$id])) $html.='<label><input type="checkbox" name="ratings"> '.self::label('ratings').'</label>';
         foreach (['prev','next'] as $action) $html.='<button type="button" class="btn btn-secondary" data-step="'.($action==='prev'?-1:1).'">'.self::label($action).'</button>';
         $html.=self::layout().'<fieldset><legend>'.self::label('design').'</legend>';
         foreach (['ink','back','stripe','heading','accent'] as $field) {
@@ -119,7 +121,7 @@ final class Presentation
 
     public static function response(object $user,int $id,bool $live,?object $input): string
     {
-        if (!self::allowed($user)) throw new \RuntimeException(self::label('denied'),403);
+        if (!self::allowed($user) || (Rights::configured() && !Rights::allows($user,'F01',['tournament'=>$id]))) throw new \RuntimeException(self::label('denied'),403);
         $t=S::tournament($id);
         if (!$t) throw new \RuntimeException(self::label('missing'),404);
         if (!$live) {
@@ -134,7 +136,7 @@ final class Presentation
         $mode=$input->getCmd('mode','auto');
         if (!in_array($mode,self::MODES,true)) $mode='auto';
         $number=$mode==='auto'?0:$input->getInt('round',0);
-        $ratings=$input->getInt('ratings')===1;
+        $ratings=$input->getInt('ratings')===1 && (!Rights::configured() || Rights::allows($user,'F04',['tournament'=>$id]));
         $image=self::canSelectImage($user)?$input->getString('screenImage',''):'';
         if ($image==='') $image=(string)ComponentHelper::getParams('com_matemate')->get('screen_logo','');
         $revision=self::revision($t,[$user->id,$mode,$number,$ratings,$image]);

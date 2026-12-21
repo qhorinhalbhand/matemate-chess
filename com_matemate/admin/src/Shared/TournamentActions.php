@@ -9,7 +9,16 @@ final class TournamentActions
     public static function execute(string $task, $input): void
     {
         $userId = (int) Factory::getApplication()->getIdentity()->id;
+        TaskRights::check(Factory::getApplication()->getIdentity(),$task,$input->post,true);
         switch ($task) {
+            case 'record_decision':
+                if (!Rights::configured()) throw new \RuntimeException('E20',403);
+                Service::recordDecision($input->post->getInt('tournament_id'),$input->post->getString('reason'));
+                break;
+            case 'onsite_player':
+                if (!Rights::configured()) throw new \RuntimeException('D03',403);
+                Service::onsitePlayer($input->post->getInt('tournament_id'),$input->post->getString('first_name'),$input->post->getString('last_name'));
+                break;
             case 'save_player':
                 // A profile-only edit must never persist the rounded presentation value.
                 $ratings = [];
@@ -132,6 +141,10 @@ final class TournamentActions
                     }
                     if ($packed!==null) $ids=explode(',',$packed);
                 }
+                if (Rights::configured()) {
+                    $user=Factory::getApplication()->getIdentity();
+                    foreach ($ids as $player) TaskRights::demand($user,'B03',['player'=>(int)$player]);
+                }
                 Service::addParticipants($input->post->getInt('tournament_id'), $ids, ($expected=$input->post->getInt('expected_rounds',-1))>=0?$expected:null);
                 break;
             case 'remove_participant':
@@ -224,7 +237,8 @@ final class TournamentActions
                 Service::setMatchResult($input->post->getInt('match_id'), $input->post->getInt('winner_team_id'), $userId, true, $input->post->getInt('return_id'), $input->post->getInt('expected_winner', 0), $task === 'correct_result',(bool)$input->post->getInt('forfeit'),(bool)$input->post->getInt('expected_forfeit'));
                 break;
             case 'finalize_tournament':
-                Service::finalizeTournament($input->post->getInt('tournament_id'));
+                $tid=$input->post->getInt('tournament_id');
+                Service::finalizeTournament($tid,!Rights::configured() || Rights::allows(Factory::getApplication()->getIdentity(),'E16',['tournament'=>$tid]));
                 break;
             case 'toggle_published':
                 Service::setTournamentFlag($input->post->getInt('tournament_id'), 'published', $input->post->getInt('value'));

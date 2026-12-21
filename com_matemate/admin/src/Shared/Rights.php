@@ -75,7 +75,8 @@ final class Rights
                 'B'=>match($code){
                     'B06'=>$acl('core.create'),
                     'B09'=>$acl('core.delete'),
-                    'B19'=>false,
+                    'B07'=>$acl('core.edit'),
+                    'B14','B15','B16','B17','B18','B19'=>false,
                     default=>$acl('core.edit') || $acl('core.create'),
                 },
                 default=>$acl('core.manage') || $acl('matemate.run') || $acl('matemate.organize'),

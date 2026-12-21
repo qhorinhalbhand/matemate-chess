@@ -786,6 +786,22 @@ final class MateMateService
         return self::fetchAll($query);
     }
 
+    public static function onsitePlayer(int $tid,string $first,string $last): void
+    {
+        self::transactional(static function () use ($tid,$first,$last): void {
+            $event=self::lockTournament($tid);
+            if ($event->status!=='planned') throw new \RuntimeException('Anmeldung geschlossen.');
+            $db=self::db();
+            $first=trim(strip_tags($first));
+            $last=trim(strip_tags($last));
+            $duplicate=self::fetchOne('SELECT id FROM #__matemate_players WHERE first_name='.$db->quote($first)
+                .' AND last_name='.$db->quote($last).' FOR UPDATE');
+            if ($duplicate) throw new \RuntimeException('Mögliche Dublette. Bitte Spielerverwaltung kontaktieren.');
+            $id=self::savePlayerRecord(['first_name'=>$first,'last_name'=>$last,'active'=>1,'public_visibility'=>'hidden'],0,'onsite');
+            self::registerParticipants($tid,[$id],0);
+        });
+    }
+
     public static function addParticipants(int $tournamentId, array $playerIds, ?int $expectedRounds = null): int
     {
         return self::transactional(static fn()=>self::registerParticipants($tournamentId,$playerIds,$expectedRounds));
@@ -1924,9 +1940,30 @@ final class MateMateService
         }
     }
 
-    public static function finalizeTournament(int $tournamentId): void
+    public static function recordDecision(int $tid,string $reason): void
     {
-        self::transactional(static function () use ($tournamentId): void {
+        $reason=trim(strip_tags($reason));
+        if ($reason==='' || mb_strlen($reason)>1000) throw new \InvalidArgumentException('Begründung erforderlich.');
+        self::transactional(static function () use ($tid,$reason): void {
+            $event=self::lockTournament($tid);
+            if ($event->status==='completed' || $event->archived) throw new \RuntimeException('Turnier gesperrt.');
+            $entries=json_decode($event->decisions_json??'[]',true,32,JSON_THROW_ON_ERROR);
+            $entries[]=['reason'=>$reason,'at'=>Factory::getDate()->toSql()];
+            self::update('tournaments',(object)['id'=>$tid,'decisions_json'=>json_encode($entries,JSON_THROW_ON_ERROR)]);
+        });
+    }
+
+    public static function finalizeTournament(int $tournamentId,bool $canRate=true): void
+    {
+        self::transactional(static function () use ($tournamentId,$canRate): void {
+            if (!$canRate) {
+                $event=self::lockTournament($tournamentId);
+                if ($event->rating_mode!=='unrated') {
+                    if ($event->status!=='active' || $event->archived) throw new \RuntimeException('Turnier gesperrt.');
+                    self::update('tournaments',(object)['id'=>$tournamentId,'rating_approval_requested'=>1]);
+                    return;
+                }
+            }
             self::buildTournamentFinalization($tournamentId);
         });
     }
