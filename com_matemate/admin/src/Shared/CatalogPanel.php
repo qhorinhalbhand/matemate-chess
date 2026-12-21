@@ -201,6 +201,8 @@ final class CatalogPanel
                     if (!$club) throw new DomainException('COM_MATEMATE_CATALOG_INVALID');
                     $ids = $post->getString('club_ids','');
                     $selection = $ids !== '' ? explode(',', $ids) : $post->get('club_member', [], 'array');
+                    require_once __DIR__.'/Archive.php';
+                    Archive::automatic(MateMateService::db(),'club');
                     $counts = CatalogService::importClub($source,$club,$post->getCmd('digest',''),$selection,
                         false);
                     return Text::sprintf('COM_MATEMATE_CATALOG_CLUB_REPORT',...$counts);

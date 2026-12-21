@@ -5,6 +5,9 @@ namespace MateMate\Component\MateMate\Administrator\Shared;
 
 use Joomla\CMS\Factory;
 
+require_once __DIR__.'/ArchiveZip.php';
+require_once __DIR__.'/ReleaseInfo.php';
+
 /** Called under the same write mutex as tournament and catalogue actions. */
 final class Archive
 {
@@ -14,10 +17,11 @@ final class Archive
         'byes','individual_byes','single_games','ratings','rating_starts','rating_history',
         'model_history','predictions','catalog_links','external_history','migrations','history_imports',
     ];
-    public const EXCLUDED = ['catalog','catalog_status','catalog_clubs','maintenance_log','archives','archive_log'];
+    public const EXCLUDED = ['catalog','catalog_status','catalog_clubs','maintenance_log','archives','archive_log','archive_policy'];
+    public const TRIGGERS = ['update','purge','club','final','round'];
     private const OBJECTS = ['players','venues','openings','ranking_templates','tournaments','series',
         'tournament_players','rounds','teams','matches','byes','individual_byes','single_games',
-        'ratings','rating_starts','rating_history','model_history','predictions'];
+        'ratings','rating_starts','rating_history','model_history','predictions','external_history'];
 
     public static function migrate(object $db): void
     {
@@ -38,6 +42,9 @@ final class Archive
             uuid CHAR(36) NOT NULL, kind VARCHAR(16) NOT NULL, title VARCHAR(190) NOT NULL,
             digest CHAR(64) NOT NULL, payload LONGTEXT NOT NULL, UNIQUE KEY mm_document (kind,uuid)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4')->execute();
+        $db->setQuery('CREATE TABLE IF NOT EXISTS #__matemate_archive_policy (
+            setting VARCHAR(16) NOT NULL PRIMARY KEY, amount INT UNSIGNED NOT NULL
+        ) ENGINE=InnoDB')->execute();
         $db->setQuery('CREATE TABLE IF NOT EXISTS #__matemate_archives (
             id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, created DATETIME NOT NULL,
             payload LONGTEXT CHARACTER SET ascii NOT NULL
@@ -46,6 +53,19 @@ final class Archive
             id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, created DATETIME NOT NULL,
             actor INT UNSIGNED NOT NULL, operation VARCHAR(32) NOT NULL
         ) ENGINE=InnoDB')->execute();
+    }
+
+    public static function policy(object $db): array
+    {
+        return $db->setQuery('SELECT setting,amount FROM #__matemate_archive_policy')->loadAssocList('setting','amount')
+            + ['keep'=>10] + array_fill_keys(self::TRIGGERS,0);
+    }
+
+    public static function automatic(object $db, string $trigger): void
+    {
+        if (in_array($trigger,self::TRIGGERS,true) && self::policy($db)[$trigger]) {
+            self::checkpoint($db);
+        }
     }
 
     private static function key(object $db): string
@@ -60,7 +80,11 @@ final class Archive
         $data = [];
         foreach ($tables as $table) {
             ArchiveZip::check(in_array($table,self::TABLES,true));
-            $data[$table] = $db->setQuery("SELECT * FROM #__matemate_$table".($lock?' FOR UPDATE':''))->loadAssocList();
+            $order = match ($table) {
+                'series_archive'=>'series_id', 'series_events'=>'series_id,tournament_id',
+                'migrations'=>'migration_id', 'catalog_links'=>'player_id,source', default=>'id',
+            };
+            $data[$table] = $db->setQuery("SELECT * FROM #__matemate_$table ORDER BY $order".($lock?' FOR UPDATE':''))->loadAssocList();
         }
         return $data;
     }
@@ -121,7 +145,8 @@ final class Archive
         $id = (int)$db->insertid();
         ArchiveZip::check(self::load($db,$id)===$bytes);
         // Only prune after a complete, verified write. At most ten local copies.
-        foreach (array_slice(array_keys(self::history($db)),10) as $old) {
+        $keep = min(10,max(2,(int)self::policy($db)['keep']));
+        foreach (array_slice(array_keys(self::history($db)),$keep) as $old) {
             $db->setQuery('DELETE FROM #__matemate_archives WHERE id='.(int)$old)->execute();
         }
     }

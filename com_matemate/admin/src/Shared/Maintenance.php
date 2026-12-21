@@ -88,6 +88,8 @@ final class Maintenance
         self::guard($post->getString('phrase')==='DELETE '.$id);
         self::guard($scope==='only' || ($kind==='series' && $scope==='cascade' && $post->getInt('cascade_confirm')===1));
         $db=S::db();
+        require_once __DIR__.'/Archive.php';
+        Archive::automatic($db,'purge');
         $db->transactionStart();
         try {
             $plan=self::inspect($kind,$id,true);

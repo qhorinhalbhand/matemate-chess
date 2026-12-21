@@ -27,3 +27,4 @@ $suffix=bin2hex(random_bytes(5));
 
 require __DIR__.'/../fixtures/venues.php';
 verify(venueScenario($suffix),'Venue snapshots and series defaults on InnoDB');
+require __DIR__.'/archive-cases.php';

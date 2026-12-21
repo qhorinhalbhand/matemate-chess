@@ -6,6 +6,17 @@ use MateMate\Component\MateMate\Administrator\Shared\MateMateService as Service;
 
 final class TournamentActions
 {
+    private static function afterPlay(string $trigger): void
+    {
+        try {
+            require_once __DIR__.'/Archive.php';
+            Archive::automatic(Service::db(),$trigger);
+        } catch (\Throwable) {
+            // The sporting transaction has already committed.
+            Factory::getApplication()->enqueueMessage(\Joomla\CMS\Language\Text::_('COM_MATEMATE_DATA_AUTO_FAILED'),'warning');
+        }
+    }
+
     public static function execute(string $task, $input): void
     {
         $userId = (int) Factory::getApplication()->getIdentity()->id;
@@ -158,6 +169,7 @@ final class TournamentActions
                 }
                 Service::roundAction($input->post->getInt('tournament_id'),$input->post->getInt('round_id',0),$op,
                     $input->post->getString('revision',''),$input->post->getInt('from',0),$input->post->getInt('to',0),$userId);
+                if ($op==='confirm') self::afterPlay('round');
                 break;
             case 'remove_adjustment':
                 if ($input->post->getInt('ack')!==1) throw new \RuntimeException(\Joomla\CMS\Language\Text::_('COM_MATEMATE_ROUND_BLOCK'));
@@ -239,6 +251,7 @@ final class TournamentActions
             case 'finalize_tournament':
                 $tid=$input->post->getInt('tournament_id');
                 Service::finalizeTournament($tid,!Rights::configured() || Rights::allows(Factory::getApplication()->getIdentity(),'E16',['tournament'=>$tid]));
+                self::afterPlay('final');
                 break;
             case 'toggle_published':
                 Service::setTournamentFlag($input->post->getInt('tournament_id'), 'published', $input->post->getInt('value'));

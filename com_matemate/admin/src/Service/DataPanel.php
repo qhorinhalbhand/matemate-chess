@@ -14,6 +14,7 @@ final class DataPanel
     private const ACL = [
         'create'=>'M02','download'=>'M03','verify'=>'M04','upload'=>'M05',
         'preview'=>'M06','restore'=>'M06','delete'=>'M07',
+        'auto'=>'M08','retain'=>'M09',
         'selected'=>'L01','all'=>'L02','import'=>'L03','apply'=>'L03',
         'event'=>'L04','eventcheck'=>'L05','eventsave'=>'L05',
         'series'=>'L06','seriescheck'=>'L07','seriessave'=>'L07',
@@ -50,11 +51,27 @@ final class DataPanel
         }
         $bytes = null;
         switch ($op) {
+            case 'auto':
+            case 'retain':
+                $settings = [];
+                if ($op==='auto') {
+                    foreach (Archive::TRIGGERS as $name) $settings[$name] = (int)($post->getInt($name)===1);
+                } else {
+                    $keep = $post->getInt('keep');
+                    ArchiveZip::check($keep>=2 && $keep<=10);
+                    $settings['keep'] = $keep;
+                }
+                Archive::atomic($db,static function() use ($db,$settings) {
+                    foreach ($settings as $key=>$value) {
+                        $db->setQuery('REPLACE INTO #__matemate_archive_policy (setting,amount) VALUES ('.$db->quote($key).','.$value.')')->execute();
+                    }
+                });
+                break;
             case 'create':
                 Archive::checkpoint($db);
                 break;
             case 'upload':
-                ArchiveZip::check(count(Archive::history($db))<10);
+                ArchiveZip::check(count(Archive::history($db))<(int)Archive::policy($db)['keep']);
                 Archive::store($db,self::upload($input));
                 break;
             case 'delete':
@@ -118,7 +135,7 @@ final class DataPanel
         return $bytes;
     }
 
-    private static function form(object $user, string $op, int $id=0, string $digest=''): string
+    private static function form(object $user, string $op, int $id=0, string $digest='', array $policy=[]): string
     {
         if (!Rights::allows($user,self::ACL[$op])) return '';
         $label = Text::_('COM_MATEMATE_DATA_'.strtoupper($op));
@@ -129,6 +146,13 @@ final class DataPanel
             $html .= '<label>'.$label.' <input type="file" name="archive" accept=".zip" required></label> ';
         }
         if ($op==='selected') $html .= '<label>'.$label.' <input name="players" placeholder="4,7,11" required></label> ';
+        if ($op==='auto') {
+            foreach (Archive::TRIGGERS as $name) {
+                $html .= '<label class="d-block"><input type="checkbox" name="'.$name.'" value="1"'.($policy[$name]?' checked':'').'> '
+                    .Text::_('COM_MATEMATE_DATA_AUTO_'.strtoupper($name)).'</label>';
+            }
+        }
+        if ($op==='retain') $html .= '<label>'.$label.' <input type="number" min="2" max="10" name="keep" value="'.(int)$policy['keep'].'" required></label> ';
         if (in_array($op,['event','series'],true)) $html .= '<label>'.$label.' <input name="object" type="number" min="1" required></label> ';
         if (in_array($op,['download','all','selected','delete','restore','apply','event','series','eventsave','seriessave'],true)) {
             $html .= '<label><input type="checkbox" required name="confirm" value="1"> '.Text::_('COM_MATEMATE_DATA_CONFIRM').'</label> ';
@@ -149,6 +173,10 @@ final class DataPanel
             $html .= '</ul>'.self::form($user,$preview['op'],$preview['copy'],$preview['digest']).'</section>';
         }
         foreach (['selected','all','import','event','eventcheck','series','seriescheck','create','upload'] as $op) $html .= self::form($user,$op);
+        if (Rights::allows($user,'M08') || Rights::allows($user,'M09')) {
+            $policy = Archive::policy($db);
+            foreach (['auto','retain'] as $op) $html .= self::form($user,$op,0,'',$policy);
+        }
         foreach (['tournaments'=>'L05','series'=>'L07'] as $kind=>$right) {
             if (!Rights::allows($user,$right)) continue;
             $query = ' FROM #__matemate_history_imports WHERE kind='.$db->quote($kind);
@@ -173,7 +201,7 @@ final class DataPanel
             }
         }
         $logs = [];
-        if (Rights::allows($user,'M10')) $logs = ['create','upload','verify','download','preview','restore','delete'];
+        if (Rights::allows($user,'M10')) $logs = ['create','upload','verify','download','preview','restore','delete','auto','retain'];
         if (Rights::allows($user,'L12',['import'=>'player'])) {
             array_push($logs,'apply','import');
             if (Rights::allows($user,'L12')) array_push($logs,'selected','all','event','eventcheck','eventsave','series','seriescheck','seriessave');
