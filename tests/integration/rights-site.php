@@ -38,6 +38,8 @@ foreach (['Assigned','Foreign'] as $title) {
     $id=S::createTournament(['title'=>$title,'format'=>'single_swiss','discipline'=>'rapid','published'=>1,'rounds'=>1],1);
     S::addParticipants($id,$ids);
     S::nextRound($id);
+    $rid=(int)S::rounds($id)[0]->id;
+    S::roundAction($id,$rid,'start',S::roundRevision($id,$rid),0,0,(int)$user->id);
     $events[]=$id;
 }
 $group=(int)$db->setQuery("SELECT id FROM #__usergroups WHERE title='Turnierleiter'")->loadResult();
