@@ -100,7 +100,17 @@ with sync_playwright() as pw:
     expect(management.locator('[data-player]:visible')).to_contain_text("Šarić")
     management.locator('[data-filter=sort]').select_option("born")
     same_page()
+    for key, value in [("membership","unknown"),("activity","active"),("dsb","unlinked"),("fide","unlinked")]:
+        management.locator("[data-filter="+key+"]").select_option(value)
+        expect(management.locator('[data-player]:visible')).to_have_count(1)
+    same_page()
     print("PASS administrator roster without navigation")
+    for section, selector in [("master","[data-venues]"),("openings","input[name=opening_name]"),
+                              ("presets",".matemate-admin h2"),("rights","textarea[name=bindings]"),
+                              ("data","button[value=data_create]")]:
+        start(admin+view+section)
+        expect(page.locator(selector).first).to_be_attached()
+    print("PASS master data, settings and archive controls")
 
     for frontend, event in [(False,single),(True,tandem)]:
         if frontend:

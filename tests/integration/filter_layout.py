@@ -41,7 +41,7 @@ def check_layout(page, area, public=False):
                 };
             }""")
             case = (area, theme, width, m)
-            assert m["count"] == (1 if area == "directory" else 4 if public else 8), case
+            assert m["count"] == (1 if area == "directory" else 4 if public else 12 if area == "roster" else 8), case
             assert m["width"] >= 140 and m["min"] >= min(110 if public else 150, m["width"]-2), case
             assert m["fits"] and m["labels"], case
             if not public:
