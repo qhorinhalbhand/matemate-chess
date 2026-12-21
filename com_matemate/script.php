@@ -109,6 +109,12 @@ return new class implements InstallerScriptInterface {
                     }
                     $this->forced = true;
                 }
+                // Run the installed version's policy before replacing any files.
+                $backup=JPATH_ADMINISTRATOR.'/components/com_matemate/src/Shared/Archive.php';
+                if (version_compare($from,'1.1.0-rc.1','>=') && is_file($backup)) {
+                    require_once $backup;
+                    \MateMate\Component\MateMate\Administrator\Shared\Archive::automatic($db,'update');
+                }
                 $app->enqueueMessage(Text::_('COM_MATEMATE_UPDATE_BACKUP'),'warning');
             }
             $this->audit('started');
