@@ -62,7 +62,7 @@ with zipfile.ZipFile(target, 'w') as archive:
         if path.is_symlink() or path.name.startswith('.'):
             raise ValueError(path)
         if path.is_file():
-            if path.suffix not in {'.php','.xml','.ini','.sql','.png','.css','.js','.txt'} and path != root/'release.json':
+            if path.suffix not in {'.php','.xml','.ini','.sql','.png','.css','.js','.txt'} and path not in {root/'release.json',root/'admin/src/Shared/rights-1.1.tsv'}:
                 raise ValueError(path)
             name, data = path.relative_to(root).as_posix(), path.read_bytes()
             inventory[name] = hashlib.sha256(data).hexdigest()
