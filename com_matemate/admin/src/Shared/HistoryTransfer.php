@@ -38,7 +38,7 @@ final class HistoryTransfer
         } else $events[$id]=true;
         foreach (array_slice(self::TABLES,5) as $name) {
             foreach ($rows[$name] as $row) {
-                if (!isset($events[$row['tournament_id']??$row['id']])) continue;
+                if (!isset($events[$name==='tournaments'?$row['id']:($row['tournament_id']??0)])) continue;
                 if ($name==='tournament_players') $players[$row['player_id']]=true;
                 foreach (['ranking_config','point_adjustments','seed_audit','result_audit','result_log'] as $field) {
                     if (empty($row[$field])) continue;

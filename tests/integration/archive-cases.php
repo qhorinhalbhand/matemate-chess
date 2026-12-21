@@ -16,6 +16,12 @@ verify($rows===Archive::rows($db),'Repeated UUID migration preserves data');
 Archive::checkpoint($db);
 $copy = array_key_first(Archive::history($db));
 $restore = Archive::inspect($db,Archive::load($db,$copy));
+foreach ($rows as $table=>$items) {
+    foreach ($items as $index=>$record) foreach ($record as $column=>$value) {
+        $other=$restore[$table][$index][$column]??null;
+        if ($other!==$value) throw new RuntimeException($table.'.'.$column.' '.get_debug_type($value).' vs '.get_debug_type($other));
+    }
+}
 verify($restore===$rows,'Signed snapshot covers sports tables');
 $series = (int)$db->setQuery('SELECT id FROM #__matemate_series WHERE title='.$db->quote('Series '.$suffix))->loadResult();
 $package = HistoryTransfer::select($rows,'series',$series);

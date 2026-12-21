@@ -12,8 +12,9 @@ $fixture['players'][]=['id'=>7,'uuid'=>$uuid,'first_name'=>'Alex','last_name'=>'
 $fixture['tournament_players'][]=['id'=>1,'uuid'=>$uuid,'tournament_id'=>71,'player_id'=>7];
 $fixture['rounds'][]=['id'=>1,'uuid'=>$uuid,'tournament_id'=>71,'draw_scores'=>'{"7":1}'];
 $fixture['individual_byes'][]=['id'=>1,'uuid'=>$uuid,'tournament_id'=>71,'round_id'=>1,'player_id'=>7];
+$fixture['model_history'][]=['id'=>71,'tournament_id'=>null,'player_id'=>7,'uuid'=>$uuid];
 $data=HistoryTransfer::select($fixture,'series',4);
-if (count($data['tournaments'])!==1 || !empty($data['tournaments'][0]['created_by']) || $data['rounds'][0]['draw_scores']!=='{"7":1}') throw new Exception('Wrong event scope');
+if ($data['model_history'] || count($data['tournaments'])!==1 || !empty($data['tournaments'][0]['created_by']) || $data['rounds'][0]['draw_scores']!=='{"7":1}') throw new Exception('Wrong event scope');
 HistoryTransfer::validate($data,'series');
 $data['individual_byes'][0]['round_id']=999;
 try { HistoryTransfer::validate($data,'series'); throw new Exception('Unresolved reference'); }

@@ -188,6 +188,10 @@ final class Archive
                 $owners = array_column($current[$name],'created_by','uuid');
                 foreach ($data[$name] as $row) {
                     if (isset($row['created_by'])) $row['created_by'] = $owners[$row['uuid']] ?? 0;
+                    // Joomla quotes scalar values. Preserve the full decimal round-trip of DOUBLE columns.
+                    foreach ($row as $key=>$value) {
+                        if (is_float($value)) $row[$key]=json_encode($value,JSON_THROW_ON_ERROR | JSON_PRESERVE_ZERO_FRACTION);
+                    }
                     $object = (object)$row;
                     ArchiveZip::check($db->insertObject('#__matemate_'.$name,$object));
                 }

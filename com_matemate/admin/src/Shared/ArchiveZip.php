@@ -29,7 +29,7 @@ final class ArchiveZip
 
     public static function write(array $data, string $kind, string $key=''): string
     {
-        $json = json_encode($data, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
+        $json = json_encode($data, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_PRESERVE_ZERO_FRACTION);
         self::check(strlen($json) <= self::LIMIT);
         $tmp = tempnam(sys_get_temp_dir(),'mm');
         self::check($tmp !== false);

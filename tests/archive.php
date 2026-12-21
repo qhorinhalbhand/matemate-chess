@@ -9,7 +9,7 @@ function rejects(callable $fn): void {
     try { $fn(); } catch (DomainException) { return; }
     throw new Exception('Invalid archive accepted');
 }
-$rows=['players'=>[['id'=>'7','nickname'=>'Ä','birth_date'=>null]]];
+$rows=['players'=>[['id'=>'7','nickname'=>'Ä','birth_date'=>null,'change_value'=>0.0]]];
 $file=ArchiveZip::write($rows,'snapshot','local');
 if (ArchiveZip::read($file,'snapshot','local')!==$rows) throw new Exception('Round trip');
 rejects(fn()=>ArchiveZip::read($file,'snapshot','foreign'));
