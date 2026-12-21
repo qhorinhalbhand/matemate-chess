@@ -37,7 +37,10 @@ class DisplayController extends BaseController
                 $scope = $software ? 'site' : 'write';
                 UpdateGuard::lock(Service::db(), $scope);
                 $locked = true;
-                if ($task==='maintenance_purge') {
+                if (str_starts_with($task,'data_')) {
+                    $download = \MateMate\Component\MateMate\Administrator\Service\DataPanel::execute(Service::db(),substr($task,5));
+                    if ($download === null) $app->enqueueMessage(Text::_('COM_MATEMATE_DATA_DONE'),'message');
+                } elseif ($task==='maintenance_purge') {
                     \MateMate\Component\MateMate\Administrator\Shared\Maintenance::execute($input->post);
                     $app->enqueueMessage(Text::_('COM_MATEMATE_PURGE_DONE'),'message');
                 } elseif ($software) {
@@ -98,9 +101,19 @@ class DisplayController extends BaseController
                 if (($software ?? false) && !($e instanceof \DomainException)) {
                     $message = Text::_('COM_MATEMATE_UPDATE_FAILED');
                 }
+                if (str_starts_with($task,'data_')) $message = Text::_('COM_MATEMATE_DATA_INVALID');
                 $app->enqueueMessage($message, 'error');
             } finally {
                 if ($locked ?? false) UpdateGuard::unlock(Service::db(), $scope);
+            }
+            if (isset($download)) {
+                $app->setHeader('Content-Type','application/zip',true);
+                $app->setHeader('Content-Disposition','attachment; filename="matemate.zip"',true);
+                $app->setHeader('Cache-Control','private, no-store',true);
+                $app->sendHeaders();
+                echo $download;
+                $app->close();
+                return $this;
             }
             $view = $seriesAction ? 'series' : $input->post->getCmd('return_view', 'dashboard');
             $id = $seriesAction ? $seriesId : $input->post->getInt('return_id', 0);
