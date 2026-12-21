@@ -1,0 +1,157 @@
+<?php
+namespace MateMate\Component\MateMate\Administrator\Shared;
+
+\defined('_JEXEC') or die;
+
+use Joomla\CMS\Factory;
+
+/** Called under the same write mutex as tournament and catalogue actions. */
+final class Archive
+{
+    public const TABLES = [
+        'players','venues','openings','ranking_templates','tournaments','series',
+        'series_events','series_archive','tournament_players','rounds','teams','matches',
+        'byes','individual_byes','single_games','ratings','rating_starts','rating_history',
+        'model_history','predictions','catalog_links','external_history',
+    ];
+    public const EXCLUDED = ['catalog','catalog_status','catalog_clubs','maintenance_log','archives','archive_log'];
+    private const OBJECTS = ['players','venues','openings','ranking_templates','tournaments','series',
+        'tournament_players','rounds','teams','matches','byes','individual_byes','single_games',
+        'ratings','rating_starts','rating_history','model_history','predictions'];
+
+    public static function migrate(object $db): void
+    {
+        foreach (self::OBJECTS as $name) {
+            $table = '#__matemate_'.$name;
+            if (!isset($db->getTableColumns($db->replacePrefix($table))['uuid'])) {
+                $db->setQuery("ALTER TABLE $table ADD COLUMN uuid CHAR(36) NOT NULL DEFAULT (UUID()), ADD UNIQUE KEY mm_uuid (uuid)")->execute();
+            }
+        }
+        $db->setQuery('CREATE TABLE IF NOT EXISTS #__matemate_archives (
+            id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, created DATETIME NOT NULL,
+            payload LONGTEXT CHARACTER SET ascii NOT NULL
+        ) ENGINE=InnoDB')->execute();
+        $db->setQuery('CREATE TABLE IF NOT EXISTS #__matemate_archive_log (
+            id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, created DATETIME NOT NULL,
+            actor INT UNSIGNED NOT NULL, operation VARCHAR(32) NOT NULL
+        ) ENGINE=InnoDB')->execute();
+    }
+
+    private static function key(object $db): string
+    {
+        $secret = (string)Factory::getApplication()->get('secret');
+        ArchiveZip::check($secret !== '');
+        return hash_hmac('sha256','com_matemate.snapshot.'.$db->getPrefix(),$secret);
+    }
+
+    public static function rows(object $db, array $tables=self::TABLES, bool $lock=false): array
+    {
+        $data = [];
+        foreach ($tables as $table) {
+            ArchiveZip::check(in_array($table,self::TABLES,true));
+            $data[$table] = $db->setQuery("SELECT * FROM #__matemate_$table".($lock?' FOR UPDATE':''))->loadAssocList();
+        }
+        return $data;
+    }
+
+    public static function inspect(object $db, string $bytes): array
+    {
+        $data = ArchiveZip::read($bytes,'snapshot',self::key($db));
+        ArchiveZip::check(array_keys($data) === self::TABLES);
+        foreach ($data as $table=>$rows) {
+            $schema = $db->getTableColumns($db->replacePrefix('#__matemate_'.$table));
+            foreach ($rows as $row) {
+                ArchiveZip::check(!array_diff_key($row,$schema) && !array_diff_key($schema,$row));
+                if (isset($row['id'])) $ids[$table][$row['id']] = true;
+            }
+        }
+        $refs = ['player_id'=>'players','player1_id'=>'players','player2_id'=>'players',
+            'white_id'=>'players','black_id'=>'players','series_id'=>'series','tournament_id'=>'tournaments',
+            'reserved'=>'tournaments','team1_id'=>'teams','team2_id'=>'teams','team_id'=>'teams',
+            'winner_team_id'=>'teams','round_id'=>'rounds'];
+        foreach ($data as $table=>$rows) {
+            foreach ($rows as $row) {
+                foreach ($refs as $field=>$target) {
+                    if (empty($row[$field])) continue;
+                    if ($field==='tournament_id' && !empty($row['deleted_title'])) continue;
+                    ArchiveZip::check(isset($ids[$target][$row[$field]]));
+                }
+            }
+        }
+        return $data;
+    }
+
+    public static function history(object $db): array
+    {
+        return $db->setQuery('SELECT id,created,LENGTH(payload) AS bytes FROM #__matemate_archives ORDER BY id DESC')->loadAssocList('id');
+    }
+
+    public static function load(object $db, int $id): string
+    {
+        $bytes = base64_decode((string)$db->setQuery("SELECT payload FROM #__matemate_archives WHERE id=$id")->loadResult(),true);
+        ArchiveZip::check(is_string($bytes) && $bytes !== '');
+        return $bytes;
+    }
+
+    public static function checkpoint(object $db): void
+    {
+        $bytes = ArchiveZip::write(self::rows($db),'snapshot',self::key($db));
+        self::store($db,$bytes);
+    }
+
+    public static function store(object $db, string $bytes): void
+    {
+        self::inspect($db,$bytes);
+        $db->setQuery('INSERT INTO #__matemate_archives (created,payload) VALUES (UTC_TIMESTAMP(),'.$db->quote(base64_encode($bytes)).')')->execute();
+        $id = (int)$db->insertid();
+        ArchiveZip::check(self::load($db,$id)===$bytes);
+        // Only prune after a complete, verified write. At most ten local copies.
+        foreach (array_slice(array_keys(self::history($db)),10) as $old) {
+            $db->setQuery('DELETE FROM #__matemate_archives WHERE id='.(int)$old)->execute();
+        }
+    }
+
+    public static function remove(object $db, int $id): void
+    {
+        foreach (self::history($db) as $other=>$meta) {
+            if ($other == $id) continue;
+            try { self::inspect($db,self::load($db,(int)$other)); }
+            catch (\DomainException) { continue; }
+            $db->setQuery("DELETE FROM #__matemate_archives WHERE id=$id")->execute();
+            return;
+        }
+        throw new \DomainException('COM_MATEMATE_DATA_INVALID');
+    }
+
+    public static function atomic(object $db, callable $work): void
+    {
+        $db->transactionStart();
+        try {
+            $work();
+            $db->transactionCommit();
+        } catch (\Throwable $e) {
+            $db->transactionRollback();
+            throw $e;
+        }
+    }
+
+    public static function restore(object $db, array $data, string $expected): void
+    {
+        self::checkpoint($db);
+        self::atomic($db,static function() use ($db,$data,$expected) {
+            $current = self::rows($db,self::TABLES,true);
+            ArchiveZip::check(hash('sha256',serialize($current))===$expected);
+            foreach (array_reverse(self::TABLES) as $name) {
+                $db->setQuery("DELETE FROM #__matemate_$name")->execute();
+            }
+            foreach (self::TABLES as $name) {
+                $owners = array_column($current[$name],'created_by','uuid');
+                foreach ($data[$name] as $row) {
+                    if (isset($row['created_by'])) $row['created_by'] = $owners[$row['uuid']] ?? 0;
+                    $object = (object)$row;
+                    ArchiveZip::check($db->insertObject('#__matemate_'.$name,$object));
+                }
+            }
+        });
+    }
+}
