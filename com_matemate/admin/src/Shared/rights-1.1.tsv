@@ -1,0 +1,221 @@
+ID	Bereich	Funktion	01	02	03	04	05	06	07	08	09	10	11	12	13	14	15
+A01	Zugriff	Öffentliche Seiten	+	P	P	P	P	P	P	P	P	P	P	P	P	P	P
+A02	Zugriff	Vereinsinterne Inhalte	+	I	I	I	I	I	I	I	I	I	I	I	I	I	-
+A03	Zugriff	Frontend verwalten	+	+	+	+	+	+	+	+	+	+	+	+	-	-	-
+A04	Zugriff	Backend der Komponente öffnen	+	+	+	+	+	-	-	-	-	-	-	+	+	-	-
+A05	Zugriff	Administratives Dashboard	+	+	+	+	+	-	-	-	-	-	-	-	-	-	-
+A06	Zugriff	Interne Statistiken	+	+	+	+	J	-	-	-	-	-	-	-	-	-	-
+A07	Zugriff	Entwicklungsplan und Version	+	+	+	+	+	-	-	-	-	-	-	-	-	-	-
+B01	Spieler	Öffentliches Verzeichnis	+	P	P	P	P	P	P	P	P	P	P	P	P	P	P
+B02	Spieler	Internes Verzeichnis	+	+	+	+	J	-	-	-	-	-	-	-	+	-	-
+B03	Spieler	Vollständige Namen	+	+	+	+	J	-	A	A	T	A	-	-	+	-	-
+B04	Spieler	Geburtsjahre	+	+	+	+	J	-	A	A	-	A	-	-	+	-	-
+B05	Spieler	Vollständige Geburtsdaten	+	+	+	+	J	-	-	-	-	-	-	-	+	-	-
+B06	Spieler	Spieler anlegen	+	+	+	+	J	-	-	-	-	-	-	-	+	-	-
+B07	Spieler	Stammdaten bearbeiten	+	+	+	+	J	-	-	-	-	-	-	-	+	-	-
+B08	Spieler	Aktivieren und deaktivieren	+	+	+	+	J	-	-	-	-	-	-	-	+	-	-
+B09	Spieler	Spieler löschen	+	+	+	+	-	-	-	-	-	-	-	-	-	-	-
+B10	Spieler	Öffentliche Namensdarstellung ändern	+	+	+	+	J	-	-	-	-	-	-	-	+	-	-
+B11	Spieler	Externe Wertungen bearbeiten	+	-	+	+	-	-	-	-	-	-	-	-	+	-	-
+B12	Spieler	Interne Anfangswerte festlegen	+	-	+	+	-	-	-	-	-	-	-	-	-	-	-
+B13	Spieler	Wertungshistorien intern einsehen	+	+	+	+	J	-	-	-	-	-	-	-	+	-	-
+B14	Spieler	DSB und FIDE verknüpfen	+	+	+	+	J	-	-	-	-	-	-	-	+	-	-
+B15	Spieler	Zuordnung korrigieren oder lösen	+	+	+	+	J	-	-	-	-	-	-	-	+	-	-
+B16	Spieler	Externe Kataloge aktualisieren	+	+	+	+	-	-	-	-	-	-	-	-	+	-	-
+B17	Spieler	Einzelne Katalogspieler übernehmen	+	+	+	+	J	-	-	-	-	-	-	-	+	-	-
+B18	Spieler	Ganze Vereine importieren	+	+	+	+	-	-	-	-	-	-	-	-	+	-	-
+B19	Spieler	Dubletten zusammenführen	+	+	+	+	-	-	-	-	-	-	-	-	+	-	-
+B20	Spieler	Inaktive Spieler anzeigen	+	+	+	+	J	-	-	-	-	-	-	-	+	-	-
+C01	Turniere	Unveröffentlichte Turniere sehen	+	+	+	+	J	A	A	A	-	-	-	-	-	-	-
+C02	Turniere	Anlegen	+	-	+	+	J	-	-	-	-	-	-	-	-	-	-
+C03	Turniere	Bearbeiten	+	-	+	+	J	-	A	-	-	-	-	-	-	-	-
+C04	Turniere	Duplizieren	+	-	+	+	J	-	-	-	-	-	-	-	-	-	-
+C05	Turniere	Veröffentlichen oder zurückziehen	+	-	+	+	J	-	-	-	-	-	-	-	-	-	-
+C06	Turniere	Geplante Turniere löschen	+	-	+	-	-	-	-	-	-	-	-	-	-	-	-
+C07	Turniere	Laufende Turniere löschen	+	-	-	-	-	-	-	-	-	-	-	-	-	-	-
+C08	Turniere	Abgeschlossene Turniere löschen	+	-	-	-	-	-	-	-	-	-	-	-	-	-	-
+C09	Turniere	Turnierart und Modus ändern	+	-	+	+	J	-	-	-	-	-	-	-	-	-	-
+C10	Turniere	Bedenkzeit und Rundenzahl	+	-	+	+	J	-	A	-	-	-	-	-	-	-	-
+C11	Turniere	Regeln und Feinwertungen	+	-	+	+	J	-	-	-	-	-	-	-	-	-	-
+C12	Turniere	Wertungsmodus	+	-	+	+	J	-	-	-	-	-	-	-	-	-	-
+C13	Turniere	Leitung und Schiedsrichter zuweisen	+	-	+	+	J	-	-	-	-	-	-	-	-	-	-
+C14	Turniere	Ort wählen	+	-	+	+	J	-	A	-	-	-	-	-	-	-	-
+C15	Turniere	Zeitplan und Spieltage	+	-	+	+	J	-	A	-	-	-	-	-	-	-	-
+C16	Turniere	Preiskategorien	+	-	+	+	J	-	-	-	-	-	-	-	-	-	-
+C17	Turniere	Geld- und Sachpreise	+	-	+	-	-	-	-	-	-	-	-	-	-	-	-
+C18	Turniere	Vorlagen anlegen und bearbeiten	+	-	+	+	J	-	-	-	-	-	-	-	-	-	-
+C19	Turniere	Vorlagen löschen	+	-	+	-	-	-	-	-	-	-	-	-	-	-	-
+C20	Turniere	Ausschreibungen veröffentlichen	+	-	+	+	J	-	-	-	-	-	-	-	-	-	-
+D01	Teilnehmer	Interne Teilnehmerliste	+	+	+	+	J	A	A	A	-	A	-	-	-	-	-
+D02	Teilnehmer	Spieler hinzufügen	+	-	+	+	J	-	A	-	-	-	-	-	-	-	-
+D03	Teilnehmer	Neue Spieler vor Ort erfassen	+	-	+	+	J	-	A	-	-	-	-	-	-	-	-
+D04	Teilnehmer	Teilnehmer entfernen	+	-	+	+	J	-	A	-	-	-	-	-	-	-	-
+D05	Teilnehmer	Anwesenheit bestätigen	+	-	+	+	J	A	A	A	-	A	-	-	-	-	-
+D06	Teilnehmer	Nachmeldungen	+	-	+	+	J	-	A	-	-	-	-	-	-	-	-
+D07	Teilnehmer	Pausieren und reaktivieren	+	-	+	+	J	-	A	A	-	-	-	-	-	-	-
+D08	Teilnehmer	Rücktritt erfassen	+	-	+	+	J	-	A	A	-	-	-	-	-	-	-
+D09	Teilnehmer	Spieler austauschen	+	-	+	+	J	-	A	-	-	-	-	-	-	-	-
+D10	Teilnehmer	Teams zusammenstellen	+	-	+	+	J	-	A	-	-	-	-	-	-	-	-
+D11	Teilnehmer	Setzwertungen anpassen	+	-	+	+	J	-	A	-	-	-	-	-	-	-	-
+D12	Teilnehmer	Startnummern ändern	+	-	+	+	J	-	A	-	-	-	-	-	-	-	-
+E01	Durchführung	Starten	+	-	+	+	J	-	A	-	-	-	-	-	-	-	-
+E02	Durchführung	Automatisch paaren	+	-	+	+	J	-	A	-	-	-	-	-	-	-	-
+E03	Durchführung	Manuell paaren	+	-	+	+	J	-	A	-	-	-	-	-	-	-	-
+E04	Durchführung	Paarungen ändern	+	-	+	+	J	-	A	-	-	-	-	-	-	-	-
+E05	Durchführung	Paarungen veröffentlichen	+	-	+	+	J	-	A	-	-	-	-	-	-	-	-
+E06	Durchführung	Runde freigeben	+	-	+	+	J	-	A	-	-	-	-	-	-	-	-
+E07	Durchführung	Runde zurücknehmen	+	-	+	+	J	-	A	-	-	-	-	-	-	-	-
+E08	Durchführung	Ergebnisse eintragen	+	-	+	+	J	A	A	A	-	-	A	-	-	-	-
+E09	Durchführung	Ergebnisse korrigieren	+	-	+	+	J	-	A	A	-	-	-	-	-	-	-
+E10	Durchführung	Kampflose Ergebnisse	+	-	+	+	J	-	A	A	-	-	-	-	-	-	-
+E11	Durchführung	Freilose bearbeiten	+	-	+	+	J	-	A	A	-	-	-	-	-	-	-
+E12	Durchführung	Punkte korrigieren	+	-	+	+	J	-	A	A	-	-	-	-	-	-	-
+E13	Durchführung	Korrekturen zurücknehmen	+	-	+	+	J	-	A	A	-	-	-	-	-	-	-
+E14	Durchführung	Runde abschließen (Schiedsrichter nur bei expliziter Delegation)	+	-	+	+	J	-	A	A	-	-	-	-	-	-	-
+E15	Durchführung	Turnier abschließen	+	-	+	+	J	-	A	-	-	-	-	-	-	-	-
+E16	Durchführung	Wertung endgültig verbuchen	+	-	+	+	J	-	A	-	-	-	-	-	-	-	-
+E17	Durchführung	Preise bestätigen	+	-	+	+	J	-	A	-	-	-	-	-	-	-	-
+E18	Durchführung	Chess960-Stellung festlegen	+	-	+	+	J	-	A	-	-	-	-	-	-	-	-
+E19	Durchführung	Eröffnung festlegen	+	-	+	+	J	-	A	-	-	-	-	-	-	-	-
+E20	Durchführung	Interne Entscheidungsprotokolle	+	-	+	+	J	-	A	A	-	-	-	-	-	-	-
+E21	Durchführung	Interne Prognosen	+	-	+	+	J	-	A	-	-	-	-	-	-	-	-
+F01	Beamer	Geschützte Ansicht	+	-	+	+	J	A	A	-	-	-	-	-	-	-	-
+F02	Beamer	Inhalte umschalten	+	-	+	+	J	A	A	-	-	-	-	-	-	-	-
+F03	Beamer	Darstellung anpassen	+	-	+	+	J	A	A	-	-	-	-	-	-	-	-
+F04	Beamer	Wertungen anzeigen	+	-	+	+	J	-	A	-	-	-	-	-	-	-	-
+F05	Beamer	Siegerehrung anzeigen	+	-	+	+	J	A	A	-	-	-	-	-	-	-	-
+F06	Beamer	Chess960 anzeigen	+	-	+	+	J	A	A	-	-	-	-	-	-	-	-
+F07	Beamer	Konfiguration speichern	+	-	+	-	-	-	-	-	-	-	-	-	-	-	-
+F08	Beamer	Branding ändern	+	-	+	+	-	-	-	-	-	-	-	-	-	-	-
+G01	Serien	Interne Serien ansehen	+	+	+	+	J	-	-	-	-	-	-	-	-	-	-
+G02	Serien	Anlegen	+	-	+	+	J	-	-	-	-	-	-	-	-	-	-
+G03	Serien	Bearbeiten	+	-	+	+	J	-	-	-	-	-	-	-	-	-	-
+G04	Serien	Turniere zuordnen oder entfernen	+	-	+	+	J	-	-	-	-	-	-	-	-	-	-
+G05	Serien	Punktesystem und Streichresultate	+	-	+	+	J	-	-	-	-	-	-	-	-	-	-
+G06	Serien	Neu berechnen	+	-	+	+	J	-	-	-	-	-	-	-	-	-	-
+G07	Serien	Veröffentlichen	+	-	+	+	J	-	-	-	-	-	-	-	-	-	-
+G08	Serien	Abschließen und archivieren	+	-	+	+	J	-	-	-	-	-	-	-	-	-	-
+G09	Serien	Offene Serien löschen	+	-	+	-	-	-	-	-	-	-	-	-	-	-	-
+G10	Serien	Abgeschlossene Serien löschen	+	-	-	-	-	-	-	-	-	-	-	-	-	-	-
+H01	Kalender	Öffentliche Termine	+	P	P	P	P	P	P	P	P	P	P	P	P	P	P
+H02	Kalender	Interne Termine	+	I	I	I	I	I	I	I	I	I	I	I	I	I	-
+H03	Kalender	Entwürfe sehen	+	+	+	+	J	E	A	-	T	A	-	+	-	-	-
+H04	Kalender	Anlegen	+	+	+	+	J	E	-	-	T	A	-	+	-	-	-
+H05	Kalender	Bearbeiten	+	+	+	+	J	E	A	-	T	A	-	+	-	-	-
+H06	Kalender	Veröffentlichen	+	+	+	+	J	-	-	-	T	A	-	+	-	-	-
+H07	Kalender	Veröffentlichung zurückziehen	+	+	+	+	J	-	-	-	-	-	-	+	-	-	-
+H08	Kalender	Verschieben	+	+	+	+	J	-	A	-	T	A	-	+	-	-	-
+H09	Kalender	Absagen	+	+	+	+	J	-	-	-	T	A	-	+	-	-	-
+H10	Kalender	Löschen	+	-	-	-	-	-	-	-	-	-	-	-	-	-	-
+H11	Kalender	Wiederholungen anlegen	+	+	+	+	J	-	-	-	T	A	-	+	-	-	-
+H12	Kalender	Einzeltermine einer Folge ändern	+	+	+	+	J	-	-	-	T	A	-	+	-	-	-
+H13	Kalender	Ganze Folge bearbeiten	+	+	+	+	J	-	-	-	T	A	-	+	-	-	-
+H14	Kalender	Duplizieren	+	+	+	+	J	E	-	-	T	A	-	+	-	-	-
+H15	Kalender	Turnier verknüpfen	+	-	+	+	J	-	-	-	-	-	-	+	-	-	-
+H16	Kalender	Turnier aus Termin erstellen	+	-	+	+	J	-	-	-	-	-	-	-	-	-	-
+H17	Kalender	Kategorien verwalten	+	+	+	-	-	-	-	-	-	-	-	+	-	-	-
+H18	Kalender	Mannschaftskategorien verwalten	+	+	+	-	-	-	-	-	-	-	-	+	-	-	-
+H19	Kalender	Saisonlinks verwalten	+	+	+	+	J	-	-	-	T	-	-	+	-	-	-
+H20	Kalender	Links und Ausschreibungen	+	+	+	+	J	E	A	-	T	A	-	+	-	-	-
+H21	Kalender	Ansprechpartner pflegen	+	+	+	+	J	-	-	-	T	A	-	+	-	-	-
+H22	Kalender	Sichtbarkeit festlegen	+	+	+	+	J	-	-	-	-	-	-	+	-	-	-
+H23	Kalender	Abonnements konfigurieren	+	-	-	-	-	-	-	-	-	-	-	+	-	-	-
+H24	Kalender	Darstellung und Filter konfigurieren	+	-	-	-	-	-	-	-	-	-	-	+	-	-	-
+I01	Orte	Auswählen	+	+	+	+	+	+	+	-	+	+	-	+	-	-	-
+I02	Orte	Ortsverzeichnis einsehen	+	+	+	+	+	-	-	-	-	-	-	+	-	-	-
+I03	Orte	Anlegen	+	+	+	+	J	-	-	-	-	-	-	+	-	-	-
+I04	Orte	Bearbeiten	+	+	+	+	J	-	-	-	-	-	-	+	-	-	-
+I05	Orte	Deaktivieren und reaktivieren	+	+	+	-	-	-	-	-	-	-	-	-	-	-	-
+I06	Orte	Löschen	+	-	-	-	-	-	-	-	-	-	-	-	-	-	-
+I07	Orte	Heimspielort festlegen	+	+	-	-	-	-	-	-	-	-	-	-	-	-	-
+I08	Orte	Interne Notizen lesen	+	+	+	+	-	-	-	-	-	-	-	-	-	-	-
+I09	Orte	Interne Notizen bearbeiten	+	+	+	+	-	-	-	-	-	-	-	-	-	-	-
+J01	Eröffnungen und Wertungen	Eröffnungen ansehen	+	+	+	+	+	-	+	-	-	-	-	-	-	-	-
+J02	Eröffnungen und Wertungen	Anlegen	+	-	+	+	-	-	-	-	-	-	-	-	-	-	-
+J03	Eröffnungen und Wertungen	Bearbeiten	+	-	+	+	-	-	-	-	-	-	-	-	-	-	-
+J04	Eröffnungen und Wertungen	Löschen	+	-	+	-	-	-	-	-	-	-	-	-	-	-	-
+J05	Eröffnungen und Wertungen	Für Turnier wählen	+	-	+	+	J	-	A	-	-	-	-	-	-	-	-
+J06	Eröffnungen und Wertungen	Wertungsvorlagen ansehen	+	-	+	+	+	-	+	-	-	-	-	-	-	-	-
+J07	Eröffnungen und Wertungen	Anlegen	+	-	+	+	-	-	-	-	-	-	-	-	-	-	-
+J08	Eröffnungen und Wertungen	Bearbeiten	+	-	+	+	-	-	-	-	-	-	-	-	-	-	-
+J09	Eröffnungen und Wertungen	Löschen	+	-	+	-	-	-	-	-	-	-	-	-	-	-	-
+K01	Dokumente	Öffentliche PDFs	+	P	P	P	P	P	P	P	P	P	P	P	P	P	P
+K02	Dokumente	Interne Teilnehmerlisten	+	-	+	+	J	-	A	-	-	-	-	-	-	-	-
+K03	Dokumente	Setzlisten	+	-	+	+	J	-	A	A	-	-	-	-	-	-	-
+K04	Dokumente	Paarungen	+	-	+	+	J	-	A	A	-	-	-	-	-	-	-
+K05	Dokumente	Zwischenstände	+	-	+	+	J	-	A	A	-	-	-	-	-	-	-
+K06	Dokumente	Abschlusstabellen	+	-	+	+	J	-	A	A	-	-	-	-	-	-	-
+K07	Dokumente	Preislisten	+	-	+	+	J	-	A	-	-	-	-	-	-	-	-
+K08	Dokumente	Ergebniszettel	+	-	+	+	J	-	A	A	-	-	-	-	-	-	-
+K09	Dokumente	Kreuztabellen	+	-	+	+	J	-	A	-	-	-	-	-	-	-	-
+K10	Dokumente	Anwesenheitslisten	+	-	+	+	J	-	A	-	-	A	-	-	-	-	-
+K11	Dokumente	Ausschreibungen erstellen	+	+	+	+	J	-	A	-	-	-	-	-	-	-	-
+K12	Dokumente	Chess960-Stellungsblätter	+	-	+	+	J	-	A	-	-	-	-	-	-	-	-
+K13	Dokumente	Serienwertungen	+	-	+	+	J	-	-	-	-	-	-	-	-	-	-
+K14	Dokumente	Notfallunterlagen	+	+	+	+	J	-	A	A	-	-	-	-	-	-	-
+K15	Dokumente	TRF-Export	+	+	+	+	J	-	-	-	-	-	-	-	-	-	-
+K16	Dokumente	PDF-Vorlagen verwalten	+	-	+	+	-	-	-	-	-	-	-	-	-	-	-
+L01	Transfer	Einzelspieler exportieren	+	+	+	+	-	-	-	-	-	-	-	-	-	-	-
+L02	Transfer	Gesamtbestand exportieren	+	+	+	+	-	-	-	-	-	-	-	-	-	-	-
+L03	Transfer	Spieler importieren	+	+	+	+	-	-	-	-	-	-	-	-	+	-	-
+L04	Transfer	Turniere exportieren	+	+	+	+	-	-	-	-	-	-	-	-	-	-	-
+L05	Transfer	Turniere importieren	+	+	+	+	-	-	-	-	-	-	-	-	-	-	-
+L06	Transfer	Serien exportieren	+	+	+	+	-	-	-	-	-	-	-	-	-	-	-
+L07	Transfer	Serien importieren	+	+	+	+	-	-	-	-	-	-	-	-	-	-	-
+L08	Transfer	Öffentliche Kalenderdaten exportieren	+	P	P	P	P	P	P	P	P	P	P	P	P	P	P
+L09	Transfer	Importkonflikte auflösen	+	+	+	+	-	-	-	-	-	-	-	-	S	-	-
+L10	Transfer	Daten überschreiben	+	+	+	+	-	-	-	-	-	-	-	-	-	-	-
+L11	Transfer	Wertungswirksam importieren	+	+	+	+	-	-	-	-	-	-	-	-	-	-	-
+L12	Transfer	Import- und Exportprotokolle	+	+	+	+	-	-	-	-	-	-	-	-	S	-	-
+M01	Sicherung	Status ansehen	+	+	+	+	-	-	-	-	-	-	-	-	-	-	-
+M02	Sicherung	Sicherung erstellen	+	+	+	+	-	-	-	-	-	-	-	-	-	-	-
+M03	Sicherung	Herunterladen	+	+	+	+	-	-	-	-	-	-	-	-	-	-	-
+M04	Sicherung	Überprüfen	+	+	+	+	-	-	-	-	-	-	-	-	-	-	-
+M05	Sicherung	Hochladen	+	+	+	+	-	-	-	-	-	-	-	-	-	-	-
+M06	Sicherung	Wiederherstellen	+	+	+	+	-	-	-	-	-	-	-	-	-	-	-
+M07	Sicherung	Löschen	+	+	+	+	-	-	-	-	-	-	-	-	-	-	-
+M08	Sicherung	Automatik konfigurieren	+	-	-	-	-	-	-	-	-	-	-	-	-	-	-
+M09	Sicherung	Aufbewahrung konfigurieren	+	-	-	-	-	-	-	-	-	-	-	-	-	-	-
+M10	Sicherung	Protokolle ansehen	+	-	-	-	-	-	-	-	-	-	-	-	-	-	-
+N01	System	Allgemeine Einstellungen	+	+	-	-	-	-	-	-	-	-	-	-	-	-	-
+N02	System	Vereinsinformationen	+	+	-	-	-	-	-	-	-	-	-	-	-	-	-
+N03	System	Vereinsbranding	+	+	-	-	-	-	-	-	-	-	-	-	-	-	-
+N04	System	Turniervorgaben	+	+	+	+	J	-	-	-	-	-	-	-	-	-	-
+N05	System	Wertungsvorgaben	+	+	+	+	J	-	-	-	-	-	-	-	-	-	-
+N06	System	Datenschutzvorgaben	+	+	+	+	J	-	-	-	-	-	-	-	-	-	-
+N07	System	Gruppen vorbereiten	+	+	+	+	J	-	-	-	-	-	-	-	-	-	-
+N08	System	Berechtigungen verwalten	+	-	-	-	-	-	-	-	-	-	-	-	-	-	-
+N09	System	Änderungsprotokolle	+	+	-	-	-	-	-	-	-	-	-	-	-	-	-
+N10	System	Systemdiagnose	+	-	-	-	-	-	-	-	-	-	-	-	-	-	-
+N11	System	Updatekanal ändern	+	-	-	-	-	-	-	-	-	-	-	-	-	-	-
+N12	System	Updatebereitschaft prüfen	+	-	-	-	-	-	-	-	-	-	-	-	-	-	-
+N13	System	Update trotz Turnier freigeben	+	-	-	-	-	-	-	-	-	-	-	-	-	-	-
+N14	System	Wartung	+	-	-	-	-	-	-	-	-	-	-	-	-	-	-
+O01	Mannschaften	Saison und Mannschaft zuordnen	+	+	+	+	J	-	-	-	-	-	-	-	-	-	-
+O02	Mannschaften	Mannschaftsführung zuweisen	+	+	+	+	J	-	-	-	-	-	-	-	-	-	-
+O03	Mannschaften	Internen Kader lesen	+	+	+	+	J	-	-	-	T	-	-	-	-	-	-
+O04	Mannschaften	Kader vorschlagen	+	+	+	+	J	-	-	-	T	-	-	-	-	-	-
+O05	Mannschaften	Aufstellung und Reihenfolge vorbereiten	+	+	+	+	J	-	-	-	T	-	-	-	-	-	-
+O06	Mannschaften	Aufstellung intern freigeben	+	+	+	+	J	-	-	-	-	-	-	-	-	-	-
+O07	Mannschaften	Änderungen nach Freigabe bestätigen	+	+	+	+	J	-	-	-	-	-	-	-	-	-	-
+O08	Mannschaften	Treffpunkt und Anreise planen	+	+	+	+	J	-	-	-	T	-	-	-	-	-	-
+O09	Mannschaften	Freigegebene Teamkontakte sehen	+	+	+	+	J	-	-	-	T	-	-	-	-	-	-
+O10	Mannschaften	Verfügbarkeit erfassen	+	+	+	+	J	-	-	-	T	-	-	-	-	-	-
+O11	Mannschaften	Vereinsrangliste einsehen	+	+	+	+	J	-	-	-	T	-	-	-	-	-	-
+O12	Mannschaften	Vereinsrangliste erstellen	+	+	+	+	J	-	-	-	-	-	-	-	-	-	-
+O13	Mannschaften	Rangnummern bearbeiten	+	+	+	+	J	-	-	-	-	-	-	-	-	-	-
+O14	Mannschaften	Regelprofile festlegen	+	+	+	+	J	-	-	-	-	-	-	-	-	-	-
+O15	Mannschaften	Saisonmeldung freigeben	+	+	+	+	J	-	-	-	-	-	-	-	-	-	-
+O16	Mannschaften	Spieltagsaufstellung erstellen	+	+	+	+	J	-	-	-	T	-	-	-	-	-	-
+O17	Mannschaften	Spieltagsaufstellung bestätigen	+	+	+	+	J	-	-	-	T	-	-	-	-	-	-
+O18	Mannschaften	Zulässige Ersatzspieler sehen	+	+	+	+	J	-	-	-	T	-	-	-	-	-	-
+O19	Mannschaften	Ersatzspieler anfragen	+	+	+	+	J	-	-	-	T	-	-	-	-	-	-
+O20	Mannschaften	Eigene Spieler als Ersatz freigeben	+	+	+	+	J	-	-	-	T	-	-	-	-	-	-
+O21	Mannschaften	Ersatzkontingente sehen	+	+	+	+	J	-	-	-	T	-	-	-	-	-	-
+O22	Mannschaften	Tatsächliche Nominierungen erfassen	+	+	+	+	J	-	-	-	T	-	-	-	-	-	-
+O23	Mannschaften	Erfasste Ersatzeinsätze korrigieren	+	+	+	+	J	-	-	-	-	-	-	-	-	-	-
+O24	Mannschaften	Nachmeldungen vorbereiten	+	+	+	+	J	-	-	-	T	-	-	-	-	-	-
+O25	Mannschaften	Nachmeldungen genehmigen	+	+	+	+	J	-	-	-	-	-	-	-	-	-	-
+O26	Mannschaften	Einsatzberechtigungen prüfen	+	+	+	+	J	-	-	-	T	-	-	-	-	-	-
+O27	Mannschaften	Regelkonflikte administrativ freigeben	+	-	+	+	J	-	-	-	-	-	-	-	-	-	-
+O28	Mannschaften	Mannschaftsunterlagen drucken	+	+	+	+	J	-	-	-	T	-	-	-	-	-	-
