@@ -21,7 +21,7 @@ use MateMate\Component\MateMate\Administrator\Shared\RankingView;
 use MateMate\Component\MateMate\Administrator\Shared\Overview;
 use MateMate\Component\MateMate\Administrator\Shared\Branding;
 use MateMate\Component\MateMate\Administrator\Shared\CatalogPanel;
-use MateMate\Component\MateMate\Administrator\Shared\{PlayerProfile, Rights, CatalogService};
+use MateMate\Component\MateMate\Administrator\Shared\{PlayerProfile, CatalogService};
 require_once __DIR__.'/../Shared/Branding.php';
 use MateMate\Component\MateMate\Administrator\Shared\PublicIdentity;
 require_once __DIR__.'/../Shared/PublicIdentity.php';
