@@ -9,7 +9,7 @@
 - Review upstream Joomla and PHP changes at each release. Test PHP 8.6 and later when supported upstream. Plan for Joomla 7 without advertising support until proven. Keep experimental runs independent.
 - Read docs/platform.md. Before release, confirm actual web PHP on test and production with the operator, choose the actual version, synchronize release files and validate CI. Never publish the internal platform test build.
 
-- Current roadmap: docs/roadmap.md. Read docs/rc1-anforderungen.md before RC1. RC1 is a clean installation. Preserve RC and stable data from here on.
+- Current roadmap: docs/roadmap.md. Read docs/rc1-anforderungen.md before RC1. Only the historical 1.0.0 RC1 required a clean installation. For 1.1.0 test fresh installs, the published 1.0.7 package and every already released 1.1.0 candidate, including the direct upgrade from 1.0.7 to Stable. Preserve RC and stable data from here on.
 
 - Existing Joomla component `com_matemate`; continue the existing code, no rewrite. Respect the mandatory platform policy below. Preserve installation and upgrade compatibility.
 - Read README.md, CHANGELOG.md, docs/superpowers/specs/2026-12-06-club-chess-design.md and the current issue/spec before editing. Beta 16 scope: docs/superpowers/specs/2026-12-07-beta16-series.md and docs/codex-beta16-handoff.md.
