@@ -12,7 +12,7 @@ final class Archive
         'players','venues','openings','ranking_templates','tournaments','series',
         'series_events','series_archive','tournament_players','rounds','teams','matches',
         'byes','individual_byes','single_games','ratings','rating_starts','rating_history',
-        'model_history','predictions','catalog_links','external_history',
+        'model_history','predictions','catalog_links','external_history','migrations','history_imports',
     ];
     public const EXCLUDED = ['catalog','catalog_status','catalog_clubs','maintenance_log','archives','archive_log'];
     private const OBJECTS = ['players','venues','openings','ranking_templates','tournaments','series',
@@ -23,10 +23,21 @@ final class Archive
     {
         foreach (self::OBJECTS as $name) {
             $table = '#__matemate_'.$name;
-            if (!isset($db->getTableColumns($db->replacePrefix($table))['uuid'])) {
-                $db->setQuery("ALTER TABLE $table ADD COLUMN uuid CHAR(36) NOT NULL DEFAULT (UUID()), ADD UNIQUE KEY mm_uuid (uuid)")->execute();
+            $column = $db->setQuery("SHOW COLUMNS FROM $table LIKE 'uuid'")->loadAssoc();
+            if (!$column) {
+                $db->setQuery("ALTER TABLE $table ADD COLUMN uuid CHAR(36) NULL, ADD UNIQUE KEY mm_uuid (uuid)")->execute();
+            }
+            if (!$column || $column['Null']==='YES') {
+                // Restartable after either DDL commit. Evaluate UUID once per legacy row.
+                $db->setQuery("UPDATE $table SET uuid=UUID() WHERE uuid IS NULL")->execute();
+                $db->setQuery("ALTER TABLE $table MODIFY uuid CHAR(36) NOT NULL DEFAULT (UUID())")->execute();
             }
         }
+        $db->setQuery('CREATE TABLE IF NOT EXISTS #__matemate_history_imports (
+            id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, created DATETIME NOT NULL,
+            uuid CHAR(36) NOT NULL, kind VARCHAR(16) NOT NULL, title VARCHAR(190) NOT NULL,
+            digest CHAR(64) NOT NULL, payload LONGTEXT NOT NULL, UNIQUE KEY mm_document (kind,uuid)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4')->execute();
         $db->setQuery('CREATE TABLE IF NOT EXISTS #__matemate_archives (
             id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, created DATETIME NOT NULL,
             payload LONGTEXT CHARACTER SET ascii NOT NULL
@@ -93,10 +104,14 @@ final class Archive
         return $bytes;
     }
 
+    public static function validateCapacity(object $db): string
+    {
+        return ArchiveZip::write(self::rows($db),'snapshot',self::key($db));
+    }
+
     public static function checkpoint(object $db): void
     {
-        $bytes = ArchiveZip::write(self::rows($db),'snapshot',self::key($db));
-        self::store($db,$bytes);
+        self::store($db,self::validateCapacity($db));
     }
 
     public static function store(object $db, string $bytes): void

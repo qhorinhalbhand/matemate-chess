@@ -6,7 +6,7 @@ namespace MateMate\Component\MateMate\Administrator\Service;
 use Joomla\CMS\Factory;
 use Joomla\CMS\HTML\HTMLHelper;
 use Joomla\CMS\Language\Text;
-use MateMate\Component\MateMate\Administrator\Shared\{Archive, ArchiveZip, PlayerTransfer, Rights};
+use MateMate\Component\MateMate\Administrator\Shared\{Archive, ArchiveZip, PlayerTransfer, HistoryTransfer, Rights};
 
 final class DataPanel
 {
@@ -15,11 +15,13 @@ final class DataPanel
         'create'=>'M02','download'=>'M03','verify'=>'M04','upload'=>'M05',
         'preview'=>'M06','restore'=>'M06','delete'=>'M07',
         'selected'=>'L01','all'=>'L02','import'=>'L03','apply'=>'L03',
+        'event'=>'L04','eventcheck'=>'L05','eventsave'=>'L05',
+        'series'=>'L06','seriescheck'=>'L07','seriessave'=>'L07',
     ];
 
     public static function visible(object $user): bool
     {
-        foreach (['M01','M02','M05','M10','L01','L02','L03','L12'] as $right) {
+        foreach (['M01','M10','L12',...self::ACL] as $right) {
             if (Rights::allows($user,$right,['import'=>'player'])) return true;
         }
         return false;
@@ -43,7 +45,7 @@ final class DataPanel
         $post = $input->post;
         $id = $post->getInt('copy',0);
         ArchiveZip::check(isset(self::ACL[$op]) && Rights::allows($user,self::ACL[$op]));
-        if (in_array($op,['download','all','selected','delete','restore','apply'],true)) {
+        if (in_array($op,['download','all','selected','delete','restore','apply','event','series','eventsave','seriessave'],true)) {
             ArchiveZip::check($post->getInt('confirm')===1);
         }
         $bytes = null;
@@ -70,22 +72,35 @@ final class DataPanel
                 $data = PlayerTransfer::select(Archive::rows($db,PlayerTransfer::TABLES),$ids);
                 $bytes = ArchiveZip::write($data,'players');
                 break;
+            case 'event':
+            case 'series':
+                $kind = $op==='event' ? 'tournaments' : 'series';
+                $rows = Archive::rows($db,HistoryTransfer::TABLES);
+                $bytes = ArchiveZip::write(HistoryTransfer::select($rows,$kind,$post->getInt('object')),$kind);
+                break;
+            case 'eventcheck':
+            case 'seriescheck':
+            case 'eventsave':
+            case 'seriessave':
             case 'preview':
             case 'restore':
             case 'import':
             case 'apply':
                 $players = in_array($op,['import','apply'],true);
-                $payload = $players ? self::upload($input) : Archive::load($db,$id);
-                $data = $players ? ArchiveZip::read($payload,'players') : Archive::inspect($db,$payload);
+                $history = str_starts_with($op,'event') || str_starts_with($op,'series');
+                $kind = str_starts_with($op,'event') ? 'tournaments' : 'series';
+                $payload = ($players || $history) ? self::upload($input) : Archive::load($db,$id);
+                $data = ($players || $history) ? ArchiveZip::read($payload,$players?'players':$kind) : Archive::inspect($db,$payload);
                 $local = Archive::rows($db,$players ? PlayerTransfer::TABLES : Archive::TABLES);
                 $summary = array_map('count',$data);
                 if ($players) $summary['+'] = count(PlayerTransfer::plan($local,$data));
+                if ($history) $summary['+'] = (int)(bool)HistoryTransfer::plan($local,$data,$kind);
                 $preview = [
-                    'actor'=>(int)$user->id,'op'=>$players?'apply':'restore','copy'=>$id,
+                    'actor'=>(int)$user->id,'op'=>$history?($kind==='tournaments'?'eventsave':'seriessave'):($players?'apply':'restore'),'copy'=>$id,
                     'digest'=>hash('sha256',$payload),'state'=>hash('sha256',serialize($local)),
                     'summary'=>$summary,
                 ];
-                if ($op==='preview' || $op==='import') {
+                if ($op!==$preview['op']) {
                     $session->set(self::SESSION,$preview+['expires'=>time()+600]);
                     break;
                 }
@@ -94,6 +109,7 @@ final class DataPanel
                 ArchiveZip::check(($stored['expires']??0)>=time() && $stored===$preview+['expires'=>$stored['expires']]
                     && $post->getString('digest')===$preview['digest']);
                 if ($players) PlayerTransfer::apply($db,$data,$preview['state']);
+                elseif ($history) HistoryTransfer::apply($db,$data,$kind,$preview['state']);
                 else Archive::restore($db,$data,$preview['state']);
                 break;
         }
@@ -109,11 +125,12 @@ final class DataPanel
         $html = '<form class="my-2" method="post" enctype="multipart/form-data">'.HTMLHelper::_('form.token')
             .'<input type="hidden" name="return_view" value="data"><input type="hidden" name="copy" value="'.$id.'">'
             .'<input type="hidden" name="digest" value="'.$digest.'">';
-        if (in_array($op,['upload','import','apply'],true)) {
+        if (in_array($op,['upload','import','apply','eventcheck','eventsave','seriescheck','seriessave'],true)) {
             $html .= '<label>'.$label.' <input type="file" name="archive" accept=".zip" required></label> ';
         }
         if ($op==='selected') $html .= '<label>'.$label.' <input name="players" placeholder="4,7,11" required></label> ';
-        if (in_array($op,['download','all','selected','delete','restore','apply'],true)) {
+        if (in_array($op,['event','series'],true)) $html .= '<label>'.$label.' <input name="object" type="number" min="1" required></label> ';
+        if (in_array($op,['download','all','selected','delete','restore','apply','event','series','eventsave','seriessave'],true)) {
             $html .= '<label><input type="checkbox" required name="confirm" value="1"> '.Text::_('COM_MATEMATE_DATA_CONFIRM').'</label> ';
         }
         return $html.'<button type="submit" class="btn btn-primary" name="matemate_task" value="data_'.$op.'">'.$label.'</button></form>';
@@ -131,7 +148,23 @@ final class DataPanel
             foreach ($preview['summary'] as $table=>$count) $html .= '<li>'.$table.' · '.$count.'</li>';
             $html .= '</ul>'.self::form($user,$preview['op'],$preview['copy'],$preview['digest']).'</section>';
         }
-        foreach (['selected','all','import','create','upload'] as $op) $html .= self::form($user,$op);
+        foreach (['selected','all','import','event','eventcheck','series','seriescheck','create','upload'] as $op) $html .= self::form($user,$op);
+        foreach (['tournaments'=>'L05','series'=>'L07'] as $kind=>$right) {
+            if (!Rights::allows($user,$right)) continue;
+            $query = ' FROM #__matemate_history_imports WHERE kind='.$db->quote($kind);
+            foreach ($db->setQuery('SELECT id,title,created'.$query.' ORDER BY id DESC')->loadAssocList() as $item) {
+                $id = (int)$item['id'];
+                $html .= '<p><a href="index.php?option=com_matemate&amp;view=data&amp;history='.$id.'">'
+                    .htmlspecialchars($item['title'].' · '.$item['created']).' UTC</a></p>';
+                if ($app->getInput()->getInt('history')!==$id) continue;
+                $payload = $db->setQuery('SELECT payload'.$query.' AND id='.$id)->loadResult();
+                foreach (json_decode($payload,true,8,JSON_THROW_ON_ERROR) as $table=>$rows) {
+                    if (!$rows) continue;
+                    $html .= '<details><summary>'.htmlspecialchars($table).' · '.count($rows).'</summary><pre>'
+                        .htmlspecialchars(json_encode($rows,JSON_PRETTY_PRINT|JSON_UNESCAPED_UNICODE)).'</pre></details>';
+                }
+            }
+        }
         if (Rights::allows($user,'M01')) {
             foreach (Archive::history($db) as $id=>$item) {
                 $html .= '<details><summary>#'.(int)$id.' · '.htmlspecialchars($item['created']).' UTC · '.(int)$item['bytes'].' B</summary>';
@@ -143,7 +176,7 @@ final class DataPanel
         if (Rights::allows($user,'M10')) $logs = ['create','upload','verify','download','preview','restore','delete'];
         if (Rights::allows($user,'L12',['import'=>'player'])) {
             array_push($logs,'apply','import');
-            if (Rights::allows($user,'L12')) array_push($logs,'selected','all');
+            if (Rights::allows($user,'L12')) array_push($logs,'selected','all','event','eventcheck','eventsave','series','seriescheck','seriessave');
         }
         if ($logs) {
             $html .= '<h3>'.Text::_('COM_MATEMATE_DATA_LOG').'</h3><ol>';

@@ -66,7 +66,7 @@ final class PlayerTransfer
         return [$objects,$external];
     }
 
-    public static function plan(array $local, array $incoming): array
+    public static function plan(array $local, array $incoming, bool $historical=false): array
     {
         [$current,$external] = self::index($local,false);
         [$objects] = self::index($incoming,true);
@@ -77,6 +77,7 @@ final class PlayerTransfer
             }
             if (isset($current[$uuid])) {
                 ArchiveZip::check(!array_diff_assoc($record['links'],$current[$uuid]['links']));
+                if ($historical) continue;
                 foreach ($record['player'] as $key=>$value) {
                     ArchiveZip::check((string)$value===(string)($current[$uuid]['player'][$key]??''));
                 }
@@ -102,6 +103,7 @@ final class PlayerTransfer
                     ArchiveZip::check($db->insertObject('#__matemate_catalog_links',$link));
                 }
             }
+            Archive::validateCapacity($db);
         });
     }
 }
