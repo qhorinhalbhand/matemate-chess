@@ -164,6 +164,9 @@ return new class implements InstallerScriptInterface {
                 'seed_audit' => "MEDIUMTEXT NULL",
             ],
             'players'=>[
+                'membership_status' => "VARCHAR(16) NOT NULL DEFAULT 'unknown'",
+                'joined_on' => "DATE NULL",
+                'eligible_from' => "DATE NULL",
                 'automatic_960' => "TINYINT NOT NULL DEFAULT 0",
                 'public_visibility' => "VARCHAR(12) NOT NULL DEFAULT 'full'",
             ],
@@ -210,6 +213,20 @@ return new class implements InstallerScriptInterface {
             }
             if ($clauses) $db->setQuery('ALTER TABLE '.$db->quoteName($table).' '.implode(', ', $clauses))->execute();
         }
+        $db->setQuery('CREATE TABLE IF NOT EXISTS `#__matemate_external_history` (
+  `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `player_id` INT UNSIGNED NOT NULL,
+  `source` VARCHAR(12) NOT NULL,
+  `discipline` VARCHAR(16) NOT NULL,
+  `value_before` INT UNSIGNED NOT NULL,
+  `value_after` INT UNSIGNED NOT NULL,
+  `status_before` VARCHAR(12) NOT NULL,
+  `status_after` VARCHAR(12) NOT NULL,
+  `created` DATETIME NOT NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_external_player` (`player_id`),
+  FOREIGN KEY (`player_id`) REFERENCES `#__matemate_players` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4')->execute();
         $catalog=$db->quoteName($db->getPrefix().'matemate_catalog');
         if (!$db->setQuery("SHOW INDEX FROM $catalog WHERE Key_name = 'idx_catalog_fide'")->loadObject()) {
             $db->setQuery("ALTER TABLE $catalog ADD INDEX idx_catalog_fide (source,fide_id)")->execute();

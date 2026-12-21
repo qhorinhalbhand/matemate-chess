@@ -7,10 +7,11 @@ use DomainException;
 
 require_once __DIR__.'/CatalogParser.php';
 require_once __DIR__.'/CatalogClubs.php';
+require_once __DIR__.'/CatalogReview.php';
 
 final class CatalogService
 {
-    use CatalogClubs;
+    use CatalogClubs, CatalogReview;
 
     private static function transaction(callable $work): mixed
     {
@@ -119,7 +120,7 @@ final class CatalogService
 
     public static function links(int $player): array
     {
-        return MateMateService::db()->setQuery('SELECT l.source,l.external_id,c.name,c.dwz,c.elo,c.rapid_elo,c.blitz_elo,c.first_name,c.last_name,c.birth_year,c.gender,c.birth_date,c.club'
+        return MateMateService::db()->setQuery('SELECT l.source,l.external_id,c.fide_id,c.name,c.dwz,c.elo,c.rapid_elo,c.blitz_elo,c.first_name,c.last_name,c.birth_year,c.gender,c.birth_date,c.club'
             .' FROM #__matemate_catalog_links l LEFT JOIN #__matemate_catalog c'
             .' ON c.source=l.source AND c.external_id=l.external_id WHERE l.player_id='.$player)->loadObjectList();
     }
@@ -189,6 +190,20 @@ final class CatalogService
             if (!$profile || ($digest !== null && !hash_equals(self::digest($row, $profile), $digest))) {
                 throw new DomainException('COM_MATEMATE_CATALOG_INVALID');
             }
+            $ids=self::memberIdentities($db,$row);
+            if (!$ids) throw new DomainException('COM_MATEMATE_CATALOG_CONFLICT');
+            foreach ($ids as $feed=>$external) {
+                $other=self::owner($db,self::source($feed),$external);
+                if ($other && $other!==$player) throw new DomainException('COM_MATEMATE_CATALOG_CONFLICT');
+            }
+            foreach (self::links($player) as $link) {
+                if (isset($ids[$link->source]) && $ids[$link->source]!==$link->external_id) {
+                    throw new DomainException('COM_MATEMATE_CATALOG_CONFLICT');
+                }
+                if ($source==='fide' && $link->source==='dsb' && !empty($link->fide_id) && $link->fide_id!==$id) {
+                    throw new DomainException('COM_MATEMATE_CATALOG_CONFLICT');
+                }
+            }
             $owner = self::owner($db, $quoted, $id);
             if ($owner && $owner !== $player) throw new DomainException('COM_MATEMATE_CATALOG_CONFLICT');
             $existing = $db->setQuery('SELECT external_id FROM #__matemate_catalog_links WHERE player_id='.$player
@@ -224,6 +239,10 @@ final class CatalogService
             if ((string)$profile->$field !== (string)$value) $updates[] = $field.'='.$db->quote((string)$value);
         }
         if (!$updates) return false;
+        foreach ($rows as $row) {
+            $ratings=array_intersect_key($values,array_flip(self::ratingFields($row->source)));
+            PlayerProfile::log($db,(int)$profile->id,$profile,(object)$ratings,$row->source);
+        }
         $db->setQuery('UPDATE #__matemate_players SET '.implode(',', $updates)
             .', modified=UTC_TIMESTAMP() WHERE id='.(int)$profile->id)->execute();
         return true;

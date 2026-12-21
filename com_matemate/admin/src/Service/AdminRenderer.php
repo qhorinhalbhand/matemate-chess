@@ -20,6 +20,7 @@ use MateMate\Component\MateMate\Administrator\Shared\RankingView;
 use MateMate\Component\MateMate\Administrator\Shared\Overview;
 use MateMate\Component\MateMate\Administrator\Shared\Branding;
 use MateMate\Component\MateMate\Administrator\Shared\CatalogPanel;
+use MateMate\Component\MateMate\Administrator\Shared\{PlayerProfile, Rights, CatalogService};
 require_once __DIR__.'/../Shared/Branding.php';
 use MateMate\Component\MateMate\Administrator\Shared\PublicIdentity;
 require_once __DIR__.'/../Shared/PublicIdentity.php';
@@ -511,27 +512,45 @@ class AdminRenderer
 
     private function players(int $editId): string
     {
-        $list=S::players(false); $p=$editId?S::player($editId):null;
+        $app=Factory::getApplication();
+        $user=$app->getIdentity();
+        $can=static fn($code,$id=0)=>Rights::allows($user,$code,['player'=>(int)$id]);
+        require_once __DIR__.'/../Shared/CatalogPanel.php';
+        $list=[];
+        $review=CatalogService::review();
+        foreach ($review as $id=>$item) {
+            $player=$item['p'];
+            if (!$can('B02',$id) || !$can('B03',$id) || (!$player->active && !$can('B20',$id))) continue;
+            if (!$can('B04',$id)) $player->birth_year=0;
+            $player->linkStatus=$item['status'];
+            $list[$id]=$player;
+        }
+        $p=$list[$editId] ?? null;
+        if ($editId && !$p) return '';
+        $allow=static fn($code)=>$can($code,$editId);
         $states = ModernRatings::states(array_column($list, 'id'));
         $current = $p ? $states[$p->id] : null;
-        $html='<details class="matemate-player-editor"'.($p?' open':'').'><summary>'.($p?'Spieler/-in bearbeiten':'Spieler/-in anlegen').'</summary><div class="card-body"><form method="post">'.$this->form('save_player','players').'<input type="hidden" name="id" value="'.(int)($p->id??0).'"><div class="matemate-player-fields">'.$this->field('Vorname','first_name',$p->first_name??'','text',true).$this->field('Nachname','last_name',$p->last_name??'','text',true).$this->field('Kampfname','nickname',$p->nickname??'').$this->field(Text::_('COM_MATEMATE_CATALOG_CLUB'),'club',$p->club??'','text',false,'maxlength="190"').$this->field('Geburtsdatum (optional)','birth_date',$p->birth_date??'','date',false,'min="1900-01-01" max="'.date('Y-m-d').'"').$this->field('Geburtsjahr (falls Datum unbekannt)','birth_year',((int)($p->birth_year??0)?:''),'number',false,'min="1900" max="'.date('Y').'"').$this->genderField((string)($p->gender??'')).$this->field('DWZ','dwz',$p->dwz??0,'number').$this->field('ELO klassisch','elo',$p->elo??0,'number',false,'min="0" max="5000"').$this->field('Rapid-ELO','rapid_elo',$p->rapid_elo??0,'number',false,'min="0" max="5000"').$this->field('Blitz-ELO','blitz_elo',$p->blitz_elo??0,'number',false,'min="0" max="5000"').$this->ratingFields($current).'</div>'
-            .$this->visibilityField($p->public_visibility ?? 'full')
-            .$this->playerFlag('active', 'COM_MATEMATE_AVAILABLE', (bool)($p->active ?? true))
+        $html='';
+        if ($allow($p?'B07':'B06') && $allow('B03')) {
+        $html='<details class="matemate-player-editor"'.($p?' open':'').'><summary>'.($p?'Spieler/-in bearbeiten':'Spieler/-in anlegen').'</summary><div class="card-body"><form method="post">'.$this->form('save_player','players').'<input type="hidden" name="id" value="'.(int)($p->id??0).'"><div class="matemate-player-fields">'.$this->field('Vorname','first_name',$p->first_name??'','text',true).$this->field('Nachname','last_name',$p->last_name??'','text',true).($allow('B10')?$this->field('Kampfname','nickname',$p->nickname??''):'').$this->field(Text::_('COM_MATEMATE_CATALOG_CLUB'),'club',$p->club??'','text',false,'maxlength="190"').PlayerProfile::editor($p)
+            .$this->field(PlayerProfile::label('joined_on'),'joined_on',$p->joined_on??'','date')
+            .$this->field(PlayerProfile::label('eligible_from'),'eligible_from',$p->eligible_from??'','date')
+            .($allow('B05') && $allow('B04')?$this->field('Geburtsdatum (optional)','birth_date',$p->birth_date??'','date',false,'min="1900-01-01" max="'.date('Y-m-d').'"').$this->field('Geburtsjahr (falls Datum unbekannt)','birth_year',((int)($p->birth_year??0)?:''),'number',false,'min="1900" max="'.date('Y').'"'):'').$this->genderField((string)($p->gender??'')).($allow('B11')?$this->field('DWZ','dwz',$p->dwz??0,'number').$this->field('ELO klassisch','elo',$p->elo??0,'number',false,'min="0" max="5000"').$this->field('Rapid-ELO','rapid_elo',$p->rapid_elo??0,'number',false,'min="0" max="5000"').$this->field('Blitz-ELO','blitz_elo',$p->blitz_elo??0,'number',false,'min="0" max="5000"'):'').($allow('B12')?$this->ratingFields($current):'').'</div>'
+            .($allow('B10')?$this->visibilityField($p->public_visibility ?? 'full'):'')
+            .($allow('B08')?$this->playerFlag('active', 'COM_MATEMATE_AVAILABLE', (bool)($p->active ?? true)):'')
             .$this->playerFlag('age_prizes', 'COM_MATEMATE_AGE_PRIZES', (bool)($p->age_prizes ?? true))
             .'<button class="btn btn-primary">Speichern</button></form>';
-        if ($p) {
+        if ($p && $allow('B13')) {
             $stats = S::playerRatingStats($p);
             $html .= Ratings::profile($current, ModernRatings::history((int)$p->id, false), false, $stats) . PlayerStatsRenderer::render(S::playerGameStats((int)$p->id,false),false);
         }
         $html.='</div></details>';
-        $app=Factory::getApplication();
-        if ($app->getIdentity()->authorise('core.admin','com_matemate')) {
-            require_once __DIR__.'/../Shared/CatalogPanel.php';
-            $html.=CatalogPanel::render($app->getIdentity(),$app->getInput(),$editId);
         }
+        $html.=CatalogPanel::render($user,$app->getInput(),$editId);
         $year = PickerAge::year();
         $html.='<div class="card matemate-player-list" data-picker="players"><div class="card-header">Spielerbestand ('.count($list).')</div><div class="p-2">'.PlayerPicker::controls($list,$year).'</div><div class="table-responsive"><table class="table table-sm table-striped mb-0"><thead><tr><th>Name / Kampfname</th><th>Jahrgang</th><th>Geschlecht</th><th>DWZ</th><th>Tandem-ELO</th><th>Chess960-ELO</th><th>Status</th><th>Aktionen</th></tr></thead><tbody>';
-        foreach($list as $x)$html.=PlayerPicker::row($x,$year,$x->dwz ?? 0,$states[$x->id]).'<td>'.S::h($x->first_name.' '.$x->last_name).($x->nickname!==''?' <small>('.S::h($x->nickname).')</small>':'').(!empty($x->club)?'<br><small>'.S::h($x->club).'</small>':'').'</td><td>'.S::h((int)($x->birth_year??0)?:'–').'</td><td>'.S::h(PlayerPicker::gender($x)).'</td><td>'.(int)$x->dwz.'</td><td>'.Ratings::number($states[$x->id]['openskill']).'</td><td>'.Ratings::number($states[$x->id]['glicko2']).'</td><td>'.((int)$x->active?'Aktiv':'Inaktiv').'</td><td><a class="btn btn-sm btn-primary" href="'.$this->url('players',(int)$x->id).'">Bearbeiten</a>'.(Factory::getApplication()->getIdentity()->authorise('core.delete','com_matemate')?'<form method="post" class="d-inline" onsubmit="return confirm(\'Spieler/-in löschen?\')">'.$this->form('delete_player','players').'<input type="hidden" name="id" value="'.(int)$x->id.'"><button class="btn btn-sm btn-danger">Löschen</button></form>':'').'</td></tr>';
+        foreach($list as $x)$html.=PlayerPicker::row($x,$year,$x->dwz ?? 0,$states[$x->id]).'<td>'.S::h($x->first_name.' '.$x->last_name).($x->nickname!==''?' <small>('.S::h($x->nickname).')</small>':'').(!empty($x->club)?'<br><small>'.S::h($x->club).'</small>':'').'</td><td>'.S::h((int)($x->birth_year??0)?:'–').'</td><td>'.S::h(PlayerPicker::gender($x)).'</td><td>'.(int)$x->dwz.'</td><td>'.Ratings::number($states[$x->id]['openskill']).'</td><td>'.Ratings::number($states[$x->id]['glicko2']).'</td><td>'.((int)$x->active?'Aktiv':'Inaktiv').'<br>'.PlayerProfile::label($x->membership_status)
+            .'<br>DSB · '.PlayerProfile::label($x->linkStatus['dsb']).'<br>FIDE · '.PlayerProfile::label($x->linkStatus['fide']).'</td><td><a class="btn btn-sm btn-primary" href="'.$this->url('players',(int)$x->id).'">Bearbeiten</a>'.($can('B09',$x->id) && $user->authorise('core.delete','com_matemate')?'<form method="post" class="d-inline" onsubmit="return confirm(\'Spieler/-in löschen?\')">'.$this->form('delete_player','players').'<input type="hidden" name="id" value="'.(int)$x->id.'"><button class="btn btn-sm btn-danger">Löschen</button></form>':'').'</td></tr>';
         if(!$list)$html.='<tr><td colspan="8">Noch keine Spieler.</td></tr>';
         return $html.'</tbody></table></div></div>';
     }

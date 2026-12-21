@@ -10,6 +10,7 @@ namespace MateMate\Component\MateMate\Administrator\Shared;
 use Joomla\CMS\Factory;
 use Joomla\Database\DatabaseInterface;
 
+require_once __DIR__ . '/PlayerProfile.php';
 require_once __DIR__ . '/DrawScores.php';
 require_once __DIR__ . '/Maintenance.php';
 require_once __DIR__ . '/MatchForecast.php';
@@ -364,6 +365,8 @@ final class MateMateService
         if ($id > 0) {
             $old = self::fetchOne('SELECT * FROM ' . $db->quoteName('#__matemate_players') . ' WHERE id = ' . $id . ' FOR UPDATE');
             if (!$old) throw new \RuntimeException('Spieler/-in nicht gefunden.');
+            if (!isset($data['active'])) $active=(int)$old->active;
+            if (!isset($data['nickname'])) $nick=$old->nickname;
             ModernRatings::edit($old,$data);
             $elo = (float)($data['tandem_elo'] ?? $old->tandem_elo);
             $dwz = isset($data['dwz']) ? $dwz : (int)$old->dwz;
@@ -394,6 +397,8 @@ final class MateMateService
             if (isset($data['chess960_elo'])) $obj->chess960_elo=(int)round((float)$data['chess960_elo']);
             if (array_key_exists('club',$data)) $obj->club=$club;
             if (array_key_exists('gender',$data)) $obj->gender=$gender;
+            PlayerProfile::fields($data,$obj);
+            PlayerProfile::log($db,$id,$old,$obj,$origin);
             $db->updateObject('#__matemate_players', $obj, 'id', true);
             return $id;
         }
@@ -412,7 +417,9 @@ final class MateMateService
         $initial960 = $initial['glicko2']['value'];
         $obj->automatic_960 = (int)!in_array($initial['glicko2']['source'],['manual','fixed'],true);
         $obj->chess960_elo = (int)round($initial960);
+        PlayerProfile::fields($data,$obj);
         $id = self::insert('players', $obj);
+        PlayerProfile::log($db,$id,null,$obj,$origin);
         $obj->chess960_elo = $initial960;
         ModernRatings::initialize($obj,$initial);
         return $id;

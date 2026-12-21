@@ -8,6 +8,7 @@ use Joomla\CMS\Language\Text;
 use MateMate\Component\MateMate\Administrator\Shared\MateMateService as S;
 
 require_once __DIR__.'/AgeClass.php';
+require_once __DIR__.'/PlayerProfile.php';
 require_once __DIR__.'/ReleaseInfo.php';
 
 /** Private roster controls for authorised player editors and tournament managers. */
@@ -16,6 +17,11 @@ final class PlayerPicker
     private static function label(string $key): string
     {
         return Text::_('COM_MATEMATE_PICK_'.strtoupper($key));
+    }
+
+    private static function labels(array $keys): array
+    {
+        return array_combine($keys,array_map([self::class,'label'],$keys));
     }
 
     private static function select(string $key, array $choices): string
@@ -62,6 +68,10 @@ final class PlayerPicker
         $html .= self::select('age', $all + AgeClass::options($year) + $unknown)
             .self::select('gender', $all + ['f'=>self::label('f'),'m'=>self::label('m'),'d'=>self::label('d')] + $unknown)
             .self::select('club', $all + $clubs + $unknown)
+            .($rating===null ? self::select('membership',$all+self::labels(PlayerProfile::STATUS))
+                .self::select('activity',$all+self::labels(['active','inactive']))
+                .self::select('dsb',$all+self::labels(['linked','unlinked','missing','conflict']))
+                .self::select('fide',$all+self::labels(['linked','unlinked','missing','conflict'])) : '')
             .self::select('sort', $sort)
             .self::select('direction', ['asc'=>self::label('asc'),'desc'=>self::label('desc')])
             .'</div><div class="d-flex flex-wrap gap-2 my-2">';
@@ -87,6 +97,8 @@ final class PlayerPicker
             .'" data-nick="'.S::h($p->nickname ?? '').'" data-club="'.S::h($club !== '' ? 'club:'.$club : 'unknown')
             .'" data-born="'.$born.'" data-gender="'.S::h(($p->gender ?? '') ?: 'unknown')
             .'" data-age="'.S::h(implode(' ', AgeClass::keys($born,$year))).'" data-rating="'.$rating.'"'
+            .(isset($p->linkStatus) ? ' data-membership="'.S::h($p->membership_status).'" data-activity="'.($p->active?'active':'inactive')
+                .'" data-dsb="'.$p->linkStatus['dsb'].'" data-fide="'.$p->linkStatus['fide'].'"' : '')
             .($states ? ' data-openskill="'.(float)$states['openskill']['rating'].'" data-glicko2="'.(float)$states['glicko2']['rating'].'"' : '').'>';
     }
 

@@ -20,8 +20,53 @@ final class CatalogPanel
 
     private static function allowed(object $user): bool
     {
-        return $user->authorise('core.admin', 'com_matemate') && $user->authorise('core.edit', 'com_matemate')
-            && TournamentRules::canManagePlayers($user);
+        if (!TournamentRules::canManagePlayers($user)) return false;
+        foreach (['B16','B14','B15','B17','B18'] as $code) {
+            if (Rights::allows($user,$code)) return true;
+        }
+        return false;
+    }
+
+    private static function permits(object $user, array $codes): bool
+    {
+        foreach ($codes as $code) if (!Rights::allows($user,$code)) return false;
+        return true;
+    }
+
+    private const READ = ['B02','B03','B04','B05','B20'];
+    private const REVIEW = [...self::READ,'B07','B11','B16'];
+
+    private static function preview(): string
+    {
+        $html='<form method="post">'.self::fields(0).'<p>'.self::t('SELECT_FIELDS').'</p>';
+        $count=$players=0;
+        foreach (CatalogService::review() as $id=>$item) {
+            if (!$item['linked']) continue;
+            $p=$item['p'];
+            $html.='<fieldset class="border-top py-2"><legend class="h6">'.MateMateService::h($p->first_name.' '.$p->last_name).' #'.$id.'</legend>';
+            foreach ($item['status'] as $source=>$state) {
+                $html.='<div>'.strtoupper($source).' '.MateMateService::h($item['linked'][$source]->external_id ?? '–').' · '.PlayerProfile::label($state).'</div>';
+            }
+            if (!empty($item['linked']['dsb']->fide_id) && !isset($item['linked']['fide'])) {
+                $suggestion=$item['linked']['dsb']->fide_id;
+                $html.='<a href="index.php?option=com_matemate&amp;view=players&amp;id='.$id.'&amp;catalog_q='.rawurlencode($suggestion).'">'
+                    .self::t('FIND').' FIDE '.MateMateService::h($suggestion).'</a>';
+            }
+            if ($item['changes']) ++$players;
+            foreach ($item['changes'] as $key=>$value) {
+                ++$count;
+                [$source,$field]=explode('.',$key);
+                $html.='<label class="d-block"><input type="checkbox" name="choices[]" value="'.$id.':'.$item['digest'].':'.$key.'"> '
+                    .strtoupper($source).' '.PlayerProfile::label($field).' · '.MateMateService::h((string)($p->$field ?: '–')).' → '
+                    .MateMateService::h((string)$value).'</label>';
+            }
+            if ($item['uncertain']) $html.='<p>'.self::t('UNCERTAIN').' '.implode(', ',$item['uncertain']).'</p>';
+            $html.='</fieldset>';
+        }
+        $html.='<p>'.Text::sprintf('COM_MATEMATE_CATALOG_SUMMARY',$players,$count).'</p>';
+        if ($count) $html.='<label><input type="checkbox" name="catalog_confirm" value="1" required> '.self::t('REVIEW').'</label> '
+            .'<button class="btn btn-primary" name="matemate_task" value="catalog_refresh">'.self::t('UPDATE').'</button>';
+        return $html.'</form>';
     }
 
     private static function t(string $key): string
@@ -69,6 +114,15 @@ final class CatalogPanel
         try {
             $post = $input->post;
             $task = $post->getCmd('matemate_task', '');
+            $codes = match ($task) {
+                'catalog_refresh' => self::REVIEW,
+                'catalog_create' => [...self::READ,'B06','B14','B17'],
+                'catalog_club' => [...self::READ,'B06','B14','B18'],
+                'catalog_link' => [...self::READ,'B14'],
+                'catalog_unlink' => [...self::READ,'B15'],
+                default => ['B16'],
+            };
+            if (!self::permits($user,$codes)) throw new DomainException('COM_MATEMATE_CATALOG_DENIED');
             $source = $post->getCmd('catalog_source', '');
             if ($post->getInt('catalog_confirm') !== 1 || ($task !== 'catalog_refresh' && !isset(self::URLS[$source]))) {
                 throw new DomainException('COM_MATEMATE_CATALOG_INVALID');
@@ -86,7 +140,15 @@ final class CatalogPanel
             $id = $post->getString('external_id', '');
             switch ($task) {
                 case 'catalog_refresh':
-                    return self::t('CHANGED').' '.CatalogService::refreshAll();
+                    $selection=$digests=[];
+                    foreach ($post->get('choices',[],'array') as $choice) {
+                        if (!preg_match('/^([1-9][0-9]*):([a-f0-9]{64}):([a-z._]+)$/D',$choice,$m)) {
+                            throw new DomainException('COM_MATEMATE_CATALOG_INVALID');
+                        }
+                        $selection[$m[1]][]=$m[3];
+                        $digests[$m[1]]=$m[2];
+                    }
+                    return self::t('CHANGED').' '.CatalogService::applySelection($selection,$digests);
                 case 'catalog_download':
                     return self::download($source, $country);
                 case 'catalog_upload':
@@ -107,7 +169,7 @@ final class CatalogPanel
                     $ids = $post->getString('club_ids','');
                     $selection = $ids !== '' ? explode(',', $ids) : $post->get('club_member', [], 'array');
                     $counts = CatalogService::importClub($source,$club,$post->getCmd('digest',''),$selection,
-                        $post->getInt('club_update')===1);
+                        false);
                     return Text::sprintf('COM_MATEMATE_CATALOG_CLUB_REPORT',...$counts);
                 case 'catalog_create':
                     if (!$user->authorise('core.create', 'com_matemate')) throw new DomainException('COM_MATEMATE_CATALOG_DENIED');
@@ -115,7 +177,7 @@ final class CatalogPanel
                     $post->set('return_id', $created);
                     break;
                 case 'catalog_link':
-                    CatalogService::link($player, $source, $id, $post->getInt('catalog_apply') === 1, $post->getCmd('digest', ''));
+                    CatalogService::link($player, $source, $id, false, $post->getCmd('digest', ''));
                     break;
                 case 'catalog_unlink':
                     CatalogService::unlink($player, $source, $id);
@@ -139,7 +201,7 @@ final class CatalogPanel
             .'<input type="hidden" name="return_id" value="'.$player.'">';
     }
 
-    private static function result(object $row, ?object $profile, bool $linked, bool $canCreate): string
+    private static function result(object $user, object $row, ?object $profile, bool $linked, bool $canCreate): string
     {
         $player = (int)($profile->id ?? 0);
         $source = MateMateService::h($row->source);
@@ -168,12 +230,11 @@ final class CatalogPanel
             }
             $html .= '</div>';
             $digest = '<input type="hidden" name="digest" value="'.CatalogService::digest($row,$profile).'">';
-            if ($profile) {
+            if ($profile && !$linked && Rights::allows($user,'B14')) {
                 $html .= '<form method="post">'.$fields.$digest
-                    .'<label><input type="checkbox" name="catalog_apply" value="1"'.($linked ? ' required' : '').'> '.self::t('APPLY').'</label> '
                     .'<label><input type="checkbox" name="catalog_confirm" value="1" required> '.self::t('REVIEW').'</label> '
                     .'<button class="btn btn-sm btn-primary" name="matemate_task" value="catalog_link">'.self::t($linked ? 'UPDATE' : 'LINK').'</button></form>';
-            } elseif ($canCreate) {
+            } elseif (!$profile && $canCreate) {
                 $html .= '<form method="post">'.$fields.$digest
                     .'<label>'.self::t('FIRST').' <input name="first_name" value="'.MateMateService::h($row->first_name).'" maxlength="120" required></label> '
                     .'<label>'.self::t('LAST').' <input name="last_name" value="'.MateMateService::h($row->last_name).'" maxlength="120" required></label> '
@@ -182,7 +243,7 @@ final class CatalogPanel
                     .'<button class="btn btn-sm btn-primary" name="matemate_task" value="catalog_create">'.self::t('CREATE').'</button></form>';
             }
         }
-        if ($linked) $html .= '<form method="post">'.$fields.'<input type="hidden" name="catalog_confirm" value="1">'
+        if ($linked && Rights::allows($user,'B15')) $html .= '<form method="post">'.$fields.'<input type="hidden" name="catalog_confirm" value="1">'
             .'<button class="btn btn-sm btn-outline-danger" name="matemate_task" value="catalog_unlink">'.self::t('UNLINK').'</button></form>';
         return $html.'</div>';
     }
@@ -241,8 +302,7 @@ final class CatalogPanel
                 .MateMateService::h($row->external_id).'"> '.MateMateService::h($row->name.' · '.$row->external_id
                     .($row->fide_id!==''?' · FIDE '.$row->fide_id:'')).'</label>';
         }
-        return $html.'</div><label>'.self::t('CLUB_EXISTING').' <select name="club_update">'
-            .'<option value="0">'.self::t('CLUB_SKIP').'</option><option value="1">'.self::t('CLUB_UPDATE').'</option></select></label> '
+        return $html.'</div><p>'.self::t('CLUB_SKIP').'</p>'
             .'<label><input type="checkbox" name="catalog_confirm" value="1" required> '.self::t('CLUB_CONFIRM').'</label> '
             .'<button class="btn btn-primary" name="matemate_task" value="catalog_club">'.self::t('CLUB_IMPORT').'</button></form>';
     }
@@ -251,9 +311,11 @@ final class CatalogPanel
     {
         if (!self::allowed($user)) return '';
         $query = trim($input->getString('catalog_q', ''));
-        $open = $query !== '' || $input->getString('club_search','') !== '' || $input->getCmd('club_key','') !== '';
+        $review = $input->getInt('catalog_review')===1;
+        $open = $review || $query !== '' || $input->getString('club_search','') !== '' || $input->getCmd('club_key','') !== '';
         $html = '<details class="card p-3 mb-3"'.($open ? ' open' : '').'><summary>'.self::t('TITLE').'</summary>'
             .'<p>'.self::t('HELP').'</p>';
+        if (Rights::allows($user,'B16')) {
         foreach (MateMateService::db()->setQuery('SELECT * FROM #__matemate_catalog_status')->loadObjectList() as $status) {
             $html .= '<p>'.MateMateService::h(strtoupper($status->source).' · '.$status->imported.' UTC · '.$status->entries.' '.$status->country)
                 .($status->skipped ? ' · '.self::t('SKIPPED').' '.(int)$status->skipped : '').'</p>';
@@ -270,14 +332,18 @@ final class CatalogPanel
             .'<label>'.self::t('SOURCE').' <select name="catalog_source"><option value="dsb">DSB</option><option value="fide">FIDE</option></select></label> '
             .'<label><input type="checkbox" name="catalog_confirm" value="1" required> '.self::t('CLEAR_CONFIRM').'</label> '
             .'<button class="btn btn-outline-danger" name="matemate_task" value="catalog_clear">'.self::t('CLEAR').'</button></form>';
-        $html .= '<form method="post" class="mb-3">'.self::fields($player)
-            .'<label><input type="checkbox" name="catalog_confirm" value="1" required> '.self::t('REFRESH_CONFIRM').'</label> '
-            .'<button class="btn btn-primary" name="matemate_task" value="catalog_refresh">'.self::t('REFRESH').'</button></form>';
-        if ($user->authorise('core.create','com_matemate')) $html .= self::clubPanel($input);
+        }
+        if (!self::permits($user,self::READ)) return $html.'</details>';
+        if (self::permits($user,self::REVIEW)) {
+            $html.='<a class="btn btn-primary mb-3" href="index.php?option=com_matemate&amp;view=players&amp;catalog_review=1">'.self::t('PREVIEW').'</a>';
+            if ($review) $html.=self::preview();
+        }
+        $create=$user->authorise('core.create','com_matemate') && self::permits($user,['B06','B14']);
+        if ($create && Rights::allows($user,'B18')) $html .= self::clubPanel($input);
         $profile = null;
         if ($player && ($profile = MateMateService::player($player))) {
             $html .= '<h3 class="h6">'.MateMateService::h($profile->first_name.' '.$profile->last_name).' (#'.$player.')</h3>';
-            foreach (CatalogService::links($player) as $row) $html .= self::result($row, $profile, true, false);
+            foreach (CatalogService::links($player) as $row) $html .= self::result($user,$row, $profile, true, false);
         } else {
             $player = 0;
         }
@@ -288,7 +354,7 @@ final class CatalogPanel
         if ($query !== '') {
             $results = CatalogService::search($query);
             if (!$results) $html .= '<p>'.self::t('EMPTY').'</p>';
-            foreach ($results as $row) $html .= self::result($row, $profile, false, $user->authorise('core.create','com_matemate'));
+            foreach ($results as $row) $html .= self::result($user,$row, $profile, false, $create && Rights::allows($user,'B17'));
         }
         return $html.'</details>';
     }

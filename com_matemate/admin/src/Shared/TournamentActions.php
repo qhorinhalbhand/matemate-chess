@@ -23,7 +23,11 @@ final class TournamentActions
                         $ratings[$field] = (float)$value;
                     }
                 }
-                Service::savePlayer($ratings + [
+                $id=$input->post->getInt('id',0);
+                Service::savePlayer(PlayerProfile::authorize(Factory::getApplication()->getIdentity(),$id,$ratings + [
+                    'membership_status'=>$input->post->getCmd('membership_status',null),
+                    'joined_on'=>$input->post->getString('joined_on',null),
+                    'eligible_from'=>$input->post->getString('eligible_from',null),
                     'first_name' => $input->post->getString('first_name'),
                     'last_name' => $input->post->getString('last_name'),
                     'nickname' => $input->post->getString('nickname'),
@@ -39,9 +43,12 @@ final class TournamentActions
                     'active' => $input->post->getInt('active', 0),
                     'age_prizes' => $input->post->getInt('age_prizes', 0),
                     'public_visibility' => $input->post->getString('public_visibility', '') ?: null,
-                ], $input->post->getInt('id', 0));
+                ]),$id);
                 break;
             case 'delete_player':
+                if (!Rights::allows(Factory::getApplication()->getIdentity(),'B09',['player'=>$input->post->getInt('id')])) {
+                    throw new \DomainException('COM_MATEMATE_CATALOG_DENIED');
+                }
                 Service::deletePlayer($input->post->getInt('id'));
                 break;
             case 'save_venue':

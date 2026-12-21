@@ -1,4 +1,7 @@
 CREATE TABLE IF NOT EXISTS `#__matemate_players` (
+  `membership_status` VARCHAR(16) NOT NULL DEFAULT 'unknown',
+  `joined_on` DATE NULL,
+  `eligible_from` DATE NULL,
   `public_visibility` VARCHAR(12) NOT NULL DEFAULT 'full',
   `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
   `first_name` VARCHAR(120) NOT NULL,
@@ -310,6 +313,21 @@ CREATE TABLE IF NOT EXISTS `#__matemate_catalog_status` (
   `skipped` INT UNSIGNED NOT NULL DEFAULT 0,
   PRIMARY KEY (`source`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `#__matemate_external_history` (
+  `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `player_id` INT UNSIGNED NOT NULL,
+  `source` VARCHAR(12) NOT NULL,
+  `discipline` VARCHAR(16) NOT NULL,
+  `value_before` INT UNSIGNED NOT NULL,
+  `value_after` INT UNSIGNED NOT NULL,
+  `status_before` VARCHAR(12) NOT NULL,
+  `status_after` VARCHAR(12) NOT NULL,
+  `created` DATETIME NOT NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_external_player` (`player_id`),
+  FOREIGN KEY (`player_id`) REFERENCES `#__matemate_players` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE IF NOT EXISTS `#__matemate_catalog_links` (
   `player_id` INT UNSIGNED NOT NULL,
