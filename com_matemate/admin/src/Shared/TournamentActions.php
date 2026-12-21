@@ -45,7 +45,7 @@ final class TournamentActions
                 Service::deletePlayer($input->post->getInt('id'));
                 break;
             case 'save_venue':
-                Venues::save($input->post->getInt('id'),(array)$input->post->get('venue',[],'raw'));
+                Venues::saveFromForm(Factory::getApplication()->getIdentity(),$input->post->getInt('id'),(array)$input->post->get('venue',[],'raw'));
                 break;
             case 'delete_venue':
                 Venues::remove($input->post->getInt('id'));

@@ -6,7 +6,7 @@
   <creationDate>20.12.2026</creationDate>
   <copyright>Copyright (C) 2026</copyright>
   <license>GNU General Public License version 2 or later; see LICENSE.txt</license>
-  <version>1.0.7</version>
+  <version>1.1.0-rc.1</version>
   <scriptfile>script.php</scriptfile>
   <updateservers>
     <server type="extension" priority="1" name="MateMate Chess">https://qhorinhalbhand.github.io/matemate-chess/updates/stable.xml</server>
@@ -43,6 +43,9 @@
       <menu view="players">COM_MATEMATE_PLAYERS</menu>
       <menu view="tournaments">COM_MATEMATE_TOURNAMENTS</menu>
       <menu view="series">COM_MATEMATE_SERIES</menu>
+      <menu view="master">COM_MATEMATE_MASTER</menu>
+      <menu view="data">COM_MATEMATE_DATA</menu>
+      <menu view="rights">COM_MATEMATE_RIGHTS</menu>
     </submenu>
     <files folder="admin">
       <filename>LICENSE-OpenSkill.txt</filename>

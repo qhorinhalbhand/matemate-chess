@@ -31,7 +31,7 @@ final class Rights
     public static function bindings(): ?array
     {
         if (!class_exists(ComponentHelper::class)) return null;
-        $value=ComponentHelper::getParams('com_matemate')->get('rights_bindings');
+        $value=ComponentHelper::getParams('com_matemate')->get('rights_bindings',null);
         return $value===null ? null : json_decode(json_encode($value,JSON_THROW_ON_ERROR),true,32,JSON_THROW_ON_ERROR);
     }
 

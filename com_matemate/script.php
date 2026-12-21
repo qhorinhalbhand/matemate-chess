@@ -177,6 +177,8 @@ return new class implements InstallerScriptInterface {
                 'ranking_order' => "VARCHAR(80) NULL",
             ],
             'tournaments'=>[
+                'decisions_json'=>'MEDIUMTEXT NULL',
+                'rating_approval_requested'=>'TINYINT NOT NULL DEFAULT 0',
                 'age_year' => "SMALLINT UNSIGNED NOT NULL DEFAULT 0",
                 'age_group' => "SMALLINT NOT NULL DEFAULT -1",
                 'registration_minutes' => "INT UNSIGNED NOT NULL DEFAULT 0",
@@ -220,6 +222,8 @@ return new class implements InstallerScriptInterface {
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4')->execute();
         require_once JPATH_ADMINISTRATOR.'/components/com_matemate/src/Shared/Chess960Migration.php';
         $counts = \MateMate\Component\MateMate\Administrator\Shared\Chess960Migration::run($db);
+        require_once JPATH_ADMINISTRATOR.'/components/com_matemate/src/Shared/Archive.php';
+        \MateMate\Component\MateMate\Administrator\Shared\Archive::migrate($db);
         if ($counts) $this->details .= ' chess960='.json_encode($counts);
         return true;
     }

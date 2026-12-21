@@ -51,7 +51,7 @@ final class VenueView
         if ($source && $context!=='edit') $html.=Venues::html($source);
         $html.='<label class="w-100">'.self::label('mode').'<select class="form-select" name="venue[mode]">';
         $options=$inherit ? ['inherit'] : ($series && $source ? ['keep'] : []);
-        $venues=Venues::active();
+        $venues=!Rights::configured() || Rights::allows(Factory::getApplication()->getIdentity(),'I01') ? Venues::active() : [];
         if ($context==='edit' && !empty($source->venue_snapshot)) $options[]='custom';
         $options[]='none';
         if ($venues) $options[]='saved';
@@ -64,7 +64,7 @@ final class VenueView
             $html.='</select></label>';
         }
         $html.='<div data-custom>'.self::fields(json_decode($source->venue_snapshot??'',true)??[],false);
-        if (!$series && TournamentRules::canManageSeries(Factory::getApplication()->getIdentity())) {
+        if (!$series && Rights::allows(Factory::getApplication()->getIdentity(),'I03')) {
             $html.='<label><input type="checkbox" name="venue[store]" value="1"> '.self::label('store').'</label>';
         }
         return $html.'</div></fieldset>';
@@ -73,7 +73,7 @@ final class VenueView
     public static function library(int $id,callable $form,callable $url): string
     {
         $user=Factory::getApplication()->getIdentity();
-        if (!TournamentRules::canManageSeries($user)) throw new \RuntimeException(Text::_('COM_MATEMATE_SERIES_FORBIDDEN'),403);
+        if (!Rights::allows($user,'I02')) throw new \RuntimeException(Text::_('COM_MATEMATE_SERIES_FORBIDDEN'),403);
         $row=$id ? S::db()->setQuery('SELECT * FROM #__matemate_venues WHERE id='.$id)->loadObject() : null;
         if ($id && !$row) throw new \RuntimeException(Text::_('COM_MATEMATE_VENUE_INVALID'),404);
         $html='<section data-venues><h2>'.Text::_('COM_MATEMATE_VENUES').'</h2>'.self::search().'<ul>';
@@ -81,11 +81,22 @@ final class VenueView
             $html.='<li data-venue-item><a href="'.S::h($url((int)$v->id)).'">'.self::summary($v).'</a> · '.self::label($v->active?'active':'inactive').'</li>';
         }
         $identity='<input type="hidden" name="id" value="'.$id.'">';
-        $html.='</ul><a href="'.S::h($url(0)).'">'.self::label('new').'</a><form method="post">'.$form('save_venue').$identity
-            .self::fields((array)$row,true).'<label>'.self::label('status').'<select name="venue[active]" class="form-select">'
-            .'<option value="1">'.self::label('active').'</option><option value="0"'.($row && !$row->active?' selected':'').'>'
-            .self::label('inactive').'</option></select></label> <button class="btn btn-primary">'.self::label('save').'</button></form>';
-        if ($row && !$row->active && TournamentRules::canAdminTask($user,'delete_venue')) {
+        $scope=$id ? ['venue'=>$id] : [];
+        $html.='</ul>';
+        if (Rights::allows($user,'I03')) $html.='<a href="'.S::h($url(0)).'">'.self::label('new').'</a>';
+        $notes=Rights::allows($user,'I08',$scope);
+        $editNotes=$notes && Rights::allows($user,'I09',$scope);
+        if ($row && $notes && !$editNotes) $html.='<p>'.S::h($row->internal_notes).'</p>';
+        if (Rights::allows($user,$id?'I04':'I03',$scope)) {
+            $html.='<form method="post">'.$form('save_venue').$identity.self::fields((array)$row,$editNotes);
+            if (Rights::allows($user,'I05',$scope)) {
+                $html.='<label>'.self::label('status').'<select name="venue[active]" class="form-select">'
+                    .'<option value="1">'.self::label('active').'</option><option value="0"'.($row && !$row->active?' selected':'').'>'
+                    .self::label('inactive').'</option></select></label>';
+            }
+            $html.=' <button class="btn btn-primary">'.self::label('save').'</button></form>';
+        }
+        if ($row && !$row->active && Rights::allows($user,'I06')) {
             $html.='<form method="post" class="mt-3">'.$form('delete_venue').$identity.'<button class="btn btn-danger">'.self::label('delete').'</button></form>';
         }
         return $html.'</section>';

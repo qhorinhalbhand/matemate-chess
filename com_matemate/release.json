@@ -1,6 +1,6 @@
 {
-  "version": "1.0.7",
-  "summary": "Adaptive presentation, board counts, pre-draw tournament editing, Chess960 initial ratings and reusable venues. Back up files and database before updating.",
+  "version": "1.1.0-rc.1",
+  "summary": "Test candidate for role assignments, master data and data transfer. External file and database backup required before upgrading from 1.0.7.",
   "security": 0,
   "php": "8.5.0",
   "mysql": "8.0.13",

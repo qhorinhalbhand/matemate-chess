@@ -25,6 +25,8 @@ CREATE TABLE IF NOT EXISTS `#__matemate_players` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS `#__matemate_tournaments` (
+  decisions_json MEDIUMTEXT NULL,
+  rating_approval_requested TINYINT NOT NULL DEFAULT 0,
   `rotation_config` MEDIUMTEXT NULL,
   `rule_profile` MEDIUMTEXT NULL,
   `ko_rules` MEDIUMTEXT NULL,
