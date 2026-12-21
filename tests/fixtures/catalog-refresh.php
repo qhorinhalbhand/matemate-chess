@@ -116,3 +116,38 @@ check('Review ratings, stale previews, missing data and membership', function() 
     return !isset(C::review()[$id]['changes']['dsb.dwz'])
         && count($db->sql("SELECT * FROM #__matemate_external_history WHERE player_id=? AND source!='manual'",[$id])['rows'])===3;
 });
+check('Duplicate comparison refuses a source with rating history',function() use ($db) {
+    $data=['first_name'=>'Same','last_name'=>'Person','active'=>1];
+    $a=S::savePlayer($data);
+    $b=S::savePlayer($data);
+    $pair=C::compare($a,$b);
+    if (!$pair || C::compare($a,$a)) return false;
+    $db->sql("UPDATE #__matemate_players SET club='Changed' WHERE id=?",[$b]);
+    if ($pair['digest']===C::compare($a,$b)['digest']) return false;
+    $db->sql("UPDATE #__matemate_ratings SET revision=1 WHERE player_id=?",[$b]);
+    return C::compare($a,$b)===null;
+});
+check('Selected changes and audit log roll back together', function() use ($db) {
+    $ids=[];
+    foreach ([910,920] as $n) {
+        $id=S::savePlayer(['first_name'=>'Row','last_name'=>(string)$n,'active'=>1]);
+        $ids[]=$id;
+        $db->sql("INSERT INTO #__matemate_catalog (source,external_id,name,dwz) VALUES ('dsb',?,'Sample',?)",["NU$n",$n]);
+        $db->sql("INSERT INTO #__matemate_catalog_links (player_id,source,external_id) VALUES (?,'dsb',?)",[$id,"NU$n"]);
+    }
+    $review=C::review();
+    $selection=$digests=[];
+    foreach ($ids as $id) {
+        $selection[$id]=['dsb.dwz'];
+        $digests[$id]=$review[$id]['digest'];
+    }
+    $db->sql("CREATE TRIGGER reject_review BEFORE UPDATE ON test_matemate_players
+        WHEN NEW.id=$id BEGIN SELECT RAISE(ABORT,'review failure'); END");
+    try { C::applySelection($selection,$digests); return false; }
+    catch (RuntimeException $e) { if (!str_contains($e->getMessage(),'review failure')) return false; }
+    finally { $db->sql('DROP TRIGGER reject_review'); }
+    foreach ($ids as $id) {
+        if (S::player($id)->dwz || $db->sql('SELECT id FROM #__matemate_external_history WHERE player_id=?',[$id])['rows']) return false;
+    }
+    return true;
+});

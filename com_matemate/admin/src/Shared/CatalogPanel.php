@@ -36,6 +36,35 @@ final class CatalogPanel
     private const READ = ['B02','B03','B04','B05','B20'];
     private const REVIEW = [...self::READ,'B07','B11','B16'];
 
+    private const MERGE = [...self::READ,'B13','B14','B15','B19'];
+
+    private static function duplicates(int $keep,int $remove): string
+    {
+        $html='<details class="my-3"'.($remove?' open':'').'><summary>'.self::t('MERGE').'</summary>'
+            .'<form method="get" action="index.php"><input type="hidden" name="option" value="com_matemate">'
+            .'<input type="hidden" name="view" value="players"><input type="hidden" name="id" value="'.$keep.'">'
+            .'<label>'.self::t('DUPLICATE').' <input type="number" min="1" name="duplicate" required></label> '
+            .'<button class="btn btn-secondary">'.self::t('COMPARE').'</button></form>';
+        if (!$remove) return $html.'</details>';
+        $pair=CatalogService::compare($keep,$remove);
+        if (!$pair) return $html.'<p>'.self::t('CONFLICT').'</p></details>';
+        $html.='<p>'.self::t('MERGE_NOTE').'</p>';
+        foreach ([$keep,$remove] as $id) {
+            $player=$pair['players'][$id];
+            $values=[];
+            foreach (['first_name','last_name','nickname','club','birth_date','birth_year','membership_status','joined_on',
+                'eligible_from','active','public_visibility','gender','age_prizes','dwz','elo','rapid_elo','blitz_elo','tandem_elo','chess960_elo'] as $key) {
+                $values[]=$key.'='.($player->$key ?? '–');
+            }
+            foreach ($pair['links'] as $link) if ((int)$link->player_id===$id) $values[]=$link->source.'='.$link->external_id;
+            $html.='<p><strong>#'.$id.'</strong> '.MateMateService::h(implode(' · ',$values)).'</p>';
+        }
+        return $html.'<form method="post">'.self::fields($keep)
+            .'<input type="hidden" name="duplicate" value="'.$remove.'"><input type="hidden" name="digest" value="'.$pair['digest'].'">'
+            .'<label><input type="checkbox" required name="catalog_confirm" value="1"> '.self::t('REVIEW').'</label> '
+            .'<button class="btn btn-danger" name="matemate_task" value="catalog_merge">'.self::t('MERGE').'</button></form></details>';
+    }
+
     private static function preview(): string
     {
         $html='<form method="post">'.self::fields(0).'<p>'.self::t('SELECT_FIELDS').'</p>';
@@ -116,6 +145,7 @@ final class CatalogPanel
             $task = $post->getCmd('matemate_task', '');
             $codes = match ($task) {
                 'catalog_refresh' => self::REVIEW,
+                'catalog_merge' => self::MERGE,
                 'catalog_create' => [...self::READ,'B06','B14','B17'],
                 'catalog_club' => [...self::READ,'B06','B14','B18'],
                 'catalog_link' => [...self::READ,'B14'],
@@ -124,7 +154,7 @@ final class CatalogPanel
             };
             if (!self::permits($user,$codes)) throw new DomainException('COM_MATEMATE_CATALOG_DENIED');
             $source = $post->getCmd('catalog_source', '');
-            if ($post->getInt('catalog_confirm') !== 1 || ($task !== 'catalog_refresh' && !isset(self::URLS[$source]))) {
+            if ($post->getInt('catalog_confirm') !== 1 || (!in_array($task,['catalog_refresh','catalog_merge'],true) && !isset(self::URLS[$source]))) {
                 throw new DomainException('COM_MATEMATE_CATALOG_INVALID');
             }
             $country = $source === 'fide' ? strtoupper(trim($post->getString('catalog_country', ''))) : '';
@@ -139,6 +169,9 @@ final class CatalogPanel
             $player = $post->getInt('return_id');
             $id = $post->getString('external_id', '');
             switch ($task) {
+                case 'catalog_merge':
+                    CatalogService::merge($player,$post->getInt('duplicate'),$post->getCmd('digest',''));
+                    break;
                 case 'catalog_refresh':
                     $selection=$digests=[];
                     foreach ($post->get('choices',[],'array') as $choice) {
@@ -312,7 +345,7 @@ final class CatalogPanel
         if (!self::allowed($user)) return '';
         $query = trim($input->getString('catalog_q', ''));
         $review = $input->getInt('catalog_review')===1;
-        $open = $review || $query !== '' || $input->getString('club_search','') !== '' || $input->getCmd('club_key','') !== '';
+        $open = $input->getInt('duplicate') || $review || $query !== '' || $input->getString('club_search','') !== '' || $input->getCmd('club_key','') !== '';
         $html = '<details class="card p-3 mb-3"'.($open ? ' open' : '').'><summary>'.self::t('TITLE').'</summary>'
             .'<p>'.self::t('HELP').'</p>';
         if (Rights::allows($user,'B16')) {
@@ -343,6 +376,7 @@ final class CatalogPanel
         $profile = null;
         if ($player && ($profile = MateMateService::player($player))) {
             $html .= '<h3 class="h6">'.MateMateService::h($profile->first_name.' '.$profile->last_name).' (#'.$player.')</h3>';
+            if (self::permits($user,self::MERGE)) $html.=self::duplicates($player,$input->getInt('duplicate'));
             foreach (CatalogService::links($player) as $row) $html .= self::result($user,$row, $profile, true, false);
         } else {
             $player = 0;

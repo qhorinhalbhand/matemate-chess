@@ -19,6 +19,10 @@ Aktivität und Vereinsstatus sind getrennt filterbar. Der Standard für Bestands
 - Der Abgleich erhält Aktivität, Vereinsstatus, Geschlecht, Preisoptionen, historische Anmeldewerte, interne Wertungen und Ergebnisse. Ein Fehler während des Sammelabgleichs rollt alle Profiländerungen und Protokolle dieses Laufs zurück.
 - Beim Löschen eines Katalogs bleiben Profile und Verknüpfungen erhalten. Das Lösen einer Verknüpfung ändert keine Profilfelder. Geburtsdaten und Vereinsangaben bleiben im geschützten Verwaltungsbereich. Importdateien nicht ins Repository, in Fehlerberichte oder ins Installationspaket übernehmen.
 
+## Dubletten
+
+Das zu erhaltende Profil öffnen. Unter den Katalogen die ID der ungenutzten Dublette angeben, beide Datensätze vergleichen und erst danach bestätigen. B19 sowie Lese- und Verknüpfungsrechte sind erforderlich. Die serverseitige Sicherung muss erfolgreich sein. Der erste Datensatz bleibt unverändert, Verknüpfungen des zweiten werden übernommen, dessen Profil und ungenutzte Anfangswerte entfernt. Keine automatische Feldvermischung. Bei Historie, reservierten Wertungen, Teilnahme oder Verknüpfungen auf beiden Seiten wird abgebrochen. In diesen Fällen Dubletten zunächst deaktivieren.
+
 ## Formate und Betriebsgrenzen
 
 - [DSB, Download von DWZ-Daten](https://www.schachbund.de/index.php/download-dwz-daten.html) bietet täglich ein aktualisiertes CSV-Archiv. Direktabruf über den offiziellen Link zu LV-0-csv.zip. Im ZIP werden spieler.csv und optional vereine.csv (bis 4 MiB) über ZPS und ZPS-Nummer verbunden. Unterstützt sind Komma, doppelte Anführungszeichen, Windows-1252 und UTF-8. Alternativ sind Verein oder Vereinsname direkt in der Spielerdatei möglich. ID oder nuLigaPersonId wird als NU plus Nummer gespeichert, alternativ PKZ. Bei mehreren Mitgliedschaften bleibt der erste Eintrag maßgeblich. Widersprüche bei den übrigen Personendaten brechen den Import ab. Die Ersatzkennung ZPS-Mitgliedsnummer erlaubt keine Profilverknüpfung.

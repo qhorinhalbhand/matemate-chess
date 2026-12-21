@@ -52,9 +52,15 @@ final class PlayerProfile
             $before = (int)($old->$field ?? 0);
             if (!isset($next->$field) || $before === (int)$next->$field) continue;
             $after = (int)$next->$field;
+            $previous=$before ? 'rated' : 'unknown';
+            if (!$before && $old) {
+                $last=$db->setQuery('SELECT status_after FROM #__matemate_external_history WHERE player_id='.$id
+                    .' AND discipline='.$db->quote($field).' ORDER BY id DESC LIMIT 1')->loadResult();
+                if ($last==='unrated') $previous='unrated';
+            }
             $entry = (object)['player_id'=>$id,'source'=>$source,'discipline'=>$field,
                 'value_before'=>$before,'value_after'=>$after,
-                'status_before'=>$before ? 'rated' : 'unknown','status_after'=>$after ? 'rated' : 'unrated',
+                'status_before'=>$previous,'status_after'=>$after ? 'rated' : 'unrated',
                 'created'=>Factory::getDate()->toSql()];
             $db->insertObject('#__matemate_external_history',$entry,'id');
         }
@@ -63,6 +69,18 @@ final class PlayerProfile
     public static function label(string $value): string
     {
         return Text::_('COM_MATEMATE_PICK_'.strtoupper($value));
+    }
+
+    public static function history(int $id): string
+    {
+        $rows=MateMateService::db()->setQuery('SELECT * FROM #__matemate_external_history WHERE player_id='.$id.' ORDER BY id DESC')->loadObjectList();
+        if (!$rows) return '';
+        $html='<details><summary>'.self::label('external_history').'</summary><ul>';
+        foreach ($rows as $row) {
+            $html.='<li>'.MateMateService::h($row->created.' · '.strtoupper($row->source).' · '.self::label($row->discipline)
+                .' · '.($row->value_before ?: self::label($row->status_before)).' → '.($row->value_after ?: self::label($row->status_after))).'</li>';
+        }
+        return $html.'</ul></details>';
     }
 
     public static function editor(?object $p): string

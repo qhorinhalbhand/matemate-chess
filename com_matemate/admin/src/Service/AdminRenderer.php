@@ -549,6 +549,7 @@ class AdminRenderer
             .($allow('B08')?$this->playerFlag('active', 'COM_MATEMATE_AVAILABLE', (bool)($p->active ?? true)):'')
             .$this->playerFlag('age_prizes', 'COM_MATEMATE_AGE_PRIZES', (bool)($p->age_prizes ?? true))
             .'<button class="btn btn-primary">Speichern</button></form>';
+        if ($p && $allow('B11')) $html.=PlayerProfile::history((int)$p->id);
         if ($p && $allow('B13')) {
             $stats = S::playerRatingStats($p);
             $html .= Ratings::profile($current, ModernRatings::history((int)$p->id, false), false, $stats) . PlayerStatsRenderer::render(S::playerGameStats((int)$p->id,false),false);

@@ -7,6 +7,47 @@ use DomainException;
 
 trait CatalogReview
 {
+    /** Keep the destination unchanged and absorb only an unused duplicate's links. */
+    public static function compare(int $keep,int $remove,bool $lock=false): ?array
+    {
+        if ($keep<1 || $remove<1 || $keep===$remove) return null;
+        $db=MateMateService::db();
+        $suffix=$lock?' FOR UPDATE':'';
+        $players=$db->setQuery("SELECT * FROM #__matemate_players WHERE id IN ($keep,$remove) ORDER BY id".$suffix)->loadObjectList();
+        if (count($players)!==2) return null;
+        $players=array_column($players,null,'id');
+        $checks=[
+            'ratings'=>"player_id=$remove AND (reserved<>0 OR revision<>0)",
+            'teams'=>"player1_id=$remove OR player2_id=$remove",
+            'single_games'=>"white_id=$remove OR black_id=$remove",
+        ];
+        foreach (['tournament_players','model_history','rating_history','external_history','rating_starts','individual_byes'] as $table) {
+            $checks[$table]="player_id=$remove";
+        }
+        foreach ($checks as $table=>$where) {
+            if ($db->setQuery("SELECT 1 FROM #__matemate_$table WHERE $where LIMIT 1".$suffix)->loadResult()) return null;
+        }
+        $links=$db->setQuery("SELECT * FROM #__matemate_catalog_links WHERE player_id IN ($keep,$remove) ORDER BY player_id,source".$suffix)->loadObjectList();
+        // Combining two sets of IDs could assert a new cross-source identity.
+        if (count(array_unique(array_column($links,'player_id')))>1) return null;
+        $digest=hash('sha256',json_encode([$keep,$remove,$players,$links],JSON_THROW_ON_ERROR));
+        return compact('players','links','digest');
+    }
+
+    public static function merge(int $keep,int $remove,string $digest): void
+    {
+        $pair=self::compare($keep,$remove);
+        if (!$pair || !hash_equals($pair['digest'],$digest)) throw new DomainException('COM_MATEMATE_CATALOG_CONFLICT');
+        Archive::checkpoint(MateMateService::db());
+        self::transaction(static function($db) use ($keep,$remove,$digest) {
+            $pair=self::compare($keep,$remove,true);
+            if (!$pair || !hash_equals($pair['digest'],$digest)) throw new DomainException('COM_MATEMATE_CATALOG_CONFLICT');
+            $db->setQuery("UPDATE #__matemate_catalog_links SET player_id=$keep WHERE player_id=$remove")->execute();
+            $db->setQuery("DELETE FROM #__matemate_ratings WHERE player_id=$remove")->execute();
+            $db->setQuery("DELETE FROM #__matemate_players WHERE id=$remove")->execute();
+        });
+    }
+
     /** Lock the exact selected profiles and sources when rebuilding a submitted preview. */
     public static function review(array $ids = []): array
     {
