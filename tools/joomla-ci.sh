@@ -36,6 +36,7 @@ for suite in matemate ratings rounds registration update-lock openings knockout 
   MM_PROFILE_FILE="$site.player" php "tests/integration/joomla-$suite.php" "$site" --synthetic-local-test
 done
 
+python tests/integration/concurrent.py "$site" --synthetic-local-test
 # Use the component's direct URL on this ephemeral site, independent of SEF rewrites.
 sed -i 's/public \$sef = true;/public $sef = false;/' "$site/configuration.php"
 grep -Fq 'public $sef = false;' "$site/configuration.php"
@@ -61,6 +62,12 @@ check_web_log() {
 }
 php tests/integration/joomla-filters.php "$site" --synthetic-local-test > "$site.filters"
 python tests/integration/filters-browser.py http://127.0.0.1:18080 "$site.filters"
+read -r assigned foreign < <(php tests/integration/rights-site.php "$site" --synthetic-local-test | tail -1)
+for helper in helper110a helper110b; do
+  php "$site/cli/joomla.php" user:add --no-interaction --username="$helper" --name="$helper" --password="$MM_QA_PASSWORD" --email="$helper@example.org" --usergroup=Turnierleiter
+done
+python tests/integration/rights-browser.py "$assigned" "$foreign"
+[[ $(mysql -uroot -proot "$dbname" -N -e "SELECT result FROM ci_matemate_single_games WHERE tournament_id=$assigned") == white ]]
 check_web_log "$site.server.log"
 php tests/integration/platform-ci.php "$site" "$1" "$2" verify
 kill "$server"

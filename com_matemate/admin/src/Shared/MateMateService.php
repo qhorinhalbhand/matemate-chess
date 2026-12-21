@@ -1965,6 +1965,9 @@ final class MateMateService
                 }
             }
             self::buildTournamentFinalization($tournamentId);
+            if (!empty(self::tournament($tournamentId)->rating_approval_requested)) {
+                self::update('tournaments',(object)['id'=>$tournamentId,'rating_approval_requested'=>0]);
+            }
         });
     }
 
