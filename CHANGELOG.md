@@ -1,5 +1,28 @@
 # MateMate Chess
 
+## [1.0.7 Stable](docs/releases/1.0.7.md) · 20.12.2026
+
+- Adaptive Beamerseiten, Textgröße, Dichte, nummerierte Teilnehmerlisten, aktive Personen, Brettbedarf und Freilose.
+- Namenskorrekturen sowie bestätigter Formatwechsel vor Spielbeginn mit erneuter Setzung und Schutz bestehender Planungen.
+- Chess960-Schätzung bei manueller Anlage und einmalige konservative Bestandsmigration.
+- Veranstaltungsortverzeichnis mit unabhängigen öffentlichen Adresskopien je Serie und Turnier.
+
+## [1.0.6 Stable](docs/releases/1.0.6.md) · 20.12.2026
+
+- Enthält die Rundenverwaltung, Punktebuchungen, Schweizer Brettvergabe, Setzwertungen und Saalanzeige aus dem RC.
+- Neue Tandem- und Chess960-Wertungen mit Startwert 1200 oder konfigurierbarer Katalogschätzung. Bestehende Profile bleiben erhalten.
+- Planungsvorschläge, Rundendauer und kompakte Preisverwaltung. Beamer mit Vorschau, Farben, Logos und Siegerehrung.
+- Dauerhaft ausschließlich MySQL mit InnoDB. CI prüft die Migration von 1.0.5 und 1.0.6-rc.1 getrennt.
+
+## 1.0.6-rc.1 · 19.12.2026 · Vorabversion
+
+- Auslosungen privat prüfen, veröffentlichen, starten, bestätigen und bei Bedarf wieder öffnen. Unbegonnene Auslosungen kontrolliert zurücknehmen. Nachmeldungen und Korrekturen der Besetzung auch bei später bemerkten Fehlern ermöglichen.
+- Einzelne Punktbuchungen nach Bestätigung entfernen. Übrige Buchungen und spätere Partien erhalten.
+- Schweizer Begegnungen vor dem Speichern anordnen. Punkte zum Auslosungszeitpunkt ablegen und in den Ansichten zeigen.
+- Geschützte Live-Ansicht für Turniersaal, getrennte Steuerung, Seitenwechsel und Vollbild.
+- Setzwertung und Quelle je Anmeldung speichern. Automatische Ersatzwerte, manuelle Schätzungen und strenge Vorgaben trennen.
+- [Grenzen und Testbericht](docs/tests-1.0.6-rc.1.md). Keine Stable-Freigabe.
+
 ## 1.0.5 · 18.12.2026
 
 - Die Filter in der Turnierleitung erscheinen unter der Überschrift und nutzen die Breite ihrer Spalte. Eine breite Spielertabelle drückt die Filter im Backend nicht mehr über den Rand.

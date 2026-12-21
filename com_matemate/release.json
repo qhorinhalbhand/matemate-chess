@@ -1,10 +1,9 @@
 {
-  "version": "1.0.5",
-  "summary": "Responsive player filters in tournament management and the player list. Requires Joomla 6.2.2+ in 6.x, PHP 8.5.0+ and InnoDB. Back up before updating.",
+  "version": "1.0.7",
+  "summary": "Adaptive presentation, board counts, pre-draw tournament editing, Chess960 initial ratings and reusable venues. Back up files and database before updating.",
   "security": 0,
   "php": "8.5.0",
   "mysql": "8.0.13",
-  "mariadb": "10.6",
   "joomla": "6\\.(?:2\\.(?:[2-9]|[1-9][0-9]+)|(?:[3-9]|[1-9][0-9]+)\\.[0-9]+)$",
   "engine": "InnoDB"
 }

@@ -22,7 +22,8 @@ view = "?option=com_matemate&view="
 
 with sync_playwright() as pw:
     browser = pw.chromium.launch()
-    page = browser.new_page(viewport={"width": 1920, "height": 1080})
+    context = browser.new_context(viewport={"width": 1920, "height": 1080})
+    page = context.new_page()
     page.set_default_timeout(30000)
     expect.set_options(timeout=12000)
     errors = []
@@ -161,4 +162,56 @@ with sync_playwright() as pw:
         expect(row(dina)).to_have_count(1)
         print("PASS", "frontend manager" if frontend else "backend", "selection across filters, explicit registration, exclusion")
     assert not errors, errors
+    # Reuse the synthetic single event with three registrations (and one bye).
+    url = site+view+"manage&id="+str(single)
+    live = url+"&presentation=1&format=raw"
+    display = url+"&presentation=1&tmpl=component"
+    guest = browser.new_context()
+    for endpoint in (live, display):
+        response = guest.request.get(endpoint)
+        assert response.status == 403, (endpoint, response.status)
+    guest.close()
+    start(url)
+
+    def send(form, **overrides):
+        fields = form.locator('input[type=hidden]').evaluate_all(
+            'els=>Object.fromEntries(els.map(e=>[e.name,e.value]))')
+        fields.update(overrides)
+        response = page.request.post(url, form=fields, max_redirects=0)
+        assert response.status in (302,303), response.status
+        start(url)
+
+    rename = page.locator('form:has(input[value="rename_event"])')
+    send(rename, title='Renamed 107')
+    assert rename.locator('[name=title]').input_value() == 'Renamed 107'
+    change = page.locator('form:has(input[value="change_format"])')
+    send(change, target_format='single_swiss:blitz', confirm_format=1)
+    assert not change.locator('option[value="single_swiss:blitz"]').count()
+    send(change, target_format='single_swiss:rapid', confirm_format=1)
+    assert not change.locator('option[value="single_swiss:rapid"]').count()
+    print("PASS rename and switch discipline in Joomla without changing URL")
+    send(page.locator("form:has([name=draft]):has(select[name=pairing_mode])").first,
+         draft=1, pairing_mode="swiss", confirm_schedule=1)
+    publish = page.locator('button[name=op][value=publish]')
+    assert publish.count() == 1, page.locator("joomla-alert").all_text_contents()
+    def state():
+        response = page.request.get(live)
+        assert response.ok, (response.status, response.text()[:120])
+        return response.json()
+    assert state()["scene"] == "standings.0"
+    wall = page.context.new_page()
+    wall.goto(display)
+    wall.wait_for_selector(".mm-screen table")
+    wall.evaluate("window.originalWindow = true")
+    send(publish.locator("xpath=ancestor::form"),op="publish")
+    drawn = state()
+    assert drawn["scene"].startswith("pairs.") and drawn["scene"]!="pairs.0", drawn["scene"]
+    assert page.request.get(live+"&revision="+drawn["revision"]).json() == {}
+    wall.wait_for_function("document.querySelector('.mm-screen header').innerText.includes('1/3')",timeout=12000)
+    send(page.locator('button[name=op][value=start]').locator('xpath=ancestor::form'),op='start')
+    send(page.locator("form:has(input[value=single_result])").first, result="white")
+    assert state()["scene"].startswith("standings.")
+    assert wall.evaluate("window.originalWindow === true")
+    wall.close()
+    print("PASS protected live view, draft isolation, publish, start, result and unchanged poll")
     browser.close()

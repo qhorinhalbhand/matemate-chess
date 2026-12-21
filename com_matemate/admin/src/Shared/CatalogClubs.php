@@ -118,7 +118,7 @@ trait CatalogClubs
             foreach ([$row->first_name,$row->last_name] as $name) {
                 if (trim($name)==='' || mb_strlen($name)>120 || strip_tags($name)!==$name) return 3;
             }
-            $player = MateMateService::savePlayerRecord(['active'=>1]+(array)$row,0);
+            $player = MateMateService::savePlayerRecord(['active'=>1]+(array)$row,0,$row->source);
             $result = 0;
         }
         foreach ($missing as $source=>$id) {

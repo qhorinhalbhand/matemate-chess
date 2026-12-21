@@ -30,6 +30,16 @@ namespace Joomla\CMS {
         public static function getDate(){return new class {public function toSql(){return '2026-12-06 12:00:00';} public function format($fmt){return '2026-12-06';}};}
     }
 }
+namespace Joomla\CMS\Form {
+    class Form {
+        private \SimpleXMLElement $xml;
+        public function __construct(string $name) {}
+        public function setDatabase(\Joomla\Database\DatabaseInterface $db) {}
+        public function load(string $xml) { $this->xml=new \SimpleXMLElement($xml); }
+        public function getLabel(string $key) { return (string)$this->xml->field['label']; }
+        public function getInput(string $key) { return '<input name="'.$this->xml->field['name'].'">'; }
+    }
+}
 namespace Joomla\CMS\MVC\Controller { class BaseController {} }
 namespace Joomla\CMS\Session { class Session {public static bool $valid=true; public static function checkToken($method){return self::$valid;}} }
 namespace Joomla\CMS\HTML { class HTMLHelper {public static function _($name){return '<input type="hidden" name="test-token" value="1">';}} }
@@ -89,7 +99,7 @@ PY;
         }
         public function __destruct(){foreach($this->pipes as $p)if(is_resource($p))fclose($p);if(is_resource($this->process))proc_close($this->process);}
         public function sql(string $sql,array $args=[]): array {
-            // SQLite has no MySQL connection locks. Exercise contention separately on MariaDB.
+            // SQLite has no MySQL connection locks. Exercise contention separately on MySQL.
             if (preg_match('/^SELECT (?:GET|RELEASE)_LOCK\(/',$sql)) return ['rows'=>[[1]]];
             $sql=str_replace('#__','test_',$sql);$sql=preg_replace('/\s+FOR UPDATE\s*$/i','',$sql);
             fwrite($this->pipes[0],json_encode(['sql'=>$sql,'args'=>$args],JSON_THROW_ON_ERROR)."\n");
@@ -139,6 +149,7 @@ PY;
     try {
         $ids=[];foreach([2400,1400,2200,1600,1500,1500,1500] as $i=>$elo)$ids[]=S::savePlayer(['first_name'=>'P'.$i,'last_name'=>'Test','tandem_elo'=>$elo,'active'=>1]);
         [$a,$b,$c,$d,$e,$f,$g]=$ids;
+        require __DIR__.'/integration/round-cases.php';
         oldEvent([$a,$e,$f,$g],array_fill(0,29,true));oldEvent([$b,$e,$f,$g],array_fill(0,100,false));
         check('Archived and unpublished OpenSkill rated matches count; new player has zero',fn()=>S::ratedMatchStats($a)===['played'=>29,'wins'=>29,'losses'=>0]&&S::ratedMatchStats($b)===['played'=>100,'wins'=>0,'losses'=>100]&&S::ratedMatchStats($c)['played']===0);
         $tid=createEvent();S::addParticipants($tid,[$a,$b,$c,$d]);seedMatches($tid,[$a,$b],[$c,$d],[true,false]);
@@ -254,7 +265,10 @@ PY;
                 S::addParticipants($tid,$pool); S::setTournamentFlag($tid,'published',1);
                 $seen=[];
                 for($i=0;$i<2;$i++){
+                    $before=[];
+                    foreach (S::standings($tid) as $row) $before[(int)$row->player->player_id]=$row->points;
                     $rid=S::nextRound($tid);$byes=S::individualByes($rid);$matches=S::matches($tid,$rid);
+                    if (json_decode(S::rounds($tid)[$i]->draw_scores,true)!=$before) return false;
                     if(count($byes)!==$n%4||count($matches)!==intdiv($n,4))return false;
                     $all=[];foreach($byes as $bye){$pid=(int)$bye->player_id;if(isset($seen[$pid]))return false;$seen[$pid]=true;$all[]=$pid;}
                     foreach($matches as $m){array_push($all,(int)$m->t1p1,(int)$m->t1p2,(int)$m->t2p1,(int)$m->t2p2);S::setMatchResult((int)$m->id,(int)$m->team1_id,1);}
@@ -344,6 +358,26 @@ PY;
             S::finalizeTournament($tid);
             try{S::setSingleResult($tid,(int)$games[0]->id,'white','draw',1,true,true);return false;}catch(RuntimeException $e){}
             return S::tournament($tid)->status==='completed' && $before===array_map(fn($id)=>S::player($id)->tandem_elo,$pool) && S::tournamentStandingForPlayer($tid,$pool[0])!==null;
+        });
+        check('Swiss board numbers and scores survive a result and point adjustment',function()use($ids,$renderer){
+            $tid=S::createTournament(['title'=>'Draw history','format'=>'single_swiss','discipline'=>'rapid','rounds'=>2],1);
+            $pool=array_slice($ids,0,6);
+            S::addParticipants($tid,$pool);
+            S::setTournamentFlag($tid,'published',1);
+            S::nextRound($tid);
+            foreach (S::singleGames($tid) as $g) S::setSingleResult($tid,(int)$g->id,'white','',1,true);
+            S::addPointAdjustment($tid,$pool[5],3.25,'test',1);
+            S::nextRound($tid);
+            $round=S::rounds($tid)[1];
+            $scores=json_decode($round->draw_scores,true);
+            $games=array_slice(S::singleGames($tid),3);
+            $first=$games[0];
+            if (!in_array($pool[5],[$first->white_id,$first->black_id]) || $scores[$pool[5]]<3.25) return false;
+            S::setSingleResult($tid,(int)$first->id,'draw','',1,true);
+            S::addPointAdjustment($tid,$pool[5],1,'later',1);
+            return S::rounds($tid)[1]->draw_scores===$round->draw_scores
+                && array_column(array_slice(S::singleGames($tid),3),'board_no','id')===array_column($games,'board_no','id')
+                && str_contains($renderer->render('tournament',$tid),' ('.number_format($scores[$pool[5]],2,',','').')');
         });
         check('Single game reporting is public only with permission, CSRF, matching tournament and stale result protection',function()use($ids,$controller,$renderer){
             $tid=S::createTournament(['title'=>'Public rapid','format'=>'single_swiss','discipline'=>'rapid','rounds'=>1],1);
@@ -493,12 +527,12 @@ PY;
             try{S::nextRound($tid,false,0,'random');return false;}catch(RuntimeException $x){}
             return count(S::rounds($tid))===1;
         });
-        check('Beta14 participant changes only between rounds; random draw preserves history and excludes paused players',function()use($ids){
+        check('Late entry during open round; random draw preserves history and excludes paused players',function()use($ids){
             $tid=S::createTournament(['title'=>'Late arrivals','format'=>'single_swiss','rounds'=>3],1);
             [$a,$b,$c,$d,$e,$f]=array_slice($ids,0,6);S::addParticipants($tid,[$a,$b,$c,$d]);
             S::nextRound($tid,false,0,'random');$first=S::singleGames($tid);
-            try{S::addParticipants($tid,[$e]);return false;}catch(RuntimeException $x){}
-            try{S::setParticipantActive($tid,$a,false,1);return false;}catch(RuntimeException $x){}
+            if(S::addParticipants($tid,[$e])!==1 || array_column(S::tournamentPlayers($tid),null,"player_id")[$e]->entry_round!=2)return false;
+            S::setParticipantActive($tid,$a,false,1);if(S::singleGames($tid)!=$first)return false;
             foreach($first as $g)S::setSingleResult($tid,(int)$g->id,'draw','',1,true);
             S::setParticipantActive($tid,$a,false,1);S::addParticipants($tid,[$e,$f]);
             $row=S::tournamentStandingForPlayer($tid,$e);if($row->points!=0)return false;
@@ -976,12 +1010,16 @@ PY;
             $data=['first_name'=>'New','last_name'=>'Estimate','active'=>1,'rapid_elo'=>1910,'estimate_960'=>1,'elo'=>1830];
             $pid=S::savePlayer($data);
             S::savePlayer(['rapid_elo'=>2010]+$data,$pid);
-            return S::player($pid)->chess960_elo==1910 && S::player($pid)->rapid_elo==2010;
+            return S::player($pid)->chess960_elo==1830 && S::player($pid)->rapid_elo==2010;
         });
+        require __DIR__.'/fixtures/initial106.php';
         require __DIR__.'/fixtures/profiles101.php';
         require __DIR__.'/fixtures/rankings.php';
         require __DIR__.'/fixtures/rotation.php';
         require __DIR__.'/fixtures/openings.php';
+        require __DIR__.'/fixtures/venues.php';
+        require __DIR__.'/fixtures/venue-access.php';
+        check('Venue snapshots and series defaults',static fn()=>venueScenario('sample'));
         require __DIR__.'/fixtures/privacy.php';
         require __DIR__.'/fixtures/catalog-refresh.php';
         require __DIR__.'/fixtures/registration-ratings.php';

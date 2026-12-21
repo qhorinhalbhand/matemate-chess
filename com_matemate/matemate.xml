@@ -3,10 +3,10 @@
   <name>COM_MATEMATE</name>
   <element>com_matemate</element>
   <author>OpenAI</author>
-  <creationDate>18.12.2026</creationDate>
+  <creationDate>20.12.2026</creationDate>
   <copyright>Copyright (C) 2026</copyright>
   <license>GNU General Public License version 2 or later; see LICENSE.txt</license>
-  <version>1.0.5</version>
+  <version>1.0.7</version>
   <scriptfile>script.php</scriptfile>
   <updateservers>
     <server type="extension" priority="1" name="MateMate Chess">https://qhorinhalbhand.github.io/matemate-chess/updates/stable.xml</server>

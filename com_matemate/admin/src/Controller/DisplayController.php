@@ -4,6 +4,7 @@ namespace MateMate\Component\MateMate\Administrator\Controller;
 \defined('_JEXEC') or die;
 
 use Joomla\CMS\Factory;
+use MateMate\Component\MateMate\Administrator\Shared\Venues;
 use Joomla\CMS\HTML\HTMLHelper;
 use Joomla\CMS\Language\Text;
 use Joomla\CMS\MVC\Controller\BaseController;
@@ -52,9 +53,11 @@ class DisplayController extends BaseController
                     $post = $input->post;
                     switch ($task) {
                         case 'series_save':
+                            $venue=Venues::choice($post,$app->getIdentity(),false);
+                            $snapshot=($venue['mode']??'keep')==='keep' ? null : Venues::resolve($venue);
                             $seriesId = SeriesService::save($seriesId, $post->getString('title'),
                                 $post->getString('planned'), $post->getString('drops'), $post->getString('bonus'),
-                                $post->getString('placement_points'), $post->getInt('published') === 1, $post->get('ranking_order',null,'array'));
+                                $post->getString('placement_points'), $post->getInt('published') === 1, $post->get('ranking_order',null,'array'),$snapshot);
                             break;
                         case 'series_archive':
                         case 'series_unarchive':
@@ -87,7 +90,9 @@ class DisplayController extends BaseController
                 if (str_starts_with($task,'catalog_') && str_starts_with($message,'COM_MATEMATE_CATALOG_')) {
                     $message = Text::_($message);
                 }
-                if ($seriesAction) {
+                if (str_starts_with($message,'COM_MATEMATE_VENUE_')) {
+                    $message=Text::_($message);
+                } elseif ($seriesAction) {
                     $message = Text::_(str_starts_with($message, 'COM_MATEMATE_SERIES_') ? $message : 'COM_MATEMATE_SERIES_SAVE_FAILED');
                 }
                 if (($software ?? false) && !($e instanceof \DomainException)) {
@@ -100,12 +105,18 @@ class DisplayController extends BaseController
             $view = $seriesAction ? 'series' : $input->post->getCmd('return_view', 'dashboard');
             $id = $seriesAction ? $seriesId : $input->post->getInt('return_id', 0);
             $url = 'index.php?option=com_matemate&view=' . rawurlencode($view) . ($id ? '&id=' . $id : '');
+            if (($e??null) instanceof \MateMate\Component\MateMate\Administrator\Shared\PrizeValidationException) {
+                if ($task==='change_prizes') $url.='&prize_error=edit';
+                if ($task==='create_tournament') {
+                    $url.='&prize_error=create&kind='.($input->post->getCmd('tournament_type')==='single'?'single':'tandem');
+                }
+            }
             $app->redirect(Route::_($url, false));
             return $this;
         }
 
         $view = $input->getCmd('view', 'dashboard');
-        if ($view === 'series' && !Rules::canManageSeries($app->getIdentity())) {
+        if (in_array($view,['series','venues'],true) && !Rules::canManageSeries($app->getIdentity())) {
             throw new \RuntimeException(Text::_('COM_MATEMATE_SERIES_FORBIDDEN'), 403);
         }
         if ($view === 'players' && !Rules::canManagePlayers($app->getIdentity())) throw new \RuntimeException('Keine Berechtigung zur Spielerverwaltung.', 403);

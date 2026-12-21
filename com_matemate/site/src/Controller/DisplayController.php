@@ -72,12 +72,13 @@ class DisplayController extends BaseController
                 }
             } catch (\Throwable $e) {
                 $message = $e->getMessage();
-                $app->enqueueMessage(str_starts_with($message,'COM_MATEMATE_RANK_') ? \Joomla\CMS\Language\Text::_($message) : $message, 'error');
+                $app->enqueueMessage((str_starts_with($message,'COM_MATEMATE_RANK_') || str_starts_with($message,'COM_MATEMATE_VENUE_')) ? \Joomla\CMS\Language\Text::_($message) : $message, 'error');
             } finally {
                 if ($locked ?? false) UpdateGuard::unlock(Service::db());
             }
             if ($input->post->getCmd('return_view','') === 'tournaments') {
-                $app->redirect(Route::_('index.php?option=com_matemate&view=manage&id='.$input->post->getInt('return_id'),false));
+                $flag=$task==='change_prizes' ? '&prize_error=edit' : '';
+                $app->redirect(Route::_('index.php?option=com_matemate&view=manage&id='.$input->post->getInt('return_id').$flag,false));
                 return $this;
             }
             $tid = $input->post->getInt('tournament_id');
@@ -98,6 +99,13 @@ class DisplayController extends BaseController
             if (method_exists($app, 'setHeader')) {
                 $app->setHeader('Cache-Control', 'private, no-store', true);
             }
+        }
+        if ($view === 'manage' && $input->getInt('presentation') === 1) {
+            $live = $input->getCmd('format') === 'raw';
+            $content = \MateMate\Component\MateMate\Site\Service\Presentation::response($app->getIdentity(),$id,$live,$input);
+            if ($live) $app->getDocument()->setMimeEncoding('application/json');
+            echo $content;
+            return $this;
         }
         $html = $renderer->render($view, $id);
         // Joomla's ComponentHelper captures echoed dispatcher output.

@@ -3,6 +3,8 @@ namespace MateMate\Component\MateMate\Administrator\Shared;
 \defined('_JEXEC') or die;
 require_once __DIR__.'/AgeClass.php';
 
+final class PrizeValidationException extends \InvalidArgumentException {}
+
 /** Prize priority is independent of chess points and rating. */
 final class PrizeEngine
 {
@@ -11,6 +13,15 @@ final class PrizeEngine
     public const KEYS = ['rank1','rank2','rank3','u1','u2','u3','o1','o2','female','rating1','rating2','rating3','rating4','rating5'];
     /** Legacy U-age thresholds are converted using the event year, never the current year. */
     public static function validate(array $input, ?string $eventDate = null): array
+    {
+        try {
+            return self::validateConfig($input,$eventDate);
+        } catch (\InvalidArgumentException $error) {
+            throw new PrizeValidationException($error->getMessage(),0,$error);
+        }
+    }
+
+    private static function validateConfig(array $input, ?string $eventDate): array
     {
         $out=[]; $used=[]; $groups=[];
         // User clarified U means born in or after the cutoff year. Old direction flags are ignored.

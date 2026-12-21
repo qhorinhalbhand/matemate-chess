@@ -65,7 +65,7 @@ final class Branding
         };
     }
 
-    private static function localLogo(string $value): string
+    public static function localLogo(string $value): string
     {
         // Joomla's media selector appends a #joomlaImage:// metadata fragment.
         $path = rawurldecode(explode('#', $value, 2)[0]);

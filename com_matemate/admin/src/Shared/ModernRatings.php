@@ -74,20 +74,26 @@ final class ModernRatings
         return $state;
     }
 
-    public static function initialize(object $player): void
+    public static function initialize(object $player,array $initial): void
     {
         $pid = (int)$player->id;
         $now = Factory::getDate()->toSql();
         foreach (self::SYSTEMS as $system=>$field) {
-            $config = self::config($system);
-            $rating = (float)$player->$field ?: 1500.0;
-            $state = $system === 'openskill'
-                ? ['mu'=>OpenSkill::toMu($rating),'sigma'=>$config['max_sigma']]
-                : ['rating'=>$rating,'rd'=>$config['rd'],'volatility'=>$config['volatility']];
-            $state += ['played'=>0,'initialized'=>$now,'last_played'=>null,'updated'=>$now,'anchor'=>$now];
+            $state = self::initialModel($system,(float)$player->$field,$now,$initial[$system]);
             self::insert('ratings',['player_id'=>$pid,'system'=>$system,'revision'=>0,'reserved'=>0,
-                'model'=>self::json(self::normalize($state))]);
+                'model'=>self::json($state)]);
         }
+    }
+
+    public static function initialModel(string $system,float $rating,string $now,?array $initial): array
+    {
+        $config = self::config($system);
+        $state = $system === 'openskill'
+            ? ['mu'=>OpenSkill::toMu($rating),'sigma'=>$config['max_sigma']]
+            : ['rating'=>$rating,'rd'=>$config['rd'],'volatility'=>$config['volatility']];
+        if ($initial !== null) $state['initial']=$initial;
+        $state += ['played'=>0,'initialized'=>$now,'last_played'=>null,'updated'=>$now,'anchor'=>$now];
+        return self::normalize($state);
     }
 
     public static function states(array $playerIds): array
@@ -149,6 +155,7 @@ final class ModernRatings
             if ($change) {
                 $rating = (float)$data[$field];
                 if (!is_finite($rating) || $rating < 100 || $rating > 5000) throw new \InvalidArgumentException('Wertung außerhalb des Bereichs 100–5000.');
+                if (isset($after['initial'])) $after['manual_estimate']=true;
                 if ($system==='openskill') $after['mu'] = OpenSkill::toMu($rating);
                 else $after['rating'] = $rating;
             }

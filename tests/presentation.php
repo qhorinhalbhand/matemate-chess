@@ -1,0 +1,182 @@
+<?php
+namespace Joomla\CMS\Component {
+    class ComponentHelper { public static string $logo='';
+        public static function getParams($component) { return new self(); }
+        public function get($name,$default) { return self::$logo; } }
+}
+namespace Joomla\CMS\Uri {
+    class Uri { public static function root($pathOnly) { return '/chess'; } }
+}
+namespace Joomla\CMS\Language {
+    class Text { public static function _($key) { return $key; } }
+}
+namespace MateMate\Component\MateMate\Administrator\Shared {
+    class DrawScores { public static function label($round,$id) { return " ($id)"; } }
+    class MateMateService {
+        public static int $loads=0;
+        public static string $status='running';
+        public static array $awards=[];
+        public static function db() { return new self(); }
+        public function setQuery($query) { return $this; }
+        public function loadRow() { return [1]; }
+        public static function tournament($id) {
+            return (object)['id'=>$id,'published'=>0,'status'=>self::$status,'prize_results'=>json_encode(self::$awards),'nickname_only'=>2,'title'=>'Test','rounds'=>3,'time_control'=>'5+3'];
+        }
+        public static function rounds($id) {
+            return [(object)['id'=>1,'round_no'=>1,'status'=>'open','phase'=>'running']];
+        }
+        public static function tournamentPlayers($id,$t) {
+            self::$loads++;
+            return [(object)['id'=>1,'player_id'=>1,'snapshot_first'=>'Alex','snapshot_last'=>'Test','snapshot_nickname'=>'A','entry_dwz'=>1950,'seed_source'=>'dwz'],
+                (object)['id'=>2,'player_id'=>2,'snapshot_first'=>'Sam','snapshot_last'=>'Private','snapshot_nickname'=>'Secret',
+                    'public_visibility'=>'first','public_first_name'=>'Sam','birth_date'=>'2000-01-01']];
+        }
+        public static function isSingle($t) { return ($t->kind??'single')==='single'; }
+        public static function isDyp($t) { return ($t->kind??'')==='dyp'; }
+        public static function isRandom($t) { return false; }
+        public static function activeTeams($id) { return array_fill(0,8,null); }
+        public static function byes($id) { return [(object)['team_id'=>3]]; }
+        public static function matches($tid,$rid) {
+            return [(object)['team1_id'=>1,'team2_id'=>2,'forfeit'=>0],
+                    (object)['team1_id'=>2,'team2_id'=>1,'forfeit'=>0],
+                    (object)['team1_id'=>4,'team2_id'=>5,'forfeit'=>1]];
+        }
+        public static function singleGames($id) {
+            if ($id===43) return [
+                (object)['round_id'=>2,'white_id'=>1,'black_id'=>2,'result'=>'white'],
+                (object)['round_id'=>2,'white_id'=>2,'black_id'=>1,'result'=>''],
+                (object)['round_id'=>2,'white_id'=>3,'black_id'=>4,'result'=>'white_forfeit'],
+                (object)['round_id'=>1,'white_id'=>3,'black_id'=>4,'result'=>'white']
+            ];
+            return [(object)['round_id'=>1,'board_no'=>2,'white_id'=>1,'black_id'=>2,'result'=>'white','reported_by'=>7123]];
+        }
+        public static function individualByes($id) { return []; }
+        public static function visibleStandings($id) {
+            return [(object)['rank'=>1,'player'=>(object)['player_id'=>1],'points'=>1]];
+        }
+    }
+}
+namespace {
+    use MateMate\Component\MateMate\Site\Service\Presentation;
+    define('_JEXEC',1);
+    define('JPATH_ROOT',__DIR__.'/../com_matemate/media');
+    require __DIR__.'/../com_matemate/admin/src/Shared/RatingEngine.php';
+    require __DIR__.'/../com_matemate/admin/src/Shared/RatingRenderer.php';
+    require __DIR__.'/../com_matemate/admin/src/Shared/Branding.php';
+    require __DIR__.'/../com_matemate/admin/src/Shared/TournamentRules.php';
+    require __DIR__.'/../com_matemate/admin/src/Shared/BergerSchedule.php';
+    require __DIR__.'/../com_matemate/admin/src/Shared/PublicIdentity.php';
+    require __DIR__.'/../com_matemate/admin/src/Shared/SingleEngine.php';
+    require __DIR__.'/../com_matemate/admin/src/Shared/ParticipantInfo.php';
+    require __DIR__.'/../com_matemate/site/src/Service/Presentation.php';
+
+    function check(bool $ok, string $test): void {
+        if (!$ok) throw new RuntimeException($test);
+        echo "PASS: $test\n";
+    }
+    $user = new class {
+        public int $id = 123;
+        public bool $guest = false;
+        public array $rights = [], $media=[];
+        public function authorise($action,$asset) { return ($asset==='com_media' && in_array($action,$this->media,true)) || $asset==='com_matemate' && in_array($action,$this->rights,true); }
+    };
+    foreach ([[],['matemate.report'],['core.manage']] as $rights) {
+        $user->rights=$rights;
+        foreach ([false,true] as $live) {
+            try {
+                Presentation::response($user,42,$live,null);
+                throw new RuntimeException('Unexpected access');
+            } catch (RuntimeException $e) {
+                check($e->getCode()===403,'ACL before tournament lookup '.($live?'poll':'page'));
+            }
+        }
+    }
+    foreach ([['matemate.run'],['matemate.organize'],['core.manage','core.edit'],['core.admin']] as $rights) {
+        $user->rights=$rights;
+        check(Presentation::allowed($user),'director or administrator');
+    }
+    $input=new class {
+        public string $image='', $revision='', $mode='combined';
+        public function getString($key,$default='') { return $this->image; }
+        public int $ratings=0;
+        public function getInt($key,$default=0) { return $key==='ratings'?$this->ratings:$default; }
+        public function getCmd($key,$default='') { return $key==='mode'?$this->mode:$this->revision; }
+    };
+    $json=Presentation::response($user,42,true,$input);
+    $feed=json_decode($json,true,512,JSON_THROW_ON_ERROR);
+    check($feed['panels'][0]['rows'][0]===[2,'Alex Test (1)','Sam (2)','1:0'],'authorized unpublished pairings with privacy and scores');
+    check($feed['panels'][1]['rows'][0]===[1,'Alex Test',1],'combined standings');
+    check(!preg_match('/Private|Secret|7123|2000-01-01/',$json),'no personal or reporting metadata');
+    $input->revision=$feed['revision'];
+    check(Presentation::response($user,42,true,$input)==='{}' && \MateMate\Component\MateMate\Administrator\Shared\MateMateService::$loads===1,'skip unchanged snapshot');
+    $input->mode='awards';
+    $panels=static fn()=>json_decode(Presentation::response($user,42,true,$input),true)['panels'];
+    $service=\MateMate\Component\MateMate\Administrator\Shared\MateMateService::class;
+    $input->mode='participants';
+    check($panels()[0]['rows']===[[1,'Alex Test'],[2,'Sam']],'sequential participant numbers with privacy');
+    $input->mode='awards';
+    $input->ratings=1;
+    $input->mode='participants';
+    check($panels()[0]['rows']===[[1,'Alex Test','1950'],[2,'Sam','–']],'compact numeric rating without detailed source and private scores');
+    $input->ratings=0;
+    $input->mode='awards';
+    $info=\MateMate\Component\MateMate\Administrator\Shared\ParticipantInfo::class;
+    $event=(object)['id'=>42];
+    $entries=array_fill(0,16,(object)['tournament_active'=>1]);
+    check($info::counts($event,$entries,null)['boards']===8,'16 players need eight boards');
+    $entries[]=(object)['tournament_active'=>1];
+    $entries[]=(object)['tournament_active'=>0];
+    $counts=$info::counts($event,$entries,null);
+    check($counts['boards']===8 && $counts['byes']===1 && $counts['inactive']===1,'odd Swiss estimate excluding inactive');
+    $event->kind='fixed';
+    check($info::counts($event,$entries,null)['boards']===8,'eight active teams');
+    $event->kind='dyp';
+    check($info::counts($event,$entries,null)['boards']===8,'four DYP matches');
+    $actual=$info::counts($event,$entries,(object)['id'=>2]);
+    check($actual['boards']===2 && $actual['byes']===1,'one played tandem match, one forfeit and a team bye');
+    check($info::counts((object)['id'=>43],$entries,(object)['id'=>2])['boards']===1,'return legs share a board and forfeits use none');
+    $service::$awards=[['label'=>'Shared','player_ids'=>[1,2]],['label'=>'Open','player_id'=>null]];
+    check($panels()[0]['title']==='COM_MATEMATE_SCREEN_STANDINGS','no prizes before completion');
+    $service::$status='completed';
+    $awards=$panels();
+    check(count($awards)===1 && $awards[0]['rows']===[
+        ['Shared','Alex Test',1,1],['Shared','Sam','–','–'],['Open','–','–','–']
+    ],'ceremony displays frozen ties with private names and available rank and points');
+    foreach (['auto','final'] as $mode) {
+        $input->mode=$mode;
+        check(count($panels())===2 && $panels()[0]===$awards[0],'awards before standings in '.$mode);
+    }
+    $service::$awards=[];
+    $input->mode='awards';
+    check(count($panels())===1 && $panels()[0]['title']==='COM_MATEMATE_SCREEN_FINAL','no empty ceremony');
+    $logo=static fn()=>json_decode(Presentation::response($user,42,true,$input),true)['logo'];
+    $base='images/branding/matemate-chess-icon-';
+    \Joomla\CMS\Component\ComponentHelper::$logo=$base.'64.png';
+    $input->image=$base.'128.png#joomlaImage://local-images/';
+    check($logo()==='/chess/'.$base.'64.png','no custom override without Joomla media permissions');
+    foreach (['core.manage','core.create'] as $permission) {
+        $user->media=[$permission];
+        check($logo()==='/chess/'.$base.'128.png','event media override for '.$permission);
+    }
+    foreach (['https://example.org/a.png','images/../logo.png','images/test.svg','images/missing.png'] as $invalid) {
+        $input->image=$invalid;
+        check($logo()==='','ignore unsafe or missing logo');
+    }
+    $user->guest=true;
+    check(!Presentation::allowed($user),'guest denied');
+    $t=(object)['status'=>'running'];
+    $one=(object)['round_no'=>1,'phase'=>'running','status'=>'open'];
+    $two=(object)['round_no'=>2,'phase'=>'draft','status'=>'open'];
+    check(Presentation::selectRound($t,[$one,$two],0)===$one,'ignore draft');
+    check(!Presentation::selectRound($t,[$one,$two],2),'reject draft by number');
+    check(Presentation::automatic($t,$one)==='pairs','live pairings');
+    $one->phase='ended';
+    check(Presentation::automatic($t,$one)==='standings','between rounds');
+    $two->phase='published';
+    check(Presentation::selectRound($t,[$one,$two],0)===$two,'follow publication');
+    $t->rr_start_order='[1,2]';
+    $one->phase='published';
+    check(Presentation::selectRound($t,[$one,$two],0)===$one,'first open scheduled round');
+    $t->status='completed';
+    check(Presentation::automatic($t,$two)==='final','automatic prizes');
+}

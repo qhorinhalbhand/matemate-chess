@@ -1,5 +1,13 @@
 # MateMate Chess · Technik und Datenhaltung
 
+## Änderungen in 1.0.6-rc.1
+
+Die Neuinstallation und die wiederholbare Spaltenergänzung in script.php verwenden dieselben Felder. Neue Runden erhalten phase, edit_no und draw_scores. Der bisherige Status open/completed bleibt für Ergebnisvollständigkeit und Paarungslogik erhalten. Ohne Phase werden offene Altdaten vor Rücknahme geschützt. Bei alten Punkteständen bleibt die Anzeige neutral. Die Turnierkonfiguration nutzt rating_policy, die Anmeldung zusätzlich seed_rating, seed_source, seed_manual, seed_internal und seed_audit. Das Spielerfeld automatic_960 kennzeichnet neue automatische Startwerte.
+
+RoundOperations sperrt das Turnier vor Änderungen in der Transaktion. Eine Prüfsumme über Runden und Begegnungen schützt die Verwaltungsformulare vor zwischenzeitlich geänderten Daten. Für Punktbuchungen wird die ursprüngliche Buchungsliste verglichen. Bei einer Rücknahme der ersten Auslosung gibt ModernRatings::cancel die Reservierungen dieses Turniers frei. Beim Wechsel der Tandembesetzung wird die alte Prognose im internen Ergebnisprotokoll gesichert und aus der Anzeige entfernt. Es gibt keine nachträglich erfundene Prognose für die korrigierte Besetzung.
+
+Die geschützte Präsentation fragt etwa alle drei Sekunden Änderungen ab. Eine zusammengefasste Datenbankabfrage vergleicht den Turnierstand. Ohne Änderung entfällt der erneute Tabellenaufbau. Sowohl die HTML- als auch die JSON-Anfrage erfordern eine autorisierte Joomla-Sitzung. Siehe [Betrieb und Grenzen](screen106.md).
+
 [Plattformprüfung ab 1.0.3](platform.md) · Die eingehende release.json liefert die Mindeststände. script.php prüft sie vor dem Laden des Anwendungscodes und vor der Installation. Die vorhandenen Joomla-Updatekanäle lesen php_minimum je Release.
 
 ## Schema und Zugriff in 1.0.1
@@ -49,7 +57,7 @@ Das bestehende ko_plan enthält die eingefrorenen Setznummern und gegebenenfalls
 
 ## RC2 – Update von RC1
 
-Die Neuinstallation enthält alle Spalten und Tabellen. Bei einem Upgrade erzeugt das [versionierte SQL-Skript](../com_matemate/admin/sql/updates/mysql/1.0.0-rc.2.sql) die Eröffnungsliste. Die [Joomla-Installationsroutine](../com_matemate/script.php) prüft in update() je Tabelle die Spalten über getTableColumns und ergänzt nur fehlende Spalten. Damit ist der Ablauf auch bei erneuter Ausführung der DDL-Schritte auf MySQL und MariaDB möglich. Die Upgradeprüfung selbst verlangt weiterhin eine höhere Version. Es gibt keine Rückmigration.
+Die Neuinstallation enthält alle Spalten und Tabellen. Bei einem Upgrade erzeugt das [versionierte SQL-Skript](../com_matemate/admin/sql/updates/mysql/1.0.0-rc.2.sql) die Eröffnungsliste. Die [Joomla-Installationsroutine](../com_matemate/script.php) prüft in update() je Tabelle die Spalten über getTableColumns und ergänzt nur fehlende Spalten. Damit ist der Ablauf auch bei erneuter Ausführung der DDL-Schritte auf MySQL möglich. Die Upgradeprüfung selbst verlangt weiterhin eine höhere Version. Es gibt keine Rückmigration.
 
 - players.public_visibility übernimmt für Bestandsdaten full. first und hidden werden bei der öffentlichen Ausgabe auch auf alte Turnierteilnahmen angewandt. Gespeicherte Namen bleiben für die berechtigte Verwaltung erhalten. Nach dem Update bestehende Seiten- und Proxy-Caches leeren.
 - tournaments.expected_entries speichert die Prognose. Der Bedarf wird unabhängig von round_days und round_times berechnet.

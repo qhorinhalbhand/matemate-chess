@@ -44,8 +44,12 @@ with sync_playwright() as pw:
     page.request.post(dashboard,form=dict(settings(),channel='rc'),max_redirects=0)
     page.goto(dashboard)
     assert page.locator('select[name=channel]').input_value()=='rc'
+    def verify_original():
+        heading = page.locator('.matemate-release summary').inner_text()
+        assert heading.startswith(f'Version {old} '), (old,heading)
+    verify_original()
     upload()
-    assert ('Version '+old+' ') in page.locator('.matemate-release').text_content()
+    verify_original()
     print('PASS: channel switch, active tournament still on '+old,flush=True)
     approval=fields('form:has(input[name=target])')
     page.request.post(dashboard,form=dict(approval,target=new,confirm='1'),max_redirects=0)

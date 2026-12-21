@@ -1,5 +1,14 @@
 <?php
 namespace Joomla\CMS\Language { class Text {public static function _($key){return $key;}} }
+namespace Joomla\CMS\Component {
+    class ComponentHelper {
+        public static function getParams($component) {
+            return new class {
+                public function get($key,$default) { return $key==='initial_chess960_fixed'?1250:$default; }
+            };
+        }
+    }
+}
 /** Executes the real administrator player renderer with a tiny Joomla/DB test double. */
 namespace Joomla\CMS {
     class Factory { public static function getApplication(){return new class {
@@ -44,7 +53,12 @@ namespace {
     require __DIR__.'/../com_matemate/site/src/Service/SiteRenderer.php';
     $site=new \MateMate\Component\MateMate\Site\Service\SiteRenderer();
     $directory=(new ReflectionMethod($site,'directory'))->invoke($site,true);
+    $new = $renderer->render('players');
     $checks=[
+        'independent defaults for new players'=>str_contains($new,'name="original_tandem_elo" value="1200"')
+            && str_contains($new,'name="chess960_elo" type="number" value=""')
+            && str_contains($new,'aria-describedby="estimate-960"')
+            && !str_contains($new,'name="original_chess960_elo"'),
         'Chess960 peak and draws'=>str_contains($html,'1820')&&str_contains($html,'COM_MATEMATE_PROFILE_DRAWS'),
         'ranking filter controls'=>str_contains($directory,'name="mm_age"')&&str_contains($directory,'name="mm_regular"'),
         'aligned labelled player flags'=>str_contains($html,'class="form-check-input" type="checkbox" name="age_prizes"') && str_contains($html,'class="form-check-label" for="age_prizes"') && str_contains($html,'class="form-check-input" type="checkbox" name="active"'),

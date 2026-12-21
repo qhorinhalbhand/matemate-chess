@@ -4,6 +4,7 @@ namespace MateMate\Component\MateMate\Administrator\Shared;
 use Joomla\CMS\Language\Text;
 
 require_once __DIR__.'/RatingTimeline.php';
+require_once __DIR__.'/SeedRating.php';
 
 /** Common presentation for the administrator editor and public player profiles. */
 final class RatingRenderer
@@ -17,6 +18,7 @@ final class RatingRenderer
 
     public static function seedField(object $t): string
     {
+        if (SeedRating::config($t)) return 'seed_rating';
         $policy = json_decode($t->rating_policy ?? '', true);
         return match ($t->discipline ?? 'classic') {
             'tandem'=>'entry_elo', 'rapid'=>'entry_rapid_elo', 'blitz'=>'entry_blitz_elo', '960'=>'entry_chess960_elo',
@@ -27,15 +29,17 @@ final class RatingRenderer
     public static function seedLabel(object $t): string
     {
         return match (self::seedField($t)) {
+            'seed_rating'=>Text::_('COM_MATEMATE_SEED_LABEL'),
             'entry_elo'=>'Tandem-ELO', 'entry_rapid_elo'=>'Rapid-ELO', 'entry_blitz_elo'=>'Blitz-ELO',
             'entry_chess960_elo'=>'Chess960-ELO', 'entry_classic_elo'=>'Klassik-ELO', default=>'DWZ',
         };
     }
 
-    public static function seedValue(object $t, object $snapshot): string
+    public static function seedValue(object $t, object $snapshot, bool $showSource=true): string
     {
         $value = (float)($snapshot->{self::seedField($t)} ?? 0);
-        return $value > 0 ? RatingEngine::display($value) : '–';
+        $label=$value > 0 ? RatingEngine::display($value) : '–';
+        return (!$showSource || empty($snapshot->seed_source))?$label:$label.' · '.Text::_('COM_MATEMATE_SEED_'.strtoupper($snapshot->seed_source));
     }
 
     public static function change(float $before, float $after): string

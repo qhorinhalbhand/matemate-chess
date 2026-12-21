@@ -173,7 +173,7 @@ final class CatalogService
             if (!hash_equals(self::digest($row), $digest) || mb_strlen($first) > 120 || mb_strlen($last) > 120) {
                 throw new DomainException('COM_MATEMATE_CATALOG_INVALID');
             }
-            $player = MateMateService::savePlayerRecord(['first_name'=>$first, 'last_name'=>$last, 'active'=>1] + (array)$row, 0);
+            $player = MateMateService::savePlayerRecord(['first_name'=>$first, 'last_name'=>$last, 'active'=>1] + (array)$row, 0, $row->source);
             $db->setQuery('INSERT INTO #__matemate_catalog_links (player_id,source,external_id) VALUES ('
                 .$player.','.$quoted.','.$db->quote($id).')')->execute();
             return $player;

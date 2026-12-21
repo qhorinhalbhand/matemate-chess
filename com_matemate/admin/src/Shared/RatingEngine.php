@@ -4,16 +4,14 @@
  */
 namespace MateMate\Component\MateMate\Administrator\Shared;
 
+require_once __DIR__.'/InitialRating.php';
+
 final class RatingEngine
 {
     /** Explicit opt-in during creation only. Never recalculate from later imports. */
     public static function initial960(array $fields): int
     {
-        foreach (['rapid_elo','elo','dwz','blitz_elo','chess960_elo'] as $name) {
-            $value = (int)($fields[$name] ?? 0);
-            if ($value >= 100 && $value <= 5000) return $value;
-        }
-        return 1500;
+        return InitialRating::estimate($fields)['value'];
     }
 
     public static function modeLabel(string $mode): string

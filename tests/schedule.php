@@ -13,6 +13,12 @@ namespace {
     use MateMate\Component\MateMate\Administrator\Shared\Schedule as Editor;
     define('_JEXEC',1);
     require __DIR__.'/../com_matemate/admin/src/Shared/MateMateService.php';
+    if (($argv[1]??'')==='prizes') {
+        require __DIR__.'/../com_matemate/admin/src/Service/AdminRenderer.php';
+        $renderer=new MateMate\Component\MateMate\Administrator\Service\AdminRenderer();
+        echo (new ReflectionMethod($renderer,'prizeFields'))->invoke($renderer);
+        exit;
+    }
     if (($argv[1]??'')==='form') {echo Plan::fields(null); exit;}
     function verify(bool $ok, string $test): void {if (!$ok) throw new RuntimeException($test);}
     function reject(callable $fn): void {
@@ -22,6 +28,7 @@ namespace {
     $start='2027-01-15';
     $rc2="15-01-2027 2 09:00 -\n16-01-2027 3 10:00\n17-01-2027 2";
     $t=(object)(['status'=>'planned','format'=>'single_swiss','rounds'=>6,'event_date'=>$start]+Plan::validate($start,$rc2));
+    if (($argv[1]??'')==='saved') {echo Plan::fields($t); exit;}
     $days=Editor::read($t);
     $encode=fn($days)=>json_encode(['days'=>$days],JSON_THROW_ON_ERROR);
     $save=fn($days)=>Plan::validate($start,$encode($days),$t);

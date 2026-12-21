@@ -57,4 +57,5 @@ S::nextRound($tid);
 $rounds=S::rounds($tid);
 verify($rounds[0]->opening_text==='Gambit · 1. e2–e4 e7–e5' && $rounds[1]->opening_text==='Defence 1. d4 d5','Drawn and specified opening');
 verify(str_contains(OpeningBook::commentHtml(S::tournament($tid)),'Public &amp; safe'),'Comment escaped');
+verify(S::tournament($tid)->status==='active','Active event blocks upgrades');
 echo "Fixture event $tid, series $sid\n";

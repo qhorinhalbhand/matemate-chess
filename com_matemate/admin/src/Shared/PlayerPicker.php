@@ -110,7 +110,7 @@ final class PlayerPicker
             };
             $groups[$key][] = $p;
         }
-        $states = ($t->discipline ?? '') === '960' ? ModernRatings::states(array_keys($players)) : [];
+        $states = (($t->discipline ?? '') === '960' || (($t->discipline??'')==='tandem' && SeedRating::config($t))) ? ModernRatings::states(array_keys($players)) : [];
         $rating = RatingRenderer::seedLabel($t);
         $html = '<fieldset data-picker="participants"><legend class="h5">'.S::h(self::label('title')).' ('.$year.')</legend>'
              .'<input type="hidden" name="picker_start" value="1">'.self::controls($players,$year,$rating).'<div class="table-responsive mm-picker-scroll"><table class="table table-sm table-striped mb-0"><thead><tr>';
@@ -130,7 +130,7 @@ final class PlayerPicker
                 $html .= '<tr><th scope="rowgroup" colspan="5">'.S::h($title).'</th></tr>';
             }
             foreach ($members as $p) {
-                $snapshot = (object)RatingEngine::entryRatings($p,$states[$p->id] ?? []);
+                $snapshot = (object)SeedRating::capture($t,$p,$states[$p->id] ?? []);
                 $html .= self::row($p,$year,$snapshot->{RatingRenderer::seedField($t)})
                     .'<td><label><input type="checkbox" name="player_ids[]" value="'.(int)$p->id.'"> '
                     .S::h($p->first_name.' '.$p->last_name).(($p->nickname ?? '') !== '' ? ' ('.S::h($p->nickname).')' : '').'</label></td>'

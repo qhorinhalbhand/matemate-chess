@@ -1,6 +1,6 @@
 // All dates are calendar days. UTC arithmetic keeps local wall clocks unchanged across DST.
 for (const root of document.querySelectorAll('[data-schedule]')) {
-    const {labels:L, format, actual, players, states, revision, double, qual} = JSON.parse(root.dataset.schedule);
+    const {labels:L, format, actual, players, states, revision, double, qual, shortened, whist} = JSON.parse(root.dataset.schedule);
     const form = root.closest('form');
     const field = name => form.elements.namedItem(name);
     const output = field('round_days'), expected = field('expected_entries');
@@ -47,7 +47,7 @@ for (const root of document.querySelectorAll('[data-schedule]')) {
         return el;
     }
     const formats = () => field('format')?.value || format;
-    const ko = () => ['team_ko','single_ko','single_ko_double'].includes(formats());
+    const ko = () => ['team_ko','team_ko_random','single_ko','single_ko_double'].includes(formats());
     const size = () => players>1 ? players : expected?.valueAsNumber || 0;
     const setting = key => field('ko_rules['+key+']')?.value;
     const policy = () => double || setting('double');
@@ -55,12 +55,14 @@ for (const root of document.querySelectorAll('[data-schedule]')) {
     const cut = () => qual?.count || Number(setting('cut')) || 2;
     const offset = () => !phase() ? 0 : phase()==='rr' ? size()-1+size()%2 : qual?.rounds || Number(setting('qual_rounds')) || 0;
     function target() {
-        const rr=['rr_fixed','rr_random','single_rr','single_rr_double'].includes(formats());
+        const rotation=formats()==='monster_whist' && !(field('whist_short')?.checked ?? shortened);
+        const rr=rotation || ['rr_fixed','rr_random','single_rr','single_rr_double'].includes(formats());
         if (expected) expected.closest('label').hidden=expected.disabled=!ko()&&!rr;
         if (actual) return actual;
         if (!ko()&&!rr) return field('rounds')?.valueAsNumber || 0;
         const n=size();
         if (n<2) return 0;
+        if (rotation) return whist?.[n] || 0;
         if (ko() && policy()) {
             const entrants=phase()?Math.max(cut(),2):n;
             let upper=2**Math.floor(Math.log2(entrants-1)), lower=entrants-upper, rounds=1;
@@ -88,6 +90,7 @@ for (const root of document.querySelectorAll('[data-schedule]')) {
     const mode=input(root,'mode',modes,days.length?'individual':'single',()=>{
         wizard.open=['consecutive','recurring'].includes(mode.value);
         repeat.value=mode.value==='recurring'?'weekly':'daily';
+        updateDefaults();
         render();
     });
     const stats=element(root,'output');
@@ -102,18 +105,57 @@ for (const root of document.querySelectorAll('[data-schedule]')) {
     const max=input(options,'max','number',1,null,{min:1});
     const begin=input(options,'timeFirst','time','',null,{caption:L.time});
     const registration=field('event_time'), period=field('registration_minutes');
-    let automaticTime='';
-    function updateStart() {
+    const duration=input(options,'duration','number',60,null,{min:1,max:1440});
+    const control=field('time_control');
+    const manual=new Set();
+    for (const el of [start,until,countField,max,begin,duration]) {
+        el.addEventListener('input',()=>{
+            manual.add(el);
+            if (el===countField) updateDefaults();
+        });
+    }
+    function estimate() {
+        // Match StrictRules::clock's 60-move classification, including Chess960.
+        const text=(control?.value || '').trim().toLowerCase().replace(/\s+/g,'');
+        const parts=text.match(/^(\d{1,3})(?:min\.?)?(?:\+(\d{1,3})(?:s|sec|sek)?)?$/);
+        let base, increment;
+        if (parts) {
+            base=Number(parts[1]);
+            increment=Number(parts[2] || 0);
+        } else {
+            // The component suggests e.g. 90/40 + 30/Rest + 30 s.
+            const stages=text.match(/^((?:\d{1,3}\/[1-9]\d{0,2}\+)+)(\d{1,3})\/(?:rest|sd)(?:\+(\d{1,3})(?:s|sec|sek)?)?$/);
+            if (!stages) return 60;
+            base=Number(stages[2]);
+            increment=Number(stages[3] || 0);
+            for (const stage of stages[1].split('+').filter(Boolean)) base+=parseInt(stage,10);
+        }
+        const moves=base+increment>=60 ? 60 : 40;
+        const value=Math.ceil(2*(base*60+moves*increment)/300)*5;
+        return value>0 && value<=1440 ? value : 60;
+    }
+    button(wizard,'calculate',()=>{
+        manual.delete(duration);
+        duration.value=estimate();
+    });
+    function updateDefaults() {
         const time=registration?.value;
         const total=minutes(time)+Number(period?.value || 0);
         const valid=time && period?.validity.valid;
-        automaticTime=valid ? clock(total) : '';
-        begin.value=automaticTime;
-        start.value=valid && date() ? iso(date(),Math.floor(total/1440)) : date();
+        const day=valid && date() ? iso(date(),Math.floor(total/1440)) : date();
+        const single=revision===null && mode.value==='single';
+        if (!manual.has(begin)) begin.value=valid ? clock(total) : '';
+        if (!manual.has(start)) start.value=day;
+        if (!manual.has(until)) until.value=single ? day : '';
+        if (!manual.has(countField)) countField.value=target()||'';
+        if (!manual.has(max)) max.value=single ? countField.value || 1 : 1;
+        if (!manual.has(duration)) duration.value=estimate();
     }
-    for (const control of [registration,period]) control?.addEventListener('input',updateStart);
-    updateStart();
-    const duration=input(options,'duration','number',60,null,{min:1,max:1440});
+    for (const el of [registration,period,control]) {
+        el?.addEventListener('input',updateDefaults);
+        el?.addEventListener('change',updateDefaults);
+    }
+    updateDefaults();
     const pause=input(options,'pause','number',0,null,{max:1440});
     const end=input(options,'end','time','');
     const lunch=input(options,'lunch','time',''),resume=input(options,'resume','time','');
@@ -297,7 +339,7 @@ for (const root of document.querySelectorAll('[data-schedule]')) {
             const times=[];
             // Only day one has registration. An explicit wizard override applies to every day.
             const later=one ? index>0 : proposed.length>0;
-            let at=minutes(later && automaticTime && begin.value===automaticTime ? registration.value : begin.value);
+            let at=minutes(later && begin.value && !manual.has(begin) ? registration.value : begin.value);
             while (remaining && times.length<daily) {
                 if (begin.value) {
                     if (lunch.value && at+len>minutes(lunch.value) && at<minutes(resume.value)) at=minutes(resume.value);
@@ -344,10 +386,9 @@ for (const root of document.querySelectorAll('[data-schedule]')) {
         }
         propose(proposed,false);
     }
-    for (const key of ['format','rounds','expected_entries','event_date','ko_rules[qualification]','ko_rules[cut]','ko_rules[qual_rounds]','ko_rules[double]']) {
+    for (const key of ['format','rounds','expected_entries','event_date','whist_short','ko_rules[qualification]','ko_rules[cut]','ko_rules[qual_rounds]','ko_rules[double]']) {
         const update=()=>{
-            if (key==='event_date') updateStart();
-            countField.value=target()||'';
+            updateDefaults();
             render();
         };
         field(key)?.addEventListener('input',update);

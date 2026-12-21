@@ -33,7 +33,7 @@ return new class implements InstallerScriptInterface {
             $meta = json_decode(file_get_contents($source.'/release.json'), true, 16, JSON_THROW_ON_ERROR);
             $accept = require $source.'/admin/src/Shared/platform-check.php';
             if ($db->getServerType() !== 'mysql'
-                || !$accept($meta, JVERSION, PHP_VERSION, $db->isMariaDb() ? 'mariadb' : 'mysql', $db->getVersion())
+                || !$accept($meta, JVERSION, PHP_VERSION, $db->getServerType(), $db->getVersion())
                 || ($meta['engine'] ?? '') !== 'InnoDB') {
                 throw new DomainException('PLATFORM');
             }
@@ -156,7 +156,15 @@ return new class implements InstallerScriptInterface {
                 'forecast' => "TEXT NULL",
                 'result_log' => "MEDIUMTEXT NULL",
             ],
+            'tournament_players'=>[
+                'seed_rating' => "DECIMAL(8,2) NULL",
+                'seed_source' => "VARCHAR(16) NOT NULL DEFAULT ''",
+                'seed_manual' => "INT UNSIGNED NOT NULL DEFAULT 0",
+                'seed_internal' => "VARCHAR(12) NOT NULL DEFAULT ''",
+                'seed_audit' => "MEDIUMTEXT NULL",
+            ],
             'players'=>[
+                'automatic_960' => "TINYINT NOT NULL DEFAULT 0",
                 'public_visibility' => "VARCHAR(12) NOT NULL DEFAULT 'full'",
             ],
             'single_games'=>[
@@ -165,6 +173,7 @@ return new class implements InstallerScriptInterface {
                 'ko_winner' => "INT UNSIGNED NULL",
             ],
             'series'=>[
+                'venue_snapshot' => "TEXT NULL",
                 'ranking_order' => "VARCHAR(80) NULL",
             ],
             'tournaments'=>[
@@ -179,11 +188,15 @@ return new class implements InstallerScriptInterface {
                 'expected_entries' => "INT UNSIGNED NOT NULL DEFAULT 0",
                 'ko_plan' => "MEDIUMTEXT NULL",
                 'event_comment' => "TEXT NULL",
+                'venue_snapshot' => "TEXT NULL",
                 'opening_plan' => "TEXT NULL",
             ],
             'rounds'=>[
-                'pairing_log' => "MEDIUMTEXT NULL",
+                'phase' => "VARCHAR(16) NULL",
+            'edit_no' => "INT UNSIGNED NOT NULL DEFAULT 0",
+            'pairing_log' => "MEDIUMTEXT NULL",
                 'opening_text' => "TEXT NULL",
+                'draw_scores' => "MEDIUMTEXT NULL",
             ],
         ];
         foreach ($additions as $suffix => $fields) {
@@ -202,6 +215,12 @@ return new class implements InstallerScriptInterface {
         if (!$db->setQuery("SHOW INDEX FROM $catalog WHERE Key_name = 'idx_catalog_club'")->loadObject()) {
             $db->setQuery("ALTER TABLE $catalog ADD INDEX idx_catalog_club (source,club_id,club)")->execute();
         }
+        $db->setQuery('CREATE TABLE IF NOT EXISTS `#__matemate_migrations` (
+            `migration_id` VARCHAR(80) NOT NULL PRIMARY KEY
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4')->execute();
+        require_once JPATH_ADMINISTRATOR.'/components/com_matemate/src/Shared/Chess960Migration.php';
+        $counts = \MateMate\Component\MateMate\Administrator\Shared\Chess960Migration::run($db);
+        if ($counts) $this->details .= ' chess960='.json_encode($counts);
         return true;
     }
 

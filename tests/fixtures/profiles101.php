@@ -15,8 +15,8 @@ check('Chess960 profile separates real rated results, public history and private
     $stats=S::playerRatingStats(S::player($a))['chess960'];
     $html=$renderer->render('player',$a);
     return $stats['played']===3 && $stats['wins']===1 && $stats['draws']===1 && $stats['losses']===1
-        && $stats['peak']>1500 && !str_contains($html,'RatingEvent2') && str_contains($html,'mm-glicko2')
-        && str_contains($html,'Chess960-ELO · COM_MATEMATE_PROFILE_CHANGES') && str_contains($html,'Chess960-ELO: 1500');
+        && $stats['peak']>1200 && !str_contains($html,'RatingEvent2') && str_contains($html,'mm-glicko2')
+        && str_contains($html,'Chess960-ELO · COM_MATEMATE_PROFILE_CHANGES') && str_contains($html,'Chess960-ELO: 1200');
 });
 check('Directory rating rows and ranking filters use full public set',function()use($renderer){
     foreach ([['A',0,2000],['B',1800,1700],['C',1700,1800]] as [$last,$dwz,$elo]) {
@@ -34,7 +34,7 @@ check('Directory rating rows and ranking filters use full public set',function()
         Factory::$request=['mm_sort'=>'dwz','mm_dir'=>'asc'];
         if ($names($renderer->render('players'))!=='CBA') return false;
         Factory::$request=['mm_club'=>'TestTeam','mm_age'=>'u18','mm_gender'=>'f'];
-        if ($names($renderer->render('ranking'))!=='BCABCA') return false;
+        if ($names($renderer->render('ranking'))!=='BCAABC') return false;
         Factory::$request['mm_age']='senior';
         if ($names($renderer->render('ranking'))!=='') return false;
         Factory::$request['mm_age']='u18';
