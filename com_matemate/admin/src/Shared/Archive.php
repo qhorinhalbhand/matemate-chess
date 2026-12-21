@@ -6,6 +6,7 @@ namespace MateMate\Component\MateMate\Administrator\Shared;
 use Joomla\CMS\Factory;
 
 require_once __DIR__.'/ArchiveZip.php';
+require_once __DIR__.'/ArchiveSettings.php';
 require_once __DIR__.'/ReleaseInfo.php';
 
 /** Called under the same write mutex as tournament and catalogue actions. */
@@ -86,14 +87,16 @@ final class Archive
             };
             $data[$table] = $db->setQuery("SELECT * FROM #__matemate_$table ORDER BY $order".($lock?' FOR UPDATE':''))->loadAssocList();
         }
+        if ($tables===self::TABLES && defined('JPATH_ROOT')) $data['settings']=ArchiveSettings::snapshot($db,$lock);
         return $data;
     }
 
     public static function inspect(object $db, string $bytes): array
     {
         $data = ArchiveZip::read($bytes,'snapshot',self::key($db));
-        ArchiveZip::check(array_keys($data) === self::TABLES);
+        ArchiveZip::check(array_keys($data) === (defined('JPATH_ROOT')?[...self::TABLES,'settings']:self::TABLES));
         foreach ($data as $table=>$rows) {
+            if ($table==='settings') continue;
             $schema = $db->getTableColumns($db->replacePrefix('#__matemate_'.$table));
             foreach ($rows as $row) {
                 ArchiveZip::check(!array_diff_key($row,$schema) && !array_diff_key($schema,$row));
@@ -105,6 +108,7 @@ final class Archive
             'reserved'=>'tournaments','team1_id'=>'teams','team2_id'=>'teams','team_id'=>'teams',
             'winner_team_id'=>'teams','round_id'=>'rounds'];
         foreach ($data as $table=>$rows) {
+            if ($table==='settings') continue;
             foreach ($rows as $row) {
                 foreach ($refs as $field=>$target) {
                     if (empty($row[$field])) continue;
@@ -175,12 +179,13 @@ final class Archive
         }
     }
 
-    public static function restore(object $db, array $data, string $expected): void
+    public static function restore(object $db, array $data, string $expected,bool $settings=false): void
     {
         self::checkpoint($db);
-        self::atomic($db,static function() use ($db,$data,$expected) {
+        self::atomic($db,static function() use ($db,$data,$expected,$settings) {
             $current = self::rows($db,self::TABLES,true);
             ArchiveZip::check(hash('sha256',serialize($current))===$expected);
+            if ($settings) ArchiveSettings::restore($db,$data['settings']);
             foreach (array_reverse(self::TABLES) as $name) {
                 $db->setQuery("DELETE FROM #__matemate_$name")->execute();
             }

@@ -40,3 +40,20 @@ try {
 verify($aborted && Archive::rows($db)===$after,'Duplicate key mid-restore rolls back deletes and inserts');
 Archive::restore($db,$restore,hash('sha256',serialize($after)));
 verify(Archive::rows($db)===$rows,'Full local sports-table round trip');
+
+// Only write a synthetic, immutable logo on this disposable Joomla installation.
+$logo=file_get_contents(JPATH_ROOT.'/media/com_matemate/images/branding/matemate-chess-icon-64.png');
+$settings=['images'=>['organizer_logo'=>base64_encode($logo)],'values'=>['age_group'=>20,'rights_bindings'=>[['group'=>2,'role'=>3]]]];
+$db->transactionStart();
+try {
+    $query="SELECT params FROM #__extensions WHERE type='component' AND element='com_matemate'";
+    $previous=json_decode($db->setQuery($query)->loadResult(),true);
+    \MateMate\Component\MateMate\Administrator\Shared\ArchiveSettings::restore($db,$settings);
+    $updated=json_decode($db->setQuery($query)->loadResult(),true);
+    verify(($previous['rights_bindings']??null)===($updated['rights_bindings']??null)
+        && $updated['age_group']===20 && file_get_contents(JPATH_ROOT.'/'.$updated['organizer_logo'])===$logo,
+        'Restore settings and immutable local logo without restoring roles');
+} finally {
+    $db->transactionRollback();
+}
+verify(Archive::rows($db)===$rows,'Rollback retains previous media references and settings');

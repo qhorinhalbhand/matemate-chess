@@ -36,7 +36,7 @@ for suite in matemate ratings rounds registration update-lock openings knockout 
   MM_PROFILE_FILE="$site.player" php "tests/integration/joomla-$suite.php" "$site" --synthetic-local-test
 done
 
-python tests/integration/concurrent.py "$site" --synthetic-local-test
+python tests/integration/concurrent-writes.py "$site" --synthetic-local-test
 # Use the component's direct URL on this ephemeral site, independent of SEF rewrites.
 sed -i 's/public \$sef = true;/public $sef = false;/' "$site/configuration.php"
 grep -Fq 'public $sef = false;' "$site/configuration.php"

@@ -127,7 +127,13 @@ final class DataPanel
                     && $post->getString('digest')===$preview['digest']);
                 if ($players) PlayerTransfer::apply($db,$data,$preview['state']);
                 elseif ($history) HistoryTransfer::apply($db,$data,$kind,$preview['state']);
-                else Archive::restore($db,$data,$preview['state']);
+                else {
+                    $settings=$post->getInt('settings')===1;
+                    if ($settings) ArchiveZip::check($user->authorise('core.admin','com_matemate') && Rights::allows($user,'N08'));
+                    Archive::restore($db,$data,$preview['state'],$settings);
+                    if ($settings) Factory::getContainer()->get(\Joomla\CMS\Cache\CacheControllerFactoryInterface::class)
+                        ->createCacheController('callback',['defaultgroup'=>'_system'])->clean();
+                }
                 break;
         }
         $db->setQuery('INSERT INTO #__matemate_archive_log (created,actor,operation) VALUES (UTC_TIMESTAMP(),'
@@ -144,6 +150,9 @@ final class DataPanel
             .'<input type="hidden" name="digest" value="'.$digest.'">';
         if (in_array($op,['upload','import','apply','eventcheck','eventsave','seriescheck','seriessave'],true)) {
             $html .= '<label>'.$label.' <input type="file" name="archive" accept=".zip" required></label> ';
+        }
+        if ($op==='restore' && Rights::allows($user,'N08')) {
+            $html.='<label><input type="checkbox" name="settings" value="1"> '.Text::_('COM_MATEMATE_DATA_SETTINGS').'</label>';
         }
         if ($op==='selected') $html .= '<label>'.$label.' <input name="players" placeholder="4,7,11" required></label> ';
         if ($op==='auto') {
