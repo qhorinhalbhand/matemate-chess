@@ -64,10 +64,16 @@ final class RightsPanel
         $app=Factory::getApplication();
         $de=str_starts_with($app->getLanguage()->getTag(),'de');
         $input=$app->getInput();
-        $uid=$input->getInt('subject',(int)$user->id);
+        $preview=null;
+        if ($input->post->getInt('rights_preview')) {
+            if (!\Joomla\CMS\Session\Session::checkToken('post')) throw new \RuntimeException('CSRF',403);
+            $preview=self::parse((string)$input->post->get('bindings','','raw'));
+        }
+        $query=$preview===null?$input:$input->post;
+        $uid=$query->getInt('subject',(int)$user->id);
         $subject=Factory::getContainer()->get(UserFactoryInterface::class)->loadUserById($uid);
         if (!$subject->id) throw new \InvalidArgumentException('User ID');
-        $tid=$input->getInt('event');
+        $tid=$query->getInt('event');
         $rows=Rights::bindings();
         $h=static fn($s)=>htmlspecialchars($s,ENT_QUOTES,'UTF-8');
         $html='<h2>'.($de?'Rechte und Bereiche':'Permissions and scopes').'</h2><p>'
@@ -76,11 +82,14 @@ final class RightsPanel
             .($de?'Gruppenzuordnung bearbeiten':'Edit group mapping').'</summary><ol>';
         foreach (Rights::PROFILES as $name) $html.='<li>'.$h($name).'</li>';
         $html.='</ol><p><code>[{"group":45,"role":7,"tournament":[12],"omit":["E16"]}]</code></p>'
-            .'<form method="post"><input type="hidden" name="matemate_task" value="rights_save"><input type="hidden" name="return_view" value="rights">'
+            .'<form method="post"><input type="hidden" name="return_view" value="rights">'
             .'<input type="hidden" name="revision" value="'.hash('sha256',json_encode($rows)).'">'.HTMLHelper::_('form.token')
-            .'<label>JSON<textarea class="form-control" rows="9" cols="65" name="bindings">'.$h(json_encode($rows??[],JSON_PRETTY_PRINT)).'</textarea></label>'
+            .'<label>JSON<textarea class="form-control" rows="9" cols="65" name="bindings">'.$h(json_encode($preview??$rows??[],JSON_PRETTY_PRINT)).'</textarea></label>'
+            .'<label>User ID <input type="number" min="1" name="subject" value="'.$uid.'"></label> '
+            .'<label>'.($de?'Turnier-ID':'Tournament ID').' <input type="number" min="0" name="event" value="'.$tid.'"></label>'
+            .'<button class="btn btn-secondary" name="rights_preview" value="1" formnovalidate>'.($de?'Vorschau ohne Speichern':'Preview without saving').'</button>'
             .'<label><input required type="checkbox" name="confirm" value="1">'.($de?'Für alle Konten aktivieren':'Activate for all accounts').'</label>'
-            .'<button class="btn btn-primary">'.($de?'Speichern':'Save').'</button></form></details>'
+            .'<button class="btn btn-primary" name="matemate_task" value="rights_save">'.($de?'Speichern':'Save').'</button></form></details>'
             .'<form method="get"><input type="hidden" name="option" value="com_matemate"><input type="hidden" name="view" value="rights">'
             .'<label>User ID <input type="number" min="1" name="subject" value="'.$uid.'"></label> '
             .'<label>'.($de?'Turnier-ID':'Tournament ID').' <input type="number" min="0" name="event" value="'.$tid.'"></label>'
@@ -90,6 +99,7 @@ final class RightsPanel
             $html.='<code>'.$action.' '.($subject->authorise($action,'com_matemate')?'✓':'–').'</code> ';
         }
         $html.='<p>'.($de?'Matrixfreigaben im gewählten Bereich. Zusätzlich gelten die Joomla-Rechte oben.':'Matrix grants in the selected scope. Joomla permissions above also apply.').'</p>';
+        if ($preview!==null) $html.='<p class="alert alert-warning">'.($de?'Vorschau ohne Speicherung. Aktuell → vorgeschlagen':'Unsaved preview. Current → proposed').'</p>';
         $last=null;
         foreach (Rights::matrix() as $code=>$row) {
             if ($row['area']!==$last) {
@@ -99,8 +109,10 @@ final class RightsPanel
             }
             $context=$tid?['tournament'=>$tid]:[];
             $grants=Rights::sources($subject,$code,$context);
+            $comparison=implode(', ',$grants)?:'–';
+            if ($preview!==null) $comparison.=' → '.(implode(', ',Rights::sources($subject,$code,$context,$preview))?:'–');
             $html.='<tr><th scope="row">'.$code.' · '.$h($row['name']).'</th><td>'
-                .($row['planned']?($de?'Geplant':'Planned'):$h(implode(', ',$grants)?:'–')).'</td></tr>';
+                .($row['planned']?($de?'Geplant':'Planned'):$h($comparison)).'</td></tr>';
         }
         return $html.'</tbody></table></div></details>';
     }

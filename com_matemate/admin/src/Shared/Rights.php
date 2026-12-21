@@ -45,7 +45,7 @@ final class Rights
         return self::sources($user,$code,$context)!==[];
     }
 
-    public static function sources(object $user,string $code,array $context=[]): array
+    public static function sources(object $user,string $code,array $context=[],?array $preview=null): array
     {
         $row=self::matrix()[$code]??null;
         if (!$row || $row['planned']) return [];
@@ -54,7 +54,7 @@ final class Rights
         $acl=static fn(string $action)=>$user->authorise($action,'com_matemate');
         if ($acl('core.admin')) return ['Joomla core.admin'];
         if ($code==='N08' || ($code==='A04' && !$acl('core.manage'))) return [];
-        $bindings=self::bindings();
+        $bindings=$preview??self::bindings();
         if ($bindings===null) {
             // Preserve legacy gates. Additional transfer and administration powers are opt-in.
             $ok=match($code[0]){

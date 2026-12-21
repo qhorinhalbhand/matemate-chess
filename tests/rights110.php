@@ -60,6 +60,9 @@ check('E15',true,['tournament'=>7]);check('E15',false,['tournament'=>8]);check('
 ComponentHelper::$bindings=[['group'=>10,'role'=>13]];
 check('L09',false);check('L09',true,['import'=>'player']);check('L12',false,['import'=>'series']);
 check('ZZZ',false);
+check('E15',false,['tournament'=>9]);
+verify(Rights::sources($u,'E15',['tournament'=>9],[['group'=>10,'role'=>7,'tournament'=>[9]]])!==[],'preview');
+check('E15',false,['tournament'=>9]);
 require_once __DIR__.'/../com_matemate/admin/src/Shared/TaskRights.php';
 $post=new class {
     public array $values=['return_id'=>9,'tournament_id'=>9];
