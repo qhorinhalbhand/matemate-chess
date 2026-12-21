@@ -2,7 +2,7 @@
 namespace Joomla\CMS\Component {
     class ComponentHelper { public static string $logo='';
         public static function getParams($component) { return new self(); }
-        public function get($name,$default) { return self::$logo; } }
+        public function get($name,$default) { return $name==='rights_bindings'?$default:self::$logo; } }
 }
 namespace Joomla\CMS\Uri {
     class Uri { public static function root($pathOnly) { return '/chess'; } }

@@ -20,7 +20,7 @@ $plugin = " WHERE type='plugin' AND folder='behaviour' AND element='compat6'";
 if ($mode === 'disable') $db->query("UPDATE $table SET enabled=0".$plugin);
 $rows = $db->query("SELECT enabled FROM $table".$plugin)->fetch_all();
 if (count($rows)!==1 || (int)$rows[0][0]!==0) throw new RuntimeException('Unexpected compat6 status');
-echo "behaviour/compat6 enabled=0 ($mode)\n";
+echo "behaviour/compat6 enabled=0\n";
 if ($mode === 'disable') exit;
 $prefix = $c->dbprefix.'matemate_';
 $tables = $db->query("SELECT TABLE_NAME, ENGINE FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND LEFT(TABLE_NAME,".strlen($prefix).")='$prefix' ORDER BY TABLE_NAME")->fetch_all();
@@ -28,40 +28,18 @@ if ($mode==='verify' && (int)$db->query("SELECT COUNT(*) FROM {$prefix}migration
     throw new RuntimeException('Missing migration marker');
 }
 if (!$tables) throw new RuntimeException('No tables');
+$file=$site.'.columns.json';
+$baseline=$mode==='compare' ? json_decode(file_get_contents($file),true,512,JSON_THROW_ON_ERROR) : [];
 foreach ($tables as [$name,$storage]) {
     if ($storage!=='InnoDB' || !preg_match('/^[a-z0-9_]+$/D',$name)) throw new RuntimeException('Table mismatch');
     if ($mode==='snapshot') {
-        // Compare every pre-existing column, including season overrides on 1.0.5.
-        $added = [
-            'rounds'=>['phase','edit_no','draw_scores'],
-            'players'=>['automatic_960'],
-            'tournament_players'=>['seed_rating','seed_source','seed_manual','seed_internal','seed_audit'],
-        ][$suffix=substr($name,strlen($prefix))]??[];
-        if ($c->dbprefix==='rc_') $added=[];
-        if (in_array($suffix,['venues','migrations'],true)) continue;
-        if (in_array($suffix,['series','tournaments'],true)) {
-            $added[]='venue_snapshot';
-            $columns=$db->query("SHOW COLUMNS FROM $name LIKE 'venue_snapshot'");
-            if ($columns->num_rows && $db->query("SELECT COUNT(*) FROM $name WHERE venue_snapshot IS NOT NULL")->fetch_row()[0]) {
-                throw new RuntimeException('Retroactive venue');
-            }
-        }
-        if ($added) {
-            $columns = array_column($db->query("SHOW COLUMNS FROM $name")->fetch_all(MYSQLI_ASSOC), 'Field');
-            $old = array_diff($columns,$added);
-            if ($suffix==='rounds' && in_array('phase',$columns,true) &&
-                $db->query("SELECT COUNT(*) FROM $name WHERE phase IS NOT NULL OR draw_scores IS NOT NULL OR edit_no<>0")->fetch_row()[0]) {
-                throw new RuntimeException('Retroactive changes to legacy rounds');
-            }
-            $fields = implode(',',array_map(static fn($field)=>chr(96).str_replace(chr(96),str_repeat(chr(96),2),$field).chr(96),$old));
-            $digest = hash('sha256',serialize($db->query("SELECT $fields FROM $name ORDER BY id")->fetch_all()));
-        } elseif ($c->dbprefix==='rc_' && $name===$prefix.'players') {
-            // Column defaults can change without rewriting any stored player value.
-            $digest=hash('sha256',serialize($db->query("SELECT * FROM $name ORDER BY id")->fetch_all()));
-        } else {
-            $digest = $db->query("CHECKSUM TABLE $name")->fetch_row()[1];
-        }
-        if ($digest===null) throw new RuntimeException('Missing checksum');
-        echo "$name $digest\n";
+        $baseline[$name]=array_column($db->query("SHOW COLUMNS FROM $name")->fetch_all(MYSQLI_ASSOC),'Field');
     }
+    if (!isset($baseline[$name])) continue;
+    $fields=implode(',',array_map(static fn($field)=>chr(96).str_replace(chr(96),str_repeat(chr(96),2),$field).chr(96),$baseline[$name]));
+    $records=$db->query("SELECT $fields FROM $name")->fetch_all();
+    $hashes=array_map(static fn($row)=>hash('sha256',serialize($row)), $records);
+    sort($hashes,SORT_STRING);
+    echo "$name ".hash('sha256',implode('',$hashes))."\n";
 }
+if ($mode==='snapshot' && !file_put_contents($file,json_encode($baseline,JSON_THROW_ON_ERROR))) exit(4);

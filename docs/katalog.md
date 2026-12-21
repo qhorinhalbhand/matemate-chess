@@ -2,20 +2,26 @@
 
 Ab 1.0.1 können Administratoren auch [einzelne Mitglieder, eine Auswahl oder ganze Vereine übernehmen](clubs101.md).
 
-Unter **Spieler → Externe Wertungskataloge** können angemeldete Administratoren mit den Komponentenrechten `core.manage`, `core.admin` und `core.edit` jede Quelle einzeln ersetzen. Die Funktion ist auf das Backend beschränkt. Keine zeitgesteuerten Abfragen. Vor dem Import Nutzungsbedingungen, Datenschutz, verfügbaren Speicherplatz und die Serverlimits prüfen.
+Unter **Spieler → Externe Wertungskataloge** steuert B16 die Katalogpflege im Backend. B14 erlaubt das Verknüpfen, B15 das Lösen. B17 und B18 unterscheiden Einzel- und Vereinsübernahmen. Neuanlagen brauchen zusätzlich Anlege- und Verknüpfungsrechte. Die Ansicht mit Personenangaben erfordert globale B02–B05 und B20. Die bisherige Beschränkung auf Administratoren bleibt ohne neue Rollenzuordnung erhalten. Vor dem Import Nutzungsbedingungen, Datenschutz, Speicherplatz und Serverlimits prüfen.
+
+Aktivität und Vereinsstatus sind getrennt filterbar. Der Standard für Bestandsdaten ist „Ohne Angabe“. Eintritt und Beginn der Spielgenehmigung sind unabhängig und optional. Beide Angaben dienen nur der Dokumentation und erteilen keine Spielberechtigung.
 
 1. DSB oder FIDE wählen und den vollständigen Austausch dieser Quelle bestätigen. Entweder das offizielle ZIP direkt abrufen oder eine lokale Datei hochladen. Auch eine regionale DSB-Datei ersetzt den gesamten bisherigen DSB-Bestand. Bei FIDE optional einen dreistelligen Verbands-Code eingeben, z. B. GER, AUT oder SUI. Leer bedeutet alle Verbände. Der Filter gilt beim Upload und beim Download, ersetzt den gesamten FIDE-Katalog und reduziert die gespeicherten Zeilen. Das vollständige Archiv wird weiterhin geladen und gelesen. Keine Treffer lassen den alten Bestand unverändert. Der Status zeigt den gewählten Code und ggf. die Zahl übersprungener Zeilen.
 2. Einen lokalen Spieler anlegen oder bearbeiten. Ohne Zuordnung bleiben alle bisherigen Funktionen verfügbar. Im Katalog nach Namensanfang (meist Nachname) oder vollständiger ID suchen. Die Suche liefert bis zu 25 Treffer.
 3. Identität und ID prüfen. Bei Namensgleichheit die Nummer unabhängig verifizieren. Die Zuordnung ausdrücklich bestätigen. Pro Spieler ist eine ID je Quelle möglich, jede ID kann nur einmal verknüpft werden. Vor einer Korrektur die alte Zuordnung lösen.
 4. Beim Anlegen Namen prüfen. Die Neuanlage übernimmt verfügbare Wertungen einschließlich im DSB-Export enthaltener FIDE-Werte, Geschlecht, Verein und Geburtsdatum oder Jahr. Die Profilbearbeitung im Backend erlaubt Korrekturen.
-5. Um bestehende Profile zu aktualisieren, eine einzelne Zuordnung mit Übernahme bestätigen oder **Alle verknüpften Profile aktualisieren** bestätigen und ausführen. Der Sammelabgleich berücksichtigt beide aktuell gespeicherten Kataloge und meldet die Zahl geänderter Profile. Ein Import allein ändert keine Profile.
+5. Bestehende Profile werden bei Verknüpfung und Vereinsimport übersprungen. **Profilabgleich prüfen** separat aufrufen. Für diese Gesamtansicht sind zusätzlich B07, B11 und B16 nötig. Pro Person die gewünschten Felder einzeln markieren, Angaben prüfen und ausdrücklich bestätigen. Mehrere Quellen für dasselbe Feld oder eine inzwischen geänderte Auswahl brechen den Lauf ab. Für alternative Vereinszugehörigkeiten den gewünschten Verein direkt im Profil eintragen.
 
 ## Regeln für den Abgleich
 
-- Nur positive DWZ aus dem DSB und positive Standard-, Rapid- und Blitz-Elo aus der FIDE werden übernommen. Fehlende Werte und fehlende Zuordnungen lassen lokale Angaben bestehen.
-- Ein gültiges Geburtsdatum hat Vorrang. Ein Jahr allein überschreibt kein vollständiges Datum. Sind beide Quellen gleich präzise, gilt beim Sammelabgleich der DSB-Wert. Ebenso hat eine vorhandene DSB-Vereinsangabe Vorrang. Angaben vor der Übernahme prüfen, insbesondere bei Mehrfachmitgliedschaften.
-- Der Abgleich ändert weder Namen, Geschlecht und Preisoptionen noch historische Anmeldewerte, interne Wertungen oder Ergebnisse. Ein Fehler während des Sammelabgleichs rollt alle Profiländerungen dieses Laufs zurück.
+- Positive DWZ aus dem DSB und positive Standard-, Rapid- und Blitz-Elo aus der FIDE können steigen oder fallen. Null und fehlende Werte führen zu keiner Löschung. Die verwendeten Formate liefern keinen eindeutigen Nachweis eines Wertungsverlusts. Nach unabhängiger Prüfung im Profil manuell auf 0 setzen. Das externe Protokoll erfasst echte Änderungen einschließlich Datum, Quelle, Disziplin, Werten und Status.
+- Ein Jahr allein überschreibt kein vollständiges Datum. Namen, Geburtsdaten und Verein bedürfen der Einzelauswahl. Eine im DSB genannte FIDE-ID kann zur Suche vorgeschlagen werden. Ein Widerspruch zwischen verknüpften IDs sperrt den Abgleich bis zur manuellen Korrektur.
+- Der Abgleich erhält Aktivität, Vereinsstatus, Geschlecht, Preisoptionen, historische Anmeldewerte, interne Wertungen und Ergebnisse. Ein Fehler während des Sammelabgleichs rollt alle Profiländerungen und Protokolle dieses Laufs zurück.
 - Beim Löschen eines Katalogs bleiben Profile und Verknüpfungen erhalten. Das Lösen einer Verknüpfung ändert keine Profilfelder. Geburtsdaten und Vereinsangaben bleiben im geschützten Verwaltungsbereich. Importdateien nicht ins Repository, in Fehlerberichte oder ins Installationspaket übernehmen.
+
+## Dubletten
+
+Das zu erhaltende Profil öffnen. Unter den Katalogen die ID der ungenutzten Dublette angeben, beide Datensätze vergleichen und erst danach bestätigen. B19 sowie Lese- und Verknüpfungsrechte sind erforderlich. Die serverseitige Sicherung muss erfolgreich sein. Der erste Datensatz bleibt unverändert, Verknüpfungen des zweiten werden übernommen, dessen Profil und ungenutzte Anfangswerte entfernt. Keine automatische Feldvermischung. Bei Historie, reservierten Wertungen, Teilnahme oder Verknüpfungen auf beiden Seiten wird abgebrochen. In diesen Fällen Dubletten zunächst deaktivieren.
 
 ## Formate und Betriebsgrenzen
 

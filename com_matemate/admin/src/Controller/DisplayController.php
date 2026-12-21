@@ -4,6 +4,9 @@ namespace MateMate\Component\MateMate\Administrator\Controller;
 \defined('_JEXEC') or die;
 
 use Joomla\CMS\Factory;
+use MateMate\Component\MateMate\Administrator\Shared\Rights;
+use MateMate\Component\MateMate\Administrator\Shared\RightsPanel;
+use MateMate\Component\MateMate\Administrator\Shared\TaskRights;
 use MateMate\Component\MateMate\Administrator\Shared\Venues;
 use Joomla\CMS\HTML\HTMLHelper;
 use Joomla\CMS\Language\Text;
@@ -28,6 +31,7 @@ class DisplayController extends BaseController
         if (!$app->getIdentity()->authorise('core.manage', 'com_matemate')) {
             throw new \RuntimeException('Keine Berechtigung zur Verwaltung von MateMate Chess.', 403);
         }
+        if (Rights::configured()) TaskRights::demand($app->getIdentity(),'A04');
         if ($task !== '') {
             $seriesAction = in_array($task, ['series_save', 'series_link', 'series_unlink', 'series_archive', 'series_unarchive'], true);
             $seriesId = $input->post->getInt('series_id', 0);
@@ -37,7 +41,15 @@ class DisplayController extends BaseController
                 $scope = $software ? 'site' : 'write';
                 UpdateGuard::lock(Service::db(), $scope);
                 $locked = true;
-                if ($task==='maintenance_purge') {
+                if ($seriesAction || $software || in_array($task,['maintenance_purge','setup_roles'],true)) {
+                    TaskRights::check($app->getIdentity(),$task,$input->post);
+                }
+                if ($task==='rights_save') {
+                    RightsPanel::save($app->getIdentity(),$input->post);
+                } elseif (str_starts_with($task,'data_')) {
+                    $download = \MateMate\Component\MateMate\Administrator\Service\DataPanel::execute(Service::db(),substr($task,5));
+                    if ($download === null) $app->enqueueMessage(Text::_('COM_MATEMATE_DATA_DONE'),'message');
+                } elseif ($task==='maintenance_purge') {
                     \MateMate\Component\MateMate\Administrator\Shared\Maintenance::execute($input->post);
                     $app->enqueueMessage(Text::_('COM_MATEMATE_PURGE_DONE'),'message');
                 } elseif ($software) {
@@ -98,9 +110,19 @@ class DisplayController extends BaseController
                 if (($software ?? false) && !($e instanceof \DomainException)) {
                     $message = Text::_('COM_MATEMATE_UPDATE_FAILED');
                 }
+                if (str_starts_with($task,'data_')) $message = Text::_('COM_MATEMATE_DATA_INVALID');
                 $app->enqueueMessage($message, 'error');
             } finally {
                 if ($locked ?? false) UpdateGuard::unlock(Service::db(), $scope);
+            }
+            if (isset($download)) {
+                $app->setHeader('Content-Type','application/zip',true);
+                $app->setHeader('Content-Disposition','attachment; filename="matemate.zip"',true);
+                $app->setHeader('Cache-Control','private, no-store',true);
+                $app->sendHeaders();
+                echo $download;
+                $app->close();
+                return $this;
             }
             $view = $seriesAction ? 'series' : $input->post->getCmd('return_view', 'dashboard');
             $id = $seriesAction ? $seriesId : $input->post->getInt('return_id', 0);
@@ -116,7 +138,8 @@ class DisplayController extends BaseController
         }
 
         $view = $input->getCmd('view', 'dashboard');
-        if (in_array($view,['series','venues'],true) && !Rules::canManageSeries($app->getIdentity())) {
+        if ($view==='venues') TaskRights::demand($app->getIdentity(),'I02');
+        if ($view==='series' && !Rules::canManageSeries($app->getIdentity())) {
             throw new \RuntimeException(Text::_('COM_MATEMATE_SERIES_FORBIDDEN'), 403);
         }
         if ($view === 'players' && !Rules::canManagePlayers($app->getIdentity())) throw new \RuntimeException('Keine Berechtigung zur Spielerverwaltung.', 403);

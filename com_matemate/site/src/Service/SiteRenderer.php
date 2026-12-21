@@ -8,6 +8,7 @@ use MateMate\Component\MateMate\Administrator\Shared\PlayerSearch;
 use MateMate\Component\MateMate\Administrator\Shared\BergerSchedule;
 use MateMate\Component\MateMate\Administrator\Shared\PlayingDays;
 use Joomla\CMS\Factory;
+use MateMate\Component\MateMate\Administrator\Shared\Rights;
 use MateMate\Component\MateMate\Administrator\Shared\Ranking;
 use MateMate\Component\MateMate\Administrator\Shared\DrawScores;
 use MateMate\Component\MateMate\Administrator\Shared\RankingView;
@@ -249,7 +250,8 @@ class SiteRenderer
             return '<div class="matemate-empty">Turnier nicht gefunden.</div>';
         }
         $user = Factory::getApplication()->getIdentity();
-        if (!(int) $t->published && ($user->guest || !$user->authorise('core.manage', 'com_matemate'))) {
+        $can=static fn($code)=>!Rights::configured() || Rights::allows($user,$code,['tournament'=>$id]);
+        if (!(int) $t->published && (!$can('C01') || $user->guest || !$user->authorise('core.manage', 'com_matemate'))) {
             return '<div class="matemate-empty">Dieses Turnier ist nicht öffentlich freigegeben.</div>';
         }
 
@@ -271,7 +273,7 @@ class SiteRenderer
             $html='<div class="matemate-back"><a href="'.$this->url('tournaments').'">Zur Turnierübersicht</a></div><section class="matemate-title"><h2>'.S::h($t->title).'</h2><p>'.S::h(S::formatLabel($t)).' · '.S::h(EventDetails::summary($t)).' · '.S::h(R::modeLabel($t->rating_mode)).'</p></section>'.$offers.'<h3>Teilnehmer ('.count($participants).')</h3><div class="matemate-table-wrap"><table class="matemate-table"><thead><tr><th>Spieler/-in</th><th>'.Ratings::seedLabel($t).' bei Anmeldung</th></tr></thead><tbody>';
             foreach($participants as $p) $html.='<tr><td>'.$name((int)$p->player_id).(!(int)$p->tournament_active?' <small>(pausiert)</small>':'').((int)$p->entry_round>1?' <small>(ab Runde '.(int)$p->entry_round.')</small>':'').'</td><td>'.Ratings::seedValue($t,$p).'</td></tr>';
             $allowed=(bool)$t->published&&!(int)$t->archived&&!$user->guest;
-            return $html.'</tbody></table></div>'.$prizes.SingleRenderer::games($t,$name,Route::_('index.php?option=com_matemate&view=tournament&id='.$id,false),false,$allowed&&$user->authorise('matemate.report','com_matemate'),$allowed&&$user->authorise('matemate.correct','com_matemate'),$allowed&&$user->authorise('matemate.pair','com_matemate'),false);
+            return $html.'</tbody></table></div>'.$prizes.SingleRenderer::games($t,$name,Route::_('index.php?option=com_matemate&view=tournament&id='.$id,false),false,$allowed&&$can('E08')&&$can('E09')&&$user->authorise('matemate.report','com_matemate'),$allowed&&$can('E09')&&$user->authorise('matemate.correct','com_matemate'),$allowed&&$can('E02')&&$user->authorise('matemate.pair','com_matemate'),false);
         }
 
         $standings = S::standings($id);
@@ -291,7 +293,7 @@ class SiteRenderer
         $latest = BergerSchedule::reportRound($t,$rounds);
         $open = false;
         foreach ($matches as $m) if (!$m->winner_team_id) $open = true;
-        $canPair = (bool) $t->published && !(int) $t->archived && $t->status !== 'completed' && !$user->guest && $user->authorise('matemate.pair', 'com_matemate');
+        $canPair = $can('E02') && (bool) $t->published && !(int) $t->archived && $t->status !== 'completed' && !$user->guest && $user->authorise('matemate.pair', 'com_matemate');
         $teamLabels=[];
         if ($t->format==='team_ko') foreach ($standings as $row) {
             $names=[];
@@ -329,8 +331,8 @@ class SiteRenderer
         }
         $html .= '</tbody></table></div></section><section class="matemate-section"><h3>Paarungen und Ergebnisse</h3><p class="matemate-seat-rule"><strong>Sitzplatzwahl:</strong> Team 2 wählt zuerst (rechts), Team 1 wählt danach (links). Die Partner spielen an verschiedenen Brettern mit entgegengesetzten Farben. Die Reihenfolge der Namen legt keine Sitzplätze fest.</p>';
         if ($rounds) $html.='<p class="small">'.Text::_('COM_MATEMATE_DRAW_NOTE').'</p>';
-        $canReport = (bool) $t->published && $t->status !== 'completed' && !$user->guest && $user->authorise('matemate.report', 'com_matemate');
-        $canCorrect = (bool)$t->published && $t->status !== 'completed' && !$user->guest && $user->authorise('matemate.correct','com_matemate');
+        $canReport = $can('E08') && (bool) $t->published && $t->status !== 'completed' && !$user->guest && $user->authorise('matemate.report', 'com_matemate');
+        $canCorrect = $can('E09') && (bool)$t->published && $t->status !== 'completed' && !$user->guest && $user->authorise('matemate.correct','com_matemate');
         foreach ($rounds as $round) {
             $html .= '<details class="matemate-round"'.(BergerSchedule::fixed($t)||(int)$round->round_no===$latest?' open':'').'><summary>' . S::teamRoundLabel($t,(int)$round->round_no) . '</summary>';
             foreach ($matches as $m) {
@@ -345,7 +347,7 @@ class SiteRenderer
                 }
                 if ($m->forfeit) $winner.=' '.Text::_('COM_MATEMATE_RR_FORFEIT');
                 $html .= '<article class="matemate-match"><div class="matemate-match-main"><span class="matemate-match-no">' . (int) $m->match_no . '</span><div class="matemate-match-body"><div class="matemate-team-pair"><div class="matemate-team-side"><small>Team 1 – links · wählt als Zweites</small><strong>' . $a . '</strong></div><span class="matemate-vs">gegen</span><div class="matemate-team-side"><small>Team 2 – rechts · wählt zuerst</small><strong>' . $b . '</strong></div></div><small>' . ($winner ? $winner : 'Ergebnis offen') . '</small>'.DrawScores::details($m,$this->participantIndex).'</div></div>';
-                $normalReport = $canReport && (int)$round->round_no === $latest;
+                $normalReport = $canReport && (!$m->winner_team_id || $can('E09')) && (int)$round->round_no === $latest;
                 $historical = !$normalReport && $canCorrect && (int)$m->winner_team_id > 0;
                 if (($round->phase??'')!=='confirmed' && ($normalReport || $historical)) {
                     if ($historical) $html .= '<p class="small">Nachträgliche Korrektur: Bereits ausgeloste Runden bleiben unverändert.' . '</p>';

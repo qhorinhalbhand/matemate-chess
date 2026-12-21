@@ -36,6 +36,7 @@ for suite in matemate ratings rounds registration update-lock openings knockout 
   MM_PROFILE_FILE="$site.player" php "tests/integration/joomla-$suite.php" "$site" --synthetic-local-test
 done
 
+python tests/integration/concurrent-writes.py "$site" --synthetic-local-test
 # Use the component's direct URL on this ephemeral site, independent of SEF rewrites.
 sed -i 's/public \$sef = true;/public $sef = false;/' "$site/configuration.php"
 grep -Fq 'public $sef = false;' "$site/configuration.php"
@@ -61,25 +62,23 @@ check_web_log() {
 }
 php tests/integration/joomla-filters.php "$site" --synthetic-local-test > "$site.filters"
 python tests/integration/filters-browser.py http://127.0.0.1:18080 "$site.filters"
+read -r assigned foreign < <(php tests/integration/rights-site.php "$site" --synthetic-local-test | tail -1)
+for helper in helper110a helper110b; do
+  php "$site/cli/joomla.php" user:add --no-interaction --username="$helper" --name="$helper" --password="$MM_QA_PASSWORD" --email="$helper@example.org" --usergroup=Turnierleiter
+done
+python tests/integration/rights-browser.py "$assigned" "$foreign"
+[[ $(mysql -uroot -proot "$dbname" -N -e "SELECT result FROM ci_matemate_single_games WHERE tournament_id=$assigned") == white ]]
 check_web_log "$site.server.log"
 php tests/integration/platform-ci.php "$site" "$1" "$2" verify
 kill "$server"
 wait "$server" || true
 trap - EXIT
 
-# Both published bases have independent Joomla tables and test data.
-for base in 1.0.5 1.0.6; do
-  if [[ "$base" == 1.0.5 ]]; then
-    port=18081
-    prefix=up_
-    checksum=636ebb32e16a0794556ff5a98cdadbae3ebd268014e666f850419efdf435f600
-  else
-    port=18082
-    prefix=rc_
-    checksum=09f07c5a3cc2f82578b171017768ca070c31ae7ba88532423b3fd0fd2cfb35b5
-    upgrade=$(mktemp -d)
-    unzip -q "$site.zip" -d "$upgrade"
-  fi
+# Every released 1.1 RC must also become an upgrade base for the next candidate.
+for base in 1.0.7; do
+  port=18081
+  prefix=up_
+  checksum=f0cda0a4e058b81572f1e721048c2ab66deb578b7c9d1266e1f15e22e5ac517d
   install_core "$upgrade" "$prefix"
   php tests/integration/platform-ci.php "$upgrade" "$1" "$2" disable
   curl -fsSL --retry 3 "https://github.com/qhorinhalbhand/matemate-chess/releases/download/v$base/MateMate_Chess_$base.zip" -o "$upgrade.zip"
@@ -89,9 +88,6 @@ for base in 1.0.5 1.0.6; do
     php "tests/integration/joomla-$suite.php" "$upgrade" --synthetic-local-test
   done
   php tests/integration/platform-ci.php "$upgrade" "$1" "$2" snapshot > "$upgrade.before"
-  if [[ "$base" == 1.0.6 ]]; then
-    php tests/integration/joomla-chess107.php "$upgrade" --synthetic-local-test before
-  fi
   sed -i 's/public \$sef = true;/public $sef = false;/' "$upgrade/configuration.php"
   php -S 127.0.0.1:$port -t "$upgrade" >"$upgrade.server.log" 2>&1 &
   server=$!
@@ -99,10 +95,7 @@ for base in 1.0.5 1.0.6; do
   sleep 1
   MM_QA_FROM="$base" python tests/integration/upgrade-browser.py http://127.0.0.1:$port dist/*.zip --synthetic-local-test
   check_web_log "$upgrade.server.log"
-  if [[ "$base" == 1.0.6 ]]; then
-    php tests/integration/joomla-chess107.php "$upgrade" --synthetic-local-test after
-  fi
-  php tests/integration/platform-ci.php "$upgrade" "$1" "$2" snapshot > "$upgrade.after"
+  php tests/integration/platform-ci.php "$upgrade" "$1" "$2" compare > "$upgrade.after"
   diff -u "$upgrade.before" "$upgrade.after"
   php tests/integration/platform-ci.php "$upgrade" "$1" "$2" verify
   php tests/integration/joomla-venues.php "$upgrade" --synthetic-local-test

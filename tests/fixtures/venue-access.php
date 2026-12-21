@@ -14,6 +14,9 @@ check('Venue directory access, public rendering and frontend role separation',st
         Factory::$rights=['core.manage','matemate.organize'];
         $id=Venues::save(0,['name'=>'Hall & Club','internal_notes'=>'Secret key','active'=>'1']);
         $html=(new AdminRenderer())->render('venues',$id);
+        if (str_contains($html,'Secret key') || str_contains($html,'venue[internal_notes]')) return false;
+        Factory::$rights[]='core.admin';
+        $html=(new AdminRenderer())->render('venues',$id);
         if (!str_contains($html,'Secret key') || !str_contains($html,'test-token')) return false;
         $event=S::createTournament(['title'=>'Tandem','format'=>'monster_dyp','published'=>1,'venue'=>['mode'=>'saved','id'=>$id]],1);
         Factory::$rights=['matemate.run'];

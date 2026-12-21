@@ -12,7 +12,7 @@ if consent != '--synthetic-local-test' or urlparse(base).hostname != "127.0.0.1"
     raise ValueError("Isolated, local fixtures only")
 admin = base + "/administrator/index.php"
 dashboard = admin + "?option=com_matemate&view=dashboard"
-old = os.environ.get('MM_QA_FROM','1.0.3')
+old = os.environ.get('MM_QA_FROM','1.0.7')
 with zipfile.ZipFile(path) as source:
     new = json.loads(source.read('release.json'))['version']
     assert new != old

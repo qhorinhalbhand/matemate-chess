@@ -85,7 +85,7 @@ final class OpeningBook
 
     public static function library(callable $form, object $user): string
     {
-        $html='<details class="card card-body mb-3"><summary>'.Text::_('COM_MATEMATE_OPENINGS').'</summary>';
+        $html='<details open class="card card-body mb-3"><summary>'.Text::_('COM_MATEMATE_OPENINGS').'</summary>';
         $items=self::all();
         array_unshift($items,(object)['id'=>0,'name'=>'','moves'=>'']);
         foreach ($items as $row) {

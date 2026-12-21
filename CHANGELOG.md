@@ -1,5 +1,12 @@
 # MateMate Chess
 
+## [1.1.0-rc.1](docs/releases/1.1.0-rc.1.md) · Teststand
+
+- Stammdaten und Datenverwaltung getrennt, Gruppenprofile und aufgabenbezogene Objektfreigaben ergänzt.
+- Mitgliedschaft und Aktivität getrennt, Katalogänderungen mit Vorschau und Historie, Dublettenvergleich.
+- Bestehende Datensätze erhalten UUIDs. Lokale Sicherungen, additive Spielerübernahme und historische Archivdokumente eingeführt.
+- Upgrade-Basis 1.0.7, Playwright 1.66.0 und zusätzliche Tests für konkurrierende Schreibvorgänge.
+
 ## [1.0.7 Stable](docs/releases/1.0.7.md) · 20.12.2026
 
 - Adaptive Beamerseiten, Textgröße, Dichte, nummerierte Teilnehmerlisten, aktive Personen, Brettbedarf und Freilose.

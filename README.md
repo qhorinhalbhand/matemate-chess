@@ -4,6 +4,12 @@
 
 **Good games. Great mates.** Open-Source-Schachturnierverwaltung für Vereine und Veranstalter · Open Source Chess Tournament Manager.
 
+## 1.1.0-rc.1 · Testserver
+
+[Releasehinweise](docs/releases/1.1.0-rc.1.md) · [Rechte einrichten](docs/rechte110.md) · [Daten sichern und übertragen](docs/datenverwaltung-110.md) · [Testprotokoll und Grenzen](docs/tests-1.1.0-rc.1.md)
+
+Vor dem Upgrade von 1.0.7 Joomla-Dateien und Datenbank getrennt sichern. Die neuen Sicherungspunkte sind erst nach der Migration verfügbar. Ausschließlich isoliert mit synthetischen Datensätzen erproben.
+
 ## 1.0.7 Stable
 
 [Turnierkorrekturen](docs/edit107.md) · [Veranstaltungsorte und Serienvorgaben](docs/venues107.md) · [Beamerlayout und Brettbedarf](docs/screen106.md)

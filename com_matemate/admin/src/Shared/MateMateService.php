@@ -10,6 +10,7 @@ namespace MateMate\Component\MateMate\Administrator\Shared;
 use Joomla\CMS\Factory;
 use Joomla\Database\DatabaseInterface;
 
+require_once __DIR__ . '/PlayerProfile.php';
 require_once __DIR__ . '/DrawScores.php';
 require_once __DIR__ . '/Maintenance.php';
 require_once __DIR__ . '/MatchForecast.php';
@@ -364,6 +365,8 @@ final class MateMateService
         if ($id > 0) {
             $old = self::fetchOne('SELECT * FROM ' . $db->quoteName('#__matemate_players') . ' WHERE id = ' . $id . ' FOR UPDATE');
             if (!$old) throw new \RuntimeException('Spieler/-in nicht gefunden.');
+            if (!isset($data['active'])) $active=(int)$old->active;
+            if (!isset($data['nickname'])) $nick=$old->nickname;
             ModernRatings::edit($old,$data);
             $elo = (float)($data['tandem_elo'] ?? $old->tandem_elo);
             $dwz = isset($data['dwz']) ? $dwz : (int)$old->dwz;
@@ -394,6 +397,8 @@ final class MateMateService
             if (isset($data['chess960_elo'])) $obj->chess960_elo=(int)round((float)$data['chess960_elo']);
             if (array_key_exists('club',$data)) $obj->club=$club;
             if (array_key_exists('gender',$data)) $obj->gender=$gender;
+            PlayerProfile::fields($data,$obj);
+            PlayerProfile::log($db,$id,$old,$obj,$origin);
             $db->updateObject('#__matemate_players', $obj, 'id', true);
             return $id;
         }
@@ -412,7 +417,9 @@ final class MateMateService
         $initial960 = $initial['glicko2']['value'];
         $obj->automatic_960 = (int)!in_array($initial['glicko2']['source'],['manual','fixed'],true);
         $obj->chess960_elo = (int)round($initial960);
+        PlayerProfile::fields($data,$obj);
         $id = self::insert('players', $obj);
+        PlayerProfile::log($db,$id,null,$obj,$origin);
         $obj->chess960_elo = $initial960;
         ModernRatings::initialize($obj,$initial);
         return $id;
@@ -777,6 +784,22 @@ final class MateMateService
             ->where('tp.tournament_id = ' . (int) $tournamentId)
             ->order(($seedOrder ? 'tp.'.RatingRenderer::seedField($seedOrder).' DESC, ' : '').'tp.snapshot_last ASC, tp.snapshot_first ASC, tp.player_id ASC');
         return self::fetchAll($query);
+    }
+
+    public static function onsitePlayer(int $tid,string $first,string $last): void
+    {
+        self::transactional(static function () use ($tid,$first,$last): void {
+            $event=self::lockTournament($tid);
+            if ($event->status!=='planned') throw new \RuntimeException('Anmeldung geschlossen.');
+            $db=self::db();
+            $first=trim(strip_tags($first));
+            $last=trim(strip_tags($last));
+            $duplicate=self::fetchOne('SELECT id FROM #__matemate_players WHERE first_name='.$db->quote($first)
+                .' AND last_name='.$db->quote($last).' FOR UPDATE');
+            if ($duplicate) throw new \RuntimeException('Mögliche Dublette. Bitte Spielerverwaltung kontaktieren.');
+            $id=self::savePlayerRecord(['first_name'=>$first,'last_name'=>$last,'active'=>1,'public_visibility'=>'hidden'],0,'onsite');
+            self::registerParticipants($tid,[$id],0);
+        });
     }
 
     public static function addParticipants(int $tournamentId, array $playerIds, ?int $expectedRounds = null): int
@@ -1917,10 +1940,34 @@ final class MateMateService
         }
     }
 
-    public static function finalizeTournament(int $tournamentId): void
+    public static function recordDecision(int $tid,string $reason): void
     {
-        self::transactional(static function () use ($tournamentId): void {
+        $reason=trim(strip_tags($reason));
+        if ($reason==='' || mb_strlen($reason)>1000) throw new \InvalidArgumentException('Begründung erforderlich.');
+        self::transactional(static function () use ($tid,$reason): void {
+            $event=self::lockTournament($tid);
+            if ($event->status==='completed' || $event->archived) throw new \RuntimeException('Turnier gesperrt.');
+            $entries=json_decode($event->decisions_json??'[]',true,32,JSON_THROW_ON_ERROR);
+            $entries[]=['reason'=>$reason,'at'=>Factory::getDate()->toSql()];
+            self::update('tournaments',(object)['id'=>$tid,'decisions_json'=>json_encode($entries,JSON_THROW_ON_ERROR)]);
+        });
+    }
+
+    public static function finalizeTournament(int $tournamentId,bool $canRate=true): void
+    {
+        self::transactional(static function () use ($tournamentId,$canRate): void {
+            if (!$canRate) {
+                $event=self::lockTournament($tournamentId);
+                if ($event->rating_mode!=='unrated') {
+                    if ($event->status!=='active' || $event->archived) throw new \RuntimeException('Turnier gesperrt.');
+                    self::update('tournaments',(object)['id'=>$tournamentId,'rating_approval_requested'=>1]);
+                    return;
+                }
+            }
             self::buildTournamentFinalization($tournamentId);
+            if (!empty(self::tournament($tournamentId)->rating_approval_requested)) {
+                self::update('tournaments',(object)['id'=>$tournamentId,'rating_approval_requested'=>0]);
+            }
         });
     }
 

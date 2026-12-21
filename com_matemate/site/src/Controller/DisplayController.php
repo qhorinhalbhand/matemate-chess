@@ -4,6 +4,8 @@ namespace MateMate\Component\MateMate\Site\Controller;
 \defined('_JEXEC') or die;
 
 use Joomla\CMS\Factory;
+use MateMate\Component\MateMate\Administrator\Shared\TaskRights;
+use MateMate\Component\MateMate\Administrator\Shared\Rights;
 use Joomla\CMS\MVC\Controller\BaseController;
 use Joomla\CMS\Router\Route;
 use Joomla\CMS\Session\Session;
@@ -48,6 +50,7 @@ class DisplayController extends BaseController
                     throw new \RuntimeException('Für diese Aktion fehlt die erforderliche Berechtigung.');
                 }
                 $tid = $input->post->getInt('tournament_id');
+                TaskRights::check($user,$task,$input->post);
                 if ($task === 'generate_round') {
                     $expected = $input->post->getInt('expected_rounds', -1);
                     if ($expected < 0) throw new \RuntimeException('Ungültiger Rundenstand.');

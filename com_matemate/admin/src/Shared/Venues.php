@@ -4,6 +4,7 @@ namespace MateMate\Component\MateMate\Administrator\Shared;
 \defined('_JEXEC') or die;
 
 use Joomla\CMS\Language\Text;
+require_once __DIR__.'/Rights.php';
 use MateMate\Component\MateMate\Administrator\Shared\MateMateService as S;
 
 /** The public snapshot is self-contained, never a live reference to the directory. */
@@ -43,6 +44,23 @@ final class Venues
         return S::db()->setQuery('SELECT id,name,room,street,postal_code,city,country FROM #__matemate_venues WHERE active=1 ORDER BY name,id')->loadObjectList();
     }
 
+    public static function saveFromForm(object $user,int $id,array $data): int
+    {
+        $scope=$id ? ['venue'=>$id] : [];
+        if (!Rights::allows($user,$id?'I04':'I03',$scope)) self::invalid();
+        $row=$id ? S::db()->setQuery('SELECT active,internal_notes FROM #__matemate_venues WHERE id='.$id)->loadObject() : null;
+        if ($id && !$row) self::invalid();
+        if (!Rights::allows($user,'I05',$scope)) {
+            if (isset($data['active'])) self::invalid();
+            $data['active']=(string)($row->active??1);
+        }
+        if (!Rights::allows($user,'I09',$scope) || !Rights::allows($user,'I08',$scope)) {
+            if (isset($data['internal_notes'])) self::invalid();
+            $data['internal_notes']=$row->internal_notes??'';
+        }
+        return self::save($id,$data);
+    }
+
     public static function save(int $id,array $data): int
     {
         if ($id<0 || !in_array($data['active']??null,['0','1'],true)) self::invalid();
@@ -69,7 +87,8 @@ final class Venues
     {
         $choice=$post->get('venue',[],'raw');
         if (!is_array($choice)) self::invalid();
-        if (!empty($choice['store']) && (!$allowStore || !TournamentRules::canManageSeries($user))) self::invalid();
+        if (!empty($choice['store']) && (!$allowStore || !Rights::allows($user,'I03'))) self::invalid();
+        if (($choice['mode']??'')==='saved' && Rights::configured() && !Rights::allows($user,'I01')) self::invalid();
         return $choice;
     }
 

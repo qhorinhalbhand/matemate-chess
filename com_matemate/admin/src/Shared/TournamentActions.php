@@ -6,10 +6,30 @@ use MateMate\Component\MateMate\Administrator\Shared\MateMateService as Service;
 
 final class TournamentActions
 {
+    private static function afterPlay(string $trigger): void
+    {
+        try {
+            require_once __DIR__.'/Archive.php';
+            Archive::automatic(Service::db(),$trigger);
+        } catch (\Throwable) {
+            // The sporting transaction has already committed.
+            Factory::getApplication()->enqueueMessage(\Joomla\CMS\Language\Text::_('COM_MATEMATE_DATA_AUTO_FAILED'),'warning');
+        }
+    }
+
     public static function execute(string $task, $input): void
     {
         $userId = (int) Factory::getApplication()->getIdentity()->id;
+        TaskRights::check(Factory::getApplication()->getIdentity(),$task,$input->post,true);
         switch ($task) {
+            case 'record_decision':
+                if (!Rights::configured()) throw new \RuntimeException('E20',403);
+                Service::recordDecision($input->post->getInt('tournament_id'),$input->post->getString('reason'));
+                break;
+            case 'onsite_player':
+                if (!Rights::configured()) throw new \RuntimeException('D03',403);
+                Service::onsitePlayer($input->post->getInt('tournament_id'),$input->post->getString('first_name'),$input->post->getString('last_name'));
+                break;
             case 'save_player':
                 // A profile-only edit must never persist the rounded presentation value.
                 $ratings = [];
@@ -23,7 +43,11 @@ final class TournamentActions
                         $ratings[$field] = (float)$value;
                     }
                 }
-                Service::savePlayer($ratings + [
+                $id=$input->post->getInt('id',0);
+                Service::savePlayer(PlayerProfile::authorize(Factory::getApplication()->getIdentity(),$id,$ratings + [
+                    'membership_status'=>$input->post->getCmd('membership_status',null),
+                    'joined_on'=>$input->post->getString('joined_on',null),
+                    'eligible_from'=>$input->post->getString('eligible_from',null),
                     'first_name' => $input->post->getString('first_name'),
                     'last_name' => $input->post->getString('last_name'),
                     'nickname' => $input->post->getString('nickname'),
@@ -39,13 +63,16 @@ final class TournamentActions
                     'active' => $input->post->getInt('active', 0),
                     'age_prizes' => $input->post->getInt('age_prizes', 0),
                     'public_visibility' => $input->post->getString('public_visibility', '') ?: null,
-                ], $input->post->getInt('id', 0));
+                ]),$id);
                 break;
             case 'delete_player':
+                if (!Rights::allows(Factory::getApplication()->getIdentity(),'B09',['player'=>$input->post->getInt('id')])) {
+                    throw new \DomainException('COM_MATEMATE_CATALOG_DENIED');
+                }
                 Service::deletePlayer($input->post->getInt('id'));
                 break;
             case 'save_venue':
-                Venues::save($input->post->getInt('id'),(array)$input->post->get('venue',[],'raw'));
+                Venues::saveFromForm(Factory::getApplication()->getIdentity(),$input->post->getInt('id'),(array)$input->post->get('venue',[],'raw'));
                 break;
             case 'delete_venue':
                 Venues::remove($input->post->getInt('id'));
@@ -125,6 +152,10 @@ final class TournamentActions
                     }
                     if ($packed!==null) $ids=explode(',',$packed);
                 }
+                if (Rights::configured()) {
+                    $user=Factory::getApplication()->getIdentity();
+                    foreach ($ids as $player) TaskRights::demand($user,'B03',['player'=>(int)$player]);
+                }
                 Service::addParticipants($input->post->getInt('tournament_id'), $ids, ($expected=$input->post->getInt('expected_rounds',-1))>=0?$expected:null);
                 break;
             case 'remove_participant':
@@ -138,6 +169,7 @@ final class TournamentActions
                 }
                 Service::roundAction($input->post->getInt('tournament_id'),$input->post->getInt('round_id',0),$op,
                     $input->post->getString('revision',''),$input->post->getInt('from',0),$input->post->getInt('to',0),$userId);
+                if ($op==='confirm') self::afterPlay('round');
                 break;
             case 'remove_adjustment':
                 if ($input->post->getInt('ack')!==1) throw new \RuntimeException(\Joomla\CMS\Language\Text::_('COM_MATEMATE_ROUND_BLOCK'));
@@ -190,7 +222,8 @@ final class TournamentActions
                 Service::setEventDetails($input->post->getInt('tournament_id'), $input->post->getString('event_date'),
                     $input->post->getString('event_time',''), $input->post->getString('time_control',''),$input->post->get('round_days','','raw'),
                     $input->post->getInt('expected_entries',0),
-                    $input->post->get('registration_minutes',null,'raw'),$input->post->get('officials',null,'array'),
+                    $input->post->get('registration_minutes',null,'raw'),(!Rights::configured() || Rights::allows(Factory::getApplication()->getIdentity(),'C13',['tournament'=>$input->post->getInt('tournament_id')]))
+                        ?$input->post->get('officials',null,'array'):null,
                     ['age_year'=>$input->post->get('age_year',null,'raw'),'age_group'=>$input->post->get('age_group',null,'raw')]);
                 break;
             case 'change_ranking':
@@ -217,7 +250,9 @@ final class TournamentActions
                 Service::setMatchResult($input->post->getInt('match_id'), $input->post->getInt('winner_team_id'), $userId, true, $input->post->getInt('return_id'), $input->post->getInt('expected_winner', 0), $task === 'correct_result',(bool)$input->post->getInt('forfeit'),(bool)$input->post->getInt('expected_forfeit'));
                 break;
             case 'finalize_tournament':
-                Service::finalizeTournament($input->post->getInt('tournament_id'));
+                $tid=$input->post->getInt('tournament_id');
+                Service::finalizeTournament($tid,!Rights::configured() || Rights::allows(Factory::getApplication()->getIdentity(),'E16',['tournament'=>$tid]));
+                self::afterPlay('final');
                 break;
             case 'toggle_published':
                 Service::setTournamentFlag($input->post->getInt('tournament_id'), 'published', $input->post->getInt('value'));

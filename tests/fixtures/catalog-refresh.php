@@ -92,3 +92,62 @@ check('Club import requires create permission and explicit confirmation', functi
     }
     return true;
 });
+check('Review ratings, stale previews, missing data and membership', function() use ($db) {
+    $id = S::savePlayer(['first_name'=>'Review','last_name'=>'Sample','active'=>1,'dwz'=>1600,
+        'joined_on'=>'2024-02-29','membership_status'=>'trial','eligible_from'=>'2025-01-31','birth_date'=>'2001-02-03']);
+    $p = S::player($id);
+    if ($p->membership_status!=='trial' || $p->joined_on!=='2024-02-29' || $p->eligible_from!=='2025-01-31') return false;
+    $db->sql("INSERT INTO #__matemate_catalog_links VALUES (?, 'dsb','NU999'),(?, 'fide','999')",[$id,$id]);
+    $rows = C::review();
+    if ($rows[$id]['status']['dsb']!=='missing') return false;
+    $db->sql("INSERT INTO #__matemate_catalog (source,external_id,name,dwz,elo,rapid_elo,birth_year) VALUES
+        ('dsb','NU999','Review',1500,0,0,1998),('fide','999','Review',0,1780,1200,1999)");
+    $review = C::review()[$id];
+    $keys = array_keys($review['changes']);
+    if (in_array('dsb.birth_year',$keys) || !in_array('dsb.dwz',$keys)) return false;
+    $run = fn()=>C::applySelection([$id=>$keys],[$id=>$review['digest']]);
+    $db->sql("UPDATE #__matemate_catalog SET dwz=1450 WHERE external_id='NU999'");
+    try { $run(); return false; } catch (DomainException $ok) {}
+    $db->sql("UPDATE #__matemate_catalog SET dwz=1500 WHERE external_id='NU999'");
+    if ($run()!==1) return false;
+    $p = S::player($id);
+    if ($p->dwz!=1500 || $p->elo!=1780 || $p->rapid_elo!=1200 || $p->birth_date!=='2001-02-03') return false;
+    $db->sql("UPDATE #__matemate_catalog SET dwz=0 WHERE external_id='NU999'");
+    return !isset(C::review()[$id]['changes']['dsb.dwz'])
+        && count($db->sql("SELECT * FROM #__matemate_external_history WHERE player_id=? AND source!='manual'",[$id])['rows'])===3;
+});
+check('Duplicate comparison refuses a source with rating history',function() use ($db) {
+    $data=['first_name'=>'Same','last_name'=>'Person','active'=>1];
+    $a=S::savePlayer($data);
+    $b=S::savePlayer($data);
+    $pair=C::compare($a,$b);
+    if (!$pair || C::compare($a,$a)) return false;
+    $db->sql("UPDATE #__matemate_players SET club='Changed' WHERE id=?",[$b]);
+    if ($pair['digest']===C::compare($a,$b)['digest']) return false;
+    $db->sql("UPDATE #__matemate_ratings SET revision=1 WHERE player_id=?",[$b]);
+    return C::compare($a,$b)===null;
+});
+check('Selected changes and audit log roll back together', function() use ($db) {
+    $ids=[];
+    foreach ([910,920] as $n) {
+        $id=S::savePlayer(['first_name'=>'Row','last_name'=>(string)$n,'active'=>1]);
+        $ids[]=$id;
+        $db->sql("INSERT INTO #__matemate_catalog (source,external_id,name,dwz) VALUES ('dsb',?,'Sample',?)",["NU$n",$n]);
+        $db->sql("INSERT INTO #__matemate_catalog_links (player_id,source,external_id) VALUES (?,'dsb',?)",[$id,"NU$n"]);
+    }
+    $review=C::review();
+    $selection=$digests=[];
+    foreach ($ids as $id) {
+        $selection[$id]=['dsb.dwz'];
+        $digests[$id]=$review[$id]['digest'];
+    }
+    $db->sql("CREATE TRIGGER reject_review BEFORE UPDATE ON test_matemate_players
+        WHEN NEW.id=$id BEGIN SELECT RAISE(ABORT,'review failure'); END");
+    try { C::applySelection($selection,$digests); return false; }
+    catch (RuntimeException $e) { if (!str_contains($e->getMessage(),'review failure')) return false; }
+    finally { $db->sql('DROP TRIGGER reject_review'); }
+    foreach ($ids as $id) {
+        if (S::player($id)->dwz || $db->sql('SELECT id FROM #__matemate_external_history WHERE player_id=?',[$id])['rows']) return false;
+    }
+    return true;
+});

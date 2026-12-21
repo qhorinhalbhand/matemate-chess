@@ -1,0 +1,36 @@
+# Datenverwaltung im Teststand 1.1.0-rc.1
+
+Vor dem ersten Update von 1.0.7 extern alle Joomla-Dateien einschließlich Konfiguration, Medien und Datenbank sichern und die Rücksicherung auf einer isolierten Installation prüfen. 1.0.7 besitzt noch keine eingebauten Sicherungspunkte. Die lokalen Kopien liegen in derselben Datenbank wie die Originale. Bei Datenbankverlust helfen nur getrennt aufbewahrte Kopien.
+
+## Lokale Rücksicherung
+
+1. Im Backend unter Datenverwaltung eine Datenbanksicherung erstellen, öffnen, prüfen und vertraulich herunterladen. Unverschlüsselte Archive enthalten Geburtstage und interne Texte. Zugriff und Aufbewahrung entsprechend beschränken.
+2. Zur Wiederherstellung Versionsgleichheit, Joomla-Secret, Tabellenpräfix und verfügbaren Speicher prüfen. Eine heruntergeladene lokale Sicherung kann bei freiem Platz hochgeladen werden. Die Vorschau zeigt Anzahlen je Tabelle. Vor der Bestätigung unveröffentlichte Inhalte und seit der Sicherung erteilte oder entzogene Freigaben berücksichtigen. Alte sportliche Daten einschließlich Veröffentlichungszuständen und Profilfreigaben ersetzen die aktuellen Daten.
+3. Innerhalb von zehn Minuten auf demselben Konto bestätigen. Paket und aktueller Bestand müssen zur Vorschau passen. Die Anwendung erstellt einen geprüften Sicherungspunkt, sperrt konkurrierende Komponentenschreibvorgänge und ersetzt die Tabellen in einer InnoDB-Transaktion ohne DDL. Eigentümer bleiben für dieselbe UUID lokal, sonst wird 0 gesetzt. Joomla-Konten, Gruppen und ACL bleiben lokal. Wechselt eine durch Objektlisten zugewiesene ID ihre UUID oder entfällt die Zuordnung, wird die Rücksicherung abgewiesen. Zuordnungen zunächst administrativ prüfen. Bei Abbruch zuerst den Bestand und das Protokoll prüfen, anschließend gegebenenfalls die letzte lokale Kopie verwenden.
+4. Zugriff mit getrennten Konten, Mitgliedersicht, öffentliche Tabellen, Geburtstags- und Namensschutz sowie laufende Turniere kontrollieren. Nur die Komponentenadministration kann zusätzlich die freigegebenen Komponenteneinstellungen samt Vereins- und Beamerlogo übernehmen. Die Bilder werden anhand des Inhalts unter einem neuen Dateinamen in images abgelegt. Das Dateisystem muss harte Links unterstützen. Bei einem Abbruch bleiben bisherige Verweise gültig. Nicht referenzierte Bildkopien können zurückbleiben. Bei einem erneuten Versuch werden sie geprüft und wiederverwendet.
+
+Die Automatik ist anfangs ausgeschaltet. M08 erlaubt die Auswahl der Auslöser vor künftigen Updates, Notfalllöschungen und Vereinsimporten sowie nach bestätigter Runde oder Turnierabschluss. Fehler nach abgeschlossenem Spielvorgang lösen eine Warnung aus. Ein erforderlicher Sicherungspunkt vor einer Übernahme muss gelingen. M09 begrenzt die Anzahl auf zwei bis zehn ab der nächsten Sicherung. Es gibt keine Joomla-Zeitplanungsaufgabe. Temporäre ZIPs brauchen freien Platz im PHP-Temp-Verzeichnis. Paket und unkomprimierte Daten dürfen jeweils höchstens 12 MiB groß sein. PHP-Upload, Arbeitsspeicher, Datenbankpaketgröße und Ausführungszeit können engere Grenzen setzen.
+
+## Offenes Format 1
+
+Genau zwei Dateien im ZIP, beide JSON in UTF-8. `manifest.json` enthält in fester Reihenfolge `format`, `component`, `kind`, `bytes`, `sha256`, `local`. Größe und SHA-256 beziehen sich auf die exakten Bytes von `rows.json`. Nur bei `snapshot` enthält `local` einen lokalen HMAC für die exakte Komponentenversion und den Datenbestand. Ein Quell- und Zielsystem mit identischem Secret und Tabellenpräfix teilen denselben Vertrauensbereich. Kopien der Joomla-Konfiguration entsprechend schützen. Bei `players`, `tournaments` und `series` ist `local` null. Eine Prüfsumme allein bestätigt die Herkunft eines Transfers nicht. Nur bekannte Quellen verwenden.
+
+`rows.json` ist ein Objekt aus Tabellensuffixen und Zeilenlisten. Die verbindliche Reihenfolge liefert `Archive::TABLES` bzw. `HistoryTransfer::TABLES`. Die Tests `tests/archive-inventory.php` und `tests/archive.php` vergleichen die Installationsdatei mit dem Inventar und prüfen den ZIP-Rahmen. `tests/archive-restore.php` provoziert in einem SQLite-Testadapter einen Schreibabbruch. Die separate MySQL-Probe ist in `tests/integration/joomla-venues.php` eingebunden.
+
+| Bestand | Beziehungen und Grenzen |
+| --- | --- |
+| players, catalog_links, external_history | Spieler-ID, Katalogquelle und externe ID. Katalogdateien und Suchindizes catalog, catalog_status und catalog_clubs bleiben lokal erneuerbar. |
+| tournaments, tournament_players, rounds | Turnier, Spieler und Runde. JSON und Text für Startreihenfolgen, KO-Plan und Regeln, Ranglistenprotokolle, Adresskopie, Eröffnungsplan, Preisvergabe, Spieltage, Offizielle, Setzwerte, Punktkorrekturen, Paarungsprotokoll und Auslosungsstand bleiben in ihrem ursprünglichen ID-Raum. |
+| teams, matches, byes, individual_byes, single_games | Spieler, Teams, Turnier, Runde, Gewinner. Team-Signaturen, Brettstände, Revisionen, Prognosen und KO-Metadaten gehören zum selben Bestand. |
+| series, series_events, series_archive | Zuordnung von Serien zu Turnieren und Archivstatus. |
+| ratings, rating_starts, rating_history, model_history, predictions | Spieler, Reservierung, Turnier und Partie. Zustände vor und nach Wertung, Parameter, Prognosedetails und Zeitstempel bleiben erhalten. |
+| venues, openings, ranking_templates, migrations | Verzeichnis mit internen Notizen, Eröffnungen, Vorlagen und Migrationsmarken. |
+| history_imports | Separate schreibgeschützte Dokumente mit lokaler Dokument-ID und ursprünglichen IDs innerhalb des Dokuments. |
+| archives, archive_log, archive_policy, maintenance_log | Lokale Kopien, Automatik und Protokolle bleiben außerhalb der Rücksicherung. Keine rekursiven Sicherungen. |
+| Joomla | Das Feld settings enthält die Konfiguration für Altersklassen, Branding und Wertungsmodelle sowie beide lokalen Logos. Andere Medien, ACL, Gruppen, Konten und Zugangsdaten sind ausgeschlossen. |
+
+## Eingeschränkte Übertragung
+
+Spieler-IDs kommasepariert angeben oder Gesamtbestand wählen. Importvorschau prüfen und dieselbe Datei erneut auswählen. Neue Spieler erhalten lokale IDs, sind inaktiv und öffentlich verborgen. UUID, DSB und FIDE dürfen nicht widersprechen. Bei Konflikten den Vorgang abbrechen und die Zuordnung an der Quelle oder lokal klären. Keine automatische Zusammenführung oder Überschreibung. Der eingeschränkte Export enthält Stammdaten und externe Ratings, keine internen Ratingverläufe.
+
+Turnier oder Serie per ID auswählen. Die historische Übernahme legt ein schreibgeschütztes Dokument mit eigenem ID-Raum an, das unter Datenverwaltung tabellenweise als JSON lesbar ist. Keine Freigabe im Frontend, keine Übernahme in laufende Wettkämpfe, keine neue Partie, Prognose oder Ratingbuchung. Wiederholung desselben Dokuments erzeugt keine zweite Kopie. Geänderte Fassungen derselben Dokument-UUID werden abgewiesen. Vollständige fachliche Prüfung sämtlicher eingebetteter Referenzen, Zuordnung in bearbeitbare lokale Objekte, Konflikteditor, feldweise Vorschau, wertungswirksamer Import und administrative Neuzuordnung der Rechte stehen noch aus.

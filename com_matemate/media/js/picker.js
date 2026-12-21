@@ -68,6 +68,7 @@
                         && (!f.age || ages.includes(f.age))
                         && (!f.gender || f.gender === data.gender)
                         && (!f.club || f.club === data.club)
+                        && ['membership','activity','dsb','fide'].every(key => !f[key] || f[key] === data[key])
                         && (!f.min || Number(data.born) >= Number(f.min))
                         && (!f.max || Number(data.born) <= Number(f.max))
                         && (!(f.min || f.max) || !ages.includes('unknown')));

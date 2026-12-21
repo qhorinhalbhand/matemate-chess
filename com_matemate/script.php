@@ -109,6 +109,12 @@ return new class implements InstallerScriptInterface {
                     }
                     $this->forced = true;
                 }
+                // Run the installed version's policy before replacing any files.
+                $backup=JPATH_ADMINISTRATOR.'/components/com_matemate/src/Shared/Archive.php';
+                if (version_compare($from,'1.1.0-rc.1','>=') && is_file($backup)) {
+                    require_once $backup;
+                    \MateMate\Component\MateMate\Administrator\Shared\Archive::automatic($db,'update');
+                }
                 $app->enqueueMessage(Text::_('COM_MATEMATE_UPDATE_BACKUP'),'warning');
             }
             $this->audit('started');
@@ -164,6 +170,9 @@ return new class implements InstallerScriptInterface {
                 'seed_audit' => "MEDIUMTEXT NULL",
             ],
             'players'=>[
+                'membership_status' => "VARCHAR(16) NOT NULL DEFAULT 'unknown'",
+                'joined_on' => "DATE NULL",
+                'eligible_from' => "DATE NULL",
                 'automatic_960' => "TINYINT NOT NULL DEFAULT 0",
                 'public_visibility' => "VARCHAR(12) NOT NULL DEFAULT 'full'",
             ],
@@ -177,6 +186,8 @@ return new class implements InstallerScriptInterface {
                 'ranking_order' => "VARCHAR(80) NULL",
             ],
             'tournaments'=>[
+                'decisions_json'=>'MEDIUMTEXT NULL',
+                'rating_approval_requested'=>'TINYINT NOT NULL DEFAULT 0',
                 'age_year' => "SMALLINT UNSIGNED NOT NULL DEFAULT 0",
                 'age_group' => "SMALLINT NOT NULL DEFAULT -1",
                 'registration_minutes' => "INT UNSIGNED NOT NULL DEFAULT 0",
@@ -208,6 +219,20 @@ return new class implements InstallerScriptInterface {
             }
             if ($clauses) $db->setQuery('ALTER TABLE '.$db->quoteName($table).' '.implode(', ', $clauses))->execute();
         }
+        $db->setQuery('CREATE TABLE IF NOT EXISTS `#__matemate_external_history` (
+  `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `player_id` INT UNSIGNED NOT NULL,
+  `source` VARCHAR(12) NOT NULL,
+  `discipline` VARCHAR(16) NOT NULL,
+  `value_before` INT UNSIGNED NOT NULL,
+  `value_after` INT UNSIGNED NOT NULL,
+  `status_before` VARCHAR(12) NOT NULL,
+  `status_after` VARCHAR(12) NOT NULL,
+  `created` DATETIME NOT NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_external_player` (`player_id`),
+  FOREIGN KEY (`player_id`) REFERENCES `#__matemate_players` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4')->execute();
         $catalog=$db->quoteName($db->getPrefix().'matemate_catalog');
         if (!$db->setQuery("SHOW INDEX FROM $catalog WHERE Key_name = 'idx_catalog_fide'")->loadObject()) {
             $db->setQuery("ALTER TABLE $catalog ADD INDEX idx_catalog_fide (source,fide_id)")->execute();
@@ -220,6 +245,8 @@ return new class implements InstallerScriptInterface {
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4')->execute();
         require_once JPATH_ADMINISTRATOR.'/components/com_matemate/src/Shared/Chess960Migration.php';
         $counts = \MateMate\Component\MateMate\Administrator\Shared\Chess960Migration::run($db);
+        require_once JPATH_ADMINISTRATOR.'/components/com_matemate/src/Shared/Archive.php';
+        \MateMate\Component\MateMate\Administrator\Shared\Archive::migrate($db);
         if ($counts) $this->details .= ' chess960='.json_encode($counts);
         return true;
     }
