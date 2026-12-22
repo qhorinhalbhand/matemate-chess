@@ -26,7 +26,7 @@
         pages.replaceChildren();
         const count=Math.ceil(found/limit);
         if(count>1) action('←',-1,page===0);
-        pages.append(found ? (page+1)+' / '+count+' · '+found : (de?'Keine Treffer':'No matches'));
+        pages.append(found ? (page+1)+' / '+count+' · '+found : term ? (de?'Keine Treffer':'No matches') : '');
         if(count>1) action('→',1,page+1>=count);
         if(list.querySelector('input[type=checkbox],input[type=radio]'))
             pages.append(' · '+list.querySelectorAll('tbody input:checked').length+(de?' ausgewählt':' selected'));

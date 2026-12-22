@@ -37,6 +37,8 @@ with sync_playwright() as pw:
         expect(tab).to_have_attribute("aria-selected","true")
         expect(page.locator('[data-mm-pane="'+tab.get_attribute("data-mm-tab")+'"]')).to_be_visible()
     for width in (375,768,1440):
+        # Atum may still be animating the previous navigation in Chromium.
+        page.evaluate("async () => {await document.fonts.ready; await new Promise(requestAnimationFrame); await document.activeViewTransition?.finished}")
         page.set_viewport_size({"width":width,"height":920})
         for theme in ("light","dark"):
             page.emulate_media(color_scheme=theme)

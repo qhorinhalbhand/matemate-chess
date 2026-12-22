@@ -2,7 +2,7 @@
 
 ## Testkanal 1.1.0-rc.2
 
-[Installationshinweise](releases/1.1.0-rc.2.md) vor dem direkten Update von 1.0.7 oder RC1 beachten. Das Modul wird mit der Komponente installiert. Sichtbarkeit und Menüzuordnung entscheidet die Administration. Stable bleibt bei 1.0.7.
+[Installationshinweise](releases/1.1.0-rc.2.md) vor dem direkten Update von 1.0.7 oder RC1 beachten. Gewünschte Joomla-Sprachpakete vor der Komponente installieren, damit Joomla auch die entsprechenden Übersetzungen kopiert. Das Modul wird mit der Komponente installiert. Sichtbarkeit und Menüzuordnung entscheidet die Administration. Stable bleibt bei 1.0.7.
 
 ## Update auf 1.0.7
 

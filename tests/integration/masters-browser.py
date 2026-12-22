@@ -113,11 +113,14 @@ with sync_playwright() as pw:
         save.click()
         expect(book.locator('tbody tr')).to_have_count(count)
     for width in (360,768,1500):
+        # Atum may still be animating the previous navigation in Chromium.
+        page.evaluate("async () => {await document.fonts.ready; await new Promise(requestAnimationFrame); await document.activeViewTransition?.finished}")
         page.set_viewport_size({"width":width,"height":920})
         for theme in ('light','dark'):
             page.emulate_media(color_scheme=theme)
             page.evaluate("theme=>document.documentElement.dataset.bsTheme=theme",theme)
             assert all(key not in book.inner_text() for key in ('COM_MATEMATE_','JDELETE','JNEW'))
+            book.evaluate("e=>e.scrollIntoView({block:'start',behavior:'instant'})")
             page.screenshot(path=shots/f'openings-{width}-{theme}.png')
     page.goto(root+'venues')
     venues = page.locator('[data-venues]')
