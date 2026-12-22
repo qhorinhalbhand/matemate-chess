@@ -118,16 +118,16 @@ final class TemplateDesk
         TaskRights::demand($user,$rank?($remove?'J09':($id?'J08':'J07')):($make?'C02':($remove?'C19':'C18')));
         $rows=self::rows($rank);
         $row=$rows[$id]??null;
-        if ($id || $remove) self::check($row!==null && hash_equals(hash('sha256',$row->title.$row->definition),$post->getString('revision')));
+        if ($id || $remove) self::check($row!==null && hash_equals(hash('sha256',$row->title.$row->definition),$post->getString('revision','')));
         if ($remove) {
-            self::check($post->getString('confirm_name')===$row->title);
+            self::check($post->getString('confirm_name','')===$row->title);
             if ($rank) {
                 foreach (self::rows(false) as $other) self::check((self::definition($other)['ranking']??0)!==$id);
             } else self::check(!ClubCalendar::usesTemplate($id));
             $db->setQuery("DELETE FROM $table WHERE id=$id")->execute();
             return 0;
         }
-        $title=trim($post->getString('title'));
+        $title=trim($post->getString('title',''));
         if (!$make) self::check($title!=='' && mb_strlen($title)<=120);
         $record=(object)['title'=>$title];
         if ($rank) {
@@ -144,7 +144,7 @@ final class TemplateDesk
                 Ranking::validate((object)['format'=>$format,'rule_profile'=>$profile==='club'?null:'strict'],$active,$info);
             }
             $default=(bool)$post->getInt('standard');
-            $definition=compact('formats','profile','active','info','default')+['description'=>$post->getString('description')];
+            $definition=compact('formats','profile','active','info','default')+['description'=>$post->getString('description','')];
             foreach (self::rows(false) as $linked) {
                 $ref=self::definition($linked);
                 if ($id && ($ref['ranking']??0)===$id) self::check(in_array($ref['settings']['format'],$formats,true) && $profile===(empty($ref['settings']['rule_profile'])?'club':'berger-1'));
@@ -176,9 +176,9 @@ final class TemplateDesk
             $definition['pattern']=$pattern;
             if ($make) {
                 self::check(($id || $source) && !$post->getInt('copy'));
-                $nonce=$post->getString('nonce');
+                $nonce=$post->getString('nonce','');
                 self::check((bool)preg_match('/^[a-f0-9]{32}$/D',$nonce));
-                return self::create($definition,$post->getString('event_date'),$post->getString('event_time'),
+                return self::create($definition,$post->getString('event_date',''),$post->getString('event_time',''),
                     'form:'.$user->id.':'.$nonce,$players,$post->getInt('series',0),max(1,$post->getInt('number')));
             }
             if (!$source) {
@@ -192,8 +192,8 @@ final class TemplateDesk
                 $cfg['discipline']=$discipline;
                 $cfg['rounds']=max(1,min(30,$post->getInt('rounds')));
                 $cfg['rating_mode']=$post->getCmd('rating_mode');
-                $cfg['registration_minutes']=EventDetails::registration($post->getString('event_time'),$post->getInt('registration_minutes'));
-                $cfg=array_replace($cfg,EventDetails::validate($post->getString('event_time'),$post->getString('time_control')));
+                $cfg['registration_minutes']=EventDetails::registration($post->getString('event_time',''),$post->getInt('registration_minutes'));
+                $cfg=array_replace($cfg,EventDetails::validate($post->getString('event_time',''),$post->getString('time_control','')));
                 if ($post->getInt('venue')) {
                     TaskRights::demand($user,'I01');
                     $cfg['venue_snapshot']=Venues::resolve(['mode'=>'saved','id'=>$post->getInt('venue')]);
