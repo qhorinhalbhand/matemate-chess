@@ -53,7 +53,7 @@ with sync_playwright() as pw:
                 if os.getenv('MM_QA_SCREENSHOTS'):
                     page.screenshot(path=f"{os.environ['MM_QA_SCREENSHOTS']}/{key}-{width}-{theme}.png")
     visit(root)
-    send('season', title=name, start='2026-08-01', end='2027-07-31', year=2026)
+    send('season', title=name, start='2026-08-01', end='2027-07-31', year=2026, links='Table | https://example.org/standings')
     entries = []
     players = []
     offset = 0
@@ -99,6 +99,33 @@ with sync_playwright() as pw:
     send('confirm', reason='Synthetic verification')
     send('nominate', reason='Synthetic verification')
     assert form('played').locator('select').count()==8
+    send('played', **{f'played[{line[0]}]':1})
+    send('played', reason='QA correction', **{f'played[{line[0]}]':2})
+    visit(entries[1]+'&pane=fixtures')
+    public=base+'/index.php?option=com_matemate&view=calendar'
+    guest=browser.new_page()
+    import re
+    def calendar_item():
+        from datetime import date
+        guest.goto(public+('&ccmode=archive' if date.today().isoformat()>'2027-05-01' else ''))
+        card=guest.locator('.matemate-public [data-cc-item]').filter(has_text=name+' visitors').first
+        href=card.locator('h3 a').get_attribute('href')
+        from urllib.parse import urljoin
+        guest.goto(urljoin(public,href))
+        assert guest.locator('.matemate-public a[href="https://example.org/standings"]').count()
+        assert 'private-note' not in guest.content()
+        raw=guest.request.get(public+'&format=raw&ics=1&event='+re.search(r'event=(\d+)',href)[1]).text()
+        assert 'private-note' not in raw
+        return re.search(r'UID:([^\r\n]+)',raw)[1],raw
+    send('fixture',title=name+' visitors',round='2',date='2027-05-01',time='12:30',sync=True,publish=True,notes='private-note')
+    uid,raw=calendar_item()
+    send('fixture',1,date='2027-05-02')
+    again,raw=calendar_item()
+    assert again==uid and '20270502' in raw
+    send('cancel',reason='QA')
+    again,raw=calendar_item()
+    assert again==uid and 'STATUS:CANCELLED' in raw
+    print('PASS linked season, movement, cancellation, unchanged UID')
     visit(entries[0]+'&pane=availability')
     shot('availability')
     visit(root)

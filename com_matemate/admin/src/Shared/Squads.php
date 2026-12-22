@@ -308,6 +308,7 @@ final class Squads
             $e['leaders'][]=$leaders;
         } elseif ($op==='roster') {
             $need('O04');$need('O05');
+            $this->check($num('complete')===1,'invalid');
             $this->check(in_array($e['stage'],['draft','active','approved'],true));
             $last=end($e['versions']);
             $late=(bool)$last;
@@ -413,13 +414,12 @@ final class Squads
                     if ($m['state']==='nominated') $need('O23');
                     $this->check($reason!=='' && $m['state']!=='cancelled' && ($op==='cancel'||$m['state']==='nominated'));
                     $m['previous'][]=$this->snapshot($m);
-                        unset($m['sheet']);
+                    unset($m['sheet']);
                     $m['state']=$op==='cancel'?'cancelled':'draft';
                     $m['line']=$m['requests']=$m['played']=[];
                 } elseif ($op==='played') {
                     $need('O22');$this->check($m['state']==='nominated');
-                    if (!empty($m['played'])) {$need('O23');$this->check($reason!=='');$m['previous'][]=$this->snapshot($m);
-                        unset($m['sheet']);}
+                    if (!empty($m['played'])) {$need('O23');$this->check($reason!=='');$m['previous'][]=$this->snapshot($m);}
                     foreach ($m['line'] as $pid) if ($pid) {
                         $value=(int)($in['played'][$pid]??0);
                         $this->check(in_array($value,[0,1,2],true));
@@ -472,7 +472,8 @@ final class Squads
                 }
             }
             $m['reason']=$reason;
-            $mid=$this->save('fixture',$m,$op);
+            $logOp=in_array($op,['ask','answer','withdraw'],true)?$op.' · '.$this->message($m['requests'][$pid]['state']).' · #'.$pid:$op;
+            $mid=$this->save('fixture',$m,$logOp);
             if (in_array($op,['fixture','cancel'],true) && (!empty($m['calendar']) || ($op==='fixture' && $num('sync')))) {
                 $m['id']=$mid;
                 $m['calendar']=ClubCalendar::syncMatch($mid,$m['calendar']??$num('calendar'),$e['category'],[

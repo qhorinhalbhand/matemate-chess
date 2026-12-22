@@ -4,13 +4,13 @@
 
 **Good games. Great mates.** Open-Source-Schachturnierverwaltung für Vereine und Veranstalter · Open Source Chess Tournament Manager.
 
-## 1.1.0-rc.2 · Testserver
+## 1.1.0-rc.3 · Testserver
 
-[Releasehinweise](docs/releases/1.1.0-rc.2.md) · [Rechte einrichten](docs/rechte110.md) · [Daten sichern und übertragen](docs/datenverwaltung-110.md) · [Testprotokoll und Grenzen](docs/tests-1.1.0-rc.2.md)
+[Releasehinweise](docs/releases/1.1.0-rc.3.md) · [Rechte einrichten](docs/rechte110.md) · [Daten sichern und übertragen](docs/datenverwaltung-110.md) · [Testprotokoll und Grenzen](docs/tests-1.1.0-rc.3.md)
 
-[Kalender, Vorlagen und Modul](docs/guide.md) · [Abnahme](docs/abnahme-112.md)
+[Kalender, Vorlagen und Modul](docs/guide.md) · [Mannschaften](docs/mannschaften-113.md) · [Testserver-Checkliste](docs/abnahme-113.md)
 
-Vor dem Upgrade von 1.0.7 oder 1.1.0-rc.1 Joomla-Dateien und Datenbank getrennt sichern. Die neuen Sicherungspunkte sind erst nach der Migration verfügbar. Ausschließlich isoliert mit synthetischen Datensätzen erproben.
+Vor dem Upgrade von 1.0.7, 1.1.0-rc.1 oder 1.1.0-rc.2 Joomla-Dateien und Datenbank getrennt sichern. Die neuen Sicherungspunkte sind erst nach der Migration verfügbar. Ausschließlich isoliert mit synthetischen Datensätzen erproben.
 
 ## 1.0.7 Stable
 

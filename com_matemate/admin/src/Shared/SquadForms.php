@@ -243,7 +243,7 @@ trait SquadForms
                     (!empty($p['active'])?$this->t('aktiv','active'):'?').' · '.(!empty($p['member'])?$this->t('Mitglied','member'):'?').' · '.($p['joined']??'?').' / '.($p['permit']??'?'):'')).'</label>'.
                     $this->field('order['.$pid.']',$this->t('Position','Position'),$sel?$p['order']%1000:'','number').'</div>';
             }
-            $html.=$this->form('roster',$fields.'</div></div>',$this->t('Kaderentwurf speichern','Save draft roster'));
+            $html.=$this->form('roster',$fields.'</div></div><input type="hidden" name="complete" value="1">',$this->t('Kaderentwurf speichern','Save draft roster'));
         }
         if ($stage==='draft' && $can('O04')) $html.=$this->form('send','',$this->t('Einreichen','Submit'));
         if ($stage==='submitted' && $can('O06')) {
@@ -335,7 +335,16 @@ trait SquadForms
         foreach ($m['line'] as $pid) {
             $p=$m['sheet'][$pid]??$pool[$pid]??[];
             $name=$p?(($can('O11')?$p['rank'].' · ':'').$p['name'].' · '.$p['dwz']):'–';
-            $html.='<li>'.S::h($name).'</li>';
+            $html.='<li>'.S::h($name);
+            if ($state==='nominated' && $pid) {
+                $html.=' · '.[$this->t('Nur nominiert','Nominated only'),$this->t('Gespielt','Played'),$this->t('Kampflos','Forfeit')][$m['played'][$pid]??0];
+                if ($p && $can('O26') && $can('O21')) {
+                    $now=$this->evaluate($e,$m,$pid,$p);
+                    if ($now['block'] || $now['used']!==$p['check']['used'])
+                        $html.=' <strong>'.$this->t('Folgeprüfung erforderlich','Review after correction').' · '.$p['check']['used'].' → '.$now['used'].'</strong>';
+                }
+            }
+            $html.='</li>';
             if ($pid) $played.=$this->field('played['.$pid.']',$name,$m['played'][$pid]??0,[$this->t('Nur nominiert','Nominated only'),$this->t('Gespielt','Played'),$this->t('Kampflos','Forfeit')]);
         }
         $html.='</ol>';
@@ -393,6 +402,10 @@ trait SquadForms
         }
         foreach ($all as $row) {
             $html.='<h4>'.S::h($row['title']).'</h4>';
+            foreach ($row['previous']??[] as $prior) {
+                $html.='<details><summary>'.S::h($prior['date'].' · '.$this->message($prior['state'])).'</summary>'.
+                    S::h(implode(', ',array_column($prior['sheet']??[],'name'))).'</details>';
+            }
             if ($this->can('O26',$e)) foreach ($row['exceptions']??[] as $exception)
                 $html.='<p>'.S::h($exception['at'].' · '.$exception['by'].' · '.$exception['reason'].' · '.implode(', ',array_map($this->message(...),$exception['finding']['review']))).'</p>';
             foreach ($row['audit']??[] as $a) $html.='<p>'.S::h(implode(' · ',$a)).'</p>';

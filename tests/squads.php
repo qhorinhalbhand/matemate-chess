@@ -39,4 +39,14 @@ for($i=1;$i<=5;$i++){
     verify113((bool)$test($entries[4],$h,$p,$entries[4])['block']===($i>3),'squad loss');
     verify113(!$test(['system'=>'squad']+$entries[1],$h,$players[1],$entries[1])['block'],'own squad');
 }
+$same=['class'=>'A','level'=>2,'team'=>2]+$entries[2];
+$other=['team'=>3]+$same;
+$previous=[$same+['date'=>'2026-10-10']];
+verify113($test($other,$previous,$p,$entries[4])['block'],'class binding');
+verify113(R::check($p,$entries[4],$other,'2027-02-10',$previous,true)['block'],'binding in playoff');
+verify113(!R::check($p,$entries[4],$same,'2027-02-10',array_fill(0,3,$previous[0]),true)['block'],'extra playoff quota');
+$match=['date'=>'2027-01-02','time'=>'10:00','duration'=>180,'roundKey'=>'A'];
+verify113(R::overlap($match,['date'=>'2027-02-03']+$match),'same round moved');
+verify113(!R::overlap($match,['roundKey'=>'B','time'=>'13:00']+$match),'same day, different round');
+verify113(R::overlap($match,['roundKey'=>'B','time'=>'12:59']+$match),'overlap');
 echo "PASS RC3 mixed quotas, ranks, limits, dates\n";

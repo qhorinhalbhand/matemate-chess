@@ -1,5 +1,11 @@
 # MateMate Chess · Vereinshandbuch / User guide
 
+## RC3 · Arbeitsabläufe
+
+[Vereinsmannschaften und Regelprofile](mannschaften-113.md) · [Vereinskalender](kalender-1.1.0-rc3.md) · [Turniere](turniere-113.md) · [Konten und Rechte](rechte110.md) · [Abnahme](abnahme-113.md)
+
+**Club teams**. Create a team and season, register teams from top to bottom, select a roster, submit it and approve an effective date. Assign separate team and season permissions. A substitute release is independent of confirmation and actual nomination. Check the tournament rules before recording a real nomination. Keep contacts private. Print from the dedicated team view. Back up files and database before upgrading.
+
 ## 1.1.0-rc.2 · Abnahme auf dem Testserver
 
 1. Vor dem Update extern sichern. [Berechtigungen](rechte110.md) zuerst mit einer zweiten Sitzung prüfen. Änderungen als Entwurf speichern und erst nach Kontrolle aktivieren. Bei einer Abweichung die vorige Zuordnung wiederherstellen.
