@@ -167,6 +167,37 @@ with sync_playwright() as pw:
     captain.goto(squads)
     expect(captain.locator(f'select[form="avail{fixture_id}"][name="{key}"]')).to_have_value("1")
     retry = {**fields(availability), key: "2"}
+    # Separate HTTP servers, database connections, Joomla accounts and sessions.
+    import concurrent.futures
+    import urllib.parse
+    import urllib.request
+    import time
+    sport = login(browser, "sport113", False)
+    fixtures_url = squads.replace("pane=availability","pane=fixtures")
+    def claim(client, index):
+        client.goto(fixtures_url)
+        f = client.locator("form[data-op=confirm]").nth(index)
+        headers = {"Cookie": "; ".join(c["name"]+"="+c["value"] for c in client.context.cookies())}
+        return fields(f), headers
+    a, b = claim(captain, 0), claim(sport, 1)
+    def submit_claim(port, req):
+        data, headers = req
+        url = fixtures_url.replace(":18080", ":"+str(port))
+        request = urllib.request.Request(url, urllib.parse.urlencode(data).encode(), headers)
+        with urllib.request.urlopen(request, timeout=30) as response:
+            assert response.status == 200
+    worker = subprocess.Popen(["php","-S","127.0.0.1:18084","-t",str(root)],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+    try:
+        time.sleep(1)
+        assert worker.poll() is None
+        with concurrent.futures.ThreadPoolExecutor(2) as executor:
+            list(executor.map(submit_claim,[18080,18084],[a,b]))
+        stage("race", *event_ids)
+        submit_claim(18080,claim(sport,0))
+        stage("race", *event_ids)
+    finally:
+        worker.terminate()
+        worker.wait()
     stage("revoke", *event_ids)
     captain.request.post(squads, form=retry, max_redirects=0)
     captain.goto(squads)

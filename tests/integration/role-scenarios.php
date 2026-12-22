@@ -57,10 +57,12 @@ if ($stage==='prepare') {
     $season=$record('season',['start'=>'2026-07-01','end'=>'2027-06-30','year'=>2026]);
     $team=$record('team',['number'=>1,'youth'=>0,'age'=>0]);
     $player=(int)$players[0];
-    $entry=$record('entry',compact('team','season')+['level'=>1,'boards'=>1,'number'=>1,'profile'=>'free',
+    $entry=$record('entry',compact('team','season')+['level'=>1,'boards'=>1,'number'=>1,'class'=>'Test','quota'=>0,'profile'=>'free',
         'lowest'=>1,'stage'=>'active','roster'=>[$player=>['name'=>'Test','dwz'=>1500,'rank'=>1,'order'=>1]],'system'=>'free','group'=>'QA','versions'=>[['since'=>'2026-08-01','roster'=>[$player=>['name'=>'Test','dwz'=>1500,'rank'=>1,'order'=>1]]]]]);
     $fixture=$record('fixture',compact('entry')+['date'=>'2027-02-01','time'=>'14:00','state'=>'draft',
-        'available'=>[],'line'=>[],'round'=>'1']);
+        'available'=>[],'line'=>[$player],'round'=>'1','playoff'=>false,'roundKey'=>'qa-1','requests'=>[]]);
+    $record('fixture',compact('entry')+['date'=>'2027-02-02','time'=>'14:00','state'=>'draft',
+        'available'=>[],'line'=>[$player],'round'=>'2','playoff'=>false,'roundKey'=>'qa-1','requests'=>[]]);
     echo json_encode([...$events,$team,$season,$entry,$fixture,$player],JSON_THROW_ON_ERROR).PHP_EOL;
     exit;
 }
@@ -70,6 +72,16 @@ checkRole(count($events)===8,'Three tournaments and team fixture');
 $events=[$direct,$review,$other];
 $scope=compact('team','season');
 $captain=$users->loadUserByUsername('captain113');
+if ($stage==='race') {
+    $count=0;
+    foreach ($db->setQuery("SELECT payload FROM #__matemate_club_records WHERE kind='fixture'")->loadColumn() as $json) {
+        $m=json_decode($json,true,32,JSON_THROW_ON_ERROR);
+        if ($m['entry']===$entry && $m['state']==='confirmed') $count++;
+    }
+    checkRole($count===1,'Only one team can reserve the same player in a moved round');
+    echo "PASS: competing reservations and fresh retry".PHP_EOL;
+    exit;
+}
 if ($stage==='draft') checkRole(!Rights::teamAccess($captain),'Inactive captain draft');
 if (in_array($stage,['revoke','revoked'],true)) {
     $id=(int)$captain->id;

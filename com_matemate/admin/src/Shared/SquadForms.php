@@ -12,6 +12,9 @@ trait SquadForms
     private function message(string $key): string
     {
         $labels=[
+            'sequence'=>'Mannschaften von oben nach unten melden, niedrigste zuletzt.|Register teams in order, bottom team last.',
+            'initial'=>'BTO 9.3.2 · noch ohne Nominierung|BTO 9.3.2 · not nominated yet',
+            'reserve'=>'BTO 9.3.2 · Stammersatz|BTO 9.3.2 · reserve',
             'invalid'=>'Eingaben, Pflichtfelder und Freigabestatus prüfen.|Check inputs, required fields and approval status.',
             'denied'=>'Berechtigung fehlt.|Not authorised.',
             'stale'=>'Daten geändert. Bitte neu prüfen.|Data changed. Please review again.',
@@ -184,7 +187,7 @@ trait SquadForms
         }
         if ($this->readonly) return $html;
         if ($this->can('O02',$e)) {
-            $names=[0=>'–']+array_map(fn($p)=>$p['name'],$this->directory());
+            $names=[0=>'–']+array_map(fn($p)=>$p['name'],array_filter($this->directory(),fn($p,$id)=>$this->candidate($e,$id,$p),ARRAY_FILTER_USE_BOTH));
             $html.='<details><summary>'.$this->t('Mannschaftsführung','Team leadership').'</summary>'.$this->form('leaders',
                 $this->field('captain',$this->t('Führung','Captain'),0,$names).$this->field('deputy',$this->t('Vertretung','Deputy'),0,$names).
                 $this->field('start','Start',$s['start'],'date').$this->field('end',$this->t('Ende','End'),$s['end'],'date').
@@ -210,9 +213,10 @@ trait SquadForms
         if ($stage!=='submitted' && $can('O04') && $can('O05') && (!$e['versions'] || $can('O24'))) {
             $fields='<div class="mm-team-wide"><input class="form-control" type="search" data-find placeholder="'.$this->t('Spieler suchen','Find players').'"><div class="mm-team-scroll">';
             foreach ($e['roster']+$this->directory() as $pid=>$p) {
+                if (!$this->candidate($e,$pid,$p)) continue;
                 $sel=isset($e['roster'][$pid]);
-                $fields.='<div data-person><label><input type="checkbox" name="players[]" value="'.$pid.'"'.($sel?' checked':'').'> '.S::h($p['name'].' · DWZ '.$p['dwz'].' · '.($p['born']??'–').' · '.($p['sources']??'–').' · '.
-                    (!empty($p['active'])?$this->t('aktiv','active'):'?').' · '.(!empty($p['member'])?$this->t('Mitglied','member'):'?').' · '.($p['joined']??'?').' / '.($p['permit']??'?')).'</label>'.
+                $fields.='<div data-person><label><input type="checkbox" name="players[]" value="'.$pid.'"'.($sel?' checked':'').'> '.S::h($p['name'].' · DWZ '.$p['dwz'].' · '.($can('B04')?($p['born']??'–').' · ':'').($can('B02')?($p['sources']??'–').' · '.
+                    (!empty($p['active'])?$this->t('aktiv','active'):'?').' · '.(!empty($p['member'])?$this->t('Mitglied','member'):'?').' · '.($p['joined']??'?').' / '.($p['permit']??'?'):'')).'</label>'.
                     $this->field('order['.$pid.']',$this->t('Position','Position'),$sel?$p['order']%1000:'','number').'</div>';
             }
             $html.=$this->form('roster',$fields.'</div></div>',$this->t('Kaderentwurf speichern','Save draft roster'));

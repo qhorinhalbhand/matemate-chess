@@ -402,9 +402,6 @@ final class TemplateDesk
                     .self::choose('discipline',$l('Einzeldisziplin','Individual discipline'),SingleEngine::DISCIPLINES,$cfg['discipline']??'classic')
                     .self::field('rounds',$l('Runden','Rounds'),$cfg['rounds']??5,'number')
                     .self::field('event_time',Text::_('COM_MATEMATE_EVENT_TIME'),$cfg['event_time']??'00:00','time')
-                 .($plan?self::field('registration_minutes',Text::_('COM_MATEMATE_EVENT_PERIOD'),$cfg['registration_minutes']??30,'number')
-                 .'<label>'.Text::_('COM_MATEMATE_EVENT_CONTROL').'<input class="form-control" maxlength="160" name="time_control" value="'.S::h($cfg['time_control']??'').'"></label>':'<input type="hidden" name="registration_minutes" value="'.(int)($cfg['registration_minutes']??30).'"><input type="hidden" name="time_control" value="'.S::h($cfg['time_control']??'').'">')
-                .'<input type="number" hidden disabled name="rounds" value="'.(int)($cfg['rounds']??5).'">'
                     .self::field('registration_minutes',$l('Anmeldevorlauf (Min.)','Registration lead (min)'),$cfg['registration_minutes']??30,'number')
                     .self::field('time_control',$l('Bedenkzeit','Clock'),$cfg['time_control']??'10+3')
                     .self::choose('rating_mode',$l('Wertung','Rating'),['unrated'=>$l('Ungewertet','Unrated'),'auto'=>$l('Automatisch','Automatic')],($cfg['rating_mode']??'unrated')==='unrated'?'unrated':'auto');

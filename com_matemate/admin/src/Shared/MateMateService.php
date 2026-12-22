@@ -433,6 +433,13 @@ final class MateMateService
             $query = $db->createQuery()->select('COUNT(*)')->from($db->quoteName('#__matemate_tournament_players'))->where($db->quoteName('player_id') . ' = ' . $id);
             $db->setQuery($query);
             if ((int) $db->loadResult() > 0) throw new \RuntimeException('Diese Person hat Turnierhistorie und kann deshalb nicht gelöscht werden. Bitte stattdessen deaktivieren.');
+            if (defined('JPATH_ROOT')) {
+                foreach ($db->setQuery("SELECT payload FROM #__matemate_club_records WHERE kind='entry'")->loadColumn() as $raw) {
+                    $entry=json_decode($raw,true,64,JSON_THROW_ON_ERROR);
+                    foreach ([$entry,...$entry['versions']] as $v) if (isset($v['roster'][$id])) throw new \RuntimeException(\Joomla\CMS\Language\Text::_('COM_MATEMATE_SQUAD_HISTORY'));
+                    foreach ($entry['leaders']??[] as $l) if (in_array($id,[$l['captain'],$l['deputy']],true)) throw new \RuntimeException(\Joomla\CMS\Language\Text::_('COM_MATEMATE_SQUAD_HISTORY'));
+                }
+            }
             $db->setQuery('DELETE FROM #__matemate_model_history WHERE player_id='.$id)->execute();
             $db->setQuery('DELETE FROM #__matemate_ratings WHERE player_id='.$id)->execute();
             // Manual rating edits can exist before a player's first tournament;
