@@ -34,7 +34,7 @@ final class ArchiveSettings
     /** Never let an existing grant silently point at another object after a restore. */
     public static function sameAssignments(array $bindings,array $live,array $copy): bool
     {
-        foreach (['player'=>'players','tournament'=>'tournaments','venue'=>'venues','series'=>'series','team'=>'teams','calendar'=>'calendar'] as $scope=>$table) {
+        foreach (['player'=>'players','tournament'=>'tournaments','venue'=>'venues','series'=>'series','team'=>'club_records','season'=>'club_records','calendar'=>'calendar'] as $scope=>$table) {
             $before=array_column($live[$table]??[],'uuid','id');
             $after=array_column($copy[$table]??[],'uuid','id');
             foreach ($bindings as $binding) {
@@ -124,6 +124,10 @@ final class ArchiveSettings
         if ($rights) {
             foreach (self::grants($after['rights']??[]) as $grant)
                 foreach (array_keys($ids) as $kind) if (!empty($grant[$kind])) $ids[$kind][]=(int)$grant[$kind];
+        }
+        foreach ($copy['club_records']??[] as $record) {
+            $club=json_decode($record['payload'],true,64,JSON_THROW_ON_ERROR);
+            foreach (['captain','deputy'] as $field) if (!empty($club[$field])) $ids['user'][]=(int)$club[$field];
         }
         foreach ($copy['calendar']??[] as $row) {
             $event=json_decode($row['payload'],true,32,JSON_THROW_ON_ERROR);
