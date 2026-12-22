@@ -148,7 +148,12 @@ final class DataPanel
                 else {
                     $settings=$post->getInt('settings')===1;
                     if ($settings) ArchiveZip::check($user->authorise('core.admin','com_matemate') && Rights::allows($user,'N08'));
-                    Archive::restore($db,$data,$preview['state'],$settings);
+                    $rights=$post->getInt('restore_rights')===1;
+                    ArchiveZip::check(!$rights || $settings);
+                    if ($data['calendar']!==$local['calendar'] || $data['categories']!==$local['categories']) {
+                        foreach (['H06','H22','H24'] as $right) ArchiveZip::check(Rights::allows($user,$right));
+                    }
+                    Archive::restore($db,$data,$preview['state'],$settings,$rights);
                     if ($settings) Factory::getContainer()->get(\Joomla\CMS\Cache\CacheControllerFactoryInterface::class)
                         ->createCacheController('callback',['defaultgroup'=>'_system'])->clean();
                 }
@@ -172,6 +177,9 @@ final class DataPanel
         }
         if ($op==='restore' && Rights::allows($user,'N08')) {
             $html.='<label><input type="checkbox" name="settings" value="1"> '.Text::_('COM_MATEMATE_DATA_SETTINGS').'</label>';
+        }
+        if ($op==='restore' && Rights::allows($user,'N08')) {
+            $html.='<label><input type="checkbox" name="restore_rights" value="1"> '.self::l('Zusätzlich lokale Rollen wiederherstellen (Einstellungen erforderlich)','Also restore local roles (requires settings)').'</label>';
         }
         if (in_array($op,['selected','event','series'],true)) $html.=self::picker($op);
         if ($op==='auto') {

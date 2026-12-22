@@ -52,10 +52,10 @@ class FEN
     }
 
     public function __clone()
-  	{
-  		$this->board = clone $this->board;
+    {
+      $this->board = clone $this->board;
       $this->en_passant = clone $this->en_passant;
-  	}
+    }
 
     /**
     * Export whole FEN string.

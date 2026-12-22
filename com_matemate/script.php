@@ -113,7 +113,14 @@ return new class implements InstallerScriptInterface {
                 $backup=JPATH_ADMINISTRATOR.'/components/com_matemate/src/Shared/Archive.php';
                 if (version_compare($from,'1.1.0-rc.1','>=') && is_file($backup)) {
                     require_once $backup;
-                    \MateMate\Component\MateMate\Administrator\Shared\Archive::automatic($db,'update');
+                    if ($from==='1.1.0-rc.1' && \MateMate\Component\MateMate\Administrator\Shared\Archive::policy($db)['update']) {
+                        // Preserve all RC1 snapshots even when the previous retention limit is reached.
+                        $zip=\MateMate\Component\MateMate\Administrator\Shared\Archive::validateCapacity($db);
+                        \MateMate\Component\MateMate\Administrator\Shared\Archive::inspect($db,$zip);
+                        $db->setQuery('INSERT INTO #__matemate_archives (created,payload) VALUES (UTC_TIMESTAMP(),'.$db->quote(base64_encode($zip)).')')->execute();
+                    } else {
+                        \MateMate\Component\MateMate\Administrator\Shared\Archive::automatic($db,'update');
+                    }
                 }
                 $app->enqueueMessage(Text::_('COM_MATEMATE_UPDATE_BACKUP'),'warning');
             }
@@ -274,6 +281,7 @@ return new class implements InstallerScriptInterface {
     {
         if (in_array($type,['install','update'],true)) {
             $module=new \Joomla\CMS\Installer\Installer();
+            $module->setDatabase(Factory::getContainer()->get(DatabaseInterface::class));
             if (!$module->install(JPATH_ADMINISTRATOR.'/components/com_matemate/mod_matemate_calendar')) {
                 throw new \RuntimeException('mod_matemate_calendar');
             }

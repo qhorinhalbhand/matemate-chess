@@ -174,6 +174,11 @@ final class Rights
                     'H10','H23','H24'=>false,
                     default=>$acl('matemate.organize'),
                 },
+                'C'=>match($code){
+                    'C19'=>$acl('core.delete') && $acl('matemate.organize'),
+                    'C02','C04','C18'=>$acl('core.create') || $acl('matemate.organize'),
+                    default=>$acl('core.manage') || $acl('matemate.run') || $acl('matemate.organize'),
+                },
                 'G'=>$acl('matemate.organize'),
                 'B'=>match($code){
                     'B06'=>$acl('core.create'),

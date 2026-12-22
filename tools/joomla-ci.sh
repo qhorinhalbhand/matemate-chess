@@ -62,6 +62,8 @@ check_web_log() {
 }
 php tests/integration/joomla-filters.php "$site" --synthetic-local-test > "$site.filters"
 python tests/integration/filters-browser.py http://127.0.0.1:18080 "$site.filters"
+python tests/integration/masters-browser.py http://127.0.0.1:18080 "$site"
+python tests/integration/calendar-browser.py http://127.0.0.1:18080
 read -r assigned foreign < <(php tests/integration/rights-site.php "$site" --synthetic-local-test | tail -1)
 for helper in helper110a helper110b; do
   php "$site/cli/joomla.php" user:add --no-interaction --username="$helper" --name="$helper" --password="$MM_QA_PASSWORD" --email="$helper@example.org" --usergroup=Turnierleiter

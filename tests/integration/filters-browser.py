@@ -105,7 +105,7 @@ with sync_playwright() as pw:
         expect(management.locator('[data-player]:visible')).to_have_count(1)
     same_page()
     print("PASS administrator roster without navigation")
-    for section, selector in [("master","[data-venues]"),("openings","[data-mm-list]"),
+    for section, selector in [("master","[data-venues]"),("openings","[data-openings]"),
                               ("presets",".matemate-admin h2"),("rights","[data-mm-settings]"),
                               ("data","button[value=data_create]")]:
         start(admin+view+section)

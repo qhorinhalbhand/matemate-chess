@@ -85,6 +85,9 @@ final class TemplateDesk
             return $existing;
         }
         $cfg=self::snapshot($def['settings'],true,true);
+        if (!empty($cfg['venue_snapshot'])) TaskRights::demand($user,'C14');
+        if (!empty($cfg['rule_profile']) || !empty($cfg['ranking_config']) || !empty($def['ranking'])) TaskRights::demand($user,'C11');
+        if (($cfg['rating_mode']??'auto')!=='unrated') TaskRights::demand($user,'C12');
         if (isset($cfg['prize_config'])) TaskRights::demand($user,'C17');
         if (isset($cfg['officials'])) TaskRights::demand($user,'C13');
         if ($series) TaskRights::demand($user,'G04',['series'=>$series]);

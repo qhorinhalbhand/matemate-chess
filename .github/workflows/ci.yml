@@ -73,6 +73,7 @@ jobs:
           python tests/admin-theme.py
           python tests/privacy-layout.py
           python tests/manual-selection.py
+          python tests/diagram.py
           python tests/duel-editor.py
           python tests/rankings.py
           python tests/player-picker.py

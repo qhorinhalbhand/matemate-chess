@@ -67,7 +67,7 @@ final class ArchiveZip
             $json = $entries['rows.json'];
             $manifest = json_decode($entries['manifest.json'], true, 4);
             self::check(is_array($manifest) && hash_equals(json_encode(self::manifest($json,$kind,$key)),json_encode($manifest)));
-            $data = json_decode($json,true,8);
+            $data = json_decode($json,true,64);
             self::check(is_array($data));
             return $data;
         } finally {

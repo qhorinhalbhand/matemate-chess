@@ -33,11 +33,11 @@ final class ClubCalendar
     public static function migrate(object $db): void
     {
         $db->setQuery('CREATE TABLE IF NOT EXISTS #__matemate_calendar (
-            id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, title VARCHAR(190) NOT NULL,
+            id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, uuid CHAR(36) NOT NULL DEFAULT (UUID()), UNIQUE KEY mm_uuid(uuid), title VARCHAR(190) NOT NULL,
             source_key VARCHAR(64) NULL UNIQUE, payload MEDIUMTEXT NOT NULL, revision INT UNSIGNED NOT NULL
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4')->execute();
         $db->setQuery('CREATE TABLE IF NOT EXISTS #__matemate_categories (
-            id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, title VARCHAR(190) NOT NULL,
+            id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, uuid CHAR(36) NOT NULL DEFAULT (UUID()), UNIQUE KEY mm_uuid(uuid), title VARCHAR(190) NOT NULL,
             section VARCHAR(190) NOT NULL, payload MEDIUMTEXT NOT NULL
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4')->execute();
         if (!$db->setQuery("SELECT id FROM #__matemate_categories WHERE section='options'")->loadResult()) {
@@ -328,7 +328,7 @@ final class ClubCalendar
         if ($visibility!=='draft') self::check(self::can('H06',$e));
         if (!empty($old['recurring']) && array_diff_key($e,['parts'=>1])!==array_diff_key($old,['parts'=>1])) self::check(self::can('H13',$e));
         $row=(object)['title'=>$e['title'],'source_key'=>$source,'revision'=>1+(int)($old['revision']??0)];
-        unset($e['title'],$e['source_key'],$e['revision'],$e['id']);
+        unset($e['uuid'],$e['title'],$e['source_key'],$e['revision'],$e['id']);
         $row->payload=json_encode($e,JSON_THROW_ON_ERROR);
         if ($id) {
             $row->id=$id;

@@ -187,13 +187,14 @@ final class Archive
         }
     }
 
-    public static function restore(object $db, array $data, string $expected,bool $settings=false): void
+    public static function restore(object $db, array $data, string $expected,bool $settings=false,bool $rights=false): void
     {
         self::checkpoint($db);
-        self::atomic($db,static function() use ($db,$data,$expected,$settings) {
+        self::atomic($db,static function() use ($db,$data,$expected,$settings,$rights) {
             $current = self::rows($db,self::TABLES,true);
             ArchiveZip::check(hash('sha256',serialize($current))===$expected);
-            if ($settings) ArchiveSettings::restore($db,$data['settings']);
+            if (defined('JPATH_ROOT')) ArchiveSettings::checkRestore($current,$data,$rights);
+            if ($settings) ArchiveSettings::restore($db,$data['settings'],$rights);
             foreach (array_reverse(self::TABLES) as $name) {
                 $db->setQuery("DELETE FROM #__matemate_$name")->execute();
             }
