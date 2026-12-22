@@ -117,6 +117,7 @@ final class ClubCalendar
               'public'=>($e['visibility']??'')==='public','internal'=>($e['visibility']??'')==='groups'];
         if (!empty($e['youth'])) $ctx['area']=1;
         elseif (!empty($e['id'])) $ctx['calendar']=$e['id'];
+        foreach (['team','season'] as $scope) if (!empty($e[$scope.'_id'])) $ctx[$scope]=(int)$e[$scope.'_id'];
         return Rights::allows($user,$right,$ctx);
     }
 
@@ -170,7 +171,7 @@ final class ClubCalendar
     {
         if ($id==='keep') return $old;
         if ($id==='home') $id=(string)self::options()['home'];
-        if (!$id) return '';
+        if (!$id || $id==='custom') return '';
         self::check(self::can('I01'));
         return Venues::resolve(['mode'=>'saved','id'=>$id]);
     }
@@ -191,6 +192,7 @@ final class ClubCalendar
             $end=D::local($part['end'],$part['until']);
             self::check($part['until'] ? ($part['time']!=='' && $end>$start) : $part['end']>=$part['start'],'date');
             self::check(!$part['status'] || in_array($part['status'],self::STATES,true));
+            if (isset($raw['venue']) && !in_array($raw['venue'],['custom','keep'],true)) $part['place']='';
             $part['snapshot']=self::snapshot($raw['venue']??'keep',$old[$uid]['snapshot']??'');
             if ($part!==($old[$uid]??null)) {
                 if ($old && (!isset($old[$uid]) || array_intersect_key($part,array_flip(['start','end','time','until']))!==array_intersect_key($old[$uid],array_flip(['start','end','time','until'])))) self::check(self::can('H08',$e));
@@ -203,6 +205,7 @@ final class ClubCalendar
         self::check((bool)$parts,'date');
         if (!empty($data['repeat'])) {
             self::check(!$old && count($parts)===1 && self::can('H11',$e));
+            if (($data['limit_mode']??'')==='through') self::check(!empty($data['through']),'date');
             return D::repeat(reset($parts),$data['repeat'],(int)($data['count']??0),(int)($data['interval']??1),
                 ($data['limit_mode']??'')==='through'?($data['through']??''):'');
         }
@@ -269,11 +272,12 @@ final class ClubCalendar
         $e=$old?:['owner'=>(int)Factory::getApplication()->getIdentity()->id,'youth'=>!empty($data['youth']),
             'visibility'=>'draft','groups'=>[],'links'=>[],'contact'=>'','template'=>0,'parts'=>[],'external'=>false,
             'recurring'=>false]+array_fill_keys(self::META,'');
+        $e+=array_intersect_key($data,['team_id'=>true,'season_id'=>true]);
         $visibility=$data['visibility']??'draft';
         $status=$data['status']??'confirmed';
         self::check(in_array($visibility,['draft','public'],true) && in_array($status,self::STATES,true));
         $links=self::links($data['links']??[]);
-        $allowed=($old?self::editable($old):self::can('H04',$e)) && self::can('H15',$e)
+        $allowed=($old?self::editable($e):self::can('H04',$e)) && self::can('H15',$e)
             && ($e['youth']===!empty($data['youth'])) && isset(self::teamCategories()[$categoryId])
             && (!$old || self::can('H08',$e))
             && ($links===$e['links'] || self::can('H20',$e))
@@ -302,6 +306,7 @@ final class ClubCalendar
             $part=['uid'=>$old['parts'][0]['uid']??'','venue'=>'0']+array_intersect_key($data,array_flip(['start','end','time','until']));
             $e['parts']=self::parts(['parts'=>[$part]],$e);
         }
+        unset($e['team_id'],$e['season_id']);
         $row=(object)['title'=>$e['title'],'source_key'=>$source,'revision'=>1+(int)($old['revision']??0)];
         unset($e['uuid'],$e['title'],$e['source_key'],$e['revision'],$e['id']);
         $row->payload=json_encode($e,JSON_THROW_ON_ERROR);
@@ -363,7 +368,9 @@ final class ClubCalendar
         $e['external']=!empty($data['external']);
         foreach ($data['categories']??[] as $category) self::check(is_scalar($category) && ctype_digit((string)$category));
         $e['categories']=array_values(array_unique(array_map('intval',$data['categories']??[])));
+        if ($old && !array_diff($old['categories'],$e['categories']) && !array_diff($e['categories'],$old['categories'])) $e['categories']=$old['categories'];
         self::check($e['categories'] && !array_diff($e['categories'],array_keys(self::categories(true)),$old['categories']??[]),'required');
+        if (isset($data['venue']) && !in_array($data['venue'],['custom','keep'],true)) $e['location']='';
         $e['snapshot']=self::snapshot($data['venue']??'keep',$e['snapshot']);
         if (self::can('H20',$e)) $e['links']=self::links($data['links']??[]);
         if (self::can('H21',$e)) $e['contact']=self::clean($data['contact']??'');
@@ -396,6 +403,7 @@ final class ClubCalendar
         foreach ($data['groups']??[] as $group) self::check(is_scalar($group) && ctype_digit((string)$group));
         $groups=$visibility==='groups'?array_map('intval',$data['groups']??[]):[];
         self::check(in_array($visibility,['draft','public','groups'],true) && ($visibility!=='groups' || ($groups && !array_diff($groups,array_keys(self::groups())))));
+        if (!array_diff($groups,$e['groups']) && !array_diff($e['groups'],$groups)) $groups=$e['groups'];
         if ($visibility!==$e['visibility'] || $groups!==$e['groups']) {
             self::check(self::can('H22',$e) && ($e['visibility']==='draft' || self::can('H07',$e)));
             $e['visibility']=$visibility;

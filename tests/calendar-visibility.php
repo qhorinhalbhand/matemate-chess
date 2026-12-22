@@ -1,4 +1,7 @@
 <?php
+namespace Joomla\CMS\HTML {
+    class HTMLHelper {public static function _($key){return '';}}
+}
 namespace Joomla\CMS {
     class Factory {
         public static $app;
@@ -13,11 +16,14 @@ namespace Joomla\CMS\Language {
 namespace MateMate\Component\MateMate\Administrator\Shared {
     define('_JEXEC',1);
     require __DIR__.'/../com_matemate/admin/src/Shared/ClubCalendar.php';
+    final class TemplateDesk {public static function options(){return [];}}
+    final class Venues {public static function active(){return [];}}
     final class Rights {
         public static $denied=[];
         public static function allows($user,$code,$context=[]) {return !in_array($code,self::$denied,true);}
     }
     final class MateMateService {
+        public static function h($s){return htmlspecialchars((string)$s);}
         public static $db;
         public static function db(){ return self::$db; }
     }
@@ -30,6 +36,7 @@ namespace MateMate\Component\MateMate\Administrator\Shared {
         public function getIdentity(){ return $this; }
         public function getAuthorisedGroups(){return [5];}
         public function setQuery($q){ $this->query=$q;return $this; }
+        public function loadObjectList(){return [];}
         public function loadAssocList(){
             if (str_contains($this->query,'#__usergroups')) return [['id'=>5,'title'=>'Test']];
             if (str_contains($this->query,'#__matemate_categories')) return [
@@ -51,6 +58,9 @@ namespace MateMate\Component\MateMate\Administrator\Shared {
     }
     function checkResult($condition) {if (!$condition) throw new \Exception('Unexpected calendar visibility');}
     $f=MateMateService::$db=\Joomla\CMS\Factory::$app=new CalendarFixture();
+    $editor=new \ReflectionMethod(ClubCalendar::class,'editor');
+    $html=$editor->invoke(null,['youth'=>false],false);
+    checkResult(str_contains($html,'data-cc-preview') && str_contains($html,'data-cc-find') && !str_contains($html,' multiple'));
     $input=(object)['post'=>$f];
     $events=new \ReflectionMethod(ClubCalendar::class,'events');
     $list=fn(bool $feed,int $id=0)=>$events->invoke(null,$f,$feed,[],'',$id,'');
