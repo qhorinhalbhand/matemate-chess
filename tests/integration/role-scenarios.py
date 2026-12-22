@@ -162,10 +162,10 @@ with sync_playwright() as pw:
     availability = captain.locator("section[data-squads] form[data-op=availability]").first
     expect(availability).to_be_visible()
     key = f"available[{player}]"
-    expect(availability.locator(f'select[name="{key}"]')).to_have_count(1)
+    expect(captain.locator(f'select[form="avail{fixture_id}"][name="{key}"]')).to_have_count(1)
     captain.request.post(squads, form={**fields(availability), key: "1"}, max_redirects=0)
     captain.goto(squads)
-    expect(availability.locator(f'select[name="{key}"]')).to_have_value("1")
+    expect(captain.locator(f'select[form="avail{fixture_id}"][name="{key}"]')).to_have_value("1")
     retry = {**fields(availability), key: "2"}
     stage("revoke", *event_ids)
     captain.request.post(squads, form=retry, max_redirects=0)

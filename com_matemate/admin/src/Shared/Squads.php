@@ -82,15 +82,16 @@ final class Squads
         $db=S::db();
         $back=$input->getInt('entry',0);
         $pane=$input->getCmd('pane','overview');
-        $app->getLanguage();
         try {
             UpdateGuard::lock($db);
             try {
                 Archive::atomic($db,static function()use($input,&$back){
                     $workspace=new self(true);
-                    $back=$workspace->apply($input->post->getArray());
+                    $back=$workspace->apply($input->post->getArray(array_fill_keys(array_keys($_POST),'raw')));
                 });
             } finally {UpdateGuard::unlock($db);}
+        } catch (\InvalidArgumentException $ex) {
+            $app->enqueueMessage(S::h($ex->getMessage()),'warning');
         } catch (\DomainException $ex) {
             $app->enqueueMessage(S::h($ex->getMessage()),'warning');
         }
@@ -100,11 +101,11 @@ final class Squads
     private function directory(): array
     {
         if ($this->players) return $this->players;
-        $query='SELECT id,first_name,last_name,active,birth_year,membership_status,joined_on,eligible_from,dwz,uuid FROM #__matemate_players ORDER BY last_name,first_name,id';
+        $query='SELECT id,first_name,last_name,active,birth_year,membership_status,joined_on,eligible_from,dwz,uuid,(SELECT GROUP_CONCAT(source) FROM #__matemate_catalog_links WHERE player_id=p.id) AS sources FROM #__matemate_players AS p ORDER BY last_name,first_name,id';
         foreach ($this->db->setQuery($query)->loadAssocList() as $p) {
             $this->players[$p['id']]=['name'=>trim($p['first_name'].' '.$p['last_name']),'dwz'=>(int)$p['dwz'],
                 'born'=>(int)$p['birth_year'],'active'=>(bool)$p['active'],'member'=>$p['membership_status']==='member',
-                'joined'=>$p['joined_on'],'permit'=>$p['eligible_from'],'uuid'=>$p['uuid']];
+                'joined'=>$p['joined_on'],'sources'=>$p['sources'],'permit'=>$p['eligible_from'],'uuid'=>$p['uuid']];
         }
         return $this->players;
     }
@@ -248,6 +249,7 @@ final class Squads
             foreach (['captain','deputy'] as $role) if ($leaders[$role]) $this->check(isset($this->directory()[$leaders[$role]]));
             $this->check(!$leaders['captain'] || $leaders['captain']!==$leaders['deputy']);
             if ($str('contact')!=='') {$need('O09');$this->check($num('release')===1);$leaders['contact']=$str('contact');}
+            $leaders['names']=($this->directory()[$leaders['captain']]['name']??'–').' / '.($this->directory()[$leaders['deputy']]['name']??'–');
             $e['leaders'][]=$leaders;
         } elseif ($op==='roster') {
             $need('O04');$need('O05');
@@ -302,7 +304,7 @@ final class Squads
             $this->check(in_array($str('system'),['list','squad'],true));
             foreach ($this->history($pid,$e,0) as $h) $this->check($h['dayKey']!==$str('roundKey'),'duplicate');
             $this->save('external',['entry'=>$id,'title'=>$title,'reason'=>$reason,'season'=>$e['season'],'group'=>$e['group'],
-                'player'=>$pid,'date'=>$day,'dayKey'=>$str('roundKey'),'level'=>$num('level'),'class'=>$str('class'),'team'=>'ext:'.$title,
+                'name'=>$e['roster'][$pid]['name'],'player'=>$pid,'date'=>$day,'dayKey'=>$str('roundKey'),'level'=>$num('level'),'class'=>$str('class'),'team'=>'ext:'.$title,
                 'system'=>$str('system'),'playoff'=>(bool)$num('playoff'),'void'=>false],$op);
             return $id;
         } elseif ($op==='void') {
@@ -329,6 +331,7 @@ final class Squads
                     $day=$valid($date('date'));
                     if ($mid && ($day!==$m['date'] || $m['time']!==$str('time') || ($m['roundKey']??'')!==$str('roundKey') || $title!==$m['title'] || ($m['duration']??0)!==$num('duration'))) {
                         $m['previous'][]=$this->snapshot($m);
+                        unset($m['sheet']);
                         $m['state']='draft';$m['available']=$m['requests']=$m['line']=[];$m['moved']=true;
                     }
                     $venue=$num('venue');
@@ -342,11 +345,13 @@ final class Squads
                     if ($m['state']==='nominated') $need('O23');
                     $this->check($reason!=='' && $m['state']!=='cancelled' && ($op==='cancel'||$m['state']==='nominated'));
                     $m['previous'][]=$this->snapshot($m);
+                        unset($m['sheet']);
                     $m['state']=$op==='cancel'?'cancelled':'draft';
                     $m['line']=$m['requests']=$m['played']=[];
                 } elseif ($op==='played') {
                     $need('O22');$this->check($m['state']==='nominated');
-                    if (!empty($m['played'])) {$need('O23');$this->check($reason!=='');$m['previous'][]=$this->snapshot($m);}
+                    if (!empty($m['played'])) {$need('O23');$this->check($reason!=='');$m['previous'][]=$this->snapshot($m);
+                        unset($m['sheet']);}
                     foreach ($m['line'] as $pid) if ($pid) {
                         $value=(int)($in['played'][$pid]??0);
                         $this->check(in_array($value,[0,1,2],true));
@@ -375,6 +380,7 @@ final class Squads
                         $need(match($op){'line'=>'O16','confirm'=>'O17','nominate'=>'O22'});
                         if ($op==='line') {
                             $this->check(is_array($in['line']??null) && count($in['line'])===$e['boards']);
+                            unset($m['sheet']);
                             $m['line']=array_values(array_map('intval',$in['line']));
                         } else {
                             $this->check($m['state']===($op==='confirm'?'draft':'confirmed'));
@@ -391,6 +397,7 @@ final class Squads
                                 $m['sheet'][$pid]=$pool[$pid]+['check'=>$check];
                             }
                             $m['rules']=array_intersect_key($e,array_flip(['team','season','group','class','level','system','profile','quota','source','rulesDate']));
+                            $m['played']=[];
                             $m['state']=$op==='confirm'?'confirmed':'nominated';
                         }
                     }
