@@ -13,6 +13,13 @@ foreach([[$single,[]],[$single,['points','points']],[$team,['black_wins']],[$tea
     try { Ranking::validate($t,$criteria,[]); throw new Exception('invalid ranking accepted'); }
     catch (InvalidArgumentException $e) {}
 }
+expectRanking(Ranking::initial($single,['ranking'=>['sb'=>'active','points'=>'active','black_wins'=>'info']]),
+    ['active'=>['sb','points'],'info'=>['black_wins']]);
+foreach ([[$team,['black_wins'=>'active']],[$ko,['points'=>'active']],[$single,['points'=>'bad']],
+    [(object)['format'=>'single_rr','rule_profile'=>'strict'],['sb'=>'active']]] as [$event,$selection]) {
+    try { Ranking::initial($event,['ranking'=>$selection]); throw new Exception('invalid creation ranking'); }
+    catch (InvalidArgumentException $expected) {}
+}
 $players=array_map(fn($i)=>(object)['player_id'=>$i,'entry_dwz'=>0],range(1,4));
 $g=fn($w,$b,$r)=>(object)['white_id'=>$w,'black_id'=>$b,'result'=>$r];
 $games=[$g(1,2,'black'),$g(1,3,'white_forfeit'),$g(3,4,'draw')];

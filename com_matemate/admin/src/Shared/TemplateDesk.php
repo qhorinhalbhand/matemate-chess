@@ -73,7 +73,7 @@ final class TemplateDesk
         return self::create($def,$date,$time,$uniqueKey,[],0,1);
     }
 
-    private static function create(array $def,string $date,string $time,string $key,array $players,int $series,int $number): int
+    private static function create(array $def,string $date,string $time,string $key,array $players,int $series,int $number,array $schedule=[]): int
     {
         $user=self::user();
         TaskRights::demand($user,'C02');
@@ -85,6 +85,11 @@ final class TemplateDesk
             return $existing;
         }
         $cfg=self::snapshot($def['settings'],true,true);
+        if ($schedule) {
+            TaskRights::demand($user,'C10');
+            TaskRights::demand($user,'C15');
+            $cfg=array_replace($cfg,$schedule);
+        }
         if (!empty($cfg['venue_snapshot'])) TaskRights::demand($user,'C14');
         if (!empty($cfg['rule_profile']) || !empty($cfg['ranking_config']) || !empty($def['ranking'])) TaskRights::demand($user,'C11');
         if (($cfg['rating_mode']??'auto')!=='unrated') TaskRights::demand($user,'C12');
@@ -178,8 +183,14 @@ final class TemplateDesk
                 self::check(($id || $source) && !$post->getInt('copy'));
                 $nonce=$post->getString('nonce','');
                 self::check((bool)preg_match('/^[a-f0-9]{32}$/D',$nonce));
+                $schedule=[];
+                if ($post->get('round_days',null,'raw')!==null && Rights::allows($user,'C10') && Rights::allows($user,'C15')) {
+                    $schedule=['round_days'=>$post->get('round_days','','raw'),
+                        'registration_minutes'=>$post->get('registration_minutes','30','raw'),
+                        'time_control'=>$post->getString('time_control','')];
+                }
                 return self::create($definition,$post->getString('event_date',''),$post->getString('event_time',''),
-                    'form:'.$user->id.':'.$nonce,$players,$post->getInt('series',0),max(1,$post->getInt('number')));
+                    'form:'.$user->id.':'.$nonce,$players,$post->getInt('series',0),max(1,$post->getInt('number')),$schedule);
             }
             if (!$source) {
                 $cfg=&$definition['settings'];
@@ -253,7 +264,55 @@ final class TemplateDesk
         return '<button class="btn '.($delete?'btn-danger':'btn-primary').'">'.S::h($title).'</button></form>';
     }
 
-    public static function actions(?object $event): string
+    public static function review(array $cfg=[]): string
+    {
+        $labels=['rounds'=>Text::_('COM_MATEMATE_DAYS_ROUNDS'),'venue'=>Text::_('COM_MATEMATE_VENUE_TITLE')];
+        foreach (explode(' ','REG START AUTO RATED UNRATED DRAFT PUBLISH CHANGE RETRY CLOCK') as $key) {
+            $labels[$key]=Text::_('COM_MATEMATE_SETUP_'.$key);
+        }
+        if ($cfg) {
+            $labels['discipline']=Text::_('COM_MATEMATE_EVENT_'.strtoupper($cfg['discipline']));
+            $labels['place']=json_decode($cfg['venue_snapshot']??'',true)['name']??'–';
+            $labels['rated']=($cfg['rating_mode']??'auto')!=='unrated';
+        }
+        return '<h3 class="h5">'.Text::_('COM_MATEMATE_SETUP_REVIEW').'</h3><div class="border rounded p-2 mb-3" aria-live="polite" data-review="'
+            .S::h(json_encode($labels,JSON_THROW_ON_ERROR)).'"></div>';
+    }
+
+    public static function initialRanking(): string
+    {
+        $keys=[];
+        $formats=[];
+        foreach (array_keys(S::formats()) as $format) {
+            $formats[$format]=Ranking::available((object)['format'=>$format]);
+            $keys=array_merge($keys,$formats[$format]);
+        }
+        $formats['strict']=StrictRules::CRITERIA;
+        $html='<fieldset data-order="'.S::h(json_encode($formats,JSON_THROW_ON_ERROR)).'"><legend class="h6">'.Text::_('COM_MATEMATE_RANK_ORDER').'</legend>'
+            .'<label>'.Text::_('COM_MATEMATE_RANK_TEMPLATE').'<select class="form-select" name="ranking_template">'
+            .'<option value="">'.Text::_('COM_MATEMATE_SETUP_DEFAULT').'</option>';
+        if (Rights::allows(self::user(),'J06')) foreach (self::rows(true) as $row) {
+            $cfg=self::definition($row);
+            $html.='<option value="'.(int)$row->id.'" data-profile="'.S::h($cfg['profile']).'" data-formats="'.S::h(implode(' ',$cfg['formats'])).'">'.S::h($row->title).'</option>';
+        }
+        $html.='</select></label><label><input type="checkbox" data-custom-order> '.Text::_('COM_MATEMATE_SETUP_CUSTOM').'</label><fieldset hidden disabled>';
+        foreach (array_unique($keys) as $key) {
+            $title=Text::_('COM_MATEMATE_RANK_'.strtoupper($key));
+            $html.='<div data-key="'.$key.'" class="border rounded p-2 mb-1"><label>'.$title.'<select class="form-select" name="ranking['.$key.']">';
+            foreach (['active','info','off'] as $state) {
+                if ($key==='direct' && $state==='info') continue;
+                $html.='<option value="'.$state.'">'.Text::_('COM_MATEMATE_RANK_'.strtoupper($state)).'</option>';
+            }
+            $html.='</select></label>';
+            foreach (['up'=>'↑','down'=>'↓'] as $dir=>$arrow) {
+                $html.='<button class="btn btn-secondary btn-sm" aria-label="'.$title.' '.Text::_('COM_MATEMATE_RANK_'.strtoupper($dir)).'" type="button" data-order-move="'.$dir.'">'.$arrow.'</button>';
+            }
+            $html.='</div>';
+        }
+        return $html.'</fieldset></fieldset>';
+    }
+
+    public static function actions(?object $event,int $sid=0): string
     {
         $user=self::user();
         if (!Rights::allows($user,'C02')) return '';
@@ -264,7 +323,7 @@ final class TemplateDesk
         if (!$rows) return '';
         $html='<details class="mb-3"><summary>'.($source?$l('Duplizieren oder Vorlage speichern','Duplicate or save template'):$l('Aus Vorlage erstellen','Create from template')).'</summary>';
         $series='<label>'.$l('Serie','Series').'<select class="form-select" name="series"><option value="0">–</option>';
-        if (Rights::allows($user,'G04')) foreach (SeriesService::all() as $s) if (!$s->archived) $series.='<option value="'.(int)$s->id.'" data-title="'.S::h($s->title).'">'.S::h($s->title).'</option>';
+        if (Rights::allows($user,'G04')) foreach (SeriesService::all() as $s) if (!$s->archived) $series.='<option value="'.(int)$s->id.'"'.($sid===(int)$s->id?' selected':'').' data-title="'.S::h($s->title).'">'.S::h($s->title).'</option>';
         $optional='';
         if ($source) {
             if (Rights::allows($user,'C17')) $optional.=self::flag('prizes',$l('Preise übernehmen','Include prizes'));
@@ -273,16 +332,20 @@ final class TemplateDesk
                 .self::field('pattern',$l('Namensmuster','Title pattern'),$event->title.' {Datum}').$optional.self::finish($l('Als Vorlage speichern','Save as template'));
             if (Rights::allows($user,'D02')) $optional.=self::flag('players',$l('Teilnehmer neu anmelden','Register participants again'));
         }
+        $plan=Rights::allows($user,'C10') && Rights::allows($user,'C15');
         foreach ($rows as $row) {
             $def=$source?['settings'=>(array)$event,'pattern'=>$event->title.' {Datum}']:self::definition($row);
-            $cfg=$def['settings'];
+            $cfg=self::snapshot($def['settings'],false,false);
             $html.='<details><summary>'.S::h($row->title.' · '.(S::formats()[$cfg['format']]??'')).'</summary>'
                 .str_replace(' data-mm-pattern',' data-mm-pattern data-discipline="'.S::h($cfg['discipline']).'"',self::start('create','tournaments',$source?null:$row,$source))
                 .self::field('pattern',$l('Name mit Platzhaltern','Title with placeholders'),$def['pattern'])
                 .'<div class="mm-fields">'.self::field('event_date',$l('Datum','Date'),date('Y-m-d'),'date')
-                .self::field('event_time',$l('Beginn','Start'),$cfg['event_time']??'00:00','time')
+                .self::field('event_time',Text::_('COM_MATEMATE_EVENT_TIME'),$cfg['event_time']??'00:00','time')
+                 .($plan?self::field('registration_minutes',Text::_('COM_MATEMATE_EVENT_PERIOD'),$cfg['registration_minutes']??30,'number')
+                 .'<label>'.Text::_('COM_MATEMATE_EVENT_CONTROL').'<input class="form-control" maxlength="160" name="time_control" value="'.S::h($cfg['time_control']??'').'"></label>':'<input type="hidden" name="registration_minutes" value="'.(int)($cfg['registration_minutes']??30).'"><input type="hidden" name="time_control" value="'.S::h($cfg['time_control']??'').'">')
+                .'<input type="number" hidden disabled name="rounds" value="'.(int)($cfg['rounds']??5).'">'
                 .self::field('number',$l('Nummer','Number'),1,'number').$series.'</select></label></div>'.$optional
-                .'<output aria-live="polite"></output>'.self::finish($l('Als Entwurf erstellen','Create draft')).'</details>';
+                .'<output aria-live="polite"></output>'.($plan?PlayingDays::fields((object)$cfg):'').self::review($cfg).self::finish($l('Als Entwurf erstellen','Create draft')).'</details>';
         }
         return $html.'</details>';
     }
@@ -338,7 +401,7 @@ final class TemplateDesk
                     .self::choose('format',$l('Turnierart','Format'),$formats,$cfg['format']??'single_swiss')
                     .self::choose('discipline',$l('Einzeldisziplin','Individual discipline'),SingleEngine::DISCIPLINES,$cfg['discipline']??'classic')
                     .self::field('rounds',$l('Runden','Rounds'),$cfg['rounds']??5,'number')
-                    .self::field('event_time',$l('Beginn','Start'),$cfg['event_time']??'00:00','time')
+                    .self::field('event_time',Text::_('COM_MATEMATE_EVENT_TIME'),$cfg['event_time']??'00:00','time')
                     .self::field('registration_minutes',$l('Anmeldevorlauf (Min.)','Registration lead (min)'),$cfg['registration_minutes']??30,'number')
                     .self::field('time_control',$l('Bedenkzeit','Clock'),$cfg['time_control']??'10+3')
                     .self::choose('rating_mode',$l('Wertung','Rating'),['unrated'=>$l('Ungewertet','Unrated'),'auto'=>$l('Automatisch','Automatic')],($cfg['rating_mode']??'unrated')==='unrated'?'unrated':'auto');

@@ -74,8 +74,10 @@ def assign(page, username, role, tournament=None, omit=False, youth=False):
 
 
 event_ids = stage("prepare")
-direct, review, other = event_ids
+direct, review, other, team, season, entry, fixture_id, player = event_ids
+squads = site + view + f'squads&entry={entry}&pane=availability'
 for username, group in (("director112", "Registered"), ("review112", "Registered"),
+                        ("captain113", "Author"), ("sport113", "Registered"),
                         ("youth112", "Jugendwart"), ("editor112", "Jugendwart")):
     # Only the two backend users need Joomla core.manage and backend login.
     cmd = ["php", str(root / "cli/joomla.php"), "user:add", "--no-interaction",
@@ -89,6 +91,8 @@ with sync_playwright() as pw:
     guest = browser.new_page()
     guest.goto(manage + str(other))
     assert "Foreign112" not in guest.content()
+    guest.goto(squads)
+    expect(guest.locator('section[data-squads]')).to_have_count(0)
     guest.close()
     page = login(browser, os.environ["MM_QA_USER"], True)
     page.goto(roles + "roles")
@@ -101,7 +105,26 @@ with sync_playwright() as pw:
     search.fill("E16")
     expect(panel.locator("tr[data-section]:visible")).to_have_count(1)
     expect(panel.locator('select[name="grant[E16]"]')).to_have_value("A")
-    expect(panel.locator('select[name="grant[O01]"]')).to_have_count(0)
+    expect(panel.locator('select[name="grant[O01]"]')).to_have_value("-")
+    page.goto(roles + "roles")
+    clone = panel.locator("form:has(input[name=operation][value=clone])")
+    clone.locator("select[name=role]").select_option("9")
+    clone.locator("input[name=name]").fill("CaptainTemplate113")
+    submit(page, clone)
+    page.goto(roles + "matrix&role=16")
+    matrix = panel.locator("form:has(input[name=operation][value=matrix])")
+    expect(matrix.locator('select[name="grant[O09]"]')).to_have_value("T")
+    matrix.locator('select[name="grant[O09]"]').select_option("-")
+    submit(page, matrix)
+    page.goto(roles + "groups")
+    assignment = panel.locator("form:has(input[name=operation][value=assign])")
+    assignment.locator("select[name=subject]").select_option("3")
+    assignment.locator("select[name=role]").select_option(label="CaptainTemplate113")
+    assignment.locator('select[name="team[]"]').select_option(str(team))
+    assignment.locator('select[name="season[]"]').select_option(str(season))
+    assignment.locator('select[name="omit[]"]').select_option("O28")
+    submit(page, assignment)
+    assign(page, "sport113", 3)
     assign(page, "director112", 7, direct)
     assign(page, "review112", 7, review, omit=True)
     assign(page, "youth112", 5, youth=True)
@@ -133,6 +156,56 @@ with sync_playwright() as pw:
     stage("active", *event_ids)
     print("PASS: Joomla rights management, matrix filter, draft and global activation")
 
+    captain = login(browser, "captain113", False)
+    captain.set_viewport_size({"width": 375, "height": 800})
+    captain.goto(squads)
+    availability = captain.locator("section[data-squads] form[data-op=availability]").first
+    expect(availability).to_be_visible()
+    key = f"available[{player}]"
+    expect(captain.locator(f'select[form="avail{fixture_id}"][name="{key}"]')).to_have_count(1)
+    captain.request.post(squads, form={**fields(availability), key: "1"}, max_redirects=0)
+    captain.goto(squads)
+    expect(captain.locator(f'select[form="avail{fixture_id}"][name="{key}"]')).to_have_value("1")
+    retry = {**fields(availability), key: "2"}
+    # Separate HTTP servers, database connections, Joomla accounts and sessions.
+    import concurrent.futures
+    import urllib.parse
+    import urllib.request
+    import time
+    sport = login(browser, "sport113", False)
+    fixtures_url = squads.replace("pane=availability","pane=fixtures")
+    def claim(client, index):
+        client.goto(fixtures_url)
+        f = client.locator("form[data-op=confirm]").nth(index)
+        headers = {"Cookie": "; ".join(c["name"]+"="+c["value"] for c in client.context.cookies())}
+        return fields(f), headers
+    a, b = claim(captain, 0), claim(sport, 1)
+    def submit_claim(port, req):
+        data, headers = req
+        url = fixtures_url.replace(":18080", ":"+str(port))
+        request = urllib.request.Request(url, urllib.parse.urlencode(data).encode(), headers)
+        with urllib.request.urlopen(request, timeout=30) as response:
+            assert response.status == 200
+    worker = subprocess.Popen(["php","-S","127.0.0.1:18084","-t",str(root)],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+    try:
+        time.sleep(1)
+        assert worker.poll() is None
+        with concurrent.futures.ThreadPoolExecutor(2) as executor:
+            list(executor.map(submit_claim,[18080,18084],[a,b]))
+        stage("race", *event_ids)
+        submit_claim(18080,claim(sport,0))
+        stage("race", *event_ids)
+    finally:
+        worker.terminate()
+        worker.wait()
+    captain.goto(squads)
+    retry = {**fields(availability), key: "2"}
+    stage("revoke", *event_ids)
+    captain.request.post(squads, form=retry, max_redirects=0)
+    captain.goto(squads)
+    expect(captain.locator("section[data-squads]")).to_have_count(0)
+    stage("revoked", *event_ids)
+    captain.close()
     youth = login(browser, "youth112", True)
     youth.goto(settings + "events")
     youth_form = youth.locator("form:has(input[name=operation][value=youth])")

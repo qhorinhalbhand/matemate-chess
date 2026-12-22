@@ -64,6 +64,9 @@ php tests/integration/joomla-filters.php "$site" --synthetic-local-test > "$site
 python tests/integration/filters-browser.py http://127.0.0.1:18080 "$site.filters"
 python tests/integration/masters-browser.py http://127.0.0.1:18080 "$site"
 python tests/integration/calendar-browser.py http://127.0.0.1:18080
+python tests/integration/tournament-browser.py http://127.0.0.1:18080
+python tests/integration/squads-browser.py http://127.0.0.1:18080
+php tests/integration/squad-restore.php "$site" --synthetic-local-test
 python tests/integration/desk-browser.py http://127.0.0.1:18080
 read -r assigned foreign < <(php tests/integration/rights-site.php "$site" --synthetic-local-test | tail -1)
 for helper in helper110a helper110b; do
@@ -79,15 +82,20 @@ wait "$server" || true
 trap - EXIT
 
 # Every released 1.1 RC must also become an upgrade base for the next candidate.
-for scenario in 1.0.7 1.1.0-rc.1 active; do
+for scenario in 1.0.7 1.1.0-rc.1 1.1.0-rc.2 active; do
   base=$scenario
-  if [[ "$scenario" == active ]]; then base=1.1.0-rc.1; fi
+  if [[ "$scenario" == active ]]; then base=1.1.0-rc.2; fi
   port=18081
   prefix=up_
   checksum=f0cda0a4e058b81572f1e721048c2ab66deb578b7c9d1266e1f15e22e5ac517d
   if [[ "$base" == 1.1.0-rc.1 ]]; then
     checksum=bfb30e9e9009a59df79689205c263270bad01924695e5015034c0c790fd8f430
-    upgrade="$upgrade-rc1"
+    upgrade=$(mktemp -d)
+    unzip -q "$site.zip" -d "$upgrade"
+    prefix=rc1_
+  elif [[ "$base" == 1.1.0-rc.2 ]]; then
+    checksum=0da8e271c85d98fdc44d3a2f211ff38cefe3eb733e7204be35ffa0cba1f34efa
+    upgrade=$(mktemp -d)
     unzip -q "$site.zip" -d "$upgrade"
     prefix=rc_
     if [[ "$scenario" == active ]]; then prefix=rcactive_; fi

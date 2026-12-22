@@ -21,6 +21,7 @@ class DisplayController extends BaseController
         $app = Factory::getApplication();
         $input = $app->getInput();
         $task = $input->post->getCmd('matemate_task', '');
+        if ($task==='squads_save') {\MateMate\Component\MateMate\Administrator\Shared\Squads::submit();return $this;}
         if ($task !== '') {
             try {
                 if (!Session::checkToken('post')) throw new \RuntimeException('Ungültiges Sicherheitstoken.');
@@ -92,7 +93,7 @@ class DisplayController extends BaseController
         $view = $input->getCmd('view', 'tournaments');
         $id = $input->getInt('id', 0);
         $renderer = new \MateMate\Component\MateMate\Site\Service\SiteRenderer();
-        if (in_array($view, ['player','players','ranking','tournament','series','manage','calendar'], true)) {
+        if (in_array($view, ['player','players','ranking','tournament','series','manage','squads','calendar'], true)) {
             // Profile choices may change after a page is first requested.
             if (method_exists($app, 'getDispatcher')) {
                 $app->getDispatcher()->addListener('onPageCacheIsExcluded', static function ($event): void {

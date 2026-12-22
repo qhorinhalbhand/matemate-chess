@@ -32,6 +32,7 @@ final class RightsPanel
         'user'=>['Benutzer','User'],'group'=>['Gruppe','Group'],'role'=>['Rolle','Role'],
         'tournament'=>['Turnier','Tournament'],'series'=>['Serie','Series'],'venue'=>['Ort','Venue'],
         'player'=>['Spieler','Player'],'calendar'=>['Termin','Event'],'area'=>['Bereich','Area'],
+        'team'=>['Mannschaft','Team'],'season'=>['Saison','Season'],
         'omit'=>['Ausnahmen Â· entziehen','Exceptions Â· exclude'],
     ];
     private static function t(string $de,string $en): string
@@ -73,6 +74,8 @@ final class RightsPanel
             'series'=>'SELECT id,title AS label FROM #__matemate_series',
             'venue'=>"SELECT id,CONCAT_WS(' Â· ',name,city,room) AS label FROM #__matemate_venues",
             'player'=>"SELECT id,CONCAT_WS(' ',last_name,first_name,club) AS label FROM #__matemate_players",
+            'team'=>"SELECT id,title AS label FROM #__matemate_club_records WHERE kind='team'",
+            'season'=>"SELECT id,title AS label FROM #__matemate_club_records WHERE kind='season'",
             'calendar'=>'SELECT id,title AS label FROM #__matemate_calendar',
         ] as $key=>$query) {
             $choices[$key]=[];
@@ -284,6 +287,8 @@ final class RightsPanel
             .self::select($target,$choices[$target],[$row[$target]??0],false,'subject',true)
             .self::select('role',$roles,[$row['role']??0],false,'role',true)
             .'<label><input type="checkbox" name="delegate" value="1" '.(!empty($row['delegate'])?'checked':'').'> E14 Â· '.self::t('Rundenabschluss delegieren','Delegate round completion').'</label>'
+            .'<p>'.self::t('Für Mannschaftsführer und ihre Vorlagen genau eine Mannschaft und Saison je Auftrag wählen. Einzelne Aufgaben unter Ausnahmen ausschließen. Bei anderen Rollen beide Felder leer lassen.',
+                'Select one team and season per captain assignment or captain template. Exclude individual tasks under exceptions. Leave both fields empty for other roles.').'</p>'
             .'<p>'.self::t('Mehrfachauswahl mit Strg oder âŒ˜. Auswahlen bleiben bei der Suche erhalten.','Use Ctrl or âŒ˜ for multiple selections. Searching preserves selections.').'</p><div class="row">';
         $choices['omit']=[];
         foreach (Rights::matrix() as $code=>$task) {
@@ -291,7 +296,8 @@ final class RightsPanel
         }
         foreach ([...RightsDraft::OBJECTS,'omit'] as $key) {
             foreach ($row[$key]??[] as $id) $choices[$key][$id]??=$unknown;
-            $html.='<div class="col-md-6">'.self::select($key,$choices[$key],$row[$key]??[],true).'</div>';
+            $single=in_array($key,['team','season'],true);
+            $html.='<div class="col-md-6">'.self::select($key,$choices[$key],$row[$key]??[],!$single,$single?$key.'[]':$key).'</div>';
         }
         return $html.'</div><input type="hidden" name="complete" value="1">'.self::previewButton().self::submit(self::t('Entwurf speichern','Save draft'));
     }
@@ -355,12 +361,19 @@ final class RightsPanel
             .self::select('user',$choices['user'],[$uid],false,'account',true).'<div class="row">';
         $context=[];
         foreach (RightsDraft::OBJECTS as $key) {
-            $id=$query->getInt('check_'.$key,0);
+            $initial=$query->get($key,[],'array');
+            $id=$query->getInt('check_'.$key,is_array($initial) && count($initial)===1?(int)($initial[0]??0):0);
             if (isset($choices[$key][$id])) $context[$key]=$id;
             $html.='<div class="col-md-4">'.self::select($key,$choices[$key],[$id],false,'check_'.$key).'</div>';
         }
         $html.='</div><label><input type="checkbox" name="own" value="1" '.($query->getInt('own')?'checked':'').'> '.self::t('Eigener Entwurf','Own draft').'</label> '
             .'<button class="btn btn-primary">'.self::t('PrÃ¼fen','Check').'</button></form>';
+        if (isset($context['team'])) {
+            // Derive youth from the actual team. Selecting Youth in the form cannot promote an adult team.
+            $payload=MateMateService::db()->setQuery("SELECT payload FROM #__matemate_club_records WHERE kind='team' AND id=".$context['team'])->loadResult();
+            unset($context['area']);
+            if (!empty(json_decode((string)$payload,true)['youth'])) $context['area']=1;
+        }
         if ($query->getInt('own')) $context+=['draft'=>true,'owner'=>$uid];
         if (isset($context['player'])) $context['import']='player';
         $groups=array_intersect_key($choices['group'],array_flip($subject->getAuthorisedGroups()));
@@ -395,6 +408,10 @@ final class RightsPanel
             $contexts=[''=>[]];
             foreach (array_merge($old??[],$draft['bindings']) as $row) {
                 if (($row['user']??0)!==$uid && !in_array($row['group']??0,$subject->getAuthorisedGroups())) continue;
+                if (isset($row['team'][0],$row['season'][0])) {
+                    $pair=['team'=>$row['team'][0],'season'=>$row['season'][0]];
+                    $contexts['team'.$pair['team'].'/'.$pair['season']]=$pair;
+                }
                 foreach (RightsDraft::OBJECTS as $key) {
                     foreach ($row[$key]??[] as $id) $contexts[$key.$id]=[$key=>$id];
                 }
@@ -474,6 +491,10 @@ final class RightsPanel
             if ($input->getInt('review')) {
                 try {
                     RightsDraft::validate($draft,$choices);
+                    if (!$draft['bindings']) {
+                        $html.='<p role="alert">'.self::t('Mit der Aktivierung entfallen alle Aufträge. Nur Joomla-Komponentenadministratoren behalten Verwaltungsrechte.',
+                            'Activation removes all assignments. Only Joomla component administrators retain management access.').'</p>';
+                    }
                     $html.=self::impact($draft,$choices);
                     $app->getSession()->set('matemate.review',hash('sha256',$user->id.'|'.$raw));
                     $html.=self::form('rights',$pane,$revision,'activate').self::submit(self::t('FÃ¼r alle Konten aktivieren','Activate for all accounts'),true);

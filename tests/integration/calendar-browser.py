@@ -40,15 +40,29 @@ with sync_playwright() as pw:
         page.goto(calendar)
         page.locator('.mm-cc a[href*="ccmode=new"]').click()
         form("title").fill(marker + visibility)
-        form("categories][").select_option(index=0)
+        picker = page.locator('[data-cc-panel="categories"] fieldset').first
+        picker.locator("[data-cc-find]").fill(picker.locator(".mm-cc-choices label").first.text_content().strip())
+        picker.locator("input[type=checkbox]").first.check()
+        picker.locator("[data-cc-find]").fill("absent")
+        expect(picker.locator("input[type=checkbox]").first).to_be_visible()
+        expect(form("visibility")).to_have_value("draft")
+        expect(form("groups][").first).to_be_hidden()
         form("visibility").select_option(visibility)
         if visibility == "groups":
-            form("groups][").select_option(index=0)
+            form("groups][").first.check()
+        page.locator('[data-cc-panel="travel"] > summary').click()
         form("contact").fill(marker + "contact")
         form("parts][0][start").fill("2091-06-05")
+        expect(form("parts][0][end")).to_have_value("2091-06-05")
         form("parts][0][end").fill("2091-06-06")
+        form("parts][0][start").fill("2091-06-04")
+        expect(form("parts][0][end")).to_have_value("2091-06-06")
+        form("parts][0][start").fill("2091-06-05")
+        form("parts][0][all_day").check()
+        expect(form("parts][0][time")).to_be_hidden()
         form("repeat").select_option("fortnight")
         form("count").fill("2")
+        expect(page.locator("[data-cc-preview]")).to_contain_text("2091-06-19")
         save()
         row = page.locator(".mm-cc article").filter(has_text=marker + visibility)
         expect(row).to_have_count(1)
@@ -86,10 +100,22 @@ with sync_playwright() as pw:
     expect(guest.locator('.mm-cc-month div:has(time[datetime="2091-06-10"]) article')).to_have_count(0)
     expect(guest.locator('.mm-cc-month div:has(time[datetime="2091-06-19"]) article')).to_have_count(1)
     page.goto(calendar + "&ccmode=edit&event=" + visible)
+    def values():
+        return page.locator("[data-cc-editor]").evaluate(
+            """f=>[...new FormData(f)].filter(([k])=>k.startsWith('cc['))""")
+
+    before = values()
+    save()
+    page.goto(calendar + "&ccmode=edit&event=" + visible)
+    assert before == values()
+    page.locator('[data-cc-panel="more_parts"] > summary').click()
+    page.locator('[data-cc-panel="more_parts"] [data-cc-panel="exceptions"] > summary').first.click()
+    form("parts][1][venue").select_option("custom")
+    form("parts][1][place").fill("Hall B")
     form("parts][1][status").select_option("cancelled")
     save()
     changed = guest.request.get(feed).text()
-    assert changed.count("STATUS:CANCELLED") == 1
+    assert changed.count("STATUS:CANCELLED") == 1 and "LOCATION:Hall B" in changed
     assert uids == set(re.findall(r"UID:([^\r\n]+)", changed))
     print("PASS calendar recurrence, exclusions, direct requests, monthly gap, filters and stable cancellation")
 
@@ -117,6 +143,36 @@ with sync_playwright() as pw:
     assert marker not in guest.request.get(feed).text()
     guest.reload()
     expect(modules).to_have_count(0)
+    page.set_viewport_size({"width": 390, "height": 844})
+    for kind in ("evening", "youth", "external"):
+        page.goto(calendar + "&ccmode=new")
+        form("title").fill(marker + kind)
+        form("parts][0][start").fill("2091-07-04")
+        form("parts][0][time").fill("18:00")
+        category = {"evening": "Vereinsabend|Club night", "youth": "Training", "external": "Mannschaftsspiel|Team match"}[kind]
+        page.locator('.mm-cc-choices label').filter(has_text=re.compile(category, re.I)).first.locator('input').check()
+        if kind == "evening":
+            editor = page.locator(".mm-cc-form").first
+            for width in (375,768,1366,1920):
+                page.set_viewport_size({"width":width,"height":768})
+                for theme in ("light","dark"):
+                    page.emulate_media(color_scheme=theme)
+                    page.evaluate("theme=>document.documentElement.dataset.bsTheme=theme",theme)
+                    assert editor.evaluate("el=>el.scrollWidth<=el.clientWidth+2"), width
+                    if os.environ.get("MM_QA_SCREENSHOTS"):
+                        editor.screenshot(path=os.environ["MM_QA_SCREENSHOTS"]+f"/calendar-{width}-{theme}.png")
+        if kind == "youth":
+            form("youth").check()
+            form("repeat").select_option("monthly")
+            form("limit_mode").select_option("through")
+            form("through").fill("2091-09-04")
+            expect(page.locator("[data-cc-preview]")).to_have_text("2091-07-04 · 2091-08-04 · 2091-09-04")
+        if kind == "external":
+            form("external").check()
+            form("venue").select_option("custom")
+            form("location").fill("Hall C")
+        save()
+        expect(page.locator(".mm-cc article").filter(has_text=marker + kind)).to_have_count(1)
     assert not errors, errors
     print("PASS module instances, independent counts and withdrawal in module and feed")
     browser.close()

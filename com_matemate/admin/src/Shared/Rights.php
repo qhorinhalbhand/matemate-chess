@@ -20,7 +20,7 @@ final class Rights
             [$code,$area,$name]=$fields;
             if (count($fields)!==18 || isset($matrix[$code])) throw new \LogicException('Invalid permissions matrix');
             $roles=array_combine(range(1,15),array_slice($fields,3));
-            $planned=in_array($code[0],['K','O'],true)
+            $planned=$code[0]==='K'
                 || in_array($code,['A02','C08','D05','D08','F06','G09','G10'],true);
             $matrix[$code]=compact('area','name','roles','planned');
         }
@@ -62,6 +62,7 @@ final class Rights
             'B09','C06','C07','C08','I06','J04','J09','C19','H10'=>'core.delete',
             'E08'=>'matemate.report','E02','E03'=>'matemate.pair','E04','E07','E09','E11'=>'matemate.correct',
             default=>match($code[0]){
+                'O'=>'matemate.organize',
                 'G','H','I'=>in_array($code,['H01','H02','I01'],true)?null:'matemate.organize',
                 'B','C','D','E','J'=>in_array($code,['B01','B02','B03','B04','B05','B13','B20','C01','J01','J06'],true)?null:'core.edit',
                 default=>null,
@@ -135,6 +136,43 @@ final class Rights
         return self::bindings()!==null;
     }
 
+    /** Refresh any serialized Joomla identity once per HTTP request, before using ACL caches. */
+    private static function refresh(object $user): void
+    {
+        static $checked;
+        if (!$user instanceof \Joomla\CMS\User\User) return;
+        $checked??=new \WeakMap();
+        if (isset($checked[$user])) return;
+        $user->clearAccessRights();
+        $checked[$user]=true;
+    }
+
+    /** Navigation only. Each operation still checks its own trusted team and season. */
+    public static function teamAccess(object $user): bool
+    {
+        if (($user->guest??false) || ($user->block??false)) return false;
+        $policy=self::policy();
+        $bindings=self::bindings();
+        self::refresh($user);
+        if ($user->authorise('core.admin','com_matemate')) return self::allows($user,'O03');
+        if (!$bindings || ($policy['version']??0)!==2) return false;
+        $groups=array_map('intval',$user->getAuthorisedGroups());
+        foreach ($bindings as $binding) {
+            if (($binding['user']??0)!==(int)$user->id && !in_array($binding['group']??0,$groups,true)) continue;
+            $base=$policy['roles'][$binding['role']]['base']??$binding['role'];
+            if (!in_array($base,[2,3,4,5,9],true)) continue;
+            $context=match ($base) {
+                5=>['area'=>1],
+                9=>['team'=>$binding['team'][0]??0,'season'=>$binding['season'][0]??0],
+                default=>[],
+            };
+            foreach (self::matrix() as $code=>$task) {
+                if ($code[0]==='O' && self::sources($user,$code,$context,[$binding],$policy)) return true;
+            }
+        }
+        return false;
+    }
+
     public static function allows(object $user,string $code,array $context=[]): bool
     {
         return self::sources($user,$code,$context)!==[];
@@ -146,17 +184,18 @@ final class Rights
         if (!$row || $row['planned']) return [];
         if (in_array($code,['A01','B01','H01'],true) && ($context['public']??false)===true) return ['P'];
         if (($user->guest??false) || ($user->block??false)) return [];
+        self::refresh($user);
         $acl=static fn(string $action)=>$user->authorise($action,'com_matemate');
         $policy??=self::policy();
         if (($policy['version']??0)===2 && ($action=self::veto($code)) && self::denied($user,$action)) return [];
         if ($code==='A04' && !$acl('core.manage')) return [];
         if ($acl('core.admin')) return ['Joomla core.admin'];
-        if ($code==='N08') return [];
+        if ($code==='N08' || ($code[0]==='O' && ($policy['version']??0)!==2)) return [];
         $bindings=$preview??self::bindings();
         if ($bindings===null) {
             // Preserve legacy gates. Additional transfer and administration powers are opt-in.
             $ok=match($code[0]){
-                'L','M','N'=>false,
+                'L','M','N','O'=>false,
                 'I'=>match($code){
                     'I01'=>$acl('matemate.run') || $acl('matemate.organize'),
                     'I06'=>$acl('core.delete') && $acl('matemate.organize'),
@@ -202,6 +241,13 @@ final class Rights
             $base=$custom['base']??$role;
             if (!is_int($role) || $base<2 || $base>15 || $role<2) continue;
             $scope=$custom['changes'][$code]??$row['roles'][$base];
+            if ($code[0]==='O') {
+                // Template overrides may narrow but never widen the factory boundary.
+                if ($scope!==$row['roles'][$base]) continue;
+                if ($scope==='J') {
+                    if (($context['area']??0)!==1 || !in_array(1,$binding['area']??[],true)) continue;
+                }
+            }
             if ($base===8 && $code==='E14' && ($binding['delegate']??false)!==true) continue;
             if ($base===5 && str_starts_with($code,'N') && !in_array(1,$binding['area']??[],true)) continue;
             if ($base===5 && str_starts_with($code,'N') && ($context['area']??0)!==1) continue;
@@ -212,9 +258,13 @@ final class Rights
                 'S'=>($context['import']??null)==='player',
                 'P'=>($context['public']??false)===true,
                 'I'=>($context['internal']??false)===true,
-                'J','A'=>self::assigned($binding,$context),
-                'T'=>self::assigned($binding,$context) && ($context['season']??0)>0
-                    && $context['season']===($binding['season']??null) && isset($context['team']),
+                'J'=>$code[0]==='O' || self::assigned($binding,$context),
+                'A'=>self::assigned($binding,$context),
+                'T'=>($policy['version']??0)===2 && isset($context['team'],$context['season'])
+                    && is_int($context['season']) && $context['season']>0
+                    && ($binding['season']??null)===[$context['season']]
+                    && ($binding['team']??null)===[$context['team']]
+                    && self::assigned($binding,array_diff_key($context,['area'=>true])),
                 'E'=>self::assigned($binding,$context) && ($context['draft']??false)===true
                     && ($user->id??0)>0 && (int)$user->id===($context['owner']??null),
                 default=>false,

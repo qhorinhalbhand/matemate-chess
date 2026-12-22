@@ -1,5 +1,11 @@
 # MateMate Chess
 
+## [1.1.0-rc.3](docs/releases/1.1.0-rc.3.md) · Teststand
+
+- Mannschaften, Saisons, interne Freigaben, Verfügbarkeit, Ersatz, Nominierung, Einsatzprüfung und Spieltagskalender.
+- Mannschaftsaufträge O01–O28 mit Vorlagenvererbung und Prüfung der aktuellen Joomla-Gruppen.
+- Überarbeitete Kalender- und Turnierformulare, lokale Sicherung der Organisationsdaten und [Prüfnachweise](docs/tests-1.1.0-rc.3.md).
+
 ## [1.1.0-rc.2](docs/releases/1.1.0-rc.2.md) · Teststand
 
 - Grafische Rechte und Einstellungen, Datenreiter, Sicherungszeitplan und lokale Zuordnungsprüfung.

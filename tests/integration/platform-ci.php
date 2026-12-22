@@ -5,7 +5,7 @@ if (PHP_SAPI !== 'cli' || getenv('GITHUB_ACTIONS') !== 'true' || $argc !== 5) ex
 require $site.'/configuration.php';
 $c = new JConfig();
 if ($c->db !== 'mmci'.str_replace('.','',$expected) || $c->host!=='localhost'
-    || !in_array($c->dbprefix,['ci_','up_','rc_','rcactive_'],true)) exit(2);
+    || !in_array($c->dbprefix,['ci_','up_','rc_','rcactive_','rc1_'],true)) exit(2);
 define('_JEXEC',1);
 require $site.'/libraries/src/Version.php';
 $v = \Joomla\CMS\Version::MAJOR_VERSION.'.'.\Joomla\CMS\Version::MINOR_VERSION.'.'.\Joomla\CMS\Version::PATCH_VERSION;
@@ -33,10 +33,19 @@ if ($c->dbprefix==='rcactive_' && in_array($mode,['snapshot','compare'],true)) {
     $where=" WHERE element='com_matemate' AND type='component'";
     if ($mode==='snapshot') {
         $json=json_encode($bindings,JSON_THROW_ON_ERROR);
-        $db->query("UPDATE $table SET params=JSON_SET(IF(JSON_VALID(params),params,JSON_OBJECT()),'$.rights_bindings',CAST('$json' AS JSON))".$where);
+        $db->query("UPDATE $table SET params=JSON_SET(IF(JSON_VALID(params),params,JSON_OBJECT()),'$.rights_bindings',CAST('$json' AS JSON),'$.rights_policy',JSON_OBJECT('version',2))".$where);
     }
     $params=json_decode($db->query("SELECT params FROM $table".$where)->fetch_row()[0],true);
     if (($params['rights_bindings']??null)!=$bindings) throw new RuntimeException('RC1 assignment mismatch');
+}
+if (in_array($c->dbprefix,['rc_','rcactive_'],true) && $mode!=='verify') {
+    $modules=$c->dbprefix.'modules';
+    if ($mode==='snapshot') {
+        $db->query("UPDATE $modules SET position='sidebar-right' WHERE module='mod_matemate_calendar'");
+    }
+    $placements=$db->query("SELECT id,title,position,published,params FROM $modules WHERE module='mod_matemate_calendar' ORDER BY id")->fetch_all();
+    if (!$placements) throw new RuntimeException('Calendar module missing');
+    echo 'placements '.hash('sha256',serialize($placements)).PHP_EOL;
 }
 $file=$site.'.columns.json';
 $baseline=$mode==='compare' ? json_decode(file_get_contents($file),true,512,JSON_THROW_ON_ERROR) : [];

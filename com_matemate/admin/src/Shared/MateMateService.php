@@ -433,6 +433,13 @@ final class MateMateService
             $query = $db->createQuery()->select('COUNT(*)')->from($db->quoteName('#__matemate_tournament_players'))->where($db->quoteName('player_id') . ' = ' . $id);
             $db->setQuery($query);
             if ((int) $db->loadResult() > 0) throw new \RuntimeException('Diese Person hat Turnierhistorie und kann deshalb nicht gelöscht werden. Bitte stattdessen deaktivieren.');
+            if (defined('JPATH_ROOT')) {
+                foreach ($db->setQuery("SELECT payload FROM #__matemate_club_records WHERE kind='entry'")->loadColumn() as $raw) {
+                    $entry=json_decode($raw,true,64,JSON_THROW_ON_ERROR);
+                    foreach ([$entry,...$entry['versions']] as $v) if (isset($v['roster'][$id])) throw new \RuntimeException(\Joomla\CMS\Language\Text::_('COM_MATEMATE_SQUAD_HISTORY'));
+                    foreach ($entry['leaders']??[] as $l) if (in_array($id,[$l['captain'],$l['deputy']],true)) throw new \RuntimeException(\Joomla\CMS\Language\Text::_('COM_MATEMATE_SQUAD_HISTORY'));
+                }
+            }
             $db->setQuery('DELETE FROM #__matemate_model_history WHERE player_id='.$id)->execute();
             $db->setQuery('DELETE FROM #__matemate_ratings WHERE player_id='.$id)->execute();
             // Manual rating edits can exist before a player's first tournament;
@@ -551,6 +558,15 @@ final class MateMateService
                 if(!self::isSingle((object)['format'=>$format]))throw new \InvalidArgumentException('Ungültiger Einzelturniermodus.');
             } elseif ($data['tournament_type']!=='tandem'||self::isSingle((object)['format'=>$format])) throw new \InvalidArgumentException('Ungültige Turnierart.');
         }
+        if (isset($data['tournament_type'])) {
+            $ko=$format==='team_ko' || self::isSingleKnockout((object)['format'=>$format]);
+            if ((!$ko && !empty($data['ko_rules'])) || ($format!=='monster_whist' && !empty($data['whist_short']))
+                || (!empty($data['allow_repeats']) && (!str_starts_with($format,'monster_') || $format==='monster_whist'))
+                || ($data['tournament_type']==='tandem' && !in_array($data['discipline']??'tandem',['classic','tandem'],true))
+                || (isset($data['rounds']) && ($data['rounds']<1 || $data['rounds']>30))) {
+                throw new \InvalidArgumentException(\Joomla\CMS\Language\Text::_('COM_MATEMATE_SETUP_INVALID'));
+            }
+        }
         $nameMode=(int)($data['nickname_only']??(self::isSingle((object)['format'=>$format])?2:1));
         if (!in_array($nameMode,[0,1,2],true)) throw new \InvalidArgumentException('Ungültige Namensanzeige.');
         if (!isset(self::formats()[$format])) throw new \RuntimeException('Unbekannter Turniermodus.');
@@ -593,7 +609,7 @@ final class MateMateService
             'published' => !empty($data['published']) ? 1 : 0,
             'rule_profile'=>$profile,
             'rotation_config'=>$rotation===null?null:json_encode($rotation,JSON_THROW_ON_ERROR),
-            'ranking_config'=>json_encode((defined('JPATH_ROOT') ? RankingTemplates::preferred((object)['format'=>$format,'rule_profile'=>$profile]) : null) ?? ($profile?StrictRules::DEFAULTS:(str_starts_with($format,'monster_') ? ['active'=>Ranking::MONSTER,'info'=>[]] : Ranking::config((object)['format'=>$format]))),JSON_THROW_ON_ERROR),
+            'ranking_config'=>json_encode(Ranking::initial((object)['format'=>$format,'rule_profile'=>$profile],$data),JSON_THROW_ON_ERROR),
             'nickname_only' => $nameMode, 'prize_config'=>json_encode($prizes, JSON_THROW_ON_ERROR),
             'archived' => 0, 'status' => 'planned', 'created_by' => $userId,
             'created' => Factory::getDate()->toSql(), 'modified' => Factory::getDate()->toSql(),

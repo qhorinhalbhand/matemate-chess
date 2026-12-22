@@ -1,0 +1,15 @@
+[data-squads] { min-width:0; max-width:100%; overflow-wrap:anywhere; }
+[data-squads] :is(details,article) { padding:1rem; margin-block:1rem; border:1px solid var(--border-color, currentColor); border-radius:.5rem }
+[data-squads] summary { font-weight:600; cursor:pointer }
+[data-squads] :is(.mm-team-grid,.mm-team-form) { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr)); gap:1rem; align-items:end; margin-block:1rem }
+[data-squads] :is(input,label,select,button) { min-width:0; max-width:100%; white-space:normal }
+[data-squads] .mm-team-wide { grid-column:1/-1; min-width:0 }
+[data-squads] .mm-team-scroll { overflow:auto; max-height:60vh }
+[data-squads] .mm-team-scroll td { min-width:10rem }
+[data-squads] .mm-team-scroll th:first-child { position:sticky; left:0; min-width:9rem; background:var(--body-bg,Canvas) }
+[data-squads] [data-person]:not([hidden]) { display:flex; align-items:center; flex-wrap:wrap; gap:.6rem; padding:.5rem; border-bottom:1px solid currentColor }
+[data-squads] [data-person]>label:last-child { max-width:7rem; margin-inline-start:auto }
+@media print {
+    [data-squads] :is(nav,button,label,form), [data-squads] label:not(:has(:checked))+.mm-team-contact { display:none }
+    [data-squads] article { break-inside:avoid }
+}

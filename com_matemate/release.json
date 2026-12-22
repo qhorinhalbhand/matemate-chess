@@ -1,6 +1,6 @@
 {
-  "version": "1.1.0-rc.2",
-  "summary": "Test candidate for graphical access management, templates, chess diagrams, calendar, module and ICS. External file and database backup required.",
+  "version": "1.1.0-rc.3",
+  "summary": "Test candidate for club teams, seasonal rosters, match eligibility and revised tournament and calendar forms. External file and database backup required.",
   "security": 0,
   "php": "8.5.0",
   "mysql": "8.0.13",
