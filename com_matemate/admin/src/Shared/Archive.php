@@ -62,10 +62,15 @@ final class Archive
             + ['keep'=>10] + array_fill_keys(self::TRIGGERS,0);
     }
 
+    public static function due(int $hours,?int $age): bool
+    {
+        return $hours>0 && ($age===null || $age>=3600*$hours);
+    }
+
     public static function automatic(object $db, string $trigger): void
     {
         if (in_array($trigger,self::TRIGGERS,true) && self::policy($db)[$trigger]) {
-            self::checkpoint($db);
+            self::checkpoint($db,$trigger);
         }
     }
 
@@ -122,7 +127,7 @@ final class Archive
 
     public static function history(object $db): array
     {
-        return $db->setQuery('SELECT id,created,LENGTH(payload) AS bytes FROM #__matemate_archives ORDER BY id DESC')->loadAssocList('id');
+        return $db->setQuery('SELECT id,created,LENGTH(payload) AS bytes'.(defined('JPATH_ROOT')?',component_version,reason':'').' FROM #__matemate_archives ORDER BY id DESC')->loadAssocList('id');
     }
 
     public static function load(object $db, int $id): string
@@ -137,20 +142,23 @@ final class Archive
         return ArchiveZip::write(self::rows($db),'snapshot',self::key($db));
     }
 
-    public static function checkpoint(object $db): void
+    public static function checkpoint(object $db,string $trigger='safety'): void
     {
-        self::store($db,self::validateCapacity($db));
+        self::store($db,self::validateCapacity($db),$trigger);
     }
 
-    public static function store(object $db, string $bytes): void
+    public static function store(object $db, string $bytes,string $trigger='upload'): void
     {
         self::inspect($db,$bytes);
         $db->setQuery('INSERT INTO #__matemate_archives (created,payload) VALUES (UTC_TIMESTAMP(),'.$db->quote(base64_encode($bytes)).')')->execute();
         $id = (int)$db->insertid();
         ArchiveZip::check(self::load($db,$id)===$bytes);
+        if (defined('JPATH_ROOT')) {
+            $db->setQuery('UPDATE #__matemate_archives SET component_version='.$db->quote(ReleaseInfo::VERSION).',reason='.$db->quote($trigger).' WHERE id='.$id)->execute();
+        }
         // Only prune after a complete, verified write. At most ten local copies.
         $keep = min(10,max(2,(int)self::policy($db)['keep']));
-        foreach (array_slice(array_keys(self::history($db)),$keep) as $old) {
+        foreach (array_slice(array_keys(array_filter(self::history($db),static fn($item)=>($item['component_version']??ReleaseInfo::VERSION)===ReleaseInfo::VERSION)),$keep) as $old) {
             $db->setQuery('DELETE FROM #__matemate_archives WHERE id='.(int)$old)->execute();
         }
     }

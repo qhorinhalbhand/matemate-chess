@@ -255,6 +255,11 @@ return new class implements InstallerScriptInterface {
             id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, title VARCHAR(190) NOT NULL,
             definition LONGTEXT NOT NULL, uuid CHAR(36) NOT NULL DEFAULT (UUID()), UNIQUE KEY mm_template_uuid (uuid)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4')->execute();
+        foreach (['component_version'=>"VARCHAR(32) NOT NULL DEFAULT '1.1.0-rc.1'",'reason'=>"VARCHAR(24) NOT NULL DEFAULT 'legacy'"] as $field=>$definition) {
+            if (!$db->setQuery("SHOW COLUMNS FROM #__matemate_archives LIKE ".$db->quote($field))->loadObject()) {
+                $db->setQuery("ALTER TABLE #__matemate_archives ADD COLUMN $field $definition")->execute();
+            }
+        }
         if ($counts) $this->details .= ' chess960='.json_encode($counts);
         return true;
     }
