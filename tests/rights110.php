@@ -23,12 +23,12 @@ namespace Joomla\CMS\Component;
 use MateMate\Component\MateMate\Administrator\Shared\Rights;
 define('_JEXEC',1);
 class ComponentHelper {
-    public static array $bindings=[];
+    public static array $bindings=[], $policy=[];
     public static function getParams($component){return new self;}
-    public function get($key,$default=null){return self::$bindings;}
+    public function get($key,$default=null){return $key==='rights_bindings'?self::$bindings:self::$policy;}
 }
 class Account {
-    public bool $guest=false;
+    public bool $guest=false; public int $id=23;
     public array $groups=[10,20];
     public function getAuthorisedGroups(){return $this->groups;}
     public function authorise($action,$asset){return in_array($action,['matemate.run','core.manage'],true);}
@@ -97,4 +97,19 @@ foreach (Rights::PROFILES as $role=>$label) {
         check($code,$role!==1 && !$row['planned'] && $row['roles'][$role]==='+');
     }
 }
+ComponentHelper::$policy=['version'=>2,'roles'=>[16=>['base'=>7,'name'=>'Lead','changes'=>['E16'=>'-']]]];
+ComponentHelper::$bindings=[['user'=>23,'role'=>16,'tournament'=>[2]],['user'=>24,'role'=>7,'tournament'=>[2]]];
+check('E15',true,['tournament'=>2]);check('E16',false,['tournament'=>2]);
+check('E15',false,['tournament'=>3]);
+ComponentHelper::$bindings=[['group'=>10,'role'=>6,'area'=>[1]]];
+check('H04',true,['draft'=>true,'owner'=>23,'area'=>1]);
+check('H04',false,['draft'=>true,'owner'=>24,'area'=>1]);
+check('H06',false,['draft'=>true,'owner'=>23,'area'=>1]);
+ComponentHelper::$bindings=[['group'=>10,'role'=>5,'area'=>[1],'tournament'=>[2]]];
+foreach(['N04','N05','N06','N07'] as $c){check($c,false);check($c,true,['area'=>1]);check($c,false,['tournament'=>2]);}
+ComponentHelper::$bindings=[['group'=>10,'role'=>12]];
+check('H17',true);check('H18',true);check('A03',true);
+verify(\MateMate\Component\MateMate\Administrator\Shared\TournamentRules::canManagePlayers($u)===false,'calendar only');
+ComponentHelper::$bindings=[['user'=>23,'role'=>13]];
+verify(\MateMate\Component\MateMate\Administrator\Shared\TournamentRules::canManagePlayers($u),'central access');
 echo "Matrix and scope checks passed\n";

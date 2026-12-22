@@ -46,7 +46,7 @@ class DisplayController extends BaseController
                     'generate_round' => 'matemate.pair',
                     default => throw new \RuntimeException('Unbekannte Aktion.'),
                 };
-                if ($user->guest || !$user->authorise($permission, 'com_matemate')) {
+                if ($user->guest || !Rights::sport($user,$permission)) {
                     throw new \RuntimeException('Für diese Aktion fehlt die erforderliche Berechtigung.');
                 }
                 $tid = $input->post->getInt('tournament_id');

@@ -103,8 +103,8 @@ class AdminRenderer
             .'<button class="btn btn-primary">'.Text::_('COM_MATEMATE_SEED_SAVE').'</button></form></details>';
     }
 
-    private function canEdit(): bool { $u=Factory::getApplication()->getIdentity(); return $this->frontend ? Rules::canFrontendManage($u) : ($u->authorise('core.edit','com_matemate') || $u->authorise('matemate.organize','com_matemate')); }
-    private function canCorrect(): bool { $u=Factory::getApplication()->getIdentity(); return $this->frontend ? Rules::canFrontendManage($u) : ($u->authorise('matemate.correct','com_matemate') || $u->authorise('matemate.organize','com_matemate')); }
+    private function canEdit(): bool { $u=Factory::getApplication()->getIdentity(); return $this->frontend ? Rules::canFrontendManage($u) : (Rights::sport($u,'core.edit') || Rights::sport($u,'matemate.organize')); }
+    private function canCorrect(): bool { $u=Factory::getApplication()->getIdentity(); return $this->frontend ? Rules::canFrontendManage($u) : (Rights::sport($u,'matemate.correct') || Rights::sport($u,'matemate.organize')); }
     public function renderManagement(int $id): string
     {
         if (!Rules::canFrontendManage(Factory::getApplication()->getIdentity())) throw new \RuntimeException('Keine Berechtigung zur Turnierleitung.',403);
@@ -320,7 +320,7 @@ class AdminRenderer
                 .$this->eventFields($t->discipline ?? 'tandem', $t)
                 .'<button class="btn btn-primary">'.Text::_('COM_MATEMATE_EVENT_SAVE').'</button></form></details>';
         }
-        if(!$this->frontend&&$t->status!=='completed'&&$user->authorise('core.delete','com_matemate'))$html.='<form method="post" class="mb-3" onsubmit="return confirm(\'Turnier mit allen Paarungen und Ergebnissen endgültig löschen?\')">'.$this->form('delete_tournament','tournaments').'<input type="hidden" name="tournament_id" value="'.$id.'"><button class="btn btn-danger">Turnier löschen</button></form>';
+        if(!$this->frontend&&$t->status!=='completed'&&Rights::sport($user,'core.delete'))$html.='<form method="post" class="mb-3" onsubmit="return confirm(\'Turnier mit allen Paarungen und Ergebnissen endgültig löschen?\')">'.$this->form('delete_tournament','tournaments').'<input type="hidden" name="tournament_id" value="'.$id.'"><button class="btn btn-danger">Turnier löschen</button></form>';
         return $html;
     }
     private function prizeControls(object $t): string
@@ -562,7 +562,7 @@ class AdminRenderer
         $year = PickerAge::year();
         $html.='<div class="card matemate-player-list" data-picker="players"><div class="card-header">Spielerbestand ('.count($list).')</div><div class="p-2">'.PlayerPicker::controls($list,$year).'</div><div class="table-responsive"><table class="table table-sm table-striped mb-0"><thead><tr><th>Name / Kampfname</th><th>Jahrgang</th><th>Geschlecht</th><th>DWZ</th><th>Tandem-ELO</th><th>Chess960-ELO</th><th>Status</th><th>Aktionen</th></tr></thead><tbody>';
         foreach($list as $x)$html.=PlayerPicker::row($x,$year,$x->dwz ?? 0,$states[$x->id]).'<td>'.S::h($x->first_name.' '.$x->last_name).($x->nickname!==''?' <small>('.S::h($x->nickname).')</small>':'').(!empty($x->club)?'<br><small>'.S::h($x->club).'</small>':'').'</td><td>'.S::h((int)($x->birth_year??0)?:'–').'</td><td>'.S::h(PlayerPicker::gender($x)).'</td><td>'.(int)$x->dwz.'</td><td>'.Ratings::number($states[$x->id]['openskill']).'</td><td>'.Ratings::number($states[$x->id]['glicko2']).'</td><td>'.((int)$x->active?'Aktiv':'Inaktiv').'<br>'.PlayerProfile::label($x->membership_status)
-            .'<br>DSB · '.PlayerProfile::label($x->linkStatus['dsb']).'<br>FIDE · '.PlayerProfile::label($x->linkStatus['fide']).'</td><td><a class="btn btn-sm btn-primary" href="'.$this->url('players',(int)$x->id).'">Bearbeiten</a>'.($can('B09',$x->id) && $user->authorise('core.delete','com_matemate')?'<form method="post" class="d-inline" onsubmit="return confirm(\'Spieler/-in löschen?\')">'.$this->form('delete_player','players').'<input type="hidden" name="id" value="'.(int)$x->id.'"><button class="btn btn-sm btn-danger">Löschen</button></form>':'').'</td></tr>';
+            .'<br>DSB · '.PlayerProfile::label($x->linkStatus['dsb']).'<br>FIDE · '.PlayerProfile::label($x->linkStatus['fide']).'</td><td><a class="btn btn-sm btn-primary" href="'.$this->url('players',(int)$x->id).'">Bearbeiten</a>'.($can('B09',$x->id) && Rights::sport($user,'core.delete')?'<form method="post" class="d-inline" onsubmit="return confirm(\'Spieler/-in löschen?\')">'.$this->form('delete_player','players').'<input type="hidden" name="id" value="'.(int)$x->id.'"><button class="btn btn-sm btn-danger">Löschen</button></form>':'').'</td></tr>';
         if(!$list)$html.='<tr><td colspan="8">Noch keine Spieler.</td></tr>';
         return $html.'</tbody></table></div></div>';
     }

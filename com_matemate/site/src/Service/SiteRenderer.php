@@ -273,7 +273,7 @@ class SiteRenderer
             $html='<div class="matemate-back"><a href="'.$this->url('tournaments').'">Zur Turnierübersicht</a></div><section class="matemate-title"><h2>'.S::h($t->title).'</h2><p>'.S::h(S::formatLabel($t)).' · '.S::h(EventDetails::summary($t)).' · '.S::h(R::modeLabel($t->rating_mode)).'</p></section>'.$offers.'<h3>Teilnehmer ('.count($participants).')</h3><div class="matemate-table-wrap"><table class="matemate-table"><thead><tr><th>Spieler/-in</th><th>'.Ratings::seedLabel($t).' bei Anmeldung</th></tr></thead><tbody>';
             foreach($participants as $p) $html.='<tr><td>'.$name((int)$p->player_id).(!(int)$p->tournament_active?' <small>(pausiert)</small>':'').((int)$p->entry_round>1?' <small>(ab Runde '.(int)$p->entry_round.')</small>':'').'</td><td>'.Ratings::seedValue($t,$p).'</td></tr>';
             $allowed=(bool)$t->published&&!(int)$t->archived&&!$user->guest;
-            return $html.'</tbody></table></div>'.$prizes.SingleRenderer::games($t,$name,Route::_('index.php?option=com_matemate&view=tournament&id='.$id,false),false,$allowed&&$can('E08')&&$can('E09')&&$user->authorise('matemate.report','com_matemate'),$allowed&&$can('E09')&&$user->authorise('matemate.correct','com_matemate'),$allowed&&$can('E02')&&$user->authorise('matemate.pair','com_matemate'),false);
+            return $html.'</tbody></table></div>'.$prizes.SingleRenderer::games($t,$name,Route::_('index.php?option=com_matemate&view=tournament&id='.$id,false),false,$allowed&&$can('E08')&&$can('E09')&&Rights::sport($user,'matemate.report'),$allowed&&$can('E09')&&Rights::sport($user,'matemate.correct'),$allowed&&$can('E02')&&Rights::sport($user,'matemate.pair'),false);
         }
 
         $standings = S::standings($id);
@@ -293,7 +293,7 @@ class SiteRenderer
         $latest = BergerSchedule::reportRound($t,$rounds);
         $open = false;
         foreach ($matches as $m) if (!$m->winner_team_id) $open = true;
-        $canPair = $can('E02') && (bool) $t->published && !(int) $t->archived && $t->status !== 'completed' && !$user->guest && $user->authorise('matemate.pair', 'com_matemate');
+        $canPair = $can('E02') && (bool) $t->published && !(int) $t->archived && $t->status !== 'completed' && !$user->guest && Rights::sport($user,'matemate.pair');
         $teamLabels=[];
         if ($t->format==='team_ko') foreach ($standings as $row) {
             $names=[];
@@ -331,8 +331,8 @@ class SiteRenderer
         }
         $html .= '</tbody></table></div></section><section class="matemate-section"><h3>Paarungen und Ergebnisse</h3><p class="matemate-seat-rule"><strong>Sitzplatzwahl:</strong> Team 2 wählt zuerst (rechts), Team 1 wählt danach (links). Die Partner spielen an verschiedenen Brettern mit entgegengesetzten Farben. Die Reihenfolge der Namen legt keine Sitzplätze fest.</p>';
         if ($rounds) $html.='<p class="small">'.Text::_('COM_MATEMATE_DRAW_NOTE').'</p>';
-        $canReport = $can('E08') && (bool) $t->published && $t->status !== 'completed' && !$user->guest && $user->authorise('matemate.report', 'com_matemate');
-        $canCorrect = $can('E09') && (bool)$t->published && $t->status !== 'completed' && !$user->guest && $user->authorise('matemate.correct','com_matemate');
+        $canReport = $can('E08') && (bool) $t->published && $t->status !== 'completed' && !$user->guest && Rights::sport($user,'matemate.report');
+        $canCorrect = $can('E09') && (bool)$t->published && $t->status !== 'completed' && !$user->guest && Rights::sport($user,'matemate.correct');
         foreach ($rounds as $round) {
             $html .= '<details class="matemate-round"'.(BergerSchedule::fixed($t)||(int)$round->round_no===$latest?' open':'').'><summary>' . S::teamRoundLabel($t,(int)$round->round_no) . '</summary>';
             foreach ($matches as $m) {

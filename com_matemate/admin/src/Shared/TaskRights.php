@@ -25,8 +25,8 @@ final class TaskRights
         $scope=['tournament'=>$tid];
         $codes=match($task){
             'save_player'=>$id?'B07':'B06','delete_player'=>'B09',
-            'save_venue'=>$id?'I04':'I03','delete_venue'=>'I06',
-            'save_opening'=>$id?'J03':'J02','delete_opening'=>'J04',
+            'save_venue'=>$id?'I04':'I03','status_venue'=>'I05','delete_venue'=>'I06',
+            'save_opening'=>$id?'J01 J03':'J01 J02','delete_opening'=>'J01 J04',
             'create_tournament','create_consolation'=>'C02',
             'rename_event','change_nickname_only'=>'C03',
             'change_comment'=>'C03 E19 J05',
@@ -59,7 +59,7 @@ final class TaskRights
             if ($post->getInt('event_id')) $scope['tournament']=$post->getInt('event_id');
         }
         if (in_array($task,['save_player','delete_player'],true)) $scope=[];
-        if (in_array($task,['save_venue','delete_venue'],true)) $scope=['venue'=>$id];
+        if (in_array($task,['save_venue','status_venue','delete_venue'],true)) $scope=['venue'=>$id];
         if ($task==='change_ranking' && $post->getString('ranking_title')!=='') $codes.=' J07';
         if ($task==='create_tournament') {
             $scope=[];

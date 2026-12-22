@@ -20,12 +20,53 @@ final class Rights
             [$code,$area,$name]=$fields;
             if (count($fields)!==18 || isset($matrix[$code])) throw new \LogicException('Invalid permissions matrix');
             $roles=array_combine(range(1,15),array_slice($fields,3));
-            $planned=in_array($code[0],['H','K','O'],true)
-                || in_array($code,['A02','C04','C08','C18','C19','C20','D05','D08','F06','G09','G10','J08','J09','L08'],true);
+            $planned=in_array($code[0],['K','O'],true)
+                || in_array($code,['A02','C08','D05','D08','F06','G09','G10','L08'],true);
             $matrix[$code]=compact('area','name','roles','planned');
         }
         if (count($matrix)!==220) throw new \LogicException('Incomplete permissions matrix');
         return $rows=$matrix;
+    }
+
+    public static function policy(): array
+    {
+        if (!class_exists(ComponentHelper::class)) return [];
+        $value=ComponentHelper::getParams('com_matemate')->get('rights_policy',[]);
+        return (array)json_decode(json_encode($value,JSON_THROW_ON_ERROR),true,32,JSON_THROW_ON_ERROR);
+    }
+
+    public static function central(): bool
+    {
+        return (self::policy()['version']??0)===2 && self::configured();
+    }
+
+    /** Joomla distinguishes an inherited unset rule (null) from a veto (false). */
+    public static function denied(object $user,string $action): bool
+    {
+        if (!class_exists(\Joomla\CMS\Access\Access::class)) return false;
+        $ids=array_merge($user->getAuthorisedGroups(),[-(int)$user->id]);
+        return \Joomla\CMS\Access\Access::getAssetRules('com_matemate',true,true)->allow($action,$ids)===false;
+    }
+
+    public static function sport(object $user,string $action): bool
+    {
+        return self::central() ? !($user->guest??false) && !self::denied($user,$action)
+            : (bool)$user->authorise($action,'com_matemate');
+    }
+
+    public static function veto(string $code): ?string
+    {
+        return match($code) {
+            'A03','F01'=>'matemate.run',
+            'B06','B17','B18','C02','C04','I03','J02','J07'=>'core.create',
+            'B09','C06','C07','C08','I06','J04','J09','C19','H10'=>'core.delete',
+            'E08'=>'matemate.report','E02','E03'=>'matemate.pair','E04','E07','E09','E11'=>'matemate.correct',
+            default=>match($code[0]){
+                'G','H','I'=>in_array($code,['H01','H02','I01'],true)?null:'matemate.organize',
+                'B','C','D','E','J'=>in_array($code,['B01','B02','B03','B04','B05','B13','B20','C01','J01','J06'],true)?null:'core.edit',
+                default=>null,
+            },
+        };
     }
 
     public static function bindings(): ?array
@@ -45,13 +86,16 @@ final class Rights
         return self::sources($user,$code,$context)!==[];
     }
 
-    public static function sources(object $user,string $code,array $context=[],?array $preview=null): array
+    public static function sources(object $user,string $code,array $context=[],?array $preview=null,?array $policy=null): array
     {
         $row=self::matrix()[$code]??null;
         if (!$row || $row['planned']) return [];
-        if (in_array($code,['A01','B01'],true) && ($context['public']??false)===true) return ['P'];
+        if (in_array($code,['A01','B01','H01'],true) && ($context['public']??false)===true) return ['P'];
         if ($user->guest??false) return [];
         $acl=static fn(string $action)=>$user->authorise($action,'com_matemate');
+        $policy??=self::policy();
+        if (($policy['version']??0)===2 && ($action=self::veto($code)) && self::denied($user,$action)) return [];
+        if ($code==='A04' && !$acl('core.manage')) return [];
         if ($acl('core.admin')) return ['Joomla core.admin'];
         if ($code==='N08' || ($code==='A04' && !$acl('core.manage'))) return [];
         $bindings=$preview??self::bindings();
@@ -66,11 +110,12 @@ final class Rights
                     default=>$acl('matemate.organize'),
                 },
                 'J'=>match($code){
-                    'J04'=>$acl('core.delete'),
-                    'J02'=>$acl('core.create') || $acl('matemate.organize'),
-                    'J03'=>$acl('core.edit') || $acl('matemate.organize'),
+                    'J04','J09'=>$acl('core.delete'),
+                    'J02','J07'=>$acl('core.create') || $acl('matemate.organize'),
+                    'J03','J08'=>$acl('core.edit') || $acl('matemate.organize'),
                     default=>$acl('core.manage'),
                 },
+                'H'=>$code==='H02'?($context['internal']??false):$acl('matemate.organize'),
                 'G'=>$acl('matemate.organize'),
                 'B'=>match($code){
                     'B06'=>$acl('core.create'),
@@ -88,9 +133,15 @@ final class Rights
         foreach ($bindings as $binding) {
             $role=$binding['role']??0;
             $group=$binding['group']??0;
-            if (!is_int($role) || $role===1 || $group<=0 || !in_array($group,$groups,true)) continue;
-            $scope=$row['roles'][$role]??'-';
-            if ($role===8 && $code==='E14' && ($binding['delegate']??false)!==true) continue;
+            $uid=$binding['user']??0;
+            if ($uid ? ($group || $uid!==($user->id??null)) : ($group<=0 || !in_array($group,$groups,true))) continue;
+            $custom=$policy['roles'][$role]??[];
+            $base=$custom['base']??$role;
+            if (!is_int($role) || $base<2 || $base>15 || $role<2) continue;
+            $scope=$custom['changes'][$code]??$row['roles'][$base];
+            if ($base===8 && $code==='E14' && ($binding['delegate']??false)!==true) continue;
+            if ($base===5 && str_starts_with($code,'N') && !in_array(1,$binding['area']??[],true)) continue;
+            if ($base===5 && str_starts_with($code,'N') && ($context['area']??0)!==1) continue;
             if (in_array($code,$binding['omit']??[],true)) continue;
             $matches=match($scope){
                 '+'=>true,
@@ -104,7 +155,7 @@ final class Rights
                     && ($user->id??0)>0 && $user->id===($context['owner']??null),
                 default=>false,
             };
-            if ($matches) $grants[]='#'.$group.' · '.self::PROFILES[$role].' ('.$scope.')';
+            if ($matches) $grants[]=($uid?'@':'#'.$group).' · '.($custom['name']??self::PROFILES[$base]).' ('.$scope.')';
         }
         return $grants;
     }
@@ -112,7 +163,7 @@ final class Rights
     private static function assigned(array $binding,array $context): bool
     {
         $found=false;
-        foreach (['tournament','series','player','team','venue','area'] as $type) {
+        foreach (['tournament','series','player','team','venue','area','calendar'] as $type) {
             if (!array_key_exists($type,$context)) continue;
             $id=$context[$type];
             if (!is_int($id) || $id<1 || !in_array($id,$binding[$type]??[],true)) return false;
