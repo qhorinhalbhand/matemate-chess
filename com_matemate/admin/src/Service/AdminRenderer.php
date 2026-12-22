@@ -390,6 +390,7 @@ class AdminRenderer
             'players'=>Rules::canManagePlayers($user) && (!$configured || $can('B02')),
             'tournaments'=>!$configured || $can('C01') || $can('C02') || Rights::allows($user,'C02',['area'=>1]),
             'series'=>Rules::canManageSeries($user) && (!$configured || $can('G01')),
+            'squads'=>method_exists(Rights::class,'teamAccess') && Rights::teamAccess($user),
             'calendar'=>class_exists(ClubCalendar::class) && ClubCalendar::canManage(),
             'master'=>$can('I02') || $can('J01') || $can('J06'),
             'data'=>class_exists(DataPanel::class) && DataPanel::visible($user),
@@ -405,6 +406,7 @@ class AdminRenderer
             'series'=>$this->series($id),
             'data'=>DataPanel::render(S::db()),
             'rights'=>RightsPanel::render($user),
+            'squads'=>\MateMate\Component\MateMate\Administrator\Shared\Squads::render(),
             'calendar'=>ClubCalendar::admin(),
             default=>$this->dashboard(),
         };

@@ -119,7 +119,10 @@ class SiteRenderer
         $showCalendar=!class_exists(\Joomla\CMS\Component\ComponentHelper::class) ||
             \Joomla\CMS\Component\ComponentHelper::getParams('com_matemate')->get('calendar_tab',1);
         $calendarTab=$showCalendar?'<a href="'.$this->url('calendar').'">'.Text::_('COM_MATEMATE_CLUB_CALENDAR').'</a>':'';
+        if (method_exists(\MateMate\Component\MateMate\Administrator\Shared\Rights::class,'teamAccess') && \MateMate\Component\MateMate\Administrator\Shared\Rights::teamAccess(Factory::getApplication()->getIdentity()))
+            $calendarTab.='<a href="'.$this->url('squads').'">'.Text::_('COM_MATEMATE_SQUADS').'</a>';
         $body = match ($view) {
+            'squads'=>\MateMate\Component\MateMate\Administrator\Shared\Squads::render(),
             'calendar' => \MateMate\Component\MateMate\Administrator\Shared\ClubCalendar::site(),
             'tournament' => $this->tournament($id),
             'series' => $this->series($id),

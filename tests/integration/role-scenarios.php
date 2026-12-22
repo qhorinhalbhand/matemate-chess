@@ -58,7 +58,7 @@ if ($stage==='prepare') {
     $team=$record('team',['number'=>1,'youth'=>0,'age'=>0]);
     $player=(int)$players[0];
     $entry=$record('entry',compact('team','season')+['level'=>1,'boards'=>1,'number'=>1,'profile'=>'free',
-        'lowest'=>1,'stage'=>'active','roster'=>[$player=>['name'=>'Test','dwz'=>1500,'rank'=>1,'order'=>1]],'versions'=>[]]);
+        'lowest'=>1,'stage'=>'active','roster'=>[$player=>['name'=>'Test','dwz'=>1500,'rank'=>1,'order'=>1]],'system'=>'free','group'=>'QA','versions'=>[['since'=>'2026-08-01','roster'=>[$player=>['name'=>'Test','dwz'=>1500,'rank'=>1,'order'=>1]]]]]);
     $fixture=$record('fixture',compact('entry')+['date'=>'2027-02-01','time'=>'14:00','state'=>'draft',
         'available'=>[],'line'=>[],'round'=>'1']);
     echo json_encode([...$events,$team,$season,$entry,$fixture,$player],JSON_THROW_ON_ERROR).PHP_EOL;

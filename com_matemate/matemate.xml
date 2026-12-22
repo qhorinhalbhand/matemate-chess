@@ -43,6 +43,7 @@
       <menu view="players">COM_MATEMATE_PLAYERS</menu>
       <menu view="tournaments">COM_MATEMATE_TOURNAMENTS</menu>
       <menu view="series">COM_MATEMATE_SERIES</menu>
+      <menu view="squads">COM_MATEMATE_SQUADS</menu>
       <menu view="calendar">COM_MATEMATE_CLUB_CALENDAR</menu>
       <menu view="master">COM_MATEMATE_MASTER</menu>
       <menu view="data">COM_MATEMATE_DATA</menu>

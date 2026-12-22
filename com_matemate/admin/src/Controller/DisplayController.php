@@ -32,6 +32,7 @@ class DisplayController extends BaseController
             throw new \RuntimeException('Keine Berechtigung zur Verwaltung von MateMate Chess.', 403);
         }
         if (Rights::configured()) TaskRights::demand($app->getIdentity(),'A04');
+        if ($task==='squads_save') {\MateMate\Component\MateMate\Administrator\Shared\Squads::submit();return $this;}
         if ($task !== '') {
             $seriesAction = in_array($task, ['series_save', 'series_link', 'series_unlink', 'series_archive', 'series_unarchive'], true);
             $seriesId = $input->post->getInt('series_id', 0);

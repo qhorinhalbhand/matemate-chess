@@ -9,7 +9,7 @@ use Joomla\CMS\Menu\AbstractMenu;
 /** Select a matching native Joomla menu item; preserve detail identities in SEF routes. */
 final class Router implements RouterInterface
 {
-    private const LISTS = ['tournaments', 'archive', 'serieslist', 'seriesarchive', 'runningseries', 'players', 'ranking', 'manage', 'calendar'];
+    private const LISTS = ['tournaments', 'archive', 'serieslist', 'seriesarchive', 'runningseries', 'players', 'ranking', 'manage', 'squads', 'calendar'];
     private const DETAILS = ['tournament', 'player', 'manage', 'series'];
 
     public function __construct(private AbstractMenu $menu) {}
