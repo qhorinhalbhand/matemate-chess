@@ -106,7 +106,11 @@ for scenario in 1.0.7 1.1.0-rc.1 active; do
   server=$!
   trap 'kill "$server" 2>/dev/null || true' EXIT
   sleep 1
+  kill -0 "$server"
   MM_QA_FROM="$base" python tests/integration/upgrade-browser.py http://127.0.0.1:$port dist/*.zip --synthetic-local-test
+  kill "$server"
+  wait "$server" || true
+  trap - EXIT
   check_web_log "$upgrade.server.log"
   php tests/integration/platform-ci.php "$upgrade" "$1" "$2" compare > "$upgrade.after"
   diff -u "$upgrade.before" "$upgrade.after"
