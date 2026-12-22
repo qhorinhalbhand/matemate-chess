@@ -1,0 +1,33 @@
+ .matemate-admin .mm-tabs {
+ display:flex; flex-wrap:wrap; gap:.4rem; margin-block: .5rem 1rem;
+}
+.matemate-admin .mm-tabs :is(a,button) {
+ display:inline-flex; align-items:center; justify-content:center;
+ color:#143451; background:#edf5ff; border:1px solid #536a82;
+ padding:.45rem .8rem; min-height:2.6rem; border-radius:.35rem; text-decoration:none;
+ font:inherit; font-weight:600; white-space:normal; overflow-wrap:anywhere; max-width:100%;
+}
+.matemate-admin .mm-tabs :is(a,button):is(:hover,[aria-current=page],[aria-selected=true]) {
+ color:white; background:#074f75; text-decoration:underline; text-underline-offset:.25em;
+}
+.matemate-admin .mm-tabs :is([aria-current=page],[aria-selected=true]) {box-shadow:inset 0 -4px #ffcd52;}
+[data-bs-theme=dark] .matemate-admin .mm-tabs :is(a,button){color:#fff;background:#23384d;border-color:#acc4db}
+[data-bs-theme=dark] .matemate-admin .mm-tabs :is(a,button):is(:hover,[aria-current=page],[aria-selected=true]){background:#005277}
+.matemate-admin :is(.mm-tabs,[data-mm-list],.mm-editor) :focus-visible {outline:3px solid #005778;outline-offset:3px;}
+[data-bs-theme=dark] .matemate-admin :is(.mm-tabs,[data-mm-list],.mm-editor) :focus-visible{outline-color:#ffcf56}
+.matemate-admin :is([data-mm-list],.mm-editor) :is(input,textarea,select){max-width:100%; min-width:0}
+.matemate-admin :is([data-mm-list],.mm-editor) :is(th,td){overflow-wrap:anywhere;white-space:normal}
+.matemate-admin [data-mm-list] [data-mm-sort]{background:transparent;color:inherit;border:0;text-decoration:underline}
+.matemate-admin .mm-editor {max-width:68rem; padding:1rem; border:1px solid currentColor;border-radius:.5rem;margin-bottom:1rem}
+.matemate-admin .mm-editor label {display:block;margin-block:.6rem}
+.matemate-admin .mm-editor button,.matemate-admin [data-mm-pages] button{margin:.25rem}
+.matemate-admin [data-mm-pages]{margin:1rem 0}
+.matemate-admin .mm-fields {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr));gap:.75rem}
+.matemate-admin [hidden]{display:none!important}
+@media(max-width: 760px){
+ .matemate-admin [data-mm-list] :is(table,tbody,thead,tr,td,th){display:block;width:100%;max-width:100%}
+ .matemate-admin [data-mm-list] tr {padding:.4rem;border-bottom:1px solid currentColor}
+ .matemate-admin [data-mm-list] thead tr {display:flex;flex-wrap:wrap}
+ .matemate-admin [data-mm-list] th {width:auto}
+ .matemate-admin [data-mm-list] :is(a,button){white-space:normal;max-width:100%}
+}

@@ -1,0 +1,111 @@
+<?php
+namespace MateMate\Component\MateMate\Administrator\Shared;
+
+\defined('_JEXEC') or die;
+
+use DateTimeImmutable as Date;
+use DateTimeZone as Zone;
+
+final class CalendarDates
+{
+    public static function matches(array $ids,array $filters,array $groups): bool
+    {
+        $required=[];
+        foreach ($filters as $id) {
+            if (!isset($groups[$id])) return false;
+            $required[$groups[$id]][]=$id;
+        }
+        foreach ($required as $set) if (!array_intersect($ids,$set)) return false;
+        return true;
+    }
+
+    public static function overlaps(array $p,string $first,string $last): bool
+    {
+        return $p['start']<=$last && $p['end']>=$first;
+    }
+
+    public static function local(string $day,string $time=''): Date
+    {
+        $value=$day.' '.($time?:'00:00');
+        $dt=Date::createFromFormat('!Y-m-d H:i',$value,new Zone('Europe/Berlin'));
+        if (!$dt || $dt->format('Y-m-d H:i')!==$value) throw new \DomainException('COM_MATEMATE_CC_DATE');
+        return $dt;
+    }
+
+    public static function repeat(array $p,string $rule,int $count): array
+    {
+        $start=self::local($p['start']);
+        $duration=$start->diff(self::local($p['end']));
+        $day=(int)$start->format('j');
+        $first=$start->modify('first day of this month');
+        $out=[];
+        if ($count<1 || $count>366) throw new \DomainException('COM_MATEMATE_CC_DATE');
+        for ($i=0; count($out)<$count; $i++) {
+            $month=$first->modify("+$i months");
+            $next=match($rule) {
+                'weekly'=>$start->modify("+$i weeks"),
+                'fortnight'=>$start->modify('+'.(2*$i).' weeks'),
+                'ordinal'=>$month->modify('+'.((7+$start->format('N')-$month->format('N'))%7+7*intdiv($day-1,7)).' days'),
+                'monthly'=>$month->modify('+'.($day-1).' days'),
+                'annual'=>$start->modify("+$i years"),
+                default=>throw new \DomainException('COM_MATEMATE_CC_DATE'),
+            };
+            if (in_array($rule,['ordinal','monthly'],true) && $month->format('m')!==$next->format('m')) continue;
+            if ($rule==='annual' && $next->format('m')!==$start->format('m')) continue;
+            $part=$p;
+            if ($i) $part['uid']=bin2hex(random_bytes(12));
+            $part['start']=$next->format('Y-m-d');
+            $part['end']=$next->add($duration)->format('Y-m-d');
+            self::local($part['start'],$part['time']);
+            self::local($part['end'],$part['until']);
+            $out[]=$part;
+        }
+        return $out;
+    }
+
+    private static function escape(string $value): string
+    {
+        return strtr($value,["\\"=>"\\\\","\r"=>' ',"\n"=>"\\n",','=>"\\,",';'=>"\\;"]);
+    }
+
+    public static function feed(array $events,string $host): string
+    {
+        $utc=new Zone('UTC');
+        $lines=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//MateMate//Club Calendar//EN','CALSCALE:GREGORIAN'];
+        foreach ($events as $e) {
+            $status=$e['status'];
+            $lines[]='BEGIN:VEVENT';
+            $lines[]='UID:'.$e['id'].'-'.$e['uid'].'@'.$host;
+            $lines[]='DTSTAMP:'.gmdate('Ymd\THis\Z');
+            $lines[]='SEQUENCE:'.(int)$e['revision'];
+            $lines[]='STATUS:'.match($status){'cancelled'=>'CANCELLED','tentative'=>'TENTATIVE',default=>'CONFIRMED'};
+            $lines[]='SUMMARY:'.self::escape(($status==='moved'?($e['caption']??'').' · ':'').$e['title']);
+            $lines[]='LOCATION:'.self::escape($e['location']);
+            $lines[]='DESCRIPTION:'.self::escape($e['description']);
+            if ($e['time']==='') {
+                $lines[]='DTSTART;VALUE=DATE:'.str_replace('-','',$e['start']);
+                $lines[]='DTEND;VALUE=DATE:'.self::local($e['end'])->modify('+1 day')->format('Ymd');
+            } else {
+                $lines[]='DTSTART:'.self::local($e['start'],$e['time'])->setTimezone($utc)->format('Ymd\THis\Z');
+                if ($e['until'] || $e['end']!==$e['start']) {
+                    $end=self::local($e['end'],$e['until']);
+                    if (!$e['until']) $end=$end->modify('+1 day');
+                    $lines[]='DTEND:'.$end->setTimezone($utc)->format('Ymd\THis\Z');
+                }
+            }
+            $lines[]='END:VEVENT';
+        }
+        $lines[]='END:VCALENDAR';
+        $out='';
+        foreach ($lines as $line) {
+            while (strlen($line)>75) {
+                $length=75;
+                while ((ord($line[$length])&192)===128) $length--;
+                $out.=substr($line,0,$length)."\r\n";
+                $line=' '.substr($line,$length);
+            }
+            $out.=$line."\r\n";
+        }
+        return $out;
+    }
+}

@@ -131,7 +131,7 @@ final class TournamentRules
     public static function permissionForTask(string $task, int $playerId = 0): string
     {
         return match ($task) {
-            'save_venue'=>'matemate.organize',
+            'save_venue','status_venue'=>'matemate.organize',
             'delete_venue'=>'core.delete',
             'save_opening', 'save_player' => $playerId > 0 ? 'core.edit' : 'core.create',
             'create_tournament' => 'core.create',
@@ -150,13 +150,15 @@ final class TournamentRules
     public static function canAdminTask(object $user, string $task, int $playerId = 0): bool
     {
         if (($user->guest ?? false) || !$user->authorise('core.manage', 'com_matemate')) return false;
-        if (in_array($task,['save_venue','delete_venue'],true)) {
+        if (in_array($task,['save_venue','status_venue','delete_venue'],true)) {
             if (Rights::configured()) {
-                return Rights::allows($user,'I02') && Rights::allows($user,$task==='delete_venue'?'I06':($playerId?'I04':'I03'),['venue'=>$playerId])
-                    && ($task!=='delete_venue' || $user->authorise('core.delete','com_matemate'));
+                return Rights::allows($user,'I02') && Rights::allows($user,$task==='delete_venue'?'I06':($task==='status_venue'?'I05':($playerId?'I04':'I03')),['venue'=>$playerId])
+                    && ($task!=='delete_venue' || Rights::sport($user,'core.delete'));
             }
-            return self::canManageSeries($user) && ($task==='save_venue' || $user->authorise('core.delete','com_matemate'));
+            return self::canManageSeries($user) && ($task!=='delete_venue' || Rights::sport($user,'core.delete'));
         }
+        // TaskRights checks the concrete object and fields in TournamentActions.
+        if (Rights::central()) return Rights::allows($user,'A04');
         $permission = self::permissionForTask($task, $playerId);
         if ($user->authorise($permission, 'com_matemate')) return true;
         if (in_array($task, ['save_player','delete_player','delete_tournament'], true)) return false;
@@ -167,18 +169,18 @@ final class TournamentRules
     public static function canManageSeries(object $user): bool
     {
         return !($user->guest ?? false) && $user->authorise('core.manage', 'com_matemate')
-            && $user->authorise('matemate.organize', 'com_matemate');
+            && (Rights::central()?Rights::allows($user,'G01'):$user->authorise('matemate.organize', 'com_matemate'));
     }
 
     public static function canManagePlayers(object $user): bool
     {
         return !($user->guest ?? false) && $user->authorise('core.manage','com_matemate')
-            && ($user->authorise('core.create','com_matemate') || $user->authorise('core.edit','com_matemate') || $user->authorise('core.delete','com_matemate'));
+            && (Rights::central()?Rights::allows($user,'B02'):$user->authorise('core.create','com_matemate') || $user->authorise('core.edit','com_matemate') || $user->authorise('core.delete','com_matemate'));
     }
 
     public static function canFrontendManage(object $user): bool
     {
-        return !($user->guest ?? false) && (!Rights::configured() || Rights::allows($user,'A03')) && ($user->authorise('matemate.run','com_matemate') || $user->authorise('matemate.organize','com_matemate'));
+        return !($user->guest ?? false) && (!Rights::configured() || Rights::allows($user,'A03')) && (Rights::central() || $user->authorise('matemate.run','com_matemate') || $user->authorise('matemate.organize','com_matemate'));
     }
 
     public static function canFrontendTask(object $user, string $task): bool

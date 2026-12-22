@@ -13,7 +13,7 @@ namespace {
     }
     $router=new \MateMate\Component\MateMate\Site\Service\Router($menu);
     $checks=[];
-    foreach (['serieslist', 'seriesarchive','runningseries'] as $view) {
+    foreach (['serieslist', 'seriesarchive','runningseries','calendar'] as $view) {
         $query = $router->preprocess(['option'=>'com_matemate', 'view'=>$view]);
         $segments = $router->build($query);
         $checks[$view.' roundtrips under the default menu'] = $router->parse($segments) === ['view'=>$view] && $segments === [];

@@ -196,7 +196,7 @@ final class CatalogPanel
                     CatalogService::clear($source);
                     break;
                 case 'catalog_club':
-                    if (!$user->authorise('core.create', 'com_matemate')) throw new DomainException('COM_MATEMATE_CATALOG_DENIED');
+                    if (!Rights::sport($user,'core.create')) throw new DomainException('COM_MATEMATE_CATALOG_DENIED');
                     $club = self::decodeClub($post->getCmd('club_key',''));
                     if (!$club) throw new DomainException('COM_MATEMATE_CATALOG_INVALID');
                     $ids = $post->getString('club_ids','');
@@ -207,7 +207,7 @@ final class CatalogPanel
                         false);
                     return Text::sprintf('COM_MATEMATE_CATALOG_CLUB_REPORT',...$counts);
                 case 'catalog_create':
-                    if (!$user->authorise('core.create', 'com_matemate')) throw new DomainException('COM_MATEMATE_CATALOG_DENIED');
+                    if (!Rights::sport($user,'core.create')) throw new DomainException('COM_MATEMATE_CATALOG_DENIED');
                     $created = CatalogService::create($source, $id, $post->getCmd('digest'), $post->getString('first_name'), $post->getString('last_name'));
                     $post->set('return_id', $created);
                     break;
@@ -373,7 +373,7 @@ final class CatalogPanel
             $html.='<a class="btn btn-primary mb-3" href="index.php?option=com_matemate&amp;view=players&amp;catalog_review=1">'.self::t('PREVIEW').'</a>';
             if ($review) $html.=self::preview();
         }
-        $create=$user->authorise('core.create','com_matemate') && self::permits($user,['B06','B14']);
+        $create=Rights::sport($user,'core.create') && self::permits($user,['B06','B14']);
         if ($create && Rights::allows($user,'B18')) $html .= self::clubPanel($input);
         $profile = null;
         if ($player && ($profile = MateMateService::player($player))) {

@@ -1,5 +1,30 @@
 # MateMate Chess · Vereinshandbuch / User guide
 
+## 1.1.0-rc.2 · Abnahme auf dem Testserver
+
+1. Vor dem Update extern sichern. [Berechtigungen](rechte110.md) zuerst mit einer zweiten Sitzung prüfen. Änderungen als Entwurf speichern und erst nach Kontrolle aktivieren. Bei einer Abweichung die vorige Zuordnung wiederherstellen.
+2. Unter Stammdaten Spielorte deaktivieren, bevor sie entfernt werden. Bei Eröffnungen Züge eingeben, Diagramm und Zugrecht prüfen und erst dann speichern. Alte Freitexte bleiben beim Anzeigen erhalten. Unter Wertungsvorlagen Formate wählen, Kriterien aktivieren und mit Auf/Ab ordnen. Standards an einem neuen Turnier testen.
+3. Unter Turniervorlagen ein Namensmuster wie „Vereinsabend {Monat} {Jahr}“ speichern. Unter Turniere eine Vorlage aufklappen, Vorschau, Datum und Zeit prüfen. Einen Entwurf vor Veröffentlichung auf Preise, Wertung, Leitung und Beginn prüfen. Teilnehmer nur beim einmaligen Duplizieren ausdrücklich auswählen.
+4. Im Vereinskalender Kategorien und Heimort festlegen. Einen Termin zunächst als Entwurf mit getrennten Abschnitten anlegen. Wiederholungen beim Anlegen wählen und danach einzelne Abschnitte verändern. Für vorhandene Turniere die Quelle verknüpfen. Die Veröffentlichung des Turniers getrennt prüfen. Interne Kontaktangaben bleiben intern.
+5. Unter Joomla → Site-Module „Kommende Veranstaltungen“ je Position hinzufügen, Anzahl, Filter, Zugriff, Menüzuordnung und Veröffentlichung wählen. Für die Jugendseite eine weitere Instanz mit eigenem Filter anlegen. Die Installation veröffentlicht keine Instanz. Im Gastfenster zusätzlich das Menü und die Abo-Adresse prüfen.
+
+### Kalenderdatei und Abonnement
+
+Eine heruntergeladene ICS-Datei übernimmt den aktuellen Stand einmalig. Für laufende Änderungen den öffentlichen Link nach Auswahl der Filter kopieren. Der Client bestimmt das Abrufintervall. Bereits heruntergeladene Kopien bleiben auch nach einem Entzug der Freigabe auf dem Endgerät.
+
+| Anwendung | Einmalig | Laufende Aktualisierung |
+| --- | --- | --- |
+| Outlook | Kalender hinzufügen, Datei hochladen | Kalender hinzufügen, aus dem Internet abonnieren |
+| Google Kalender im Browser | Einstellungen, Importieren | Weitere Kalender, per URL |
+| Apple Kalender auf macOS | Ablage, Importieren | Ablage, neues Kalenderabonnement |
+| Thunderbird | Kalender, importieren | Neuer Kalender im Netzwerk, iCalendar-Adresse |
+
+Die Bezeichnungen können je nach Version abweichen. Diese Wege sind Abnahmehinweise. Sommer- und Wintertermine mit Europe/Berlin, verschobene Termine und Absagen nach dem nächsten Abruf prüfen.
+
+### English quick start
+
+Back up Joomla files and the database before upgrading. Keep the existing access mode until the [role assignments](rechte110.md) have been tested with separate accounts. Check the opening diagram and side to move before saving. Create a scoring template, order the criteria and verify a tournament draft before publication. In the club calendar choose categories, venue, time slots and visibility. Publish each Upcoming events module instance explicitly with its own position and menu assignments. Download an ICS file for a one-time import or subscribe to the public filtered URL for changes. Private contacts must stay out of public calendars.
+
 ## Release Candidate 1.0.6-rc.1
 
 Für das Testturnier zuerst die [Setzwertung](seed106.md) prüfen. Anschließend die [Rundenverwaltung](rounds106.md) nutzen und die [Brettverteilung](boards106.md) und die [Beameransicht](screen106.md) kontrollieren. Die Anzeige im Saal wird mit einem zweiten Tab desselben Browserprofils gesteuert. Auf dem Testserver vor dem ersten Start die [Abnahmeliste](tests-1.0.6-rc.1.md) lesen.

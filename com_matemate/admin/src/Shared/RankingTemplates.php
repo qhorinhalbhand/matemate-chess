@@ -38,12 +38,24 @@ final class RankingTemplates
             $data=json_decode($row->definition,true);
             if (($data['profile']??null)!==$profile || !in_array($t->format,$data['formats']??[],true)) continue;
             try {
-                $choices[$row->id]=Ranking::validate($t,$data['active'],$data['info'])+['title'=>$row->title.' #'.$row->id];
+                $choices[$row->id]=Ranking::validate($t,$data['active'],$data['info'])+['title'=>$row->title];
             } catch (\InvalidArgumentException) {
                 // A preset with retired criteria cannot be used in a newer release.
             }
         }
         return $choices;
+    }
+
+    public static function preferred(object $t): ?array
+    {
+        $profile=self::scope($t)['profile'];
+        foreach (S::db()->setQuery('SELECT definition FROM #__matemate_ranking_templates ORDER BY id DESC')->loadColumn() as $json) {
+            $data=json_decode($json,true);
+            if (!empty($data['default']) && $profile===$data['profile'] && in_array($t->format,$data['formats'],true)) {
+                return Ranking::validate($t,$data['active'],$data['info']);
+            }
+        }
+        return null;
     }
 
     public static function apply(object $t,string $key): array

@@ -46,7 +46,7 @@ class DisplayController extends BaseController
                     'generate_round' => 'matemate.pair',
                     default => throw new \RuntimeException('Unbekannte Aktion.'),
                 };
-                if ($user->guest || !$user->authorise($permission, 'com_matemate')) {
+                if ($user->guest || !Rights::sport($user,$permission)) {
                     throw new \RuntimeException('Für diese Aktion fehlt die erforderliche Berechtigung.');
                 }
                 $tid = $input->post->getInt('tournament_id');
@@ -92,7 +92,7 @@ class DisplayController extends BaseController
         $view = $input->getCmd('view', 'tournaments');
         $id = $input->getInt('id', 0);
         $renderer = new \MateMate\Component\MateMate\Site\Service\SiteRenderer();
-        if (in_array($view, ['player','players','ranking','tournament','series','manage'], true)) {
+        if (in_array($view, ['player','players','ranking','tournament','series','manage','calendar'], true)) {
             // Profile choices may change after a page is first requested.
             if (method_exists($app, 'getDispatcher')) {
                 $app->getDispatcher()->addListener('onPageCacheIsExcluded', static function ($event): void {
@@ -102,6 +102,13 @@ class DisplayController extends BaseController
             if (method_exists($app, 'setHeader')) {
                 $app->setHeader('Cache-Control', 'private, no-store', true);
             }
+        }
+        if ($view==='calendar' && $input->getCmd('format')==='raw' && $input->getInt('ics')===1) {
+            $data=\MateMate\Component\MateMate\Administrator\Shared\ClubCalendar::site(null,true);
+            $app->getDocument()->setMimeEncoding('text/calendar');
+            $app->setHeader('Content-Disposition','attachment; filename="matemate.ics"',true);
+            echo $data;
+            return $this;
         }
         if ($view === 'manage' && $input->getInt('presentation') === 1) {
             $live = $input->getCmd('format') === 'raw';

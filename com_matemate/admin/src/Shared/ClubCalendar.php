@@ -1,0 +1,338 @@
+<?php
+namespace MateMate\Component\MateMate\Administrator\Shared;
+
+\defined('_JEXEC') or die;
+
+use Joomla\CMS\Factory;
+use Joomla\CMS\Language\Text;
+use Joomla\CMS\HTML\HTMLHelper;
+use Joomla\CMS\Router\Route;
+use Joomla\CMS\Uri\Uri;
+use MateMate\Component\MateMate\Administrator\Shared\MateMateService as S;
+use MateMate\Component\MateMate\Administrator\Shared\CalendarDates as D;
+
+require_once __DIR__.'/CalendarDates.php';
+require_once __DIR__.'/CalendarEditor.php';
+require_once __DIR__.'/CalendarListing.php';
+
+final class ClubCalendar
+{
+    use CalendarEditor, CalendarListing;
+
+    private const DEFAULTS=[
+        'level'=>'club district association state federal international',
+        'kind'=>'tournament match training evening party assembly board other',
+        'team'=>'adults1 u10 u12 u14 u16 u18 u20',
+        'audience'=>'all adults youth children seniors beginners advanced'
+    ];
+    private const STATES=['tentative','confirmed','moved','cancelled'];
+    private const META=['description','organiser','location','room','directions','meeting','meettime','deadline','map'];
+    private const TABLE='#__matemate_calendar';
+    private const CATS='#__matemate_categories';
+
+    public static function migrate(object $db): void
+    {
+        $db->setQuery('CREATE TABLE IF NOT EXISTS #__matemate_calendar (
+            id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, uuid CHAR(36) NOT NULL DEFAULT (UUID()), UNIQUE KEY mm_uuid(uuid), title VARCHAR(190) NOT NULL,
+            source_key VARCHAR(64) NULL UNIQUE, payload MEDIUMTEXT NOT NULL, revision INT UNSIGNED NOT NULL
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4')->execute();
+        $db->setQuery('CREATE TABLE IF NOT EXISTS #__matemate_categories (
+            id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, uuid CHAR(36) NOT NULL DEFAULT (UUID()), UNIQUE KEY mm_uuid(uuid), title VARCHAR(190) NOT NULL,
+            section VARCHAR(190) NOT NULL, payload MEDIUMTEXT NOT NULL
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4')->execute();
+        if (!$db->setQuery("SELECT id FROM #__matemate_categories WHERE section='options'")->loadResult()) {
+            $db->transactionStart();
+            try {
+                foreach (self::DEFAULTS as $section=>$keys) foreach (explode(' ',$keys) as $key) {
+                    $row=(object)['section'=>$section,'title'=>$key,'payload'=>'{"translate":true}'];
+                    $db->insertObject(self::CATS,$row,'id');
+                }
+                $row=(object)['section'=>'options','title'=>'calendar','payload'=>'{}'];
+                $db->insertObject(self::CATS,$row,'id');
+                $db->transactionCommit();
+            } catch (\Throwable $e) {
+                $db->transactionRollback();
+                throw $e;
+            }
+        }
+    }
+
+    private static function tr(string $label): string
+    {
+        return Text::_('COM_MATEMATE_CC_'.strtoupper($label));
+    }
+
+    private static function check(bool $valid,string $label='invalid'): void
+    {
+        if (!$valid) throw new \DomainException(self::tr($label));
+    }
+
+    private static function rows(bool $cats=false): array
+    {
+        $rows=[];
+        foreach (S::db()->setQuery('SELECT * FROM '.($cats?self::CATS:self::TABLE))->loadAssocList() as $row) {
+            $data=json_decode($row['payload'],true,32,JSON_THROW_ON_ERROR);
+            unset($row['payload']);
+            $row['id']=(int)$row['id'];
+            if ($cats && !empty($data['translate'])) $row['title']=self::tr($row['title']);
+            $rows[$row['id']]=$row+$data;
+        }
+        if ($cats) uasort($rows,static fn($a,$b)=>($a['position']??0)<=>($b['position']??0));
+        return $rows;
+    }
+
+    private static function categories(bool $active=false): array
+    {
+        return array_filter(self::rows(true),fn($c)=>$c['section']!=='options' && (!$active || empty($c['disabled'])));
+    }
+
+    private static function options(): array
+    {
+        foreach (self::rows(true) as $row) if ($row['section']==='options') return $row+['feeds'=>1,'archive'=>1,'home'=>0];
+        throw new \RuntimeException(self::tr('invalid'));
+    }
+
+    public static function filterOptions(bool $sections): array
+    {
+        Factory::getApplication()->getLanguage()->load('com_matemate',JPATH_ADMINISTRATOR);
+        $out=[];
+        foreach (self::categories(true) as $id=>$row) {
+            $section=self::section($row['section']);
+            if ($sections) $out[$row['section']]=$section;
+            else $out[$id]=$section.' · '.$row['title'];
+        }
+        return $out;
+    }
+
+    public static function usesTemplate(int $id): bool
+    {
+        foreach (self::rows() as $row) if (($row['template']??0)===$id) return true;
+        return false;
+    }
+
+    private static function can(string $right,array $e=[]): bool
+    {
+        $user=Factory::getApplication()->getIdentity();
+        $ctx=['owner'=>$e['owner']??(int)$user->id,'draft'=>($e['visibility']??'draft')==='draft',
+              'public'=>($e['visibility']??'')==='public','internal'=>($e['visibility']??'')==='groups'];
+        if (!empty($e['youth'])) $ctx['area']=1;
+        elseif (!empty($e['id'])) $ctx['calendar']=$e['id'];
+        return Rights::allows($user,$right,$ctx);
+    }
+
+    public static function canManage(): bool
+    {
+        foreach (['H04','H17','H18','H23','H24'] as $code) if (self::can($code) || self::can($code,['youth'=>1])) return true;
+        foreach (self::rows() as $e) if (self::editable($e)) return true;
+        return false;
+    }
+
+    private static function visible(array $e,bool $feed): bool
+    {
+        if (!empty($e['youth']) && method_exists(Rights::class,'youth') && !empty(Rights::youth()['private']) && $e['visibility']==='public') return false;
+        if ($e['visibility']==='public') return self::can('H01',$e);
+        $u=Factory::getApplication()->getIdentity();
+        return !$feed && !$u->guest && $e['visibility']==='groups' && self::can('H02',$e)
+            && (bool)array_intersect($u->getAuthorisedGroups(),$e['groups']);
+    }
+
+    private static function editable(array $e): bool
+    {
+        return self::can('H05',$e) && ($e['visibility']==='draft'?self::can('H03',$e):self::visible($e,false));
+    }
+
+    private static function clean(mixed $value,int $limit=190): string
+    {
+        self::check(is_string($value) && (bool)preg_match('/\A[^\x00-\x08\x0b\x0c\x0e-\x1f<>]{0,'.$limit.'}\z/u',$value));
+        return trim($value);
+    }
+
+    private static function url(string $url): string
+    {
+        self::check((bool)filter_var($url,FILTER_VALIDATE_URL) && preg_match('~^https?://~i',$url) && !isset(parse_url($url)['user']));
+        return $url;
+    }
+
+    private static function links(array $items): array
+    {
+        $links=[];
+        foreach ($items as $item) {
+            $label=self::clean($item['label']??'');
+            $url=self::clean($item['url']??'',2048);
+            if ($url==='' && $label==='') continue;
+            self::check($label!=='');
+            $links[]=['label'=>$label,'url'=>self::url($url),'season'=>self::clean($item['season']??'')];
+        }
+        return $links;
+    }
+
+    private static function snapshot(string $id,string $old): string
+    {
+        if ($id==='keep') return $old;
+        if ($id==='home') $id=(string)self::options()['home'];
+        if (!$id) return '';
+        self::check(self::can('I01'));
+        return Venues::resolve(['mode'=>'saved','id'=>$id]);
+    }
+
+    private static function parts(array $data,array $e): array
+    {
+        $old=array_column($e['parts']??[],null,'uid');
+        $parts=[];
+        foreach ($data['parts']??[] as $raw) {
+            $uid=$raw['uid']??'';
+            self::check(!$uid || (isset($old[$uid]) && !isset($parts[$uid])));
+            $uid=$uid?:bin2hex(random_bytes(12));
+            $part=['uid'=>$uid];
+            foreach (['start','end','time','until','label','place','status','note'] as $key) $part[$key]=self::clean($raw[$key]??'',2000);
+            $part['end']=$part['end']?:$part['start'];
+            $start=D::local($part['start'],$part['time']);
+            $end=D::local($part['end'],$part['until']);
+            self::check($part['until'] ? ($part['time']!=='' && $end>$start) : $part['end']>=$part['start'],'date');
+            self::check(!$part['status'] || in_array($part['status'],self::STATES,true));
+            $part['snapshot']=self::snapshot($raw['venue']??'keep',$old[$uid]['snapshot']??'');
+            if ($part!==($old[$uid]??null)) {
+                if ($old && (!isset($old[$uid]) || array_intersect_key($part,array_flip(['start','end','time','until']))!==array_intersect_key($old[$uid],array_flip(['start','end','time','until'])))) self::check(self::can('H08',$e));
+                if (!empty($e['recurring'])) self::check(self::can('H12',$e));
+                if ($part['status']==='cancelled' || ($old[$uid]['status']??'')==='cancelled') self::check(self::can('H09',$e));
+            }
+            $parts[$uid]=$part;
+        }
+        if (array_diff_key($old,$parts)) self::check(self::can('H09',$e) && empty($e['recurring']));
+        self::check((bool)$parts,'date');
+        if (!empty($data['repeat'])) {
+            self::check(!$old && count($parts)===1 && self::can('H11',$e));
+            return D::repeat(reset($parts),$data['repeat'],(int)$data['count']);
+        }
+        return array_values($parts);
+    }
+
+    private static function category(array $data,int $id): void
+    {
+        $db=S::db();
+        $old=self::categories()[$id]??[];
+        self::check(!$id || $old!==[]);
+        $section=$old['section']??self::clean(($data['custom']??'')?:($data['section']??''));
+        self::check($section!=='' && $section!=='options' && self::can($section==='team'?'H18':'H17'));
+        if (!empty($data['remove'])) {
+            foreach (self::rows() as $e) self::check(!in_array($id,$e['categories'],true),'used');
+            $db->setQuery('DELETE FROM #__matemate_categories WHERE id='.$id)->execute();
+            return;
+        }
+        $title=self::clean($data['title']??'');
+        self::check($title!=='');
+        $links=$old['links']??[];
+        if (self::can('H19')) $links=self::links($data['links']??[]);
+        $extra=['links'=>$links,'position'=>(int)($data['position']??0),'disabled'=>!empty($data['disabled'])];
+        if (!empty($old['translate']) && $title===$old['title']) {
+            $title=$db->setQuery('SELECT title FROM #__matemate_categories WHERE id='.$id)->loadResult();
+            $extra['translate']=true;
+        }
+        $row=(object)compact('title','section');
+        $row->payload=json_encode($extra,JSON_THROW_ON_ERROR);
+        if ($id) {
+            $row->id=$id;
+            $db->updateObject(self::CATS,$row,'id');
+        } else $db->insertObject(self::CATS,$row,'id');
+    }
+
+    public static function manage(string $task,object $input): void
+    {
+        $post=$input->post;
+        $db=S::db();
+        $id=$post->getInt('calendar_id');
+        $data=$post->get('cc',[],'raw');
+        self::check(is_array($data) && !empty($data['complete']));
+        foreach (['groups','categories','parts','links'] as $field) if (isset($data[$field])) self::check(is_array($data[$field]));
+        if ($task==='calendar_category') {
+            self::category($data,$id);
+            return;
+        }
+        if ($task==='calendar_options') {
+            $opts=self::options();
+            self::check(self::can('H23') || self::can('H24'));
+            if (self::can('H23')) $opts['feeds']=(int)!empty($data['feeds']);
+            if (self::can('H24')) {
+                $opts['archive']=(int)!empty($data['archive']);
+                $opts['home']=(int)($data['home']??0);
+            }
+            $row=(object)['id'=>$opts['id'],'payload'=>json_encode(array_intersect_key($opts,array_flip(['feeds','archive','home'])),JSON_THROW_ON_ERROR)];
+            $db->updateObject(self::CATS,$row,'id');
+            return;
+        }
+        $old=self::rows()[$id]??[];
+        self::check(!$id || ($old && self::editable($old) && (int)$old['revision']===$post->getInt('revision')),'stale');
+        if ($task==='calendar_delete') {
+            self::check($id && self::can('H10',$old) && ($old['visibility']==='draft' || self::can('H07',$old)));
+            $db->setQuery('DELETE FROM #__matemate_calendar WHERE id='.$id)->execute();
+            return;
+        }
+        if ($task==='calendar_generate') {
+            self::check($id && self::can('H16',$old) && !$old['source_key'] && !empty($old['template']));
+            $first=$old['parts'][0];
+            $tid=TemplateDesk::generate($old['template'],$first['start'],$first['time'],$first['snapshot']?:$old['snapshot'],'calendar-'.$id);
+            self::check($tid>0);
+            $db->setQuery("UPDATE #__matemate_calendar SET revision=revision+1,source_key='tournament:$tid' WHERE id=$id")->execute();
+            return;
+        }
+        self::check($task==='calendar_save');
+        $e=$old?:['owner'=>(int)Factory::getApplication()->getIdentity()->id,'youth'=>!empty($data['youth']),
+            'visibility'=>'draft','groups'=>[],'links'=>[],'contact'=>'','template'=>0,'source_key'=>null,'snapshot'=>'','parts'=>[]];
+        self::check($id || self::can('H04',$e));
+        $e['title']=self::clean($data['title']??'');
+        foreach (self::META as $key) $e[$key]=self::clean($data[$key]??'',5000);
+        if ($e['map']) self::url($e['map']);
+        $e['season']=self::clean($data['season']??'');
+        $e['external']=!empty($data['external']);
+        foreach ($data['categories']??[] as $category) self::check(is_scalar($category) && ctype_digit((string)$category));
+        $e['categories']=array_values(array_unique(array_map('intval',$data['categories']??[])));
+        self::check($e['categories'] && !array_diff($e['categories'],array_keys(self::categories(true)),$old['categories']??[]),'required');
+        $e['snapshot']=self::snapshot($data['venue']??'keep',$e['snapshot']);
+        if (self::can('H20',$e)) $e['links']=self::links($data['links']??[]);
+        if (self::can('H21',$e)) $e['contact']=self::clean($data['contact']??'');
+        if (self::can('H16',$e)) {
+            $e['template']=(int)($data['template']??$e['template']);
+            self::check(!$e['template'] || isset(TemplateDesk::options()[$e['template']]));
+        }
+        $source=($data['source']??'')?:null;
+        if ($source!==$e['source_key']) {
+            self::check(self::can('H15',$e) && (!$id || self::can('H08',$e)));
+            if ($source) {
+                self::check(isset(self::sources()[$source]));
+                self::check(!$db->setQuery('SELECT id FROM #__matemate_calendar WHERE source_key='.$db->quote($source))->loadResult(),'used');
+            }
+            $e['source_key']=$source;
+        }
+        if (!$source) {
+            $e['parts']=self::parts($data,$e);
+            $e['recurring']=!empty($e['recurring']) || !empty($data['repeat']);
+        } elseif (!$e['title']) $e['title']=self::sources()[$source]??'';
+        self::check($e['title']!=='','required');
+        $status=$data['status']??'';
+        self::check(in_array($status,self::STATES,true));
+        if ($status!==($old['status']??'')) {
+            foreach (['cancelled'=>'H09','moved'=>'H08'] as $state=>$code)
+                if ($status===$state || ($old['status']??'')===$state) self::check(self::can($code,$e));
+        }
+        $e['status']=$status;
+        $visibility=$data['visibility']??$e['visibility'];
+        foreach ($data['groups']??[] as $group) self::check(is_scalar($group) && ctype_digit((string)$group));
+        $groups=$visibility==='groups'?array_map('intval',$data['groups']??[]):[];
+        self::check(in_array($visibility,['draft','public','groups'],true) && ($visibility!=='groups' || ($groups && !array_diff($groups,array_keys(self::groups())))));
+        if ($visibility!==$e['visibility'] || $groups!==$e['groups']) {
+            self::check(self::can('H22',$e) && ($e['visibility']==='draft' || self::can('H07',$e)));
+            $e['visibility']=$visibility;
+            $e['groups']=$groups;
+        }
+        if (!empty($e['youth']) && method_exists(Rights::class,'youth') && !empty(Rights::youth()['private'])) self::check($visibility!=='public');
+        if ($visibility!=='draft') self::check(self::can('H06',$e));
+        if (!empty($old['recurring']) && array_diff_key($e,['parts'=>1])!==array_diff_key($old,['parts'=>1])) self::check(self::can('H13',$e));
+        $row=(object)['title'=>$e['title'],'source_key'=>$source,'revision'=>1+(int)($old['revision']??0)];
+        unset($e['uuid'],$e['title'],$e['source_key'],$e['revision'],$e['id']);
+        $row->payload=json_encode($e,JSON_THROW_ON_ERROR);
+        if ($id) {
+            $row->id=$id;
+            $db->updateObject(self::TABLE,$row,'id',true);
+        } else $db->insertObject(self::TABLE,$row,'id');
+    }
+}

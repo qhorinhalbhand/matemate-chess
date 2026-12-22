@@ -43,7 +43,9 @@ verify(Archive::rows($db)===$rows,'Full local sports-table round trip');
 
 // Only write a synthetic, immutable logo on this disposable Joomla installation.
 $logo=file_get_contents(JPATH_ROOT.'/media/com_matemate/images/branding/matemate-chess-icon-64.png');
-$settings=['images'=>['organizer_logo'=>base64_encode($logo)],'values'=>['age_group'=>20,'rights_bindings'=>[['group'=>2,'role'=>3]]]];
+$adminId=(int)$db->setQuery('SELECT user_id FROM #__user_usergroup_map WHERE group_id=8 LIMIT 1')->loadResult();
+\Joomla\CMS\Factory::getApplication()->loadIdentity(\Joomla\CMS\Factory::getContainer()->get(\Joomla\CMS\User\UserFactoryInterface::class)->loadUserById($adminId));
+$settings=['placements'=>[],'policy'=>[],'images'=>['organizer_logo'=>base64_encode($logo)],'values'=>['age_group'=>20,'rights_bindings'=>[['group'=>2,'role'=>3]]]];
 $db->transactionStart();
 try {
     $query="SELECT params FROM #__extensions WHERE type='component' AND element='com_matemate'";

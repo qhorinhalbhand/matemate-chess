@@ -6,7 +6,7 @@
 
 ## Verbindliche RC-Reihenfolge
 
-Die [Abnahmekriterien](auftrag-110.md) und [#94](https://github.com/qhorinhalbhand/matemate-chess/issues/94) legen die neue Reihenfolge fest. A bis F dienen der fachlichen Zuordnung. RC1 umfasst A und B mit Berechtigungen und Stammdaten. RC2 bündelt Vorlagen, Kalender und ICS. RC3 bereitet vereinsintern Mannschaften vor. RC4 umfasst Chess960, Unterlagen, Rücktritt und TRF. RC5 prüft das Gesamtsystem. F und der Inventarabgleich gelten bereits ab RC1. Der Teilnehmerfilter ist mit #39 erledigt.
+Die [Abnahmekriterien](auftrag-110.md) und [#94](https://github.com/qhorinhalbhand/matemate-chess/issues/94) legen die neue Reihenfolge fest. A bis F dienen der fachlichen Zuordnung. RC1 umfasst A und B mit Berechtigungen und Stammdaten. [RC2](abnahme-112.md) bündelt Vorlagen, Kalender und ICS. RC3 bereitet vereinsintern Mannschaften vor. RC4 umfasst Chess960, Unterlagen, Rücktritt und TRF. RC5 prüft das Gesamtsystem. F und der Inventarabgleich gelten bereits ab RC1. Der Teilnehmerfilter ist mit #39 erledigt.
 
 ## Vereinbarte Entwicklungsabschnitte
 

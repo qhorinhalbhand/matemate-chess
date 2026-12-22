@@ -488,12 +488,40 @@ final class MateMateService
                 $choice=$data['venue']??[];
                 $snapshot=$series && ($choice['mode']??'inherit')==='inherit'
                     ? ($series->venue_snapshot??'') : Venues::resolve($choice);
+                if (!empty($data['youth_event'])) {
+                    $defaults=Rights::youth();
+                    if (($data['age_group']??'')==='' || (int)$data['age_group']<0) $data['age_group']=$defaults['age_group']??-1;
+                    if (($data['rating_mode']??'auto')==='auto') $data['rating_mode']=$defaults['rating_mode']??'auto';
+                    if (!empty($defaults['private'])) $data['published']=0;
+                }
                 $id=self::insertTournament($data,$userId,$snapshot);
+                if (!empty($data['youth_event'])) Rights::registerYouthEvent(self::db(),$id);
                 if ($sid) self::db()->setQuery("INSERT INTO #__matemate_series_events (series_id,tournament_id) VALUES ($sid,$id)")->execute();
                 return $id;
             });
         }
         return self::insertTournament($data,$userId,'');
+    }
+
+    public static function newFromTemplate(array $cfg,string $title,string $date,int $actor,string $token,array $players,int $series): int
+    {
+        return self::transactional(static function() use ($cfg,$title,$date,$actor,$token,$players,$series) {
+            if ($series) SeriesService::lockForCreation($series);
+            $input=$cfg+['title'=>$title,'event_date'=>$date];
+            if (!empty($cfg['rule_profile'])) $input+=['rule_mode'=>'strict','rules_confirm'=>1];
+            unset($input['ko_rules'],$input['officials']);
+            $id=self::insertTournament($input,$actor,$cfg['venue_snapshot']??'');
+            $copy=array_intersect_key($cfg,array_flip(['rating_policy','prize_config','officials','ko_rules','ranking_config','rotation_config']));
+            self::update('tournaments',(object)(['id'=>$id,'template_token'=>$token]+$copy));
+            $t=self::tournament($id);
+            StrictRules::verify($t);
+            Ranking::config($t);
+            if ($players && self::registerParticipants($id,$players,0)!==count($players)) {
+                throw new \DomainException(\Joomla\CMS\Language\Text::_('COM_MATEMATE_TEMPLATE_INVALID'));
+            }
+            if ($series) self::db()->setQuery("INSERT INTO #__matemate_series_events (series_id,tournament_id) VALUES ($series,$id)")->execute();
+            return $id;
+        });
     }
 
     public static function setVenue(int $id,array $choice): void
@@ -565,7 +593,7 @@ final class MateMateService
             'published' => !empty($data['published']) ? 1 : 0,
             'rule_profile'=>$profile,
             'rotation_config'=>$rotation===null?null:json_encode($rotation,JSON_THROW_ON_ERROR),
-            'ranking_config'=>json_encode($profile?StrictRules::DEFAULTS:(str_starts_with($format,'monster_') ? ['active'=>Ranking::MONSTER,'info'=>[]] : Ranking::config((object)['format'=>$format])),JSON_THROW_ON_ERROR),
+            'ranking_config'=>json_encode((defined('JPATH_ROOT') ? RankingTemplates::preferred((object)['format'=>$format,'rule_profile'=>$profile]) : null) ?? ($profile?StrictRules::DEFAULTS:(str_starts_with($format,'monster_') ? ['active'=>Ranking::MONSTER,'info'=>[]] : Ranking::config((object)['format'=>$format]))),JSON_THROW_ON_ERROR),
             'nickname_only' => $nameMode, 'prize_config'=>json_encode($prizes, JSON_THROW_ON_ERROR),
             'archived' => 0, 'status' => 'planned', 'created_by' => $userId,
             'created' => Factory::getDate()->toSql(), 'modified' => Factory::getDate()->toSql(),

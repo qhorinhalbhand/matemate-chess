@@ -25,8 +25,8 @@ final class TaskRights
         $scope=['tournament'=>$tid];
         $codes=match($task){
             'save_player'=>$id?'B07':'B06','delete_player'=>'B09',
-            'save_venue'=>$id?'I04':'I03','delete_venue'=>'I06',
-            'save_opening'=>$id?'J03':'J02','delete_opening'=>'J04',
+            'save_venue'=>$id?'I04':'I03','status_venue'=>'I05','delete_venue'=>'I06',
+            'save_opening'=>$id?'J01 J03':'J01 J02','delete_opening'=>'J01 J04',
             'create_tournament','create_consolation'=>'C02',
             'rename_event','change_nickname_only'=>'C03',
             'change_comment'=>'C03 E19 J05',
@@ -59,11 +59,15 @@ final class TaskRights
             if ($post->getInt('event_id')) $scope['tournament']=$post->getInt('event_id');
         }
         if (in_array($task,['save_player','delete_player'],true)) $scope=[];
-        if (in_array($task,['save_venue','delete_venue'],true)) $scope=['venue'=>$id];
+        if (in_array($task,['save_venue','status_venue','delete_venue'],true)) $scope=['venue'=>$id];
         if ($task==='change_ranking' && $post->getString('ranking_title')!=='') $codes.=' J07';
         if ($task==='create_tournament') {
-            $scope=[];
-            if ($post->getInt('new_series')) $codes.=' G04';
+            $scope=Rights::central() && $post->getInt('youth_event')===1?['area'=>1]:[];
+            if ($post->getInt('new_series')) self::demand($user,'G04',['series'=>$post->getInt('new_series')]);
+            if (Rights::central()) {
+                $codes.=' C09 C10 C11 C12 C13 C14 C15 C16';
+                if ($scope && !empty(Rights::youth()['private']) && $post->getInt('published')) throw new \RuntimeException('N06',403);
+            }
             if ($post->getInt('published')) $codes.=' C05';
         }
         if (in_array($task,['change_prizes','create_tournament'],true)) {
@@ -71,6 +75,8 @@ final class TaskRights
             $previous=$task==='change_prizes'?json_decode(MateMateService::tournament($tid)?->prize_config??'{}',true):[];
             if ($amounts((array)$post->get('prizes',[],'array'))!=$amounts((array)$previous)) $codes.=' C17';
         }
+        if ($task==='toggle_published' && !empty(Rights::youth()['private']) && Rights::youthEvent($tid)
+            && !MateMateService::tournament($tid)?->published) throw new \RuntimeException('N06',403);
         if ($codes==='E08' || $codes==='E09') {
             if ($tid<=0) throw new \RuntimeException('Ungültiges Turnier.',403);
             if ($post->getString('expected_result','')!=='' || $post->getInt('expected_winner')) $codes.=' E09';

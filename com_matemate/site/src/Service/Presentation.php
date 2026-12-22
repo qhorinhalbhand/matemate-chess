@@ -27,7 +27,7 @@ final class Presentation
 
     public static function allowed(object $user): bool
     {
-        return !$user->guest && (Rules::canFrontendManage($user)
+        return !$user->guest && (Rights::central()?Rights::allows($user,'A03'):Rules::canFrontendManage($user)
             || $user->authorise('core.admin','com_matemate')
             || ($user->authorise('core.manage','com_matemate') && $user->authorise('core.edit','com_matemate')));
     }
@@ -85,7 +85,8 @@ final class Presentation
             if (ParticipantInfo::released($round)) $rounds[$no]=$no;
         }
         $modes=self::MODES;
-        if (!self::awards($t)) $modes=array_values(array_diff($modes,['awards']));
+        if (Rights::configured() && !Rights::allows($user,'F02',['tournament'=>$id])) $modes=['auto'];
+        if (!self::awards($t) || (Rights::configured() && !Rights::allows($user,'F05',['tournament'=>$id]))) $modes=array_values(array_diff($modes,['awards']));
         foreach (['mode'=>array_combine($modes,array_map(self::label(...),$modes)), 'round'=>$rounds,
             'theme'=>['dark'=>self::label('dark'),'light'=>self::label('light')],
             'seconds'=>[10=>'10 s',5=>'5 s',20=>'20 s',30=>'30 s',0=>self::label('manual')]] as $key=>$values) {
@@ -134,7 +135,7 @@ final class Presentation
                 .'<span>'.self::label('page').' <output></output></span></footer></section>';
         }
         $mode=$input->getCmd('mode','auto');
-        if (!in_array($mode,self::MODES,true)) $mode='auto';
+        if (!in_array($mode,self::MODES,true) || (Rights::configured() && !Rights::allows($user,'F02',['tournament'=>$id]))) $mode='auto';
         $number=$mode==='auto'?0:$input->getInt('round',0);
         $ratings=$input->getInt('ratings')===1 && (!Rights::configured() || Rights::allows($user,'F04',['tournament'=>$id]));
         $image=self::canSelectImage($user)?$input->getString('screenImage',''):'';
@@ -144,7 +145,7 @@ final class Presentation
         $round=self::selectRound($t,S::rounds($id),$number);
         if ($mode==='auto') $mode=self::automatic($t,$round);
         $logo=$image!=='' && strlen($image)<=1024?Branding::localLogo($image):'';
-        if ($mode==='awards' && !self::awards($t)) $mode='final';
+        if ($mode==='awards' && (!self::awards($t) || (Rights::configured() && !Rights::allows($user,'F05',['tournament'=>$id])))) $mode='final';
         if ($mode==='final' && $t->status!=='completed') $mode='standings';
         $panels=self::panels($t,$round,$mode,$ratings);
         $title=$t->title;

@@ -62,11 +62,15 @@ check_web_log() {
 }
 php tests/integration/joomla-filters.php "$site" --synthetic-local-test > "$site.filters"
 python tests/integration/filters-browser.py http://127.0.0.1:18080 "$site.filters"
+python tests/integration/masters-browser.py http://127.0.0.1:18080 "$site"
+python tests/integration/calendar-browser.py http://127.0.0.1:18080
+python tests/integration/desk-browser.py http://127.0.0.1:18080
 read -r assigned foreign < <(php tests/integration/rights-site.php "$site" --synthetic-local-test | tail -1)
 for helper in helper110a helper110b; do
   php "$site/cli/joomla.php" user:add --no-interaction --username="$helper" --name="$helper" --password="$MM_QA_PASSWORD" --email="$helper@example.org" --usergroup=Turnierleiter
 done
 python tests/integration/rights-browser.py "$assigned" "$foreign"
+python tests/integration/role-scenarios.py "$site"
 [[ $(mysql -uroot -proot "$dbname" -N -e "SELECT result FROM ci_matemate_single_games WHERE tournament_id=$assigned") == white ]]
 check_web_log "$site.server.log"
 php tests/integration/platform-ci.php "$site" "$1" "$2" verify
@@ -75,10 +79,19 @@ wait "$server" || true
 trap - EXIT
 
 # Every released 1.1 RC must also become an upgrade base for the next candidate.
-for base in 1.0.7; do
+for scenario in 1.0.7 1.1.0-rc.1 active; do
+  base=$scenario
+  if [[ "$scenario" == active ]]; then base=1.1.0-rc.1; fi
   port=18081
   prefix=up_
   checksum=f0cda0a4e058b81572f1e721048c2ab66deb578b7c9d1266e1f15e22e5ac517d
+  if [[ "$base" == 1.1.0-rc.1 ]]; then
+    checksum=bfb30e9e9009a59df79689205c263270bad01924695e5015034c0c790fd8f430
+    upgrade="$upgrade-rc1"
+    unzip -q "$site.zip" -d "$upgrade"
+    prefix=rc_
+    if [[ "$scenario" == active ]]; then prefix=rcactive_; fi
+  fi
   install_core "$upgrade" "$prefix"
   php tests/integration/platform-ci.php "$upgrade" "$1" "$2" disable
   curl -fsSL --retry 3 "https://github.com/qhorinhalbhand/matemate-chess/releases/download/v$base/MateMate_Chess_$base.zip" -o "$upgrade.zip"
@@ -93,7 +106,11 @@ for base in 1.0.7; do
   server=$!
   trap 'kill "$server" 2>/dev/null || true' EXIT
   sleep 1
+  kill -0 "$server"
   MM_QA_FROM="$base" python tests/integration/upgrade-browser.py http://127.0.0.1:$port dist/*.zip --synthetic-local-test
+  kill "$server"
+  wait "$server" || true
+  trap - EXIT
   check_web_log "$upgrade.server.log"
   php tests/integration/platform-ci.php "$upgrade" "$1" "$2" compare > "$upgrade.after"
   diff -u "$upgrade.before" "$upgrade.after"

@@ -113,7 +113,14 @@ return new class implements InstallerScriptInterface {
                 $backup=JPATH_ADMINISTRATOR.'/components/com_matemate/src/Shared/Archive.php';
                 if (version_compare($from,'1.1.0-rc.1','>=') && is_file($backup)) {
                     require_once $backup;
-                    \MateMate\Component\MateMate\Administrator\Shared\Archive::automatic($db,'update');
+                    if ($from==='1.1.0-rc.1' && \MateMate\Component\MateMate\Administrator\Shared\Archive::policy($db)['update']) {
+                        // Preserve all RC1 snapshots even when the previous retention limit is reached.
+                        $zip=\MateMate\Component\MateMate\Administrator\Shared\Archive::validateCapacity($db);
+                        \MateMate\Component\MateMate\Administrator\Shared\Archive::inspect($db,$zip);
+                        $db->setQuery('INSERT INTO #__matemate_archives (created,payload) VALUES (UTC_TIMESTAMP(),'.$db->quote(base64_encode($zip)).')')->execute();
+                    } else {
+                        \MateMate\Component\MateMate\Administrator\Shared\Archive::automatic($db,'update');
+                    }
                 }
                 $app->enqueueMessage(Text::_('COM_MATEMATE_UPDATE_BACKUP'),'warning');
             }
@@ -148,6 +155,7 @@ return new class implements InstallerScriptInterface {
         // MySQL lacks portable ADD COLUMN IF NOT EXISTS. Recheck each table on retry.
         $db = Factory::getContainer()->get(DatabaseInterface::class);
         $additions = [
+            'openings'=>['eco'=>"VARCHAR(3) NOT NULL DEFAULT ''",'notation'=>"VARCHAR(4) NOT NULL DEFAULT ''"],
             'model_history'=>[
                 'deleted_title' => "VARCHAR(255) NULL",
             ],
@@ -186,6 +194,7 @@ return new class implements InstallerScriptInterface {
                 'ranking_order' => "VARCHAR(80) NULL",
             ],
             'tournaments'=>[
+                'template_token'=>'CHAR(64) NULL',
                 'decisions_json'=>'MEDIUMTEXT NULL',
                 'rating_approval_requested'=>'TINYINT NOT NULL DEFAULT 0',
                 'age_year' => "SMALLINT UNSIGNED NOT NULL DEFAULT 0",
@@ -247,6 +256,17 @@ return new class implements InstallerScriptInterface {
         $counts = \MateMate\Component\MateMate\Administrator\Shared\Chess960Migration::run($db);
         require_once JPATH_ADMINISTRATOR.'/components/com_matemate/src/Shared/Archive.php';
         \MateMate\Component\MateMate\Administrator\Shared\Archive::migrate($db);
+        require_once JPATH_ADMINISTRATOR.'/components/com_matemate/src/Shared/ClubCalendar.php';
+        \MateMate\Component\MateMate\Administrator\Shared\ClubCalendar::migrate($db);
+        $db->setQuery('CREATE TABLE IF NOT EXISTS #__matemate_event_templates (
+            id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, title VARCHAR(190) NOT NULL,
+            definition LONGTEXT NOT NULL, uuid CHAR(36) NOT NULL DEFAULT (UUID()), UNIQUE KEY mm_template_uuid (uuid)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4')->execute();
+        foreach (['component_version'=>"VARCHAR(32) NOT NULL DEFAULT '1.1.0-rc.1'",'reason'=>"VARCHAR(24) NOT NULL DEFAULT 'legacy'"] as $field=>$definition) {
+            if (!$db->setQuery("SHOW COLUMNS FROM #__matemate_archives LIKE ".$db->quote($field))->loadObject()) {
+                $db->setQuery("ALTER TABLE #__matemate_archives ADD COLUMN $field $definition")->execute();
+            }
+        }
         if ($counts) $this->details .= ' chess960='.json_encode($counts);
         return true;
     }
@@ -259,6 +279,13 @@ return new class implements InstallerScriptInterface {
 
     public function postflight(string $type, InstallerAdapter $adapter): bool
     {
+        if (in_array($type,['install','update'],true)) {
+            $module=new \Joomla\CMS\Installer\Installer();
+            $module->setDatabase(Factory::getContainer()->get(DatabaseInterface::class));
+            if (!$module->install(JPATH_ADMINISTRATOR.'/components/com_matemate/mod_matemate_calendar')) {
+                throw new \RuntimeException('mod_matemate_calendar');
+            }
+        }
         if (!$this->pending) return true;
         $db = Factory::getContainer()->get(DatabaseInterface::class);
         // Joomla's Extension plugin reads this in-memory manifest after postflight.

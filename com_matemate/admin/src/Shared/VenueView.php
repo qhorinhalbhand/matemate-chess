@@ -4,6 +4,8 @@ namespace MateMate\Component\MateMate\Administrator\Shared;
 \defined('_JEXEC') or die;
 
 use Joomla\CMS\Factory;
+require_once __DIR__.'/DirectoryTable.php';
+use MateMate\Component\MateMate\Administrator\Shared\DirectoryTable as D;
 use Joomla\CMS\Language\Text;
 use MateMate\Component\MateMate\Administrator\Shared\MateMateService as S;
 
@@ -22,9 +24,9 @@ final class VenueView
         return '<label hidden data-venue-search>'.self::label('search').'<input class="form-control" type="search"></label>';
     }
 
-    private static function fields(array $values,bool $library): string
+    private static function fields(array $values,bool $library,bool $notes=false): string
     {
-        $fields=Venues::FIELDS+($library ? ['internal_notes'=>2000] : []);
+        $fields=Venues::FIELDS+($notes ? ['internal_notes'=>2000] : []);
         $html='<div class="row g-2 mb-3">';
         foreach ($fields as $key=>$limit) {
             $value=S::h($values[$key]??'');
@@ -39,7 +41,7 @@ final class VenueView
 
     private static function summary(object $v): string
     {
-        return S::h(implode(' · ',array_filter([$v->name,$v->room,$v->street,$v->postal_code,$v->city,$v->country])).' #'.$v->id);
+        return S::h(implode(' · ',array_filter([$v->name,$v->room,$v->street,$v->postal_code,$v->city,$v->country])));
     }
 
     public static function picker(?object $source,string $context): string
@@ -74,31 +76,45 @@ final class VenueView
     {
         $user=Factory::getApplication()->getIdentity();
         if (!Rights::allows($user,'I02')) throw new \RuntimeException(Text::_('COM_MATEMATE_SERIES_FORBIDDEN'),403);
+        $mode=Factory::getApplication()->getInput()->getCmd('mode',$id?'edit':'list');
+        $back=D::link($url(0),D::label('back'));
+        $html='<section data-venues><h2>'.Text::_('COM_MATEMATE_VENUES').'</h2>';
+        if ($mode==='list') {
+            $items=S::db()->setQuery('SELECT id,name,city,active FROM #__matemate_venues ORDER BY name,id')->loadObjectList();
+            $new=Rights::allows($user,'I03') ? D::link($url(0).'&mode=new',self::label('new'),'primary') : '';
+            $html.=D::start([D::label('name'),self::label('city'),self::label('status')],self::label('search'),$new);
+            foreach ($items as $item) {
+                $key=(int)$item->id;
+                $scope=['venue'=>$key];
+                $html.='<tr><td>'.S::h($item->name).'</td><td>'.S::h($item->city).'</td><td>'.self::label($item->active?'active':'inactive')
+                    .'</td><td><div class="d-flex flex-wrap gap-2 align-items-center">';
+                $edit=Rights::allows($user,'I04',$scope);
+                $html.=D::link($url($key),D::label($edit?'edit':'preview'));
+                if (Rights::allows($user,'I05',$scope)) {
+                    $html.='<form method="post">'.$form('status_venue').'<input type="hidden" name="id" value="'.$key.'">'
+                        .'<button class="btn btn-secondary" name="active" value="'.(int)!$item->active.'">'
+                        .self::label($item->active?'disable':'enable').'</button></form>';
+                }
+                if (Rights::allows($user,'I06',$scope)) {
+                    $html.=$item->active ? '<button class="btn btn-danger" disabled>'.D::label('delete').'</button><span>'.self::label('locked').'</span>'
+                        : D::link($url($key).'&mode=delete',D::label('delete'),'danger');
+                }
+                $html.='</div></td></tr>';
+            }
+            return $html.D::end(!$items,self::label('empty')).'</section>';
+        }
         $row=$id ? S::db()->setQuery('SELECT * FROM #__matemate_venues WHERE id='.$id)->loadObject() : null;
         if ($id && !$row) throw new \RuntimeException(Text::_('COM_MATEMATE_VENUE_INVALID'),404);
-        $html='<section data-venues><h2>'.Text::_('COM_MATEMATE_VENUES').'</h2>'.self::search().'<ul>';
-        foreach (S::db()->setQuery('SELECT id,name,room,street,postal_code,city,country,active FROM #__matemate_venues ORDER BY active DESC,name,id')->loadObjectList() as $v) {
-            $html.='<li data-venue-item><a href="'.S::h($url((int)$v->id)).'">'.self::summary($v).'</a> · '.self::label($v->active?'active':'inactive').'</li>';
-        }
-        $identity='<input type="hidden" name="id" value="'.$id.'">';
         $scope=$id ? ['venue'=>$id] : [];
-        $html.='</ul>';
-        if (Rights::allows($user,'I03')) $html.='<a href="'.S::h($url(0)).'">'.self::label('new').'</a>';
+        if ($mode==='delete' && $row && !$row->active && Rights::allows($user,'I06',$scope)) {
+            return $html.D::confirm($form('delete_venue'),$row,self::label('effect'),$back).'</section>';
+        }
         $notes=Rights::allows($user,'I08',$scope);
-        $editNotes=$notes && Rights::allows($user,'I09',$scope);
-        if ($row && $notes && !$editNotes) $html.='<p>'.S::h($row->internal_notes).'</p>';
-        if (Rights::allows($user,$id?'I04':'I03',$scope)) {
-            $html.='<form method="post">'.$form('save_venue').$identity.self::fields((array)$row,$editNotes);
-            if (Rights::allows($user,'I05',$scope)) {
-                $html.='<label>'.self::label('status').'<select name="venue[active]" class="form-select">'
-                    .'<option value="1">'.self::label('active').'</option><option value="0"'.($row && !$row->active?' selected':'').'>'
-                    .self::label('inactive').'</option></select></label>';
-            }
-            $html.=' <button class="btn btn-primary">'.self::label('save').'</button></form>';
-        }
-        if ($row && !$row->active && Rights::allows($user,'I06')) {
-            $html.='<form method="post" class="mt-3">'.$form('delete_venue').$identity.'<button class="btn btn-danger">'.self::label('delete').'</button></form>';
-        }
-        return $html.'</section>';
+        $edit=Rights::allows($user,$id?'I04':'I03',$scope);
+        $editNotes=$edit && $notes && Rights::allows($user,'I09',$scope);
+        if ($row && $notes && !$editNotes) $html.='<p>'.self::label('internal_notes').' · '.S::h($row->internal_notes).'</p>';
+        if (!$edit) return $html.($row?Venues::html((object)['venue_snapshot'=>json_encode((array)$row)]):'').$back.'</section>';
+        return $html.'<form method="post">'.$form('save_venue').'<input type="hidden" name="id" value="'.$id.'">'
+            .self::fields((array)$row,true,$editNotes).$back.' <button class="btn btn-primary">'.self::label('save').'</button></form></section>';
     }
 }

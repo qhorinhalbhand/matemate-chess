@@ -1,0 +1,179 @@
+# Separate Joomla sessions and confirmed permissions migration on ephemeral CI.
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+from playwright.sync_api import expect, sync_playwright
+
+if os.environ.get("GITHUB_ACTIONS") != "true" or len(sys.argv) != 2:
+    raise SystemExit("Only run on the synthetic GitHub Actions installation")
+root = Path(sys.argv[1]).resolve(strict=True)
+base = "http://127.0.0.1:18080"
+admin = base + "/administrator/index.php"
+site = base + "/index.php"
+view = "?option=com_matemate&view="
+settings = admin + view + "rights&section="
+roles = settings + "rights&pane="
+manage = site + view + "manage&id="
+password = os.environ["MM_QA_PASSWORD"]
+fixture = ["php", str(Path(__file__).with_suffix(".php")), str(root), "--synthetic-local-test"]
+
+
+def stage(name, *ids):
+    output = subprocess.check_output(fixture + [name] + list(map(str, ids)), text=True)
+    assert not any(word in output for word in ("Deprecated:", "Warning:", "Fatal error:")), output
+    if name == "prepare":
+        return json.loads(output.strip().splitlines()[-1])
+    print(output.strip())
+
+
+def fields(form):
+    return form.locator("input[type=hidden]").evaluate_all(
+        "els=>Object.fromEntries(els.map(e=>[e.name,e.value]))")
+
+
+def login(browser, username, backend):
+    page = browser.new_page(viewport={"width": 1280, "height": 900})
+    url = admin if backend else site + "?option=com_users&view=login"
+    page.goto(url)
+    selector = "form:has(#mod-login-username)" if backend else 'form:has(input[name="username"])'
+    data = fields(page.locator(selector).first)
+    data["username"] = username
+    data["passwd" if backend else "password"] = password
+    if not backend:
+        data.update(task="user.login", option="com_users")
+        url = site + "?option=com_users&task=user.login"
+    page.request.post(url, form=data, max_redirects=0)
+    return page
+
+
+def submit(page, form):
+    with page.expect_navigation(wait_until="domcontentloaded"):
+        form.locator('button[name=matemate_task][value=rights_save]').click()
+
+
+def assign(page, username, role, tournament=None, omit=False, youth=False):
+    page.goto(roles + "users")
+    form = page.locator("form:has(input[name=operation][value=assign])")
+    expect(form).to_be_visible()
+    form.locator("[data-lookup]:has(select[name=subject]) input").fill(username)
+    option = form.locator('select[name=subject] option').filter(has_text="(" + username + ")")
+    expect(option).to_have_count(1)
+    form.locator('select[name=subject]').select_option(option.get_attribute("value"))
+    form.locator("select[name=role]").select_option(str(role))
+    if tournament:
+        form.locator('select[name="tournament[]"]').select_option(str(tournament))
+    if omit:
+        form.locator('select[name="omit[]"]').select_option("E16")
+    if youth:
+        form.locator('select[name="area[]"]').select_option("1")
+    submit(page, form)
+    page.goto(roles + "users")
+    expect(page.locator("[data-mm-settings] tbody")).to_contain_text("(" + username + ")")
+
+
+event_ids = stage("prepare")
+direct, review, other = event_ids
+for username, group in (("director112", "Registered"), ("review112", "Registered"),
+                        ("youth112", "Jugendwart"), ("editor112", "Jugendwart")):
+    # Only the two backend users need Joomla core.manage and backend login.
+    cmd = ["php", str(root / "cli/joomla.php"), "user:add", "--no-interaction",
+           "--username=" + username, "--name=" + username, "--password=" + password,
+           "--email=" + username + "@example.org", "--usergroup=" + group]
+    if subprocess.run(cmd, check=False).returncode:
+        raise RuntimeError("Could not provision synthetic " + username)
+
+with sync_playwright() as pw:
+    browser = pw.chromium.launch()
+    guest = browser.new_page()
+    guest.goto(manage + str(other))
+    assert "Foreign112" not in guest.content()
+    guest.close()
+    page = login(browser, os.environ["MM_QA_USER"], True)
+    page.goto(roles + "roles")
+    panel = page.locator("[data-mm-settings]")
+    expect(panel).to_be_visible()
+    expect(panel).not_to_contain_text("JSON")
+    expect(panel.locator("textarea[name=bindings], input[type=number]")).to_have_count(0)
+    page.goto(roles + "matrix&role=7")
+    search = panel.locator("[data-task-search]")
+    search.fill("E16")
+    expect(panel.locator("tr[data-section]:visible")).to_have_count(1)
+    expect(panel.locator('select[name="grant[E16]"]')).to_have_value("A")
+    expect(panel.locator('select[name="grant[O01]"]')).to_have_count(0)
+    assign(page, "director112", 7, direct)
+    assign(page, "review112", 7, review, omit=True)
+    assign(page, "youth112", 5, youth=True)
+    assign(page, "editor112", 12)
+    page.goto(roles + "effective")
+    account = panel.locator("select[name=account]")
+    direct_option = account.locator("option").filter(has_text="(director112)")
+    account.select_option(direct_option.get_attribute("value"))
+    panel.locator("select[name=check_tournament]").select_option(str(direct))
+    with page.expect_navigation(wait_until="domcontentloaded"):
+        panel.locator("form:has(select[name=account]) button").click()
+    e16 = panel.locator("tr").filter(has=page.locator("th", has_text="E16")).locator("td").last
+    expect(e16).to_contain_text("(A)")
+    if os.environ.get("MM_QA_SCREENSHOTS"):
+        folder = Path(os.environ["MM_QA_SCREENSHOTS"])
+        folder.mkdir(parents=True, exist_ok=True)
+        for width in (375, 768, 1280):
+            page.set_viewport_size({"width": width, "height": 900})
+            e16.scroll_into_view_if_needed()
+            page.screenshot(path=folder / f"permissions-{width}.png")
+    stage("draft", *event_ids)
+    page.goto(roles + "roles")
+    panel.locator('a[href*="review=1"]').click()
+    activation = panel.locator("form:has(input[name=operation][value=activate])")
+    expect(activation).to_be_visible()
+    expect(panel).to_contain_text("director112")
+    activation.locator("input[name=confirm]").check()
+    submit(page, activation)
+    stage("active", *event_ids)
+    print("PASS: Joomla rights management, matrix filter, draft and global activation")
+
+    youth = login(browser, "youth112", True)
+    youth.goto(settings + "events")
+    youth_form = youth.locator("form:has(input[name=operation][value=youth])")
+    expect(youth_form).to_be_visible()
+    expect(youth.locator('input[name="settings[age_group]"]')).to_have_count(0)
+    youth_form.locator('input[name="group_name"]').fill("U18 proposal")
+    youth_form.locator('input[name="age_group"]').fill("18")
+    youth_form.locator('input[name="private"]').check()
+    submit(youth, youth_form)
+    youth.goto(roles + "users")
+    expect(youth.locator('select[name=subject]')).to_have_count(0)
+    assert "director112" not in youth.content()
+    editor = login(browser, "editor112", True)
+    editor.goto(admin + view + "calendar&ccmode=categories")
+    expect(editor.locator('.mm-cc a[aria-current=page][href*="ccmode=categories"]')).to_be_visible()
+    editor.goto(roles + "matrix")
+    expect(editor.locator("[data-matrix]")).to_have_count(0)
+    print("PASS: separate backend sessions, youth defaults and calendar categories")
+
+    for username, event in (("director112", direct), ("review112", review)):
+        lead = login(browser, username, False)
+        lead.goto(manage + str(other))
+        assert "Foreign112" not in lead.content()
+        lead.goto(manage + str(event))
+        form = lead.locator('form:has(input[name=matemate_task][value=finalize_tournament])').first
+        expect(form).to_have_count(1)
+        data = fields(form)
+        assert data["return_view"] == "tournaments" and int(data["return_id"]) == event
+        lead.request.post(manage + str(other), form=dict(data, return_id=other, tournament_id=other),
+                          max_redirects=0)
+        lead.request.post(manage + str(event), form=dict(matemate_task="finalize_tournament",
+                          return_view="tournaments", return_id=event, tournament_id=event), max_redirects=0)
+        if event == direct:
+            stage("active", *event_ids)
+        for _ in range(2):
+            lead.request.post(manage + str(event), form=data, max_redirects=0)
+    stage("played", *event_ids)
+    page.goto(roles + "roles")
+    restore = panel.locator("form:has(input[name=operation][value=restore])")
+    restore.locator("input[name=confirm]").check()
+    submit(page, restore)
+    stage("restored", *event_ids)
+    browser.close()
+    print("PASS: direct requests, foreign scope, CSRF, E15 with and without E16, repeated submission")
