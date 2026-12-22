@@ -154,7 +154,10 @@ class AdminRenderer
     private function nameMode(int $mode=0,string $prefix='new'): string
     {
         $html='<div class="mb-3"><label class="form-label" for="'.$prefix.'_nickname_only">'.Text::_('COM_MATEMATE_SETUP_NAME').'</label><select class="form-select" id="'.$prefix.'_nickname_only" name="nickname_only">';
-        foreach([0=>Text::_('COM_MATEMATE_SETUP_BOTH'),1=>Text::_('COM_MATEMATE_SETUP_NICK'),2=>Text::_('COM_MATEMATE_SETUP_REAL')] as $v=>$label)$html.='<option value="'.$v.'"'.($mode===$v?' selected':'').'>'.$label.'</option>';
+        foreach ([['BOTH','Name + Kampfname'],['NICK','Nur Kampfname'],['REAL','Nur Name']] as $v=>[$key,$fallback]) {
+            $label=Text::_('COM_MATEMATE_SETUP_'.$key);
+            $html.='<option value="'.$v.'"'.($mode===$v?' selected':'').'>'.($label==='COM_MATEMATE_SETUP_'.$key?$fallback:$label).'</option>';
+        }
         return $html.'</select></div>';
     }
     private function genderField(string $value): string

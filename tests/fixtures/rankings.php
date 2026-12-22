@@ -84,6 +84,7 @@ check('RC2 unconfigured events retain the original individual prize allocation',
 });
 
 check('RC3 setup saves clocks and starts Rapid, youth Blitz and Monster-DYP',static function()use($ids) {
+    while (count($ids)<8) $ids[]=S::savePlayer(['first_name'=>'Setup','last_name'=>'Player'.count($ids),'active'=>1]);
     foreach (['rapid'=>'10+3','blitz'=>'3+2','tandem'=>'5+0'] as $discipline=>$clock) {
         $single=$discipline!=='tandem';
         $id=S::createTournament(['title'=>'Setup '.$discipline,'format'=>$single?'single_swiss':'monster_dyp',
@@ -95,7 +96,7 @@ check('RC3 setup saves clocks and starts Rapid, youth Blitz and Monster-DYP',sta
         if ($t->time_control!==$clock || (int)$t->rounds!==($single?5:7) ||
             Ranking::config($t)['active']!==['points','sb'] || $discipline!==$t->discipline) return false;
         if ($discipline==='blitz' && (int)$t->age_group!==18) return false;
-        S::addParticipants($id,array_slice($ids,0,4));
+        S::addParticipants($id,array_slice($ids,0,8));
         S::nextRound($id);
         if (!($single?S::singleGames($id):S::matches($id))) return false;
     }

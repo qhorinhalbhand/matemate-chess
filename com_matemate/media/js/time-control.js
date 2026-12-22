@@ -422,8 +422,9 @@ for (const form of document.querySelectorAll('.matemate-admin form')) {
     alert.tabIndex=-1;
     let active;
     form.addEventListener('input',e=>{active=e.target;alert.remove();});
-    form.addEventListener('submit',async e=>{
-        if (e.defaultPrevented) return;
+    // Wait for the schedule and knockout editors to serialize or cancel at the target.
+    document.addEventListener('submit',async e=>{
+        if (e.target!==form || e.defaultPrevented) return;
         e.preventDefault();
         if (busy) return;
         busy=true;
