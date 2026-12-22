@@ -1,5 +1,11 @@
 # MateMate Chess
 
+## [1.1.0-rc.2](docs/releases/1.1.0-rc.2.md) · Teststand
+
+- Grafische Rechte und Einstellungen, Datenreiter, Sicherungszeitplan und lokale Zuordnungsprüfung.
+- Eröffnungsdiagramme, Ortsstatus, Wertungs- und Turniervorlagen.
+- Vereinskalender mit Modul, Filtern und iCalendar. [Prüfprotokoll](docs/tests-1.1.0-rc.2.md).
+
 ## [1.1.0-rc.1](docs/releases/1.1.0-rc.1.md) · Teststand
 
 - Stammdaten und Datenverwaltung getrennt, Gruppenprofile und aufgabenbezogene Objektfreigaben ergänzt.

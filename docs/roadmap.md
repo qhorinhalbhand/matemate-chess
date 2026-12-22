@@ -5,7 +5,7 @@
 [Abnahmekriterien und Folgeplanung](auftrag-110.md) · [Fortschritt #94](https://github.com/qhorinhalbhand/matemate-chess/issues/94) · [Rollen](rechte110.md)
 
 1. RC1 umfasst Rechte, Stammdaten, Kataloge, Sicherung und Transfer (#34, #35).
-2. RC2 ergänzt Wertungs- und Turniervorlagen, Kalender, Modul und ICS (#51, #36–38, #43).
+2. [RC2](tests-1.1.0-rc.2.md) korrigiert RC1-Befunde und ergänzt Wertungs- und Turniervorlagen, Kalender, Modul und ICS (#51, #36–38, #43).
 3. RC3 ergänzt die interne Mannschaftsorganisation. Mannschaftsturniere bleiben bei 1.2.0, Ligen bei 1.3.0.
 4. RC4 ergänzt Chess960-Stellungen, Rücktritt, PDF und TRF (#40–42).
 5. RC5 prüft alle Strukturen, Migration, Last und Sicherheit (#44). Jeder RC erweitert bereits das Sicherungsinventar.

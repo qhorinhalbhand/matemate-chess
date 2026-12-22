@@ -1,4 +1,4 @@
-# Datenverwaltung im Teststand 1.1.0-rc.1
+# Datenverwaltung im Teststand 1.1.0-rc.2
 
 Vor dem ersten Update von 1.0.7 extern alle Joomla-Dateien einschließlich Konfiguration, Medien und Datenbank sichern und die Rücksicherung auf einer isolierten Installation prüfen. 1.0.7 besitzt noch keine eingebauten Sicherungspunkte. Die lokalen Kopien liegen in derselben Datenbank wie die Originale. Bei Datenbankverlust helfen nur getrennt aufbewahrte Kopien.
 
@@ -31,6 +31,12 @@ Genau zwei Dateien im ZIP, beide JSON in UTF-8. `manifest.json` enthält in fest
 
 ## Eingeschränkte Übertragung
 
-Spieler-IDs kommasepariert angeben oder Gesamtbestand wählen. Importvorschau prüfen und dieselbe Datei erneut auswählen. Neue Spieler erhalten lokale IDs, sind inaktiv und öffentlich verborgen. UUID, DSB und FIDE dürfen nicht widersprechen. Bei Konflikten den Vorgang abbrechen und die Zuordnung an der Quelle oder lokal klären. Keine automatische Zusammenführung oder Überschreibung. Der eingeschränkte Export enthält Stammdaten und externe Ratings, keine internen Ratingverläufe.
+Spieler über Suche und Kontrollkästchen auswählen oder Gesamtbestand wählen. Importvorschau prüfen und dieselbe Datei erneut auswählen. Neue Spieler erhalten lokale IDs, sind inaktiv und öffentlich verborgen. UUID, DSB und FIDE dürfen nicht widersprechen. Bei Konflikten den Vorgang abbrechen und die Zuordnung an der Quelle oder lokal klären. Keine automatische Zusammenführung oder Überschreibung. Der eingeschränkte Export enthält Stammdaten und externe Ratings, keine internen Ratingverläufe.
 
-Turnier oder Serie per ID auswählen. Die historische Übernahme legt ein schreibgeschütztes Dokument mit eigenem ID-Raum an, das unter Datenverwaltung tabellenweise als JSON lesbar ist. Keine Freigabe im Frontend, keine Übernahme in laufende Wettkämpfe, keine neue Partie, Prognose oder Ratingbuchung. Wiederholung desselben Dokuments erzeugt keine zweite Kopie. Geänderte Fassungen derselben Dokument-UUID werden abgewiesen. Vollständige fachliche Prüfung sämtlicher eingebetteter Referenzen, Zuordnung in bearbeitbare lokale Objekte, Konflikteditor, feldweise Vorschau, wertungswirksamer Import und administrative Neuzuordnung der Rechte stehen noch aus.
+Turnier oder Serie anhand des Namens auswählen. Die historische Übernahme legt ein schreibgeschütztes Dokument mit eigenem ID-Raum an, das unter Datenverwaltung tabellenweise als JSON lesbar ist. Keine Freigabe im Frontend, keine Übernahme in laufende Wettkämpfe, keine neue Partie, Prognose oder Ratingbuchung. Wiederholung desselben Dokuments erzeugt keine zweite Kopie. Geänderte Fassungen derselben Dokument-UUID werden abgewiesen. Vollständige fachliche Prüfung sämtlicher eingebetteter Referenzen, Zuordnung in bearbeitbare lokale Objekte, Konflikteditor, feldweise Vorschau, wertungswirksamer Import und administrative Neuzuordnung der Rechte stehen noch aus.
+
+## RC2-Inventar
+
+Die lokale Sicherung umfasst auch Kategorien, Kalendereinträge mit Abschnitten und Links, Eröffnungen sowie Wertungs- und Turniervorlagen. Übernahme lokaler Rechte erfordert eine getrennte Bestätigung und passende Identitäten. Modulparameter setzen passende vorhandene Joomla-Instanzen voraus. Joomla-Menüs, Benutzer, Gruppen, Sprachpakete und Dateisystem extern sichern. Spielertransfers und historische Turnier- und Serienarchive übernehmen keine globale Kalenderverwaltung, Rollen oder Modulplatzierungen. Sie dürfen keine fremden Konten, Veröffentlichungseinstellungen oder Zugriffsrechte einrichten.
+
+Unter Automatisierung Auslöser, Aufbewahrung und Intervall wählen. Für zeitgesteuerte Kopien den Server stündlich im Joomla-Hauptverzeichnis `php administrator/components/com_matemate/src/Shared/scheduled.php` ausführen lassen. Das Speichern richtet keinen Serverdienst ein. RC1-Kopien bleiben versionsgebunden.
