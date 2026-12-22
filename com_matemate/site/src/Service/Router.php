@@ -9,7 +9,7 @@ use Joomla\CMS\Menu\AbstractMenu;
 /** Select a matching native Joomla menu item; preserve detail identities in SEF routes. */
 final class Router implements RouterInterface
 {
-    private const LISTS = ['tournaments', 'archive', 'serieslist', 'seriesarchive', 'runningseries', 'players', 'ranking', 'manage'];
+    private const LISTS = ['tournaments', 'archive', 'serieslist', 'seriesarchive', 'runningseries', 'players', 'ranking', 'manage', 'calendar'];
     private const DETAILS = ['tournament', 'player', 'manage', 'series'];
 
     public function __construct(private AbstractMenu $menu) {}
@@ -25,6 +25,10 @@ final class Router implements RouterInterface
     {
         $view = (string) ($query['view'] ?? 'tournaments');
         $id = (int) ($query['id'] ?? 0);
+        if ($view==='calendar' && isset($query['Itemid'])) {
+            $menu=$this->menu->getItem((int)$query['Itemid']);
+            if ($menu && $this->matches($menu,'calendar',0)) return $query;
+        }
         $fallback = null;
         // SiteMenu filters the results by language and access level.
         $items = $this->menu->getItems('component', 'com_matemate');
