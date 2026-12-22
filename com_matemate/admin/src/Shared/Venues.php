@@ -77,9 +77,19 @@ final class Venues
         return (int)$row->id;
     }
 
-    public static function remove(int $id): void
+    public static function status(object $user,int $id,int $active): void
     {
-        S::db()->setQuery('DELETE FROM #__matemate_venues WHERE active=0 AND id='.$id)->execute();
+        if ($id<1 || !in_array($active,[0,1],true) || !Rights::allows($user,'I05',['venue'=>$id])) self::invalid();
+        S::db()->setQuery("UPDATE #__matemate_venues SET active=$active WHERE id=$id")->execute();
+    }
+
+    public static function remove(int $id,?string $name=null): void
+    {
+        $db=S::db();
+        $row=$db->setQuery('SELECT name,active FROM #__matemate_venues WHERE id='.$id)->loadObject();
+        if (!$row || ($name!==null && $name!==$row->name)) self::invalid();
+        if ($row->active) throw new \DomainException('COM_MATEMATE_VENUE_LOCKED');
+        $db->setQuery('DELETE FROM #__matemate_venues WHERE active=0 AND id='.$id.' AND name='.$db->quote($row->name))->execute();
     }
 
     /** Validate optional extra permissions before creating any records. */

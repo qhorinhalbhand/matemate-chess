@@ -47,3 +47,33 @@ check('Thematic Swiss, frozen openings, double colours, management and active se
         return !str_contains($site->render('runningseries'),'Thematic League');
     } finally { Factory::$rights=$oldRights;Factory::$guest=$oldGuest; }
 });
+check('Venue status, named deletion and opening validation with legacy text',static function () {
+    $user=Factory::getApplication()->getIdentity();
+    $form=static fn($task)=>$task;
+    $venue=\MateMate\Component\MateMate\Administrator\Shared\Venues::class;
+    $view=\MateMate\Component\MateMate\Administrator\Shared\VenueView::class;
+    $hall=$venue::save(0,['name'=>'Hall Ü','active'=>'1','internal_notes'=>'Secret']);
+    $html=$view::library(0,$form,fn($id)=>'?id='.$id);
+    if (!str_contains($html,'data-mm-list') || !str_contains($html,'COM_MATEMATE_VENUE_LOCKED') || str_contains($html,'Secret')) return false;
+    try {$venue::remove($hall,'Hall Ü'); return false;} catch (DomainException) {}
+    $venue::status($user,$hall,0);
+    $venue::status($user,$hall,1);
+    $venue::status($user,$hall,0);
+    try {$venue::remove($hall,'another'); return false;} catch (DomainException) {}
+    $venue::remove($hall,'Hall Ü');
+    $legacy=(object)['name'=>'Old','moves'=>'Old text 1980'];
+    S::db()->insertObject('#__matemate_openings',$legacy,'id');
+    OpeningBook::save($legacy->id,'Updated',$legacy->moves);
+    $html=OpeningBook::library($form,$user);
+    if (!str_contains($html,'COM_MATEMATE_BOOK_LEGACY') || str_contains($html,'name="opening_moves"')) return false;
+    try {OpeningBook::save($legacy->id,'Updated','e4 e5 e5'); return false;} catch (InvalidArgumentException) {}
+    if (OpeningBook::all()[0]->moves!==$legacy->moves) return false;
+    OpeningBook::save($legacy->id,'Updated','1.e4  e5','c20');
+    Factory::$request=['id'=>$legacy->id,'mode'=>'copy'];
+    try {
+        $copy=OpeningBook::library($form,$user);
+        if (!str_contains($copy,'1.e4  e5') || !str_contains($copy,'value="C20"') || !str_contains($copy,'name="id" value="0"')) return false;
+    } finally { Factory::$request=[]; }
+    OpeningBook::remove($legacy->id,'Updated');
+    return true;
+});

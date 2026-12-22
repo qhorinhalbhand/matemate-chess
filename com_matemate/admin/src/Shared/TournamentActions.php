@@ -74,18 +74,22 @@ final class TournamentActions
             case 'save_venue':
                 Venues::saveFromForm(Factory::getApplication()->getIdentity(),$input->post->getInt('id'),(array)$input->post->get('venue',[],'raw'));
                 break;
+            case 'status_venue':
+                Venues::status(Factory::getApplication()->getIdentity(),$input->post->getInt('id'),$input->post->getInt('active',-1));
+                break;
             case 'delete_venue':
-                Venues::remove($input->post->getInt('id'));
+                Venues::remove($input->post->getInt('id'),$input->post->get('confirm_name','','raw'));
                 break;
             case 'change_venue':
                 Service::setVenue($input->post->getInt('tournament_id'),
                     Venues::choice($input->post,Factory::getApplication()->getIdentity(),true));
                 break;
             case 'save_opening':
-                OpeningBook::save($input->post->getInt('id'),$input->post->getString('opening_name'),$input->post->getString('opening_moves'));
+                OpeningBook::save($input->post->getInt('id'),$input->post->getString('opening_name'),$input->post->get('opening_moves','','raw'),
+                    $input->post->getString('eco',''),$input->post->getCmd('notation','auto'));
                 break;
             case 'delete_opening':
-                OpeningBook::remove($input->post->getInt('id'));
+                OpeningBook::remove($input->post->getInt('id'),$input->post->get('confirm_name','','raw'));
                 break;
             case 'rename_event':
                 Service::renameEvent($input->post->getInt('tournament_id'),$input->post->getString('title'),

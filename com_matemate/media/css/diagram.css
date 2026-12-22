@@ -1,0 +1,12 @@
+[data-opening-editor] [data-diagram]:not([hidden]) {
+    display: grid;
+    width: min(100%, 29rem);
+    grid-template-columns: 1.4rem repeat(8, minmax(0, 1fr));
+    font-weight: bold;
+}
+[data-diagram] .mm-light { background: #f0ead8; }
+[data-diagram] .mm-dark { background: #63877f; }
+[data-diagram] .mm-light, [data-diagram] .mm-dark { aspect-ratio: 1; }
+[data-diagram] .mm-axis { display: grid; place-items: center; }
+[data-diagram] svg { width: 100%; height: 100%; display: block; }
+[data-opening-editor] [data-fen] { overflow-wrap: anywhere; }
