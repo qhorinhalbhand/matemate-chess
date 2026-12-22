@@ -151,6 +151,16 @@ with sync_playwright() as pw:
         form("parts][0][time").fill("18:00")
         category = {"evening": "Vereinsabend|Club night", "youth": "Training", "external": "Mannschaftsspiel|Team match"}[kind]
         page.locator('.mm-cc-choices label').filter(has_text=re.compile(category, re.I)).first.locator('input').check()
+        if kind == "evening":
+            editor = page.locator(".mm-cc-form").first
+            for width in (375,768,1366,1920):
+                page.set_viewport_size({"width":width,"height":768})
+                for theme in ("light","dark"):
+                    page.emulate_media(color_scheme=theme)
+                    page.evaluate("theme=>document.documentElement.dataset.bsTheme=theme",theme)
+                    assert editor.evaluate("el=>el.scrollWidth<=el.clientWidth+2"), width
+                    if os.environ.get("MM_QA_SCREENSHOTS"):
+                        editor.screenshot(path=os.environ["MM_QA_SCREENSHOTS"]+f"/calendar-{width}-{theme}.png")
         if kind == "youth":
             form("youth").check()
             form("repeat").select_option("monthly")

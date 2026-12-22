@@ -198,6 +198,8 @@ with sync_playwright() as pw:
     finally:
         worker.terminate()
         worker.wait()
+    captain.goto(squads)
+    retry = {**fields(availability), key: "2"}
     stage("revoke", *event_ids)
     captain.request.post(squads, form=retry, max_redirects=0)
     captain.goto(squads)

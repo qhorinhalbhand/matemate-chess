@@ -45,6 +45,11 @@ final class Squads
         return $this->rows[$kind][$id];
     }
 
+    private function youthGrant(string $code): bool
+    {
+        return Rights::allows($this->user,$code,['area'=>1]);
+    }
+
     private function can(string $code,array $e=[]): bool
     {
         $scope=[];
@@ -202,7 +207,7 @@ final class Squads
         $reason=$str('reason');
         $this->check(mb_strlen($title)<=190 && mb_strlen($reason)<=500);
         if (in_array($op,['team','season'],true)) {
-            $this->demand('O01');
+            $this->check($this->can('O01') || ($this->youthGrant('O01') && ($op==='season'||$num('youth')===1)),'denied');
             $this->check($title!=='');
             $data=['title'=>$title,'links'=>$this->links($str('links'))];
             if ($op==='team') {
@@ -211,6 +216,15 @@ final class Squads
             } else {
                 $data+=['start'=>$this->day($str('start')),'end'=>$this->day($str('end')),'year'=>$num('year')];
                 $this->check($data['start']<$data['end'] && $data['year']>=1900 && $data['year']<=2200);
+            }
+            if ($num('edit')) {
+                $old=$this->get($op,$num('edit'));
+                $this->check($op==='team' ? $old['youth']===$data['youth'] : $this->can('O01'),'denied');
+                foreach ($this->rows['entry']??[] as $linked) if ($linked[$op]===$old['id']) {
+                    foreach ($op==='season'?['start','end','year']:['number','age'] as $fixed)
+                        $this->check($data[$fixed]===$old[$fixed],'frozen');
+                }
+                $data+=$old;
             }
             $this->save($op,$data,$op);
             return 0;
@@ -234,7 +248,7 @@ final class Squads
             $this->check(!$team['youth'] || !in_array($profile,['regional','district','nrw'],true),'special');
             $this->check(!$num('category') || isset(ClubCalendar::teamCategories()[$num('category')]));
             $this->check(!in_array($profile,['regional','district'],true) || (!$team['youth'] && $season['year']===2026 && $system==='list'),'special');
-            $x+=['title'=>$team['title'].' · '.$title.' · '.$season['title'],'number'=>$team['number'],'first'=>$first,
+            $x+=['competition'=>$title,'title'=>$team['title'].' · '.$title.' · '.$season['title'],'number'=>$team['number'],'first'=>$first,
                 'lowest'=>(bool)$num('lowest'),'second'=>(int)substr($season['end'],0,4),'roster'=>[],'versions'=>[],'stage'=>'draft',
                 'links'=>$this->links($str('links'))+$season['links']+$team['links'],'system'=>$system,'profile'=>$profile,
                 'venue'=>$num('venue'),'category'=>$num('category'),'boards'=>$num('boards'),'quota'=>$num('quota'),
@@ -245,6 +259,10 @@ final class Squads
                 $prev=$this->get('entry',$num('previous'));
                 $this->check($prev['team']===$x['team'] && $prev['season']!==$x['season']);
                 $this->demand('O03',$prev);
+                if ($num('copybase')) {
+                    foreach (['class','level','division','author','venue','category','boards','lowest'] as $field) $x[$field]=$prev[$field];
+                    $this->check(!$x['category'] || isset(ClubCalendar::teamCategories()[$x['category']]));
+                }
                 if ($num('copylinks')) $x['links']+=$prev['links'];
                 if ($num('copyroster')) {
                     $this->demand('O04',$x);
@@ -266,7 +284,20 @@ final class Squads
             $this->check($day>=$season['start'] && $day<=$season['end'],'date');
             return $day;
         };
-        if ($op==='leaders') {
+        if ($op==='settings') {
+            $need('O01');$need('O14');
+            $this->check($e['stage']==='draft' && !$e['versions'],'frozen');
+            foreach ($this->rows['fixture']??[] as $match) $this->check($match['entry']!==$id,'frozen');
+            $this->check($str('class')!=='' && $num('level')>0);
+            foreach (['class','division','source','author','deviation'] as $key) $e[$key]=$str($key);
+            $e['level']=$num('level');
+            $e['rulesDate']=$date('rulesDate');
+            $e['deadline']=$date('deadline');
+            $e['links']=$this->links($str('links'));
+            $e['venue']=$num('venue');
+            $this->check(!$num('category') || isset(ClubCalendar::teamCategories()[$num('category')]));
+            $e['category']=$num('category');
+        } elseif ($op==='leaders') {
             $need('O02');
             $leaders=['captain'=>$num('captain'),'deputy'=>$num('deputy'),'start'=>$valid($date('start')),'end'=>$valid($date('end'))];
             $this->check($leaders['start']<=$leaders['end']);
@@ -319,6 +350,10 @@ final class Squads
             $since=$valid($date('since'));
             $last=end($e['versions']);
             $this->check(!$last || $since>$last['since'],'date');
+            if ($last) foreach ($this->rows['fixture']??[] as $m) {
+                if ($m['date']<$since || !in_array($m['state'],['confirmed','nominated'],true)) continue;
+                foreach ($m['sheet']??[] as $member) $this->check($member['entry']!==$id,'frozen');
+            }
             $this->validateRoster($e,$season);
             $e['versions'][]=['since'=>$since,'roster'=>$e['roster'],'by'=>(int)$this->user->id,'at'=>gmdate('c')];
             $e['stage']='approved';
@@ -356,6 +391,7 @@ final class Squads
                 $m['requests'][$pid]['state']=$num('accept')?'accepted':'rejected';
             } else {
                 $this->check($m['entry']===$id && ($mid || $op==='fixture'));
+                if ($op==='nominate') $this->check(!empty($e['versions']));
                 if ($op==='fixture') {
                     $need('O08');
                     $this->check($title!=='' && $str('round')!=='' && preg_match('/^(?:[01]\d|2[0-3]):[0-5]\d$/D',$str('time')) && $num('duration')>0 && $num('duration')<=1440);
@@ -463,6 +499,10 @@ final class Squads
         $nrw=$e['profile']==='nrw';
         $cap=$e['cap']?:($nrw && $e['system']==='squad'?18:0);
         foreach ($e['roster'] as $pid=>$p) {
+            $live=$this->directory()[$pid]??[];
+            $this->check(($live['uuid']??null)===$p['uuid'],'stale');
+            $team=$this->get('team',$e['team']);
+            if ($team['age']) $this->check(AgeClass::youth($p['born'],$season['year'],$team['age']),'age');
             if ($cap && $p['order']%1000>$cap)
                 $this->check($p['order']%1000<=$cap+$e['extra'] && AgeClass::youth($p['born'],$season['year'],20),'age');
             $count=1;

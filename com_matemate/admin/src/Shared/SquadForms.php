@@ -12,6 +12,7 @@ trait SquadForms
     private function message(string $key): string
     {
         $labels=[
+            'frozen'=>'Bereits verwendet. Historische Meldung und Termine bleiben geschützt.|Already in use. Historical registrations and fixtures stay protected.',
             'sequence'=>'Mannschaften von oben nach unten melden, niedrigste zuletzt.|Register teams in order, bottom team last.',
             'initial'=>'BTO 9.3.2 · noch ohne Nominierung|BTO 9.3.2 · not nominated yet',
             'reserve'=>'BTO 9.3.2 · Stammersatz|BTO 9.3.2 · reserve',
@@ -86,7 +87,7 @@ trait SquadForms
             $html.='<div class="mm-team-grid">';
             foreach ($this->rows['entry']??[] as $e) if ($this->can('O03',$e))
                 $html.='<a class="card card-body" href="'.$this->url($e['id']).'">'.S::h($e['title']).'<small>'.$this->message($e['stage']).'</small></a>';
-            return $html.'</div>'.($this->can('O01')?$this->setup():'').'</section>';
+            return $html.'</div>'.(($this->can('O01') || $this->youthGrant('O01'))?$this->setup():'').'</section>';
         }
         $e=$this->get('entry',$id);
         if (!$this->can('O03',$e)) throw new \RuntimeException('403',403);
@@ -135,14 +136,26 @@ trait SquadForms
         $html.='<details><summary>'.$this->t('Saison anlegen','Add season').'</summary>'.$this->form('season',$title.
             $f('year',$this->t('Bezugsjahr','Reference year'),$year,'number').$f('start','Start',$year.'-08-01','date').
             $f('end',$this->t('Ende','End'),($year+1).'-07-31','date').$this->linkField(),$save).'</details>';
-        if (empty($this->rows['season']) || empty($this->rows['team']) || !$this->can('O14')) return $html;
+        $teams=array_filter($this->rows['team']??[],fn($x)=>$this->can('O01') || $x['youth']);
+        foreach (['team'=>$teams,'season'=>$this->can('O01')?($this->rows['season']??[]):[]] as $kind=>$records) {
+            if (!$records) continue;
+            $html.='<details><summary>'.$this->t($kind==='team'?'Mannschaften ändern':'Saisons ändern',$kind==='team'?'Edit teams':'Edit seasons').'</summary>';
+            foreach ($records as $record) {
+                $body='<input type="hidden" name="edit" value="'.$record['id'].'">'.$f('title',$this->t('Bezeichnung','Title'),$record['title']);
+                if ($kind==='team') $body.=$f('number',$this->t('Nummer','Number'),$record['number'],'number').$f('age','U',$record['age'],'number').'<input type="hidden" name="youth" value="'.$record['youth'].'">';
+                else $body.=$f('start','Start',$record['start'],'date').$f('end',$this->t('Ende','End'),$record['end'],'date').$f('year',$this->t('Bezugsjahr','Reference year'),$record['year'],'number');
+                $html.='<details><summary>'.S::h($record['title']).'</summary>'.$this->form($kind,$body.$this->linkField($record['links']??[]),$this->t('Speichern','Save')).'</details>';
+            }
+            $html.='</details>';
+        }
+        if (empty($this->rows['season']) || !$teams || !$this->youthGrant('O14')) return $html;
         $prev=[0=>'–'];$preview='';
         foreach ($this->rows['entry']??[] as $id=>$x) if ($this->can('O03',$x)) {
             $prev[$id]=$x['title'];
-            $preview.='<details><summary>'.S::h($x['title']).'</summary>'.S::h(implode(', ',array_column($x['roster'],'name'))).$this->linksView($x['links']??[]).'</details>';
+            $preview.='<details><summary>'.S::h($x['title']).'</summary>'.S::h(($x['class']??'').' · '.$x['boards'].' · '.implode(', ',array_column($x['roster'],'name'))).$this->linksView($x['links']??[]).'</details>';
         }
         return $html.'<details><summary>'.$this->t('Saisonmeldung vorbereiten','Prepare registration').'</summary>'.$preview.$this->form('entry',
-            $f('team','Team',0,array_column($this->rows['team'],'title','id')).$f('season',$this->t('Saison','Season'),0,array_column($this->rows['season'],'title','id')).
+            $f('team','Team',0,array_column($teams,'title','id')).$f('season',$this->t('Saison','Season'),0,array_column($this->rows['season'],'title','id')).
             $f('title',$this->t('Wettbewerb','Competition')).$f('author',$this->t('Verband / Bezirk','Federation / district')).
             $f('group',$this->t('Gemeinsame Wertungsgruppe','Shared competition group'),'A').$f('class',$this->t('Klasse','Class')).
             $f('division',$this->t('Staffel','Division')).$f('level',$this->t('Spielstärke · 1 höchste','Tier · 1 highest'),1,'number').
@@ -154,7 +167,7 @@ trait SquadForms
             $f('cap',$this->t('Kadergrenze · 0 Standard','Roster cap · 0 default'),0,'number').$f('extra',$this->t('Zusatzplätze U20','Additional U20'),2,'number').
             $f('multi',$this->t('Mehrfachmeldung','Multiple registration'),2,'number').$f('quota',$this->t('Eigene Ersatzgrenze','Custom substitute limit'),2,'number').
             $this->linkField().$f('previous',$this->t('Vorlage · Vorschau oben','Source · preview above'),0,$prev).
-            $f('copylinks',$this->t('Links übernehmen','Copy links'),0,'check').$f('copyroster',$this->t('Kaderentwurf übernehmen','Copy draft roster'),0,'check'),$save).'</details>';
+            $f('copybase',$this->t('Klasse, Brettzahl, Ort und Kategorie übernehmen','Copy class, board count, venue and category'),0,'check').$f('copylinks',$this->t('Links übernehmen','Copy links'),0,'check').$f('copyroster',$this->t('Kaderentwurf übernehmen','Copy draft roster'),0,'check'),$save).'</details>';
     }
 
     private function systems(): array
@@ -186,6 +199,16 @@ trait SquadForms
             }
         }
         if ($this->readonly) return $html;
+        if (!$e['versions'] && $e['stage']==='draft' && $this->can('O14',$e) && $this->can('O01',$e)
+            && !array_filter($this->rows['fixture']??[],fn($m)=>$m['entry']===$e['id'])) {
+            $f=$this->field(...);
+            $body='';
+            foreach (['class'=>['Klasse','Class'],'level'=>['Ebene','Tier'],'division'=>['Staffel','Division'],'author'=>['Verband','Association'],
+                'source'=>['Regelquelle','Source'],'rulesDate'=>['Stand','As of'],'deadline'=>['Meldeschluss','Deadline'],'deviation'=>['Abweichungen','Deviations']] as $k=>$label)
+                $body.=$f($k,$this->t(...$label),$e[$k],in_array($k,['rulesDate','deadline'],true)?'date':'text');
+            $body.=$f('venue',$this->t('Ort','Venue'),$e['venue'],$this->venues()).$f('category',$this->t('Kalenderkategorie','Calendar category'),$e['category'],[0=>'–']+ClubCalendar::teamCategories());
+            $html.='<details><summary>'.$this->t('Meldedaten ändern','Edit registration').'</summary>'.$this->form('settings',$body.$this->linkField($e['links']),$this->t('Speichern','Save')).'</details>';
+        }
         if ($this->can('O02',$e)) {
             $names=[0=>'–']+array_map(fn($p)=>$p['name'],array_filter($this->directory(),fn($p,$id)=>$this->candidate($e,$id,$p),ARRAY_FILTER_USE_BOTH));
             $html.='<details><summary>'.$this->t('Mannschaftsführung','Team leadership').'</summary>'.$this->form('leaders',
@@ -205,6 +228,7 @@ trait SquadForms
     {
         $html='<p>'.$this->t('Nur interne Freigabe. Keine Verbandsmeldung.','Internal approval only. No federation submission.').'</p>';
         $rank=$this->can('O11',$e);
+        if (!empty($e['reason'])) $html.='<p>'.S::h($e['reason']).'</p>';
         foreach ($e['versions'] as $v) $html.='<details><summary>'.S::h($v['since']).'</summary>'.S::h(implode(', ',array_map(fn($p)=>($rank?$p['rank'].' ':'').$p['name'].' · '.$p['dwz'],$v['roster']))).'</details>';
         foreach ($e['roster'] as $p) $html.='<div>'.S::h(($rank?$p['rank'].' · ':'').$p['name'].' · '.$p['dwz']).'</div>';
         if ($this->readonly) return $html;
@@ -288,9 +312,10 @@ trait SquadForms
         $plan=!$this->readonly && $this->can('O08',$e);
         $html=$plan?$this->editMatch($e):'';
         foreach ($matches as $id=>$m) {
-            $html.='<article><h4>'.S::h($m['date'].' '.$m['time'].' · '.$m['round'].' · '.$m['title'].' · '.$this->message($m['state'])).'</h4>'.
+            $html.='<article><h4>'.(!empty($m['away'])?$this->t('Auswärts','Away'):$this->t('Heim','Home')).' · '.S::h($m['date'].' '.$m['time'].' · '.$m['round'].' · '.$m['title'].' · '.$this->message($m['state'])).'</h4>'.
                 S::h(implode(' · ',array_filter(array_intersect_key($m,array_flip(['location','room','meeting','meetTime','travel','notes']))))).
                 $this->linksView(($m['links']??[])+($e['links']??[]));
+            if (!empty($m['snapshot'])) $html.='<p>'.S::h(implode(' · ',array_filter(json_decode($m['snapshot'],true)))).'</p>';
             if ($plan && in_array($m['state'],['draft','confirmed'],true)) $html.=$this->editMatch($e,$m);
             if ($m['state']!=='cancelled') {
                 $html.=$this->sheet($e,$m);
@@ -368,6 +393,8 @@ trait SquadForms
         }
         foreach ($all as $row) {
             $html.='<h4>'.S::h($row['title']).'</h4>';
+            if ($this->can('O26',$e)) foreach ($row['exceptions']??[] as $exception)
+                $html.='<p>'.S::h($exception['at'].' · '.$exception['by'].' · '.$exception['reason'].' · '.implode(', ',array_map($this->message(...),$exception['finding']['review']))).'</p>';
             foreach ($row['audit']??[] as $a) $html.='<p>'.S::h(implode(' · ',$a)).'</p>';
         }
         return $html;
