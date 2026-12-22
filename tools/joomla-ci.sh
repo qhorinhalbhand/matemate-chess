@@ -78,7 +78,9 @@ wait "$server" || true
 trap - EXIT
 
 # Every released 1.1 RC must also become an upgrade base for the next candidate.
-for base in 1.0.7 1.1.0-rc.1; do
+for scenario in 1.0.7 1.1.0-rc.1 active; do
+  base=$scenario
+  if [[ "$scenario" == active ]]; then base=1.1.0-rc.1; fi
   port=18081
   prefix=up_
   checksum=f0cda0a4e058b81572f1e721048c2ab66deb578b7c9d1266e1f15e22e5ac517d
@@ -87,6 +89,7 @@ for base in 1.0.7 1.1.0-rc.1; do
     upgrade="$upgrade-rc1"
     unzip -q "$site.zip" -d "$upgrade"
     prefix=rc_
+    if [[ "$scenario" == active ]]; then prefix=rcactive_; fi
   fi
   install_core "$upgrade" "$prefix"
   php tests/integration/platform-ci.php "$upgrade" "$1" "$2" disable

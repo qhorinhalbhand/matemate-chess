@@ -161,7 +161,7 @@ trait CalendarListing
         $opts=self::options();
         $now=new \DateTimeImmutable('now',new \DateTimeZone('Europe/Berlin'));
         $archive=$opts['archive'] && $params->get('cc_archive',1);
-        $event=$module?0:$input->getInt('event');
+        $event=$module?0:$input->getInt('event',0);
         $part=$event?$input->getCmd('part',''):'';
         $filterable=!$module && $params->get('cc_filters',1);
         $filters=$feed && $filterable?$input->get('category',[],'array'):[];

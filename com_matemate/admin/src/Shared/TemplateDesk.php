@@ -110,8 +110,8 @@ final class TemplateDesk
         $db=S::db();
         $rank=$post->getCmd('kind')==='presets';
         $table=$rank?self::RANK:self::EVENTS;
-        $id=$post->getInt('id');
-        $source=$post->getInt('source');
+        $id=$post->getInt('id',0);
+        $source=$post->getInt('source',0);
         $remove=$task==='template_delete';
         $make=$task==='template_create';
         self::check(in_array($task,['template_save','template_delete','template_create'],true) && !($make && $rank));
@@ -179,7 +179,7 @@ final class TemplateDesk
                 $nonce=$post->getString('nonce');
                 self::check((bool)preg_match('/^[a-f0-9]{32}$/D',$nonce));
                 return self::create($definition,$post->getString('event_date'),$post->getString('event_time'),
-                    'form:'.$user->id.':'.$nonce,$players,$post->getInt('series'),max(1,$post->getInt('number')));
+                    'form:'.$user->id.':'.$nonce,$players,$post->getInt('series',0),max(1,$post->getInt('number')));
             }
             if (!$source) {
                 $cfg=&$definition['settings'];
@@ -198,7 +198,7 @@ final class TemplateDesk
                     TaskRights::demand($user,'I01');
                     $cfg['venue_snapshot']=Venues::resolve(['mode'=>'saved','id'=>$post->getInt('venue')]);
                 }
-                $definition['ranking']=$post->getInt('ranking');
+                $definition['ranking']=$post->getInt('ranking',0);
                 if ($definition['ranking']) {
                     TaskRights::demand($user,'J06');
                     RankingTemplates::apply((object)$cfg,(string)$definition['ranking']);
