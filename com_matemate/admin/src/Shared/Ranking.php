@@ -36,6 +36,22 @@ final class Ranking
         return compact('active','info');
     }
 
+    public static function initial(object $t,array $data): array
+    {
+        $preset=$data['ranking_template']??'';
+        $order=$data['ranking']??[];
+        if ($preset!=='' && !$order) return RankingTemplates::apply($t,$preset);
+        if ($order) {
+            if ($preset!=='' || array_diff($order,['active','info','off'])) {
+                throw new \InvalidArgumentException('COM_MATEMATE_RANK_INVALID');
+            }
+            return self::validate($t,array_keys($order,'active',true),array_keys($order,'info',true));
+        }
+        return (defined('JPATH_ROOT') ? RankingTemplates::preferred($t) : null)
+            ?? (!empty($t->rule_profile) ? StrictRules::DEFAULTS :
+                (str_starts_with($t->format,'monster_') ? ['active'=>self::MONSTER,'info'=>[]] : self::config($t)));
+    }
+
     public static function config(object $t): array
     {
         if (($t->format??'')==='team_ko' || S::isSingleKnockout($t)) {

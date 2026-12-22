@@ -111,7 +111,10 @@ final class TournamentActions
                 $user=Factory::getApplication()->getIdentity();
                 $sid=$input->post->getInt('new_series');
                 if ($sid && !TournamentRules::canManageSeries($user)) throw new \DomainException('COM_MATEMATE_VENUE_INVALID');
+                if ($input->post->getString('ranking_template','')!=='') TaskRights::demand($user,'J06');
                 $id = Service::createTournament([
+                    'ranking_template'=>$input->post->getString('ranking_template',''),
+                    'ranking'=>(array)$input->post->get('ranking',[],'array'),
                     'youth_event'=>Rights::central() && $input->post->getInt('youth_event')===1,
                     'new_series'=>$sid,'venue'=>Venues::choice($input->post,$user,true),
                     'rule_mode'=>$input->post->getCmd('rule_mode','club'),'rules_confirm'=>$input->post->getInt('rules_confirm'),

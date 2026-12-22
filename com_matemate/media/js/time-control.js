@@ -280,3 +280,181 @@ for (const panel of document.querySelectorAll('details[data-prizes]')) {
     panel.addEventListener('invalid',()=>{ panel.open=true; },true);
     refresh();
 }
+
+// A custom order is submitted in document order, independently of saved presets.
+for (const box of document.querySelectorAll('[data-order]')) {
+    const form=box.closest('form'), f=form.elements;
+    const available=JSON.parse(box.dataset.order);
+    const list=box.querySelector('fieldset'), custom=box.querySelector('[data-custom-order]');
+    const preset=f.ranking_template;
+    const rows=[...list.children];
+    let last='';
+    const update=()=>{
+        const strict=f.rule_mode?.value==='strict';
+        const mode=strict?'strict':f.format.value;
+        const keys=available[mode]||[];
+        box.disabled=box.hidden=!keys.length;
+        for (const option of preset.querySelectorAll('[data-profile]')) {
+            option.hidden=option.disabled=option.dataset.profile!==(strict?'berger-1':'club') ||
+                !option.dataset.formats.split(' ').includes(f.format.value);
+        }
+        if (preset.selectedOptions[0]?.disabled) preset.value='';
+        preset.disabled=custom.checked;
+        list.hidden=list.disabled=!custom.checked;
+        if (last===mode) return;
+        last=mode;
+        for (const row of rows) {
+            const key=row.dataset.key, select=row.querySelector('select');
+            row.hidden=select.disabled=!keys.includes(key);
+            select.value=(strict?['points','sb']:['points','buchholz','sb']).includes(key)?'active':'off';
+            for (const opt of select.options) opt.disabled=strict && key==='points' && opt.value!=='active';
+            list.append(row);
+        }
+    };
+    list.onclick=e=>{
+        const dir=e.target.dataset.orderMove;
+        if (!dir) return;
+        const row=e.target.closest('[data-key]');
+        const visible=[...list.children].filter(el=>!el.hidden);
+        const other=visible[visible.indexOf(row)+(dir==='up'?-1:1)];
+        if (!other || (f.rule_mode?.value==='strict' && [row,other].includes(visible[0]))) return;
+        if (dir==='up') other.before(row); else other.after(row);
+        e.target.focus();
+    };
+    custom.onchange=update;
+    f.format.addEventListener('change',update);
+    update();
+}
+
+for (const panel of document.querySelectorAll('[data-review]')) {
+    const form=panel.closest('form'), f=form.elements;
+    const labels=JSON.parse(panel.dataset.review);
+    const selected=field=>field?.selectedOptions?.[0]?.text;
+    const name=key=>f.namedItem(key);
+    const clock=d=>d.toISOString().slice(0,16).replace('T',' ');
+    function review() {
+        const date=f.event_date.value, time=f.event_time.value;
+        const start=new Date(date+'T'+time+'Z');
+        const mode=name('venue[mode]');
+        const venue=mode?.value==='saved'?selected(name('venue[id]')):mode?.value==='custom'?name('venue[name]').value:
+            labels.place || selected(mode);
+        const rated=f.rating_mode?f.rating_mode.value!=='unrated':labels.rated;
+        const source=[
+            labels.venue+' · '+(venue||'–'),
+            Number(f.registration_minutes.value)>0?labels.REG+' · '+date+' '+time:'',
+            labels.START+' · '+(isFinite(start)?clock(new Date(+start+Number(f.registration_minutes.value)*60000)):date),
+            (selected(f.discipline)||labels.discipline||'Tandem')+' · '+labels.rounds+' '+(f.rounds.disabled && !labels.discipline?labels.AUTO:f.rounds.value || labels.AUTO),
+            labels.CLOCK+' · '+(f.time_control.value||'–'),
+            (rated?labels.RATED:labels.UNRATED)+' · '+(f.published?.checked?labels.PUBLISH:labels.DRAFT)
+        ];
+        panel.replaceChildren(...source.filter(Boolean).map(text=>{
+            const line=document.createElement('div');
+            line.textContent=text;
+            return line;
+        }));
+    }
+    let dirty=false;
+    form.addEventListener('input',()=>{ dirty=true; review(); });
+    form.addEventListener('change',review);
+    for (const link of form.querySelectorAll('[data-switch]')) {
+        link.onclick=e=>{ if (dirty && !confirm(labels.CHANGE)) e.preventDefault(); };
+    }
+    const root=form.closest('[data-event-setup]');
+    if (root) root.addEventListener('click',e=>{
+        if (dirty && e.target.closest('summary') && !form.contains(e.target) &&
+            !e.target.closest('details').open && !confirm(labels.CHANGE)) e.preventDefault();
+    });
+    let altered=false;
+    form.addEventListener('input',e=>{
+        if (e.target.closest('[data-duel],[data-team-ko],[data-order]') || e.target.name==='bye_points') altered=true;
+    });
+    for (const select of [f.format,f.rule_mode,f.discipline].filter(x=>x?.options)) {
+        let prior=select.value;
+        select.addEventListener('change',e=>{
+            if (altered && select.value!==prior && !confirm(labels.CHANGE)) {
+                select.value=prior;
+                e.stopImmediatePropagation();
+                review();
+                return;
+            }
+            if (select.value!==prior) altered=false;
+            prior=select.value;
+        },true);
+    }
+    if (f.discipline) {
+        const update=()=>{form.querySelector('[data-960]').hidden=f.discipline.value!=='960';};
+        f.discipline.addEventListener('change',update);
+        update();
+    }
+    review();
+}
+
+for (const q of document.querySelectorAll('[name="ko_rules[qualification]"]')) {
+    const fields=q.closest('details'), tie=fields?.querySelector('[name="ko_rules[tie]"]');
+    if (!tie) continue;
+    function update(){
+        for (const el of fields.querySelectorAll('input,select')) {
+            if (el===q) continue;
+            const key=el.name.slice(9,-1);
+            el.closest('label').hidden=el.disabled=!q.value || (key==='qual_rounds' && q.value==='rr') ||
+                (['play_games','play_time','extra','finish'].includes(key) && !tie.value.startsWith('play_'));
+        }
+    }
+    q.addEventListener('change',update);
+    tie.addEventListener('change',update);
+    update();
+}
+
+// Capture invalid before the browser tries to focus a control inside closed details.
+for (const form of document.querySelectorAll('.matemate-admin form')) {
+    if (!document.querySelector('.matemate-tournament-overview,.matemate-admin [data-event-setup]')) continue;
+    const task=form.elements.namedItem('matemate_task')?.value;
+    if (!['create_tournament','template_create','change_event_details','change_format','change_prizes','change_ranking','change_venue','rename_event'].includes(task)) continue;
+    const reveal=field=>{
+        for (let p=field.parentElement;p;p=p.parentElement) if (p.tagName==='DETAILS') p.open=true;
+    };
+    form.addEventListener('invalid',e=>reveal(e.target),true);
+    form.classList.add('mm-editor','mm-event-editor');
+    let busy=false;
+    const alert=document.createElement('p');
+    alert.className='alert alert-danger';
+    alert.setAttribute('role','alert');
+    alert.tabIndex=-1;
+    let active;
+    form.addEventListener('input',e=>{active=e.target;alert.remove();});
+    form.addEventListener('submit',async e=>{
+        if (e.defaultPrevented) return;
+        e.preventDefault();
+        if (busy) return;
+        busy=true;
+        const data=new FormData(form);
+        data.set('event_feedback','1');
+        const feedback=(message,target)=>{
+            busy=false;
+            alert.textContent=message;
+            if (target && target.isConnected && !target.matches(':disabled,[type=hidden]')) {
+                reveal(target);
+                (target.closest('label')||target).after(alert);
+                target.focus();
+            } else {
+                form.append(alert);
+                alert.focus();
+            }
+        };
+        try {
+            const response=await fetch(form.action,{method:'POST',body:data,redirect:'error'});
+            const result=await response.json();
+            if (result.error) {
+                const field=/wertungsreihenfolge|ranking|tie.break/i.test(result.error)?'ranking_template':
+                    /time control|bedenkzeit|strict|regelprofil/i.test(result.error)?'time_control':
+                    /venue|spielort/i.test(result.error)?'venue[mode]':'';
+                feedback(result.error,form.elements.namedItem(field)||active);
+                return;
+            }
+            if (!Number.isInteger(result.id) || result.id<=0) throw new Error();
+            location.assign('index.php?option=com_matemate&view=tournaments&id='+result.id);
+        } catch {
+            feedback(JSON.parse(document.querySelector('[data-review]')?.dataset.review||'{}').RETRY||'⚠');
+        }
+    });
+}

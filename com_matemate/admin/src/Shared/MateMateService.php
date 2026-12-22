@@ -551,6 +551,15 @@ final class MateMateService
                 if(!self::isSingle((object)['format'=>$format]))throw new \InvalidArgumentException('Ungültiger Einzelturniermodus.');
             } elseif ($data['tournament_type']!=='tandem'||self::isSingle((object)['format'=>$format])) throw new \InvalidArgumentException('Ungültige Turnierart.');
         }
+        if (isset($data['tournament_type'])) {
+            $ko=$format==='team_ko' || self::isSingleKnockout((object)['format'=>$format]);
+            if ((!$ko && !empty($data['ko_rules'])) || ($format!=='monster_whist' && !empty($data['whist_short']))
+                || (!empty($data['allow_repeats']) && (!str_starts_with($format,'monster_') || $format==='monster_whist'))
+                || ($data['tournament_type']==='tandem' && !in_array($data['discipline']??'tandem',['classic','tandem'],true))
+                || (isset($data['rounds']) && ($data['rounds']<1 || $data['rounds']>30))) {
+                throw new \InvalidArgumentException(\Joomla\CMS\Language\Text::_('COM_MATEMATE_SETUP_INVALID'));
+            }
+        }
         $nameMode=(int)($data['nickname_only']??(self::isSingle((object)['format'=>$format])?2:1));
         if (!in_array($nameMode,[0,1,2],true)) throw new \InvalidArgumentException('Ungültige Namensanzeige.');
         if (!isset(self::formats()[$format])) throw new \RuntimeException('Unbekannter Turniermodus.');
@@ -593,7 +602,7 @@ final class MateMateService
             'published' => !empty($data['published']) ? 1 : 0,
             'rule_profile'=>$profile,
             'rotation_config'=>$rotation===null?null:json_encode($rotation,JSON_THROW_ON_ERROR),
-            'ranking_config'=>json_encode((defined('JPATH_ROOT') ? RankingTemplates::preferred((object)['format'=>$format,'rule_profile'=>$profile]) : null) ?? ($profile?StrictRules::DEFAULTS:(str_starts_with($format,'monster_') ? ['active'=>Ranking::MONSTER,'info'=>[]] : Ranking::config((object)['format'=>$format]))),JSON_THROW_ON_ERROR),
+            'ranking_config'=>json_encode(Ranking::initial((object)['format'=>$format,'rule_profile'=>$profile],$data),JSON_THROW_ON_ERROR),
             'nickname_only' => $nameMode, 'prize_config'=>json_encode($prizes, JSON_THROW_ON_ERROR),
             'archived' => 0, 'status' => 'planned', 'created_by' => $userId,
             'created' => Factory::getDate()->toSql(), 'modified' => Factory::getDate()->toSql(),

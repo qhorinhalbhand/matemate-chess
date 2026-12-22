@@ -130,6 +130,22 @@ class DisplayController extends BaseController
             } finally {
                 if ($locked ?? false) UpdateGuard::unlock(Service::db(), $scope);
             }
+            if ($input->post->getInt('event_feedback')
+                && in_array($task,['create_tournament','template_create','change_event_details','change_format','change_prizes','change_ranking','change_venue','rename_event'],true)) {
+                $app->setHeader('Content-Type','application/json',true);
+                $app->setHeader('Cache-Control','private, no-store',true);
+                $app->sendHeaders();
+                if (!isset($e)) {
+                    echo json_encode(['id'=>(int)($created??$input->post->getInt('return_id',0))],JSON_THROW_ON_ERROR);
+                    $app->close();
+                    return $this;
+                }
+                $error=$e instanceof \InvalidArgumentException || $e instanceof \DomainException
+                    ? Text::_($message) : Text::_('COM_MATEMATE_SETUP_INVALID');
+                echo json_encode(['error'=>$error],JSON_THROW_ON_ERROR);
+                $app->close();
+                return $this;
+            }
             if (isset($download)) {
                 $app->setHeader('Content-Type','application/zip',true);
                 $app->setHeader('Content-Disposition','attachment; filename="matemate.zip"',true);

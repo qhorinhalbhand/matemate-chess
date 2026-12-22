@@ -153,8 +153,8 @@ class AdminRenderer
 
     private function nameMode(int $mode=0,string $prefix='new'): string
     {
-        $html='<div class="mb-3"><label class="form-label" for="'.$prefix.'_nickname_only">Namensanzeige im Frontend</label><select class="form-select" id="'.$prefix.'_nickname_only" name="nickname_only">';
-        foreach([0=>'Name + Kampfname',1=>'Nur Kampfname',2=>'Nur Name'] as $v=>$label)$html.='<option value="'.$v.'"'.($mode===$v?' selected':'').'>'.$label.'</option>';
+        $html='<div class="mb-3"><label class="form-label" for="'.$prefix.'_nickname_only">'.Text::_('COM_MATEMATE_SETUP_NAME').'</label><select class="form-select" id="'.$prefix.'_nickname_only" name="nickname_only">';
+        foreach([0=>Text::_('COM_MATEMATE_SETUP_BOTH'),1=>Text::_('COM_MATEMATE_SETUP_NICK'),2=>Text::_('COM_MATEMATE_SETUP_REAL')] as $v=>$label)$html.='<option value="'.$v.'"'.($mode===$v?' selected':'').'>'.$label.'</option>';
         return $html.'</select></div>';
     }
     private function genderField(string $value): string
@@ -212,7 +212,7 @@ class AdminRenderer
         if ($t && isset($t->id)) $html.='<button class="btn btn-primary">'.S::h(Text::_('COM_MATEMATE_PRIZE_SAVE')).'</button>';
         return $html.'</fieldset></details>';
     }
-    private function organisationFields(?object $t): string
+    private function organisationFields(?object $t,string $part='all'): string
     {
         $label=static fn($key)=>Text::_('COM_MATEMATE_EVENT_'.$key);
         $html='<label class="d-block mb-3">'.$label('TIME')
@@ -220,7 +220,10 @@ class AdminRenderer
             .'<label class="d-block mb-3">'.$label('PERIOD')
             .'<input class="form-control" type="number" name="registration_minutes" required min="0" max="4294967295" step="1" value="'
             .($t?(int)($t->registration_minutes??0):30).'"><small>'.$label('PERIOD_HINT').'</small></label>'
-            .'<details class="mb-3"><summary>'.$label('STAFF').'</summary><p>'.$label('NOTICE').'</p>';
+            ;
+        if ($part==='time') return $html;
+        if ($part==='staff') $html='';
+        $html.='<details class="mb-3"><summary>'.$label('STAFF').'</summary><p>'.$label('NOTICE').'</p>';
         $staff=json_decode($t->officials??'[]',true);
         for ($i=0;$i<=8;$i++) {
             $role=$staff[$i]??[];
@@ -238,6 +241,18 @@ class AdminRenderer
 
     private function eventFields(string $kind, ?object $t = null): string
     {
+        $parts=$this->eventParts($kind,$t);
+        return self::section('DATE').$parts['date'].self::section('CLOCK').$parts['clock']
+            .self::section('STAFF').$parts['staff'].self::section('PRIZES').$parts['ages'];
+    }
+
+    private static function section(string $key): string
+    {
+        return '<h3 class="h5 mt-3 pt-3 border-top" data-event-section="'.$key.'">'.Text::_('COM_MATEMATE_SETUP_'.$key).'</h3>';
+    }
+
+    private function eventParts(string $kind, ?object $t = null): array
+    {
         $examples = [
             'classic'=>['45+30','60+0','60+30','90+30','120+30','90/40 + 30/Rest + 30 s','100/40 + 50/Rest + 30 s'],
             'rapid'=>['10+3','10+5','15+0','15+5','15+10','20+10','25+0','25+10','30+0'],
@@ -249,21 +264,25 @@ class AdminRenderer
         $list = $t ? 'event-edit-'.$t->id : 'event-new';
         $html = '<label class="d-block mb-3">'.Text::_('COM_MATEMATE_EVENT_DATE')
             .'<input class="form-control" type="date" name="event_date" required value="'.S::h($t->event_date ?? Factory::getDate()->format('Y-m-d')).'"></label>'
-            .'<div class="row g-2 mb-3"><label class="col-sm-6">'.Text::_('COM_MATEMATE_AGE_YEAR')
+            .$this->organisationFields($t,'time').PlayingDays::fields($t);
+        $date=$html;
+        $ages='<div class="row g-2 mb-3"><label class="col-sm-6">'.Text::_('COM_MATEMATE_AGE_YEAR')
             .'<input class="form-control" type="number" min="1900" max="9999" name="age_year" value="'.((int)($t->age_year??0)?:'').'">'
             .'<small>'.Text::_('COM_MATEMATE_AGE_YEAR_HINT').'</small></label>'
             .'<label class="col-sm-6">'.Text::_('COM_MATEMATE_AGE_GROUP')
             .'<input class="form-control" type="number" min="0" max="120" name="age_group" value="'.(($t->age_group??-1)<0?'':(int)$t->age_group).'">'
             .'<small>'.Text::_('COM_MATEMATE_AGE_GROUP_HINT').'</small></label></div>'
-            .$this->organisationFields($t)
-            .'<label class="d-block mb-3">'.Text::_('COM_MATEMATE_EVENT_CONTROL')
+            ;
+        $staff=$this->organisationFields($t,'staff');
+        $html='<label class="d-block mb-3">'.Text::_('COM_MATEMATE_EVENT_CONTROL')
             .'<input class="form-control" name="time_control" maxlength="160" list="'.$list.'" value="'.S::h($t->time_control ?? '').'">'
             .'<small>'.Text::_('COM_MATEMATE_EVENT_HINT').'</small></label><datalist id="'.$list.'">';
         foreach ($examples as $discipline => $values) {
             if ($kind === 'single' ? $discipline === 'tandem' : $kind !== (string)$discipline) continue;
             foreach ($values as $example) $html .= '<option data-discipline="'.$discipline.'" value="'.$example.'" label="'.Text::_('COM_MATEMATE_EVENT_'.strtoupper($discipline)).'"></option>';
         }
-        return $html.'</datalist>'.PlayingDays::fields($t);
+        $clock=$html.'</datalist>';
+        return compact('date','ages','staff','clock');
     }
 
     private function editEvent(object $t): string
@@ -338,7 +357,7 @@ class AdminRenderer
     private function ratingModeField(string $selected = 'auto', string $prefix = 'new'): string
     {
         $html = '<fieldset class="mb-3"><legend class="form-label fs-6">'.Text::_('COM_MATEMATE_MODEL_STATUS').'</legend>';
-        foreach (['auto'=>'Gewertetes Turnier', 'unrated'=>'Ungewertetes Turnier'] as $mode=>$label) {
+        foreach (['auto'=>Text::_('COM_MATEMATE_SETUP_RATED'), 'unrated'=>Text::_('COM_MATEMATE_SETUP_UNRATED')] as $mode=>$label) {
             $id = $prefix . '_rating_' . $mode;
             $help = $mode === 'auto' ? Text::_('COM_MATEMATE_RATED_HELP') : Text::_('COM_MATEMATE_UNRATED_HELP');
             $html .= '<div class="form-check"><input class="form-check-input" type="radio" name="rating_mode" id="' . $id . '" value="' . $mode . '"' . ($selected === $mode ? ' checked' : '') . ' required><label class="form-check-label" for="' . $id . '">' . $label . '</label><div class="form-text mb-2">' . $help . '</div></div>';
@@ -612,16 +631,44 @@ class AdminRenderer
         $series=$sid ? SeriesService::find($sid) : null;
         $query=$series ? '&new_series='.$sid : '';
         $kind=Factory::getApplication()->getInput()->getCmd('kind','tandem')==='single'?'single':'tandem';
-        $html='<div class="row g-3 matemate-tournament-overview"><div class="col-lg-4"><div class="card"><div class="card-header">Neues Turnier</div><div class="card-body"><p>1. Turnierart wählen</p><div class="btn-group mb-3"><a class="btn '.($kind==='tandem'?'btn-primary':'btn-outline-secondary').'" href="'.Route::_('index.php?option=com_matemate&view=tournaments&kind=tandem'.$query,false).'">Tandem</a><a class="btn '.($kind==='single'?'btn-primary':'btn-outline-secondary').'" href="'.Route::_('index.php?option=com_matemate&view=tournaments&kind=single'.$query,false).'">Schach (Einzel)</a></div><form method="post">'.$this->form('create_tournament','tournaments').'<input type="hidden" name="tournament_type" value="'.$kind.'">'.$this->field('Turniername','title','','text',true).$this->eventFields($kind).VenueView::picker($series,'create');
-        if($kind==='single'){
-            $html.=\MateMate\Component\MateMate\Administrator\Shared\StrictRules::fields();
-            $html.='<div class="mb-3"><label class="form-label" for="event-discipline">2. Disziplin</label><select id="event-discipline" class="form-select" name="discipline">';
-            foreach(SingleEngine::DISCIPLINES as $key=>$name)$html.='<option value="'.$key.'">'.S::h($name).'</option>';
-            $html.='</select></div><div class="mb-3"><label class="form-label">Turniersystem</label><select class="form-select" name="format"><option value="single_swiss">Schweizer System (Vereinsmodus)</option><option value="single_swiss_double">Schweizer System mit Doppelpartien (Farbwechsel)</option><option value="single_ko">KO-System</option><option value="single_ko_double">KO-System mit Doppelpartien</option><option value="single_rr">Rundenturnier</option><option value="single_rr_double">Doppelrundenturnier (Farbwechsel)</option></select><small>'.Text::_('COM_MATEMATE_SEED_HELP').'</small></div>';
+        $l=static fn($k)=>Text::_('COM_MATEMATE_SETUP_'.$k);
+        $parts=$this->eventParts($kind);
+        $templates=class_exists(TemplateDesk::class);
+        $html='<div class="row g-3 matemate-tournament-overview"><div class="col-lg-4"><div class="card"><div class="card-header">'.$l('NEW').'</div>'
+            .'<div class="card-body d-flex flex-column" data-event-setup>'
+            .'<form class="mm-editor" data-event-new method="post">'.$this->form('create_tournament','tournaments')
+            .'<input type="hidden" name="tournament_type" value="'.$kind.'">'.self::section('GENERAL')
+            .'<p>'.$l('EMPTY').' · * '.$l('REQUIRED').'</p><div class="d-flex flex-wrap gap-2 mb-3">';
+        foreach (['tandem'=>'Tandem','single'=>$l('SINGLE')] as $value=>$label) {
+            $html.='<a data-switch class="btn '.($kind===$value?'btn-primary':'btn-outline-secondary').'" href="'
+                .Route::_('index.php?option=com_matemate&view=tournaments&kind='.$value.$query,false).'">'.$label.'</a>';
+        }
+        $html.='</div>'.$this->field($l('TITLE'),'title','','text',true,'maxlength="190"');
+        if ($series) $html.='<p>'.$l('SERIES').' · '.S::h($series->title).'</p>';
+        elseif (Rules::canManageSeries($user) && Rights::allows($user,'G04')) {
+            $html.='<label class="d-block">'.$l('SERIES').'<select class="form-select" name="new_series"><option value="0">–</option>';
+            foreach (SeriesService::all() as $item) {
+                if (!$item->archived) $html.='<option value="'.(int)$item->id.'">'.S::h($item->title).'</option>';
+            }
+            $html.='</select></label>';
+        }
+        if ($kind==='single') {
+            $html.='<label class="d-block">'.$l('DISCIPLINE').'<select id="event-discipline" class="form-select" name="discipline">';
+            foreach (SingleEngine::DISCIPLINES as $key=>$name) $html.='<option value="'.$key.'">'.Text::_('COM_MATEMATE_EVENT_'.strtoupper($key)).'</option>';
+            $html.='</select></label>';
+        }
+        $html.=self::section('DATE').$parts['date'].VenueView::picker($series,'create').self::section('MODE');
+        if ($kind==='single') {
+            $html.=\MateMate\Component\MateMate\Administrator\Shared\StrictRules::fields()
+                .'<label class="d-block">'.$l('PAIR').'<select class="form-select" name="format">';
+            foreach (['swiss'=>'SWISS','swiss_double'=>'DOUBLE','ko'=>'KO','ko_double'=>'KO2','rr'=>'RR','rr_double'=>'RR2'] as $value=>$name) {
+                $html.='<option value="single_'.$value.'">'.$l($name).'</option>';
+            }
+            $html.='</select></label><small>'.Text::_('COM_MATEMATE_SEED_HELP').'</small>';
             $html.=\MateMate\Component\MateMate\Administrator\Shared\KnockoutDuelRenderer::fields();
-            $html.='<p hidden data-opening-hint>'.Text::_('COM_MATEMATE_OPENING_CREATE').'</p><p>'.Text::_('COM_MATEMATE_ONLY_960').'</p>'.$this->ratingModeField();
+            $html.='<p hidden data-opening-hint>'.Text::_('COM_MATEMATE_OPENING_CREATE').'</p><p hidden data-960>'.Text::_('COM_MATEMATE_ONLY_960').'</p>';
         }else{
-            $html.='<div class="mb-3"><label class="form-label">2. Tandem-Modus</label><select class="form-select" name="format">';
+            $html.='<div class="mb-3"><label class="form-label">'.$l('PAIR').'</label><select class="form-select" name="format" aria-label="'.$l('PAIR').'">';
             $html.=\MateMate\Component\MateMate\Administrator\Shared\RotationView::options();
             $html.='<fieldset data-team-ko hidden disabled><label>'.Text::_('COM_MATEMATE_KO_ODD')
                 .'<input type="number" class="form-control" name="ko_rules[games]" min="1" max="99" value="1"></label>'
@@ -633,12 +680,18 @@ class AdminRenderer
                 .'<option value="single">'.Text::_('COM_MATEMATE_KO_ONCE').'</option></select></label>'
                 .'<label>'.Text::_('COM_MATEMATE_DUEL_PLACE').'<select class="form-select" name="ko_rules[placements]">';
             foreach (['0','3','8','16','all'] as $limit) $html.='<option value="'.$limit.'">'.Text::_('COM_MATEMATE_DUEL_'.strtoupper($limit)).'</option>';
-            $html.='</select></label>'.\MateMate\Component\MateMate\Administrator\Shared\Qualification::fields().'</fieldset>'.$this->ratingModeField();
+            $html.='</select></label>'.\MateMate\Component\MateMate\Administrator\Shared\Qualification::fields().'</fieldset>';
         }
-        $html.=$this->seedFields(null);
-        $html.=$this->field('Runden (Schweizer System / MonsterDYP)','rounds',5,'number',true,'min="1" max="30"').$this->nameMode($kind==='tandem'?1:2).OpeningBook::commentField(null).$this->prizeFields(null,$kind,Factory::getApplication()->getInput()->getCmd('prize_error')==='create').'<div class="form-check mb-3"><input class="form-check-input" type="checkbox" name="published" id="pub" value="1"><label class="form-check-label" for="pub">Auf Webseite anzeigen</label></div><button class="btn btn-primary">Turnier anlegen</button></form></div></div></div>';
+        $html.=$this->field(Text::_('COM_MATEMATE_DAYS_ROUNDS'),'rounds',5,'number',true,'min="1" max="30"')
+            .self::section('CLOCK').$parts['clock'].self::section('RANK').$this->ratingModeField()
+            .($templates?TemplateDesk::initialRanking():'').$this->seedFields(null).self::section('STAFF').$parts['staff']
+            .self::section('PRIZES').$parts['ages'].$this->prizeFields(null,$kind,Factory::getApplication()->getInput()->getCmd('prize_error')==='create')
+            .self::section('MORE').$this->nameMode($kind==='tandem'?1:2).OpeningBook::commentField(null)
+            .'<div class="form-check mb-3"><input class="form-check-input" type="checkbox" name="published" id="pub" value="1">'
+            .'<label class="form-check-label" for="pub">'.$l('PUBLISH').'</label></div>'
+            .($templates?TemplateDesk::review():'').'<button class="btn btn-primary">'.$l('CREATE').'</button></form>'
+            .'<div class="order-first">'.($templates?TemplateDesk::actions(null,$sid):'').'</div></div></div></div>';
         $create=!Rights::configured() || Rights::allows($user,'C02');
-        if (class_exists(TemplateDesk::class)) $html=TemplateDesk::actions($t).$html;
         if (Rights::central() && Rights::allows($user,'C02',['area'=>1])) {
             $label=str_starts_with(Factory::getApplication()->getLanguage()->getTag(),'de')?'Jugendbereich':'Youth section';
             $field='<label class="d-block mb-2"><input type="checkbox" name="youth_event" value="1" '.($create?'':'checked required').'> '.$label.'</label>';
@@ -656,7 +709,7 @@ class AdminRenderer
                 $html.=Maintenance::panel('event',$t,$this->form('maintenance_purge','tournaments'));
             }
         }
-        return $html;
+        return ($templates && $t?TemplateDesk::actions($t):'').$html;
     }
     /** Private metadata for administrative roster and selection only. */
     private function eventRoster(array $participants): array

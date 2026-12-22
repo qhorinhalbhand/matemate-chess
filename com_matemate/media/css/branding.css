@@ -95,3 +95,14 @@
 .matemate-tournament-overview .table { width: 100%; }
 .matemate-tournament-overview .table :is(th,td) { white-space: normal; overflow-wrap: anywhere; }
 .matemate-tournament-overview select { max-width: 100%; }
+
+.matemate-admin .mm-event-editor {overflow-wrap:anywhere; min-width:0}
+.matemate-admin .mm-event-editor :is(button,input,select,textarea,fieldset,label){max-width:100%; min-width:0}
+.matemate-admin .mm-event-editor button {white-space:normal}
+.matemate-admin .mm-event-editor :is(input,select):required:not([type=radio]) {border-inline-start: .25rem solid var(--bs-emphasis-color,currentColor)}
+.matemate-admin .mm-event-editor label:has(> :required:not([type=radio]))::before,
+.matemate-admin .mm-event-editor label:has(+ :required)::before {content:'* '}
+.matemate-admin .mm-event-editor [hidden] {display:none!important}
+.matemate-admin .mm-event-editor [data-prizes] .row > div {flex:1 1 7rem}
+.matemate-admin .mm-event-editor [data-prizes] .row > .col-12 {flex-basis:100%}
+.matemate-admin .mm-event-editor [data-prizes] .row > label {width:100%}
