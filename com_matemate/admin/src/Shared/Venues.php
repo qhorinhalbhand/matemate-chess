@@ -54,6 +54,8 @@ final class Venues
             if (isset($data['active'])) self::invalid();
             $data['active']=(string)($row->active??1);
         }
+        // The directory toggles status separately. Editing an address preserves it.
+        $data['active'] ??= (string)($row->active??1);
         if (!Rights::allows($user,'I09',$scope) || !Rights::allows($user,'I08',$scope)) {
             if (isset($data['internal_notes'])) self::invalid();
             $data['internal_notes']=$row->internal_notes??'';

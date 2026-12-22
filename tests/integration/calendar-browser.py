@@ -40,10 +40,10 @@ with sync_playwright() as pw:
         page.goto(calendar)
         page.locator('.mm-cc a[href*="ccmode=new"]').click()
         form("title").fill(marker + visibility)
-        form("categories][]").select_option(index=0)
+        form("categories][").select_option(index=0)
         form("visibility").select_option(visibility)
         if visibility == "groups":
-            form("groups][]").select_option(index=0)
+            form("groups][").select_option(index=0)
         form("contact").fill(marker + "contact")
         form("parts][0][start").fill("2091-06-05")
         form("parts][0][end").fill("2091-06-06")

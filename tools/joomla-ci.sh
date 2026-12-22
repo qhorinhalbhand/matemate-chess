@@ -69,6 +69,7 @@ for helper in helper110a helper110b; do
   php "$site/cli/joomla.php" user:add --no-interaction --username="$helper" --name="$helper" --password="$MM_QA_PASSWORD" --email="$helper@example.org" --usergroup=Turnierleiter
 done
 python tests/integration/rights-browser.py "$assigned" "$foreign"
+python tests/integration/role-scenarios.py "$site"
 [[ $(mysql -uroot -proot "$dbname" -N -e "SELECT result FROM ci_matemate_single_games WHERE tournament_id=$assigned") == white ]]
 check_web_log "$site.server.log"
 php tests/integration/platform-ci.php "$site" "$1" "$2" verify
