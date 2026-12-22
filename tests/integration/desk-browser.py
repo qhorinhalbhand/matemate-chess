@@ -75,6 +75,14 @@ with sync_playwright() as pw:
         form.locator("[name=confirm_name]").fill(marker+"copy")
         form.locator("button.btn-danger").click()
         expect(duplicate).to_have_count(0)
+    page.goto(admin + "?option=com_matemate&view=tournaments")
+    target=page.locator("details").filter(has=page.locator("summary").filter(has_text=marker+"templates")).last
+    target.evaluate("el=>{for(let p=el;p;p=p.parentElement) if(p.tagName==='DETAILS') p.open=true}")
+    editor=target.locator("form[data-mm-pattern]")
+    editor.locator("[name=pattern]").fill(marker+" {Jahr}")
+    editor.locator("[name=event_date]").fill("2092-01-02")
+    editor.locator("button.btn-primary").click()
+    expect(page.locator("main")).to_contain_text(marker+" 2092")
     assert not errors, errors
     print("PASS data tabs, contrast, keyboard-accessible ranking order and template copies")
     browser.close()
