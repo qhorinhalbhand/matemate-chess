@@ -2,118 +2,526 @@
 namespace MateMate\Component\MateMate\Administrator\Shared;
 
 use Joomla\CMS\Factory;
+use Joomla\CMS\Form\Form;
 use Joomla\CMS\HTML\HTMLHelper;
+use Joomla\CMS\Language\Text;
+use Joomla\CMS\Router\Route;
+use Joomla\CMS\Session\Session;
 use Joomla\CMS\User\UserFactoryInterface;
+
+require_once __DIR__.'/RightsDraft.php';
 
 final class RightsPanel
 {
-    private static function guard(object $user): void
+    private const WHERE=" WHERE type='component' AND element='com_matemate'";
+    private const SECTIONS=[
+        'general'=>['Allgemein','General','N01'],
+        'club'=>['Verein & Darstellung','Club & appearance','N02'],
+        'events'=>['Turniere','Tournaments','N04'],
+        'ratings'=>['Wertungssysteme','Rating systems','N05'],
+        'rights'=>['Benutzer & Rechte','Users & permissions','N08'],
+        'updates'=>['Updates','Updates','N11'],
+        'system'=>['System','System','N10'],
+    ];
+    private const PANES=[
+        'roles'=>['Rollen','Roles'],'groups'=>['Gruppenzuordnung','Group assignments'],
+        'users'=>['Benutzerzuordnung','User assignments'],'matrix'=>['Berechtigungsmatrix','Permissions matrix'],
+        'effective'=>['Effektive Rechte','Effective permissions'],
+    ];
+    private const LABELS=[
+        'user'=>['Benutzer','User'],'group'=>['Gruppe','Group'],'role'=>['Rolle','Role'],
+        'tournament'=>['Turnier','Tournament'],'series'=>['Serie','Series'],'venue'=>['Ort','Venue'],
+        'player'=>['Spieler','Player'],'calendar'=>['Termin','Event'],'area'=>['Bereich','Area'],
+        'omit'=>['Ausnahmen · entziehen','Exceptions · exclude'],
+    ];
+    private static function t(string $de,string $en): string
     {
-        if (!$user->authorise('core.admin','com_matemate') || !Rights::allows($user,'N08')) {
-            throw new \RuntimeException('N08',403);
-        }
+        return str_starts_with(Factory::getApplication()->getLanguage()->getTag(),'de')?$de:$en;
     }
-
-    private static function parse(string $json): array
+    private static function h(string $s): string
     {
-        $rows=json_decode($json,true,16,JSON_THROW_ON_ERROR);
-        if (!is_array($rows) || !array_is_list($rows) || count($rows)>500) throw new \InvalidArgumentException('JSON');
+        return htmlspecialchars($s,ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8');
+    }
+    private static function sections(object $user): array
+    {
+        $allowed=[];
+        foreach (self::SECTIONS as $key=>[$de,$en,$code]) {
+            if (Rights::allows($user,$code) || ($key==='events' && Rights::allows($user,'N04',['area'=>1]))
+                || ($key==='general' && Rights::allows($user,'H24'))) $allowed[$key]=self::t($de,$en);
+        }
+        return $allowed;
+    }
+    public static function available(object $user): bool
+    {
+        return (bool)self::sections($user);
+    }
+    private static function raw(): string
+    {
+        return (string)MateMateService::db()->setQuery('SELECT params FROM #__extensions'.self::WHERE)->loadResult();
+    }
+    private static function choices(array $draft): array
+    {
         $db=MateMateService::db();
-        $groups=array_map('intval',$db->setQuery('SELECT id FROM #__usergroups')->loadColumn());
-        foreach ($rows as $row) {
-            if (!is_array($row) || !in_array($row['group']??0,$groups,true)
-                || !in_array($row['role']??0,range(2,15),true)
-                || array_diff(array_keys($row),['group','role','tournament','series','area','venue','player','omit','delegate'])
-                || !is_bool($row['delegate']??false)) throw new \InvalidArgumentException('group / role');
-            foreach (['tournament','series','area','venue','player','omit'] as $key) {
-                $values=$row[$key]??[];
-                if (!is_array($values) || !array_is_list($values)) throw new \InvalidArgumentException($key);
-                foreach ($values as $v) {
-                    if ($key==='omit'?(!is_string($v) || !isset(Rights::matrix()[$v])):(!is_int($v)||$v<1)) {
-                        throw new \InvalidArgumentException($key);
-                    }
-                }
+        $choices=['area'=>[1=>self::t('Jugend','Youth')]];
+        foreach ($draft['bindings'] as $binding) {
+            foreach ($binding['area']??[] as $id) $choices['area'][$id]??=self::t('Übernommener Bereich ','Imported area ').count($choices['area']);
+        }
+        foreach ([
+            'group'=>"SELECT g.id, CONCAT_WS(' / ', p.title,g.title) AS label FROM #__usergroups g LEFT JOIN #__usergroups p ON p.id=g.parent_id",
+            'user'=>"SELECT id, CONCAT(name,' (',username,')') AS label FROM #__users",
+            'tournament'=>"SELECT id, CONCAT(title,' · ',event_date) AS label FROM #__matemate_tournaments",
+            'series'=>'SELECT id,title AS label FROM #__matemate_series',
+            'venue'=>"SELECT id,CONCAT_WS(' · ',name,city,room) AS label FROM #__matemate_venues",
+            'player'=>"SELECT id,CONCAT_WS(' ',last_name,first_name,club) AS label FROM #__matemate_players",
+            'calendar'=>'SELECT id,title AS label FROM #__matemate_calendar',
+        ] as $key=>$query) {
+            $choices[$key]=[];
+            $seen=[];
+            foreach ($db->setQuery($query.' ORDER BY label,1')->loadObjectList() as $row) {
+                $label=(string)$row->label;
+                $seen[$label]=($seen[$label]??0)+1;
+                $choices[$key][(int)$row->id]=$label.($seen[$label]>1?' ('.$seen[$label].')':'');
             }
         }
-        return $rows;
+        return $choices;
+    }
+    private static function form(string $section,string $pane,string $revision,string $op): string
+    {
+        $html='<form method="post" class="mb-3">'.HTMLHelper::_('form.token');
+        foreach (['return_view'=>'rights','section'=>$section,'pane'=>$pane,'revision'=>$revision,'operation'=>$op] as $key=>$value) {
+            $html.='<input type="hidden" name="'.$key.'" value="'.self::h($value).'">';
+        }
+        return $html;
+    }
+    private static function submit(string $title,bool $confirm=false): string
+    {
+        return ($confirm?'<label class="me-2"><input required type="checkbox" name="confirm" value="1"> '.self::t('Bestätigen','Confirm').'</label>':'')
+            .'<button class="btn '.($confirm?'btn-danger':'btn-primary').'" name="matemate_task" value="rights_save">'.$title.'</button></form>';
+    }
+    private static function link(string $title,string $section,string $pane='',string $extra='',bool $active=false): string
+    {
+        $url='index.php?option=com_matemate&view=rights&section='.$section.'&pane='.$pane.$extra;
+        return '<a '.($active?'aria-current="page" ':'').'href="'.self::h(Route::_($url,false)).'">'.$title.'</a>';
+    }
+
+    /** Restrict Joomla's own configuration form to the fieldsets delegated here. */
+    private static function config(object $user,string $section): Form
+    {
+        $xml=simplexml_load_file(__DIR__.'/../../config.xml');
+        $groups=match($section){
+            'club'=>Rights::allows($user,'N03')?['branding']:[],
+            'events'=>Rights::allows($user,'N04')?['age_classes']:[],
+            'ratings'=>['initial_tandem','initial_chess960','modern_ratings'],
+            default=>[],
+        };
+        $form=new Form('com_matemate.parameters',['control'=>'settings']);
+        $form->setDatabase(MateMateService::db());
+        $content='<form>';
+        foreach ($xml->fieldset as $set) {
+            if (in_array((string)$set['name'],$groups,true)) $content.=$set->asXML();
+        }
+        $form->load($content.'</form>');
+        return $form;
+    }
+    private static function updateSettings(array $params,object $user,object $post,string $section): array
+    {
+        if ($section==='general') {
+            TaskRights::demand($user,'H24');
+            $params['calendar_tab']=$post->getInt('calendar_tab')?1:0;
+        } elseif ($section==='events' && $post->getCmd('operation')==='youth') {
+            $values=$params['youth_defaults']??[];
+            foreach (['age_group'=>'N04','rating_mode'=>'N05','private'=>'N06','group_name'=>'N07'] as $key=>$right) {
+                if (!Rights::allows($user,$right,['area'=>1])) continue;
+                $value=trim($post->getString($key));
+                if ($value==='') unset($values[$key]);
+                else {
+                    if (!match($key) {
+                        'age_group'=>ctype_digit($value) && (int)$value<=120,
+                        'rating_mode'=>$value==='unrated',
+                        'private'=>$value==='1',
+                        'group_name'=>mb_strlen($value)<=80,
+                    }) throw new \InvalidArgumentException();
+                    $values[$key]=$value;
+                }
+            }
+            $params['youth_defaults']=$values;
+        } else {
+            $form=self::config($user,$section);
+            $posted=$post->get('settings',[],'array');
+            $data=$form->filter($posted);
+            if (!$data || !$form->validate($data)) throw new \InvalidArgumentException();
+            foreach ($data as $key=>$value) {
+                if (array_key_exists($key,$posted)) $params[$key]=$value;
+            }
+        }
+        return $params;
     }
 
     public static function save(object $user,object $post): void
     {
-        self::guard($user);
-        $rows=self::parse((string)$post->get('bindings','','raw'));
-        if (!$post->getInt('confirm') || !hash_equals(hash('sha256',json_encode(Rights::bindings())),$post->getString('revision'))) {
-            throw new \RuntimeException('N08 · Reload');
+        $section=$post->getCmd('section');
+        if (!Session::checkToken('post') || !isset(self::sections($user)[$section])) throw new \RuntimeException(Text::_('JERROR_ALERTNOAUTHOR'),403);
+        $raw=self::raw();
+        if (!hash_equals(hash('sha256',$raw),$post->getString('revision'))) throw new \RuntimeException(self::t('Bitte neu laden.','Please reload.'));
+        $params=json_decode($raw?:'{}',true,64,JSON_THROW_ON_ERROR);
+        try {
+            if ($section!=='rights') {
+                $params=self::updateSettings($params,$user,$post,$section);
+            } else {
+                $op=$post->getCmd('operation');
+                $draft=RightsDraft::start($params);
+                if ($op==='activate' || $op==='restore') {
+                    if (!$post->getInt('confirm')) throw new \InvalidArgumentException();
+                    $state=$params[$op==='restore'?'rights_previous':'rights_draft']??null;
+                    if (!$state) throw new \InvalidArgumentException();
+                    if ($op==='activate') {
+                        RightsDraft::validate($state,self::choices($state));
+                        $ticket=Factory::getApplication()->getSession()->get('matemate.review');
+                        if ($ticket!==hash('sha256',$user->id.'|'.$raw)) throw new \InvalidArgumentException();
+                    }
+                    $params['rights_previous']=['bindings'=>$params['rights_bindings']??null,'policy'=>$params['rights_policy']??[]];
+                    if ($state['bindings']===null) unset($params['rights_bindings']);
+                    else $params['rights_bindings']=$state['bindings'];
+                    $params['rights_policy']=$state['policy'];
+                    unset($params['rights_draft']);
+                } else {
+                    $params['rights_draft']=RightsDraft::edit($draft,$post,self::choices($draft));
+                }
+            }
+        } catch (\Throwable) {
+            throw new \RuntimeException(self::t('Eingaben, Zuordnungen und Bestätigung prüfen. Keine Änderung.','Check inputs, assignments and confirmation. No changes made.'));
         }
         $db=MateMateService::db();
-        $where=" WHERE type='component' AND element='com_matemate'";
-        $raw=$db->setQuery('SELECT params FROM #__extensions'.$where)->loadResult();
-        $params=json_decode($raw,true,64,JSON_THROW_ON_ERROR);
-        if (($params['rights_bindings']??null)!==Rights::bindings()) throw new \RuntimeException('N08 · Reload');
-        $params['rights_bindings']=$rows;
-        $db->setQuery('UPDATE #__extensions SET params='.$db->quote(json_encode($params,JSON_THROW_ON_ERROR))
-            .$where.' AND BINARY params='.$db->quote($raw))->execute();
-        if (!$db->getAffectedRows() && $rows!==Rights::bindings()) throw new \RuntimeException('N08 · Reload');
-        Factory::getContainer()->get(\Joomla\CMS\Cache\CacheControllerFactoryInterface::class)
-            ->createCacheController('callback',['defaultgroup'=>'_system'])->clean();
+        $updated=json_encode((object)$params,JSON_THROW_ON_ERROR);
+        if ($updated!==$raw) {
+            $db->setQuery('UPDATE #__extensions SET params='.$db->quote($updated).self::WHERE.' AND BINARY params='.$db->quote($raw))->execute();
+            if (!$db->getAffectedRows()) throw new \RuntimeException(self::t('Bitte neu laden.','Please reload.'));
+            Factory::getContainer()->get(\Joomla\CMS\Cache\CacheControllerFactoryInterface::class)
+                ->createCacheController('callback',['defaultgroup'=>'_system'])->clean();
+        }
+        Factory::getApplication()->enqueueMessage(self::t('Gespeichert.','Saved.'));
+    }
+
+    private static function settings(object $user,string $section,array $params,string $revision): string
+    {
+        $save=self::t('Änderungen speichern','Save changes');
+        $html='';
+        if ($section==='system') {
+            return '<p>PHP '.PHP_VERSION.' · Joomla '.JVERSION.'</p><a href="'.self::h(Route::_('index.php?option=com_config&view=component&component=com_matemate',false)).'">'
+                .self::t('Erweiterte Joomla-Konfiguration','Advanced Joomla configuration').'</a>';
+        }
+        if ($section==='updates') {
+            return '<a class="btn btn-primary" href="'.self::h(Route::_('index.php?option=com_matemate&view=dashboard',false)).'">'
+                .self::t('Updatekanal und Prüfungen öffnen','Open update channel and checks').'</a>';
+        }
+        if ($section==='general') {
+            $html='<p>'.self::t('Rechteverwaltung','Access control').' · '.(Rights::central()?'MateMate 1.1':(Rights::configured()?'RC1':'Joomla')).'</p>';
+            if (Rights::allows($user,'H24')) $html.=self::form($section,'',$revision,'settings')
+                .'<label class="d-block mb-2"><input type="checkbox" name="calendar_tab" value="1" '.(($params['calendar_tab']??1)?'checked':'').'> '
+                .self::t('Kalender im Frontend anzeigen','Show calendar tab on the site').'</label>'.self::submit($save);
+            return $html;
+        }
+        $form=self::config($user,$section);
+        $form->bind($params);
+        if ($form->getFieldsets()) {
+            $html.=self::form($section,'',$revision,'settings');
+            foreach ($form->getFieldsets() as $set) {
+                $html.='<fieldset><legend>'.Text::_($set->label).'</legend>'.$form->renderFieldset($set->name).'</fieldset>';
+            }
+            $html.=self::submit($save);
+        }
+        if ($section==='events' && Rights::allows($user,'N04',['area'=>1])) {
+            $values=$params['youth_defaults']??[];
+            $html.=self::form($section,'',$revision,'youth').'<h3>'.self::t('Jugendbereich','Youth section').'</h3><p>'
+                .self::t('Leere Werte übernehmen die Vereinsvorgaben. Der Gruppenvorschlag ändert keine Mitgliedschaften.',
+                'Empty values inherit club defaults. Group proposals do not change memberships.').'</p>'
+                .'<label>'.Text::_('COM_MATEMATE_AGE_GROUP').' <input type="number" min="0" max="120" name="age_group" placeholder="'.(int)($params['age_group']??0).'" value="'.self::h((string)($values['age_group']??'')).'"></label>';
+            foreach (['N05'=>['rating_mode','unrated','Ohne Wertung','Unrated'],'N06'=>['private','1','Intern halten','Keep private']] as $right=>[$key,$value,$de,$en]) {
+                if (Rights::allows($user,$right,['area'=>1])) $html.='<label class="d-block"><input type="checkbox" name="'.$key.'" value="'.$value.'" '.(!empty($values[$key])?'checked':'').'> '.self::t($de,$en).'</label>';
+            }
+            if (Rights::allows($user,'N07',['area'=>1])) $html.='<label class="d-block mb-2">'.self::t('Gruppe vorschlagen','Propose a group').' <input name="group_name" maxlength="80" value="'.self::h($values['group_name']??'').'"></label>';
+            $html.=self::submit($save);
+        }
+        return $html;
+    }
+
+    private static function select(string $key,array $options,array $selected=[],bool $multiple=false,string $name='',bool $required=false): string
+    {
+        $title=self::t(...self::LABELS[$key]);
+        $html='<div class="mb-2" data-lookup><label>'.$title.' · '.self::t('Suche','Search')
+            .'<input type="search" class="form-control" autocomplete="off"></label> <select aria-label="'.$title.'" class="form-select" name="'.($name?:$key)
+            .($multiple?'[]" multiple size="5"':'"').($required?' required':'').'>';
+        if (!$multiple) $html.='<option value="">—</option>';
+        foreach ($options as $id=>$option) {
+            $html.='<option value="'.$id.'" '.(in_array($id,$selected,true)?'selected':'').'>'.self::h($option).'</option>';
+        }
+        return $html.'</select></div>';
+    }
+
+    private static function assignments(string $pane,array $draft,array $choices,string $revision,int $index,bool $pending=false): string
+    {
+        $target=$pane==='users'?'user':'group';
+        $roles=self::roles($draft);
+        unset($roles[1]);
+        $row=$draft['bindings'][$index]??[];
+        if (!isset($row[$target])) { $row=[]; $index=-1; }
+        $unknown=self::t('Zuordnung unbekannt – bitte prüfen','Unknown assignment – please review');
+        $html='<div class="table-responsive"><table class="table"><tbody>';
+        foreach ($draft['bindings'] as $i=>$entry) {
+            if (($pending && $index===$i) || !isset($entry[$target])) continue;
+            $html.='<tr><th>'.self::h($choices[$target][$entry[$target]]??$unknown).'</th><td>'.self::h($roles[$entry['role']]??$unknown);
+            foreach ([...RightsDraft::OBJECTS,'omit'] as $key) {
+                if (empty($entry[$key])) continue;
+                $html.='<br>'.self::t(...self::LABELS[$key]).' · '.self::h(implode(', ',array_map(static fn($v)=>$key==='omit'?$v:($choices[$key][$v]??$unknown),$entry[$key])));
+            }
+            if (!empty($entry['delegate'])) $html.='<br>E14 · '.self::t('Delegiert','Delegated');
+            $html.='</td><td>'.self::link(self::t('Bearbeiten','Edit'),'rights',$pane,'&assignment='.$i)
+                .self::form('rights',$pane,$revision,'remove').'<input type="hidden" name="assignment" value="'.$i.'">'.self::submit(self::t('Entfernen','Remove'),true).'</td></tr>';
+        }
+        $html.='</tbody></table></div><h3>'.($row?self::t('Zuordnung ändern','Edit assignment'):self::t('Zuordnung hinzufügen','Add assignment')).'</h3>';
+        if ($row) $html.=self::link(self::t('Neue Zuordnung','New assignment'),'rights',$pane);
+        $html.=self::form('rights',$pane,$revision,'assign').'<input type="hidden" name="assignment" value="'.($pending?-1:$index).'">'
+            .self::select($target,$choices[$target],[$row[$target]??0],false,'subject',true)
+            .self::select('role',$roles,[$row['role']??0],false,'role',true)
+            .'<label><input type="checkbox" name="delegate" value="1" '.(!empty($row['delegate'])?'checked':'').'> E14 · '.self::t('Rundenabschluss delegieren','Delegate round completion').'</label>'
+            .'<p>'.self::t('Mehrfachauswahl mit Strg oder ⌘. Auswahlen bleiben bei der Suche erhalten.','Use Ctrl or ⌘ for multiple selections. Searching preserves selections.').'</p><div class="row">';
+        $choices['omit']=[];
+        foreach (Rights::matrix() as $code=>$task) {
+            if (!$task['planned'] || in_array($code,$row['omit']??[],true)) $choices['omit'][$code]=$code.' · '.self::task($code);
+        }
+        foreach ([...RightsDraft::OBJECTS,'omit'] as $key) {
+            foreach ($row[$key]??[] as $id) $choices[$key][$id]??=$unknown;
+            $html.='<div class="col-md-6">'.self::select($key,$choices[$key],$row[$key]??[],true).'</div>';
+        }
+        return $html.'</div><input type="hidden" name="complete" value="1">'.self::previewButton().self::submit(self::t('Entwurf speichern','Save draft'));
+    }
+
+    private static function previewButton(): string
+    {
+        return '<button class="btn btn-secondary me-2" name="rights_preview" value="1">'.self::t('Vorschau ohne Speichern','Preview without saving').'</button>';
+    }
+
+    private static function matrix(array $draft,string $revision,int $role): string
+    {
+        $roles=self::roles($draft);
+        if (!isset($roles[$role])) $role=3;
+        $local=$draft['policy']['roles'][$role]??[];
+        $base=$local['base']??$role;
+        $html='<form method="get"><input type="hidden" name="option" value="com_matemate"><input type="hidden" name="view" value="rights"><input type="hidden" name="section" value="rights"><input type="hidden" name="pane" value="matrix">'
+            .self::select('role',$roles,[$role]).'<button class="btn btn-secondary">'.self::t('Rolle laden','Load role').'</button></form><hr><h3>'.self::h($roles[$role]).'</h3>'
+            .self::form('rights','matrix',$revision,'matrix').'<input type="hidden" name="role" value="'.$role.'">'
+            .'<div data-matrix><label>'.self::t('Aufgabe suchen','Find task').' <input type="search" data-task-search></label> <label>'.self::t('Bereich','Area').' <select data-area><option value="">'.self::t('Alle','All').'</option>';
+        foreach (array_unique(array_column(Rights::matrix(),'area')) as $area) $html.='<option>'.self::h(self::area($area)).'</option>';
+        $html.='</select></label> <label><input type="checkbox" data-granted> '.self::t('Nur erteilte Rechte','Granted only').'</label> <label><input type="checkbox" data-changed> '.self::t('Nur Änderungen','Changes only').'</label>'
+            .'<div class="table-responsive"><table class="table"><thead><tr><th>'.self::t('Aufgabe','Task').'</th><th>'.self::t('Werkseinstellung','Factory default').'</th><th>'.self::t('Entwurf','Draft').'</th></tr></thead><tbody>';
+        $labels=self::t('Gesperrt|Global|Öffentlich|Intern|Zugewiesen|Jugend|Eigener Entwurf|Mannschaft|Spielerimport',
+            'No grant|Global|Public|Internal|Assigned|Youth|Own draft|Team|Player import');
+        $labels=array_combine(str_split('-+PIAJETS'),explode('|',$labels));
+        foreach (Rights::matrix() as $code=>$row) {
+            $default=$row['roles'][$base];
+            $actual=$local['changes'][$code]??$default;
+            $html.='<tr data-section="'.self::h(self::area($row['area'])).'" data-default="'.$default.'"><th scope="row">'.$code.' · '.self::h(self::task($code)).'</th><td>'.$labels[$default].'</td><td>';
+            if ($row['planned']) $html.=self::t('Geplant','Planned');
+            else {
+                $html.='<select class="form-select" name="grant['.$code.']" aria-label="'.$code.'" '.($role===1?'disabled':'').'>';
+                foreach (RightsDraft::scopes($base,$code) as $scope) $html.='<option value="'.$scope.'" '.($actual===$scope?'selected':'').'>'.$labels[$scope].'</option>';
+                $html.='</select>';
+            }
+            $html.='</td></tr>';
+        }
+        $html.='</tbody></table></div></div>';
+        if ($role===1) return $html.'</form>';
+        return $html.self::previewButton().self::submit(self::t('Entwurf speichern','Save draft'))
+            .self::form('rights','matrix',$revision,'reset').'<input type="hidden" name="role" value="'.$role.'">'.self::submit(self::t('Rolle im Entwurf zurücksetzen','Reset role in draft'),true);
+    }
+
+    private static function sources(array $sources,array $choices): string
+    {
+        if (!$sources) return self::t('Gesperrt · Auftrag, Bereich oder Voraussetzung fehlt','Blocked · missing assignment, scope or prerequisite');
+        return self::h(implode(', ',array_map(static function ($source) use ($choices) {
+            if (str_starts_with($source,'@')) return self::t('Direkt','Direct').substr($source,1);
+            if (preg_match('/^#(\d+)(.*)$/u',$source,$match)) {
+                return self::t('Gruppe','Group').' '.($choices['group'][$match[1]]??'—').$match[2];
+            }
+            return $source;
+        },$sources)));
+    }
+    private static function effective(array $draft,array $choices,object $query,int $default): string
+    {
+        $uid=$query->getInt('account',$default);
+        if (!isset($choices['user'][$uid])) $uid=$default;
+        $subject=Factory::getContainer()->get(UserFactoryInterface::class)->loadUserById($uid);
+        $html='<form method="get"><input type="hidden" name="option" value="com_matemate"><input type="hidden" name="view" value="rights"><input type="hidden" name="section" value="rights"><input type="hidden" name="pane" value="effective">'
+            .self::select('user',$choices['user'],[$uid],false,'account',true).'<div class="row">';
+        $context=[];
+        foreach (RightsDraft::OBJECTS as $key) {
+            $id=$query->getInt('check_'.$key);
+            if (isset($choices[$key][$id])) $context[$key]=$id;
+            $html.='<div class="col-md-4">'.self::select($key,$choices[$key],[$id],false,'check_'.$key).'</div>';
+        }
+        $html.='</div><label><input type="checkbox" name="own" value="1" '.($query->getInt('own')?'checked':'').'> '.self::t('Eigener Entwurf','Own draft').'</label> '
+            .'<button class="btn btn-primary">'.self::t('Prüfen','Check').'</button></form>';
+        if ($query->getInt('own')) $context+=['draft'=>true,'owner'=>$uid];
+        if (isset($context['player'])) $context['import']='player';
+        $groups=array_intersect_key($choices['group'],array_flip($subject->getAuthorisedGroups()));
+        $html.='<h3>'.self::h($choices['user'][$uid]).'</h3><p>'.self::t('Gruppen einschließlich Vererbung','Groups including inherited membership').' · '.self::h(implode(', ',$groups)).'</p>';
+        foreach (['core.login.admin','core.manage','core.admin','core.create','core.edit','core.delete','matemate.run','matemate.organize','matemate.report','matemate.correct','matemate.pair'] as $action) {
+            $ok=$subject->authorise($action,$action==='core.login.admin'?'root.1':'com_matemate');
+            $html.='<code>'.$action.' '.($ok?'✓':(Rights::denied($subject,$action)?self::t('verweigert','denied'):'—')).'</code> ';
+        }
+        $html.='<p>'.self::t('Alle ausgewählten Objekte müssen zum selben Auftrag gehören. Der Objektstatus kann die Ausführung zusätzlich verhindern.','All selected objects must belong to the same assignment. Object status may further restrict execution.').'</p>'
+            .'<div class="table-responsive"><table class="table"><thead><tr><th>'.self::t('Aufgabe','Task').'</th><th>'.self::t('Aktuell','Current').'</th><th>'.self::t('Entwurf','Draft').'</th></tr></thead><tbody>';
+        foreach (Rights::matrix() as $code=>$row) {
+            if ($row['planned']) continue;
+            $before=Rights::sources($subject,$code,$context);
+            $after=Rights::sources($subject,$code,$context,$draft['bindings'],$draft['policy']);
+            $reason=self::sources($after,$choices);
+            if (!$after && ($action=Rights::veto($code)) && Rights::denied($subject,$action)) $reason='Joomla · '.$action.' '.self::t('verweigert','denied');
+            if ($code==='A04' && !$subject->authorise('core.manage','com_matemate')) $reason='Joomla · core.manage';
+            $html.='<tr><th>'.$code.' · '.self::h(self::task($code)).'</th><td>'.self::sources($before,$choices).'</td><td>'
+                .($before && !$after?'<strong>'.self::t('Entfällt','Lost').'</strong> · ':'').$reason.'</td></tr>';
+        }
+        return $html.'</tbody></table></div>';
+    }
+
+    private static function impact(array $draft,array $choices): string
+    {
+        $factory=Factory::getContainer()->get(UserFactoryInterface::class);
+        $html='<h3>'.self::t('Auswirkungen auf Konten','Impact on accounts').'</h3>';
+        $old=Rights::bindings();
+        $policy=Rights::policy();
+        foreach ($choices['user'] as $uid=>$label) {
+            $subject=$factory->loadUserById($uid);
+            $contexts=[''=>[]];
+            foreach (array_merge($old??[],$draft['bindings']) as $row) {
+                if (($row['user']??0)!==$uid && !in_array($row['group']??0,$subject->getAuthorisedGroups())) continue;
+                foreach (RightsDraft::OBJECTS as $key) {
+                    foreach ($row[$key]??[] as $id) $contexts[$key.$id]=[$key=>$id];
+                }
+            }
+            $lost=$added=[];
+            foreach ($contexts as $context) {
+                foreach (Rights::matrix() as $code=>$row) {
+                    if ($row['planned']) continue;
+                    $before=(bool)Rights::sources($subject,$code,$context,$old,$policy);
+                    $after=(bool)Rights::sources($subject,$code,$context,$draft['bindings'],$draft['policy']);
+                    if ($before && !$after) $lost[$code]=$code;
+                    if (!$before && $after) $added[$code]=$code;
+                }
+            }
+            $html.='<details><summary>'.self::h($label).' · '.self::t('Entfällt','Lost').' '.count($lost).' · '.self::t('Neu','Added').' '.count($added).'</summary>'
+                .'<p>− '.implode(', ',$lost).'</p><p>+ '.implode(', ',$added).'</p>'
+                .self::link(self::t('Details prüfen','Review details'),'rights','effective','&account='.$uid).'</details>';
+        }
+        return $html;
     }
 
     public static function render(object $user): string
     {
-        self::guard($user);
+        $sections=self::sections($user);
+        if (!$sections) throw new \RuntimeException(Text::_('JERROR_ALERTNOAUTHOR'),403);
         $app=Factory::getApplication();
-        $de=str_starts_with($app->getLanguage()->getTag(),'de');
         $input=$app->getInput();
-        $preview=null;
-        if ($input->post->getInt('rights_preview')) {
-            if (!\Joomla\CMS\Session\Session::checkToken('post')) throw new \RuntimeException('CSRF',403);
-            $preview=self::parse((string)$input->post->get('bindings','','raw'));
-        }
-        $query=$preview===null?$input:$input->post;
-        $uid=$query->getInt('subject',(int)$user->id);
-        $subject=Factory::getContainer()->get(UserFactoryInterface::class)->loadUserById($uid);
-        if (!$subject->id) throw new \InvalidArgumentException('User ID');
-        $tid=$query->getInt('event');
-        $rows=Rights::bindings();
-        $h=static fn($s)=>htmlspecialchars($s,ENT_QUOTES,'UTF-8');
-        $html='<h2>'.($de?'Rechte und Bereiche':'Permissions and scopes').'</h2><p>'
-            .($de?'Ohne Aktivierung gelten die bisherigen Joomla-Rechte. Aktivierung gilt für alle Konten. Nur Joomla-Komponentenadministratoren haben Profil 01. Gruppen einschließlich geerbter Mitgliedschaften prüfen.'
-                :'Activation replaces legacy access for all accounts. Only Joomla component administrators have profile 01. Check inherited group membership.').'</p><details><summary>'
-            .($de?'Gruppenzuordnung bearbeiten':'Edit group mapping').'</summary><ol>';
-        foreach (Rights::PROFILES as $name) $html.='<li>'.$h($name).'</li>';
-        $html.='</ol><p><code>[{"group":45,"role":7,"tournament":[12],"omit":["E16"]}]</code></p>'
-            .'<form method="post"><input type="hidden" name="return_view" value="rights">'
-            .'<input type="hidden" name="revision" value="'.hash('sha256',json_encode($rows)).'">'.HTMLHelper::_('form.token')
-            .'<label>JSON<textarea class="form-control" rows="9" cols="65" name="bindings">'.$h(json_encode($preview??$rows??[],JSON_PRETTY_PRINT)).'</textarea></label>'
-            .'<label>User ID <input type="number" min="1" name="subject" value="'.$uid.'"></label> '
-            .'<label>'.($de?'Turnier-ID':'Tournament ID').' <input type="number" min="0" name="event" value="'.$tid.'"></label>'
-            .'<button class="btn btn-secondary" name="rights_preview" value="1" formnovalidate>'.($de?'Vorschau ohne Speichern':'Preview without saving').'</button>'
-            .'<label><input required type="checkbox" name="confirm" value="1">'.($de?'Für alle Konten aktivieren':'Activate for all accounts').'</label>'
-            .'<button class="btn btn-primary" name="matemate_task" value="rights_save">'.($de?'Speichern':'Save').'</button></form></details>'
-            .'<form method="get"><input type="hidden" name="option" value="com_matemate"><input type="hidden" name="view" value="rights">'
-            .'<label>User ID <input type="number" min="1" name="subject" value="'.$uid.'"></label> '
-            .'<label>'.($de?'Turnier-ID':'Tournament ID').' <input type="number" min="0" name="event" value="'.$tid.'"></label>'
-            .'<button class="btn btn-secondary">'.($de?'Prüfen':'Check').'</button></form>'
-            .'<p>'.$h($subject->username).' · Joomla '.implode(', ',array_map('intval',$subject->getAuthorisedGroups())).'</p>';
-        foreach (['core.manage','core.create','core.edit','core.delete','matemate.run','matemate.organize','matemate.correct','matemate.report','matemate.pair'] as $action) {
-            $html.='<code>'.$action.' '.($subject->authorise($action,'com_matemate')?'✓':'–').'</code> ';
-        }
-        $html.='<p>'.($de?'Matrixfreigaben im gewählten Bereich. Zusätzlich gelten die Joomla-Rechte oben.':'Matrix grants in the selected scope. Joomla permissions above also apply.').'</p>';
-        if ($preview!==null) $html.='<p class="alert alert-warning">'.($de?'Vorschau ohne Speicherung. Aktuell → vorgeschlagen':'Unsaved preview. Current → proposed').'</p>';
-        $last=null;
-        foreach (Rights::matrix() as $code=>$row) {
-            if ($row['area']!==$last) {
-                if ($last) $html.='</tbody></table></div></details>';
-                $last=$row['area'];
-                $html.='<details><summary>'.$h($last).'</summary><div class="table-responsive"><table class="table"><tbody>';
+        $section=$input->getCmd('section','rights');
+        if (!isset($sections[$section])) $section=array_key_first($sections);
+        $html='<section data-mm-settings><nav class="mm-tabs">';
+        foreach ($sections as $name=>$title) $html.=self::link($title,$name,'','',$section===$name);
+        $html.='</nav><h2>'.$sections[$section].'</h2>';
+        $raw=self::raw();
+        $revision=hash('sha256',$raw);
+        $params=json_decode($raw?:'{}',true,64,JSON_THROW_ON_ERROR);
+        if ($section!=='rights') return $html.self::settings($user,$section,$params,$revision).'</section>';
+        $pane=$input->getCmd('pane','roles');
+        if (!isset(self::PANES[$pane])) $pane='roles';
+        $draft=RightsDraft::start($params);
+        $choices=self::choices($draft);
+        $index=$input->getInt('assignment',-1);
+        $html.='<nav class="mm-tabs">';
+        foreach (self::PANES as $name=>$titles) $html.=self::link(self::t(...$titles),'rights',$name,'',$pane===$name);
+        $html.='</nav><p>'.self::t('Aktiv','Active').' · '.(Rights::central()?'MateMate 1.1':(Rights::configured()?'RC1':'Joomla')).' · '
+            .self::t('Änderungen bleiben bis zur Aktivierung im Entwurf. Joomla-Mitgliedschaften bleiben erhalten.','Changes stay in draft until activation. Joomla memberships remain unchanged.').'</p>';
+        $pending=false;
+        $preview=$input->post->getInt('rights_preview');
+        if ($preview) {
+            if (!Session::checkToken('post')) throw new \RuntimeException('CSRF',403);
+            try {
+                if (!hash_equals($revision,$input->post->getString('revision'))) throw new \InvalidArgumentException();
+                $draft=RightsDraft::edit($draft,$input->post,$choices);
+                if ($index===-1 && $input->post->getCmd('operation')==='assign') { $pending=true; $index=array_key_last($draft['bindings']); }
+                $uid=$draft['bindings'][$index]['user']??(int)$user->id;
+                $html.='<details open><summary>'.self::t('Nicht gespeicherte Vorschau','Unsaved preview').'</summary>'.self::impact($draft,$choices)
+                    .self::effective($draft,$choices,$input->post,$uid).'</details>';
+            } catch (\Throwable) {
+                return $html.'<p role="alert">'.self::t('Eingaben prüfen und neu laden.','Check inputs and reload.').'</p></section>';
             }
-            $context=$tid?['tournament'=>$tid]:[];
-            $grants=Rights::sources($subject,$code,$context);
-            $comparison=implode(', ',$grants)?:'–';
-            if ($preview!==null) $comparison.=' → '.(implode(', ',Rights::sources($subject,$code,$context,$preview))?:'–');
-            $html.='<tr><th scope="row">'.$code.' · '.$h($row['name']).'</th><td>'
-                .($row['planned']?($de?'Geplant':'Planned'):$h($comparison)).'</td></tr>';
         }
-        return $html.'</tbody></table></div></details>';
+        if ($pane==='roles') {
+            $roles=self::roles($draft);
+            $html.='<ul>';
+            foreach ($roles as $id=>$name) {
+                $html.='<li>'.self::link(self::h($name),'rights','matrix','&role='.$id).' · '.count($draft['policy']['roles'][$id]['changes']??[]).' '.self::t('Änderungen','changes').'</li>';
+            }
+            unset($roles[1]);
+            $html.='</ul>'.self::form('rights',$pane,$revision,'clone').self::select('role',$roles,[],false,'role',true)
+                .'<label class="d-block mb-2">'.self::t('Neue Rollenvorlage','New role template').' <input name="name" maxlength="80" required></label>'.self::submit(self::t('Als Entwurf kopieren','Copy as draft'));
+            if (isset($params['rights_previous'])) {
+                $html.=self::form('rights',$pane,$revision,'restore').self::submit(self::t('Vorigen Zustand wiederherstellen und Entwurf verwerfen','Restore previous state and discard draft'),true);
+            }
+        } elseif ($pane==='matrix') $html.=self::matrix($draft,$revision,$input->getInt('role',3));
+        elseif ($pane==='effective') $html.=self::effective($draft,$choices,$input,(int)$user->id);
+        else $html.=self::assignments($pane,$draft,$choices,$revision,$index,$pending);
+        if (!$preview && isset($params['rights_draft'])) {
+            if ($input->getInt('review')) {
+                try {
+                    RightsDraft::validate($draft,$choices);
+                    $html.=self::impact($draft,$choices);
+                    $app->getSession()->set('matemate.review',hash('sha256',$user->id.'|'.$raw));
+                    $html.=self::form('rights',$pane,$revision,'activate').self::submit(self::t('Für alle Konten aktivieren','Activate for all accounts'),true);
+                } catch (\InvalidArgumentException) {
+                    $html.='<p role="alert">'.self::t('Aktivierung gesperrt. Leere oder unbekannte Zuordnungen prüfen.','Activation blocked. Check empty or unknown assignments.').'</p>';
+                }
+            } else $html.=self::link(self::t('Auswirkungen vor Aktivierung prüfen','Review impact before activation'),'rights','roles','&review=1');
+        }
+        return $html.'</section>';
+    }
+
+    private static function roles(array $draft): array
+    {
+        $names=RightsDraft::roles($draft);
+        if (self::t('de','en')==='de') return $names;
+        return [1=>'Administrator','Club board','Competition manager','Deputy','Youth officer','Youth representative','Tournament director',
+            'Arbiter','Team captain','Coach','Result assistant','Calendar editor','Player manager','Club member','Guest']+$names;
+    }
+    private static function area(string $name): string
+    {
+        $areas=['Zugriff'=>'Access','Spieler'=>'Players','Turniere'=>'Tournaments','Teilnehmer'=>'Participants','Durchführung'=>'Play',
+            'Beamer'=>'Presentation','Serien'=>'Series','Kalender'=>'Calendar','Orte'=>'Venues','Eröffnungen und Wertungen'=>'Openings and rankings',
+            'Dokumente'=>'Documents','Transfer'=>'Transfer','Sicherung'=>'Backup','System'=>'System','Mannschaften'=>'Teams'];
+        return self::t($name,$areas[$name]);
+    }
+    private static function task(string $code): string
+    {
+        static $tasks;
+        if ($tasks===null) {
+            $english=[
+                'Public pages|Club content|Manage on site|Open component backend|Dashboard|Internal statistics|Roadmap and version',
+                'Public directory|Internal directory|Full names|Birth years|Full dates of birth|Create players|Edit profiles|Activate and deactivate|Delete players|Change public name|Edit external ratings|Set initial internal ratings|View internal rating history|Link DSB and FIDE|Correct or remove links|Update external catalogs|Import catalog players|Import entire clubs|Merge duplicates|Show inactive players',
+                'See unpublished tournaments|Create|Edit|Duplicate|Publish or withdraw|Delete planned tournaments|Delete running tournaments|Delete completed tournaments|Change type and format|Time control and rounds|Rules and tie breaks|Rating mode|Assign directors and arbiters|Select venue|Schedule and playing days|Prize categories|Cash and other prizes|Create and edit templates|Delete templates|Publish announcements',
+                'Internal participants|Add players|Register players on site|Remove participants|Confirm attendance|Late entries|Pause and resume|Record withdrawal|Replace players|Form teams|Adjust seed ratings|Change starting numbers',
+                'Start|Pair automatically|Pair manually|Change pairings|Publish pairings|Release round|Withdraw round|Enter results|Correct results|Forfeits|Edit byes|Adjust points|Undo adjustments|Complete round (arbiters require delegation)|Finish tournament|Commit ratings|Confirm prizes|Set Chess960 position|Set opening|Internal decision logs|Internal forecasts',
+                'Protected view|Switch content|Adjust appearance|Show ratings|Show awards|Show Chess960|Save configuration|Change branding',
+                'View internal series|Create|Edit|Link or unlink tournaments|Scoring and dropped results|Recalculate|Publish|Finish and archive|Delete open series|Delete completed series',
+                'Public events|Internal events|View drafts|Create|Edit|Publish|Withdraw publication|Reschedule|Cancel|Delete|Create recurrences|Change individual occurrences|Edit recurrence|Duplicate|Link tournament|Create tournament from event|Manage categories|Manage team categories|Manage season links|Links and announcements|Edit contacts|Set visibility|Configure subscriptions|Configure display and filters',
+                'Select|View venues|Create|Edit|Deactivate and reactivate|Delete|Set home venue|Read internal notes|Edit internal notes',
+                'View openings|Create|Edit|Delete|Select for tournament|View ranking templates|Create|Edit|Delete',
+                'Public PDFs|Internal participant lists|Seed lists|Pairings|Interim standings|Final standings|Prize lists|Result slips|Cross tables|Attendance|Create announcements|Chess960 positions|Series rankings|Emergency documents|TRF export|Manage PDF templates',
+                'Export players|Export all players|Import players|Export tournaments|Import tournaments|Export series|Import series|Export public calendar data|Resolve conflicts|Overwrite data|Import with ratings|Transfer logs',
+                'View status|Create backup|Download|Verify|Upload|Restore|Delete|Configure automation|Configure retention|View logs',
+                'General settings|Club details|Club branding|Tournament defaults|Rating defaults|Privacy defaults|Prepare groups|Manage permissions|Change logs|Diagnostics|Change update channel|Check readiness|Approve update during tournament|Maintenance',
+                'Assign season and team|Assign team lead|Read internal squad|Propose squad|Prepare line-up|Approve internal line-up|Confirm changes after approval|Plan travel|See shared team contacts|Record availability|View club rankings|Create club rankings|Edit ranking numbers|Set rule profiles|Approve season entry|Create match line-up|Confirm match line-up|See eligible substitutes|Request substitutes|Release players as substitutes|See substitute quotas|Record nominations|Correct substitute appearances|Prepare late entries|Approve late entries|Check eligibility|Approve rule exceptions|Print team documents',
+            ];
+            $tasks=array_combine(array_keys(Rights::matrix()),explode('|',implode('|',$english)));
+        }
+        return self::t(Rights::matrix()[$code]['name'],$tasks[$code]);
     }
 }

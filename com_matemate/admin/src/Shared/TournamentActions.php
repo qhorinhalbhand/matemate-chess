@@ -112,6 +112,7 @@ final class TournamentActions
                 $sid=$input->post->getInt('new_series');
                 if ($sid && !TournamentRules::canManageSeries($user)) throw new \DomainException('COM_MATEMATE_VENUE_INVALID');
                 $id = Service::createTournament([
+                    'youth_event'=>Rights::central() && $input->post->getInt('youth_event')===1,
                     'new_series'=>$sid,'venue'=>Venues::choice($input->post,$user,true),
                     'rule_mode'=>$input->post->getCmd('rule_mode','club'),'rules_confirm'=>$input->post->getInt('rules_confirm'),
                     'official'=>$input->post->getCmd('official','none'),'acceleration'=>$input->post->getCmd('acceleration','none'),

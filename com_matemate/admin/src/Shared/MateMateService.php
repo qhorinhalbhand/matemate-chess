@@ -488,7 +488,14 @@ final class MateMateService
                 $choice=$data['venue']??[];
                 $snapshot=$series && ($choice['mode']??'inherit')==='inherit'
                     ? ($series->venue_snapshot??'') : Venues::resolve($choice);
+                if (!empty($data['youth_event'])) {
+                    $defaults=Rights::youth();
+                    if (($data['age_group']??'')==='' || (int)$data['age_group']<0) $data['age_group']=$defaults['age_group']??-1;
+                    if (($data['rating_mode']??'auto')==='auto') $data['rating_mode']=$defaults['rating_mode']??'auto';
+                    if (!empty($defaults['private'])) $data['published']=0;
+                }
                 $id=self::insertTournament($data,$userId,$snapshot);
+                if (!empty($data['youth_event'])) Rights::registerYouthEvent(self::db(),$id);
                 if ($sid) self::db()->setQuery("INSERT INTO #__matemate_series_events (series_id,tournament_id) VALUES ($sid,$id)")->execute();
                 return $id;
             });

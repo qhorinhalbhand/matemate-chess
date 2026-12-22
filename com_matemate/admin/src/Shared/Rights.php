@@ -21,7 +21,7 @@ final class Rights
             if (count($fields)!==18 || isset($matrix[$code])) throw new \LogicException('Invalid permissions matrix');
             $roles=array_combine(range(1,15),array_slice($fields,3));
             $planned=in_array($code[0],['K','O'],true)
-                || in_array($code,['A02','C08','D05','D08','F06','G09','G10','L08'],true);
+                || in_array($code,['A02','C08','D05','D08','F06','G09','G10'],true);
             $matrix[$code]=compact('area','name','roles','planned');
         }
         if (count($matrix)!==220) throw new \LogicException('Incomplete permissions matrix');
@@ -76,6 +76,60 @@ final class Rights
         return $value===null ? null : json_decode(json_encode($value,JSON_THROW_ON_ERROR),true,32,JSON_THROW_ON_ERROR);
     }
 
+    public static function youth(): array
+    {
+        if (!class_exists(ComponentHelper::class)) return [];
+        return (array)ComponentHelper::getParams('com_matemate')->get('youth_defaults',[]);
+    }
+
+    public static function bindingsForRestore(): array
+    {
+        $rows=self::bindings()??[];
+        if (!class_exists(ComponentHelper::class)) return $rows;
+        foreach (['rights_previous','rights_draft'] as $name) {
+            $state=(array)ComponentHelper::getParams('com_matemate')->get($name,[]);
+            foreach ($state['bindings']??[] as $binding) $rows[]=(array)$binding;
+        }
+        return $rows;
+    }
+
+    public static function youthEvent(int $id): bool
+    {
+        $policy=self::policy();
+        foreach (self::bindings()??[] as $row) {
+            $role=$row['role'];
+            if (($policy['roles'][$role]['base']??$role)===5 && in_array($id,$row['tournament']??[],true)) return true;
+        }
+        return false;
+    }
+
+    /** Called under the tournament creation transaction. Only the explicit youth area inherits a new event. */
+    public static function registerYouthEvent(object $db,int $id): void
+    {
+        $where=" WHERE type='component' AND element='com_matemate'";
+        $raw=$db->setQuery('SELECT params FROM #__extensions'.$where.' FOR UPDATE')->loadResult();
+        $params=json_decode($raw,true,64,JSON_THROW_ON_ERROR);
+        if (($params['rights_bindings']??null)!==self::bindings()) throw new \RuntimeException('C02',403);
+        foreach (['active','rights_draft'] as $name) {
+            if ($name==='active') {
+                $rows=&$params['rights_bindings'];
+                $policy=$params['rights_policy']??[];
+            } else {
+                if (!isset($params[$name])) continue;
+                $rows=&$params[$name]['bindings'];
+                $policy=$params[$name]['policy'];
+            }
+            foreach ($rows as &$row) {
+                $role=$row['role'];
+                if (($policy['roles'][$role]['base']??$role)===5 && in_array(1,$row['area']??[],true)) $row['tournament'][]=$id;
+            }
+            unset($row,$rows);
+        }
+        $db->setQuery('UPDATE #__extensions SET params='.$db->quote(json_encode($params,JSON_THROW_ON_ERROR)).$where)->execute();
+        \Joomla\CMS\Factory::getContainer()->get(\Joomla\CMS\Cache\CacheControllerFactoryInterface::class)
+            ->createCacheController('callback',['defaultgroup'=>'_system'])->clean();
+    }
+
     public static function configured(): bool
     {
         return self::bindings()!==null;
@@ -91,13 +145,13 @@ final class Rights
         $row=self::matrix()[$code]??null;
         if (!$row || $row['planned']) return [];
         if (in_array($code,['A01','B01','H01'],true) && ($context['public']??false)===true) return ['P'];
-        if ($user->guest??false) return [];
+        if (($user->guest??false) || ($user->block??false)) return [];
         $acl=static fn(string $action)=>$user->authorise($action,'com_matemate');
         $policy??=self::policy();
         if (($policy['version']??0)===2 && ($action=self::veto($code)) && self::denied($user,$action)) return [];
         if ($code==='A04' && !$acl('core.manage')) return [];
         if ($acl('core.admin')) return ['Joomla core.admin'];
-        if ($code==='N08' || ($code==='A04' && !$acl('core.manage'))) return [];
+        if ($code==='N08') return [];
         $bindings=$preview??self::bindings();
         if ($bindings===null) {
             // Preserve legacy gates. Additional transfer and administration powers are opt-in.
@@ -115,7 +169,11 @@ final class Rights
                     'J03','J08'=>$acl('core.edit') || $acl('matemate.organize'),
                     default=>$acl('core.manage'),
                 },
-                'H'=>$code==='H02'?($context['internal']??false):$acl('matemate.organize'),
+                'H'=>match($code){
+                    'H02'=>$context['internal']??false,
+                    'H10','H23','H24'=>false,
+                    default=>$acl('matemate.organize'),
+                },
                 'G'=>$acl('matemate.organize'),
                 'B'=>match($code){
                     'B06'=>$acl('core.create'),
@@ -134,7 +192,7 @@ final class Rights
             $role=$binding['role']??0;
             $group=$binding['group']??0;
             $uid=$binding['user']??0;
-            if ($uid ? ($group || $uid!==($user->id??null)) : ($group<=0 || !in_array($group,$groups,true))) continue;
+            if ($uid ? ($group || $uid!==(int)($user->id??0)) : ($group<=0 || !in_array($group,$groups,true))) continue;
             $custom=$policy['roles'][$role]??[];
             $base=$custom['base']??$role;
             if (!is_int($role) || $base<2 || $base>15 || $role<2) continue;
@@ -143,6 +201,7 @@ final class Rights
             if ($base===5 && str_starts_with($code,'N') && !in_array(1,$binding['area']??[],true)) continue;
             if ($base===5 && str_starts_with($code,'N') && ($context['area']??0)!==1) continue;
             if (in_array($code,$binding['omit']??[],true)) continue;
+            if ($base===6 && $scope==='E' && ($context['area']??0)!==1) continue;
             $matches=match($scope){
                 '+'=>true,
                 'S'=>($context['import']??null)==='player',
@@ -152,7 +211,7 @@ final class Rights
                 'T'=>self::assigned($binding,$context) && ($context['season']??0)>0
                     && $context['season']===($binding['season']??null) && isset($context['team']),
                 'E'=>self::assigned($binding,$context) && ($context['draft']??false)===true
-                    && ($user->id??0)>0 && $user->id===($context['owner']??null),
+                    && ($user->id??0)>0 && (int)$user->id===($context['owner']??null),
                 default=>false,
             };
             if ($matches) $grants[]=($uid?'@':'#'.$group).' · '.($custom['name']??self::PROFILES[$base]).' ('.$scope.')';

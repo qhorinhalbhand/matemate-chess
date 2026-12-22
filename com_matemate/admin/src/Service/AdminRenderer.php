@@ -639,6 +639,12 @@ class AdminRenderer
         $html.=$this->field('Runden (Schweizer System / MonsterDYP)','rounds',5,'number',true,'min="1" max="30"').$this->nameMode($kind==='tandem'?1:2).OpeningBook::commentField(null).$this->prizeFields(null,$kind,Factory::getApplication()->getInput()->getCmd('prize_error')==='create').'<div class="form-check mb-3"><input class="form-check-input" type="checkbox" name="published" id="pub" value="1"><label class="form-check-label" for="pub">Auf Webseite anzeigen</label></div><button class="btn btn-primary">Turnier anlegen</button></form></div></div></div>';
         $create=!Rights::configured() || Rights::allows($user,'C02');
         if (class_exists(TemplateDesk::class)) $html=TemplateDesk::actions($t).$html;
+        if (Rights::central() && Rights::allows($user,'C02',['area'=>1])) {
+            $label=str_starts_with(Factory::getApplication()->getLanguage()->getTag(),'de')?'Jugendbereich':'Youth section';
+            $field='<label class="d-block mb-2"><input type="checkbox" name="youth_event" value="1" '.($create?'':'checked required').'> '.$label.'</label>';
+            $html=str_replace('<input type="hidden" name="tournament_type"', $field.'<input type="hidden" name="tournament_type"', $html);
+            $create=true;
+        }
         if (!$create) $html='<div class="row g-3">';
         $html.='<div class="'.($create?'col-lg-8':'col-12').'"><div class="card"><div class="card-header">Turnierübersicht</div>'.$this->overviewFilters('tournaments').'<div class="table-responsive"><table class="table table-striped mb-0"><thead><tr><th>Turnier</th><th>Datum</th><th>Modus</th><th>Status</th><th></th></tr></thead><tbody>';
         foreach($list as $x)$html.='<tr><td>'.S::h($x->title).'</td><td>'.S::h(EventDetails::overviewSummary($x)).'</td><td>'.S::h(S::formatLabel($x)).'<br><small>'.S::h(R::modeLabel($x->rating_mode)).'</small></td><td>'.S::h(Text::_('COM_MATEMATE_FILTER_'.strtoupper($x->status))).((int)$x->archived?' · Archiv':'').'</td><td><a class="btn btn-sm btn-primary" href="'.$this->url('tournaments',(int)$x->id).'">Öffnen</a></td></tr>';
