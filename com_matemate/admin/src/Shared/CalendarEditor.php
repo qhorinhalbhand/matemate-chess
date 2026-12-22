@@ -180,6 +180,12 @@ trait CalendarEditor
                 $html.='<label>'.self::tr('search').' <input type="search" data-cc-search></label>';
                 $sources=self::sources();
                 foreach ($rows as $id=>$e) {
+                    if (str_starts_with($e['source_key']??'','match:')) {
+                        $html.='<article data-cc-item><strong>'.S::h($e['title'].' · '.$e['parts'][0]['start']).'</strong> · '
+                            .self::tr($e['visibility']).' · '.self::tr($e['status']).'<p>'.self::tr('managed_match').'</p>'
+                            .(!empty($e['pending_sync'])?'<p>'.self::tr('pending_sync').'</p>':'').'</article>';
+                        continue;
+                    }
                     $title=$e['source_key']?($sources[$e['source_key']]??self::tr('unavailable')):$e['title'].' · '.($e['parts'][0]['start']??'');
                     $html.='<article data-cc-item><strong>'.S::h($title).'</strong> · '.self::tr($e['visibility']).' · '.self::tr($e['status'])
                         .' <a class="btn btn-primary" href="'.$base.'edit&amp;event='.$id.'">'.self::tr('edit').'</a>';

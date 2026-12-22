@@ -23,7 +23,7 @@
         <field name="cc_count" type="number" label="COM_MATEMATE_CC_LIMIT" min="1" max="100" default="5"/>
         <field name="cc_categories" label="COM_MATEMATE_CC_CATEGORIES" type="CalendarCategory" multiple="true" addfieldprefix="MateMate\Component\MateMate\Administrator\Field"/>
         <field name="cc_sections" label="COM_MATEMATE_CC_SECTIONS" type="CalendarCategory" multiple="true" sections="1" addfieldprefix="MateMate\Component\MateMate\Administrator\Field"/>
-        <field name="cc_sources" label="COM_MATEMATE_CC_SOURCES" type="list" multiple="true"><option value="manual">COM_MATEMATE_CC_MANUAL</option><option value="external">COM_MATEMATE_CC_EXTERNAL</option><option value="tournament">COM_MATEMATE_CC_TOURNAMENT</option><option value="series">COM_MATEMATE_CC_SERIES</option></field>
+        <field name="cc_sources" label="COM_MATEMATE_CC_SOURCES" type="list" multiple="true"><option value="match">COM_MATEMATE_CC_MATCH</option><option value="manual">COM_MATEMATE_CC_MANUAL</option><option value="external">COM_MATEMATE_CC_EXTERNAL</option><option value="tournament">COM_MATEMATE_CC_TOURNAMENT</option><option value="series">COM_MATEMATE_CC_SERIES</option></field>
         <field name="cc_details" label="COM_MATEMATE_CC_DETAILS" type="radio" layout="joomla.form.field.radio.switcher" default="0"><option value="0">JNO</option><option value="1">JYES</option></field>
         <field name="cc_link" label="COM_MATEMATE_CC_LINK" type="radio" layout="joomla.form.field.radio.switcher" default="1"><option value="0">JNO</option><option value="1">JYES</option></field>
         <field name="cache" type="hidden" default="0"/>

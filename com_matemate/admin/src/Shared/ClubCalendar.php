@@ -185,6 +185,7 @@ final class ClubCalendar
             $uid=$uid?:bin2hex(random_bytes(12));
             $part=['uid'=>$uid];
             foreach (['start','end','time','until','label','place','status','note'] as $key) $part[$key]=self::clean($raw[$key]??'',2000);
+            if (!empty($raw['all_day'])) $part['time']=$part['until']='';
             $part['end']=$part['end']?:$part['start'];
             $start=D::local($part['start'],$part['time']);
             $end=D::local($part['end'],$part['until']);
@@ -202,7 +203,8 @@ final class ClubCalendar
         self::check((bool)$parts,'date');
         if (!empty($data['repeat'])) {
             self::check(!$old && count($parts)===1 && self::can('H11',$e));
-            return D::repeat(reset($parts),$data['repeat'],(int)$data['count']);
+            return D::repeat(reset($parts),$data['repeat'],(int)($data['count']??0),(int)($data['interval']??1),
+                ($data['limit_mode']??'')==='through'?($data['through']??''):'');
         }
         return array_values($parts);
     }
@@ -236,6 +238,80 @@ final class ClubCalendar
         } else $db->insertObject(self::CATS,$row,'id');
     }
 
+    public static function teamCategories(): array
+    {
+        return array_column(array_filter(self::categories(true),fn($c)=>$c['section']==='team'),'title','id');
+    }
+
+    private static function matchCandidate(array $e): bool
+    {
+        return !$e['source_key'] && empty($e['recurring']) && count($e['parts'])===1
+            && self::editable($e) && self::can('H15',$e);
+    }
+
+    public static function matchOptions(): array
+    {
+        $out=[];
+        foreach (self::rows() as $id=>$e) {
+            if (self::matchCandidate($e)) $out[$id]=$e['title'].' · '.$e['parts'][0]['start'];
+        }
+        return $out;
+    }
+
+    /** Called within the authorised match write transaction. Never accept the match id from calendar POST. */
+    public static function syncMatch(int $matchId,int $calendarId,int $categoryId,array $data): int
+    {
+        $db=S::db();
+        $source='match:'.$matchId;
+        $old=self::rows()[$calendarId]??[];
+        $linked=($old['source_key']??null)===$source;
+        self::check($matchId>0 && (!$calendarId || ($old && ($linked || self::matchCandidate($old)))));
+        $e=$old?:['owner'=>(int)Factory::getApplication()->getIdentity()->id,'youth'=>!empty($data['youth']),
+            'visibility'=>'draft','groups'=>[],'links'=>[],'contact'=>'','template'=>0,'parts'=>[],'external'=>false,
+            'recurring'=>false]+array_fill_keys(self::META,'');
+        $visibility=$data['visibility']??'draft';
+        $status=$data['status']??'confirmed';
+        self::check(in_array($visibility,['draft','public'],true) && in_array($status,self::STATES,true));
+        $links=self::links($data['links']??[]);
+        $allowed=($old?self::editable($old):self::can('H04',$e)) && self::can('H15',$e)
+            && ($e['youth']===!empty($data['youth'])) && isset(self::teamCategories()[$categoryId])
+            && (!$old || self::can('H08',$e))
+            && ($links===$e['links'] || self::can('H20',$e))
+            && (!in_array('cancelled',[$status,$old['status']??''],true) || self::can('H09',$e))
+            && ($visibility===$e['visibility'] || (self::can('H22',$e) && ($e['visibility']==='draft' || self::can('H07',$e))))
+            && ($visibility==='draft' || (self::can('H06',$e) && (!$e['youth'] || empty(Rights::youth()['private']))));
+        if (!$allowed) {
+            // An authorised match change must never leave a stale public projection online.
+            self::check($linked);
+            $e['visibility']='draft';
+            $e['groups']=[];
+            $e['pending_sync']=true;
+        } else {
+            unset($e['pending_sync']);
+            $e['title']=self::clean($data['title']??'');
+            self::check($e['title']!=='','required');
+            $e['visibility']=$visibility;
+            $e['groups']=[];
+            $e['links']=$links;
+            $e['status']=$status;
+            $e['snapshot']=$data['snapshot']??'';
+            foreach (['location','room','season'] as $field) $e[$field]=self::clean($data[$field]??'');
+            $categories=self::categories();
+            $e['categories']=[$categoryId];
+            foreach ($old['categories']??[] as $id) if (($categories[$id]['section']??'')!=='team') $e['categories'][]=$id;
+            $part=['uid'=>$old['parts'][0]['uid']??'','venue'=>'0']+array_intersect_key($data,array_flip(['start','end','time','until']));
+            $e['parts']=self::parts(['parts'=>[$part]],$e);
+        }
+        $row=(object)['title'=>$e['title'],'source_key'=>$source,'revision'=>1+(int)($old['revision']??0)];
+        unset($e['uuid'],$e['title'],$e['source_key'],$e['revision'],$e['id']);
+        $row->payload=json_encode($e,JSON_THROW_ON_ERROR);
+        if ($calendarId) {
+            $row->id=$calendarId;
+            $db->updateObject(self::TABLE,$row,'id',true);
+        } else $db->insertObject(self::TABLE,$row,'id');
+        return (int)$row->id;
+    }
+
     public static function manage(string $task,object $input): void
     {
         $post=$input->post;
@@ -262,6 +338,7 @@ final class ClubCalendar
         }
         $old=self::rows()[$id]??[];
         self::check(!$id || ($old && self::editable($old) && (int)$old['revision']===$post->getInt('revision')),'stale');
+        self::check(!str_starts_with($old['source_key']??'','match:'));
         if ($task==='calendar_delete') {
             self::check($id && self::can('H10',$old) && ($old['visibility']==='draft' || self::can('H07',$old)));
             $db->setQuery('DELETE FROM #__matemate_calendar WHERE id='.$id)->execute();

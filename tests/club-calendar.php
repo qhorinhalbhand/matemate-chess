@@ -18,4 +18,6 @@ foreach (['2027-06-01'=>'080000','2027-01-01'=>'090000'] as $date=>$expected) {
 }
 verifyCalendar(D::matches([1,3],[1,2,3],[1=>'team',2=>'team',3=>'level']));
 verifyCalendar(!D::matches([1],[1,2,3],[1=>'team',2=>'team',3=>'level']));
+verifyCalendar(array_column(D::repeat($p,'weekly',0,3,'2027-07-17'),'start')===['2027-06-05','2027-06-26','2027-07-17']);
+verifyCalendar(D::repeat($p,'monthly',2,2)[1]['start']==='2027-08-05');
 echo "Club calendar OK\n";

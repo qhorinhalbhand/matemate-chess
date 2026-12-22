@@ -33,6 +33,7 @@ namespace MateMate\Component\MateMate\Administrator\Shared {
         public function loadAssocList(){
             if (str_contains($this->query,'#__usergroups')) return [['id'=>5,'title'=>'Test']];
             if (str_contains($this->query,'#__matemate_categories')) return [
+                ['id'=>4,'section'=>'team','title'=>'Team','payload'=>'{}'],
                 ['id'=>1,'section'=>'level','title'=>'Test','payload'=>'{}'],
                 ['id'=>2,'section'=>'options','title'=>'Calendar','payload'=>'{}']
             ];
@@ -75,5 +76,22 @@ namespace MateMate\Component\MateMate\Administrator\Shared {
     Rights::$denied=[];
     ClubCalendar::manage('calendar_save',$input);
     checkResult(!$list(true));
+    $match=['title'=>'Home','start'=>'2031-06-10','time'=>'10:30','visibility'=>'public','links'=>[['label'=>'Table','url'=>'https://example.org/']],'internal'=>'SECRET'];
+    $uid=$cc['parts'][0]['uid'];
+    checkResult(isset(ClubCalendar::matchOptions()[3]));
+    checkResult(ClubCalendar::syncMatch(15,3,4,$match)===3);
+    checkResult(!isset(ClubCalendar::matchOptions()[3]));
+    $event=$list(true,3)[0];
+    checkResult($event['uid']===$uid && $event['links'][0]['label']==='Table' && !str_contains(json_encode($event),'SECRET'));
+    $f->data['revision']=3;
+    try {
+        ClubCalendar::manage('calendar_save',$input);
+        throw new \Exception('Match source must be protected');
+    } catch (\DomainException) {}
+    ClubCalendar::syncMatch(15,3,4,['status'=>'cancelled']+$match);
+    checkResult($list(true,3)[0]['status']==='cancelled');
+    Rights::$denied=['H05'];
+    ClubCalendar::syncMatch(15,3,4,$match);
+    checkResult(!$list(true,3));
     echo "Calendar visibility OK\n";
 }

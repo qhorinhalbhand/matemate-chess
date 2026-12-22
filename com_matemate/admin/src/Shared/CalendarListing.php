@@ -47,7 +47,7 @@ trait CalendarListing
 
     private static function projection(array $e,array $linked): ?array
     {
-        if (!$e['source_key']) return $e;
+        if (!$e['source_key'] || str_starts_with($e['source_key'],'match:')) return $e;
         [$kind,$id]=explode(':',$e['source_key']);
         $id=(int)$id;
         $e['parts']=[];

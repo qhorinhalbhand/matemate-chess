@@ -32,15 +32,20 @@ final class CalendarDates
         return $dt;
     }
 
-    public static function repeat(array $p,string $rule,int $count): array
+    public static function repeat(array $p,string $rule,int $count,int $interval=1,string $through=''): array
     {
         $start=self::local($p['start']);
         $duration=$start->diff(self::local($p['end']));
         $day=(int)$start->format('j');
         $first=$start->modify('first day of this month');
         $out=[];
-        if ($count<1 || $count>366) throw new \DomainException('COM_MATEMATE_CC_DATE');
-        for ($i=0; count($out)<$count; $i++) {
+        $limit=$through!==''?self::local($through):null;
+        if ($limit) {
+            if ($limit<$start) throw new \DomainException('COM_MATEMATE_CC_DATE');
+            $count=367;
+        }
+        if ($interval<1 || $interval>52 || $count<1 || ($through==='' && $count>366)) throw new \DomainException('COM_MATEMATE_CC_DATE');
+        for ($i=0; count($out)<$count; $i+=$interval) {
             $month=$first->modify("+$i months");
             $next=match($rule) {
                 'weekly'=>$start->modify("+$i weeks"),
@@ -50,6 +55,8 @@ final class CalendarDates
                 'annual'=>$start->modify("+$i years"),
                 default=>throw new \DomainException('COM_MATEMATE_CC_DATE'),
             };
+            if ($limit && $next>$limit) break;
+            if (count($out)>=366 || $next->format('Y')>9999) throw new \DomainException('COM_MATEMATE_CC_DATE');
             if (in_array($rule,['ordinal','monthly'],true) && $month->format('m')!==$next->format('m')) continue;
             if ($rule==='annual' && $next->format('m')!==$start->format('m')) continue;
             $part=$p;
