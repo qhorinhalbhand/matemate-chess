@@ -632,7 +632,7 @@ class AdminRenderer
         Factory::getApplication()->getDocument()->getWebAssetManager()->registerAndUseScript(
             'com_matemate.schedule', 'com_matemate/schedule.js', ['version'=>'auto'], ['defer'=>true]
         );
-        $sid=Rules::canManageSeries(Factory::getApplication()->getIdentity()) ? Factory::getApplication()->getInput()->getInt('new_series') : 0;
+        $sid=Rules::canManageSeries(Factory::getApplication()->getIdentity()) ? Factory::getApplication()->getInput()->getInt('new_series',0) : 0;
         $series=$sid ? SeriesService::find($sid) : null;
         $query=$series ? '&new_series='.$sid : '';
         $kind=Factory::getApplication()->getInput()->getCmd('kind','tandem')==='single'?'single':'tandem';

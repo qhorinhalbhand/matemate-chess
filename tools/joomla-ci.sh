@@ -65,6 +65,7 @@ python tests/integration/filters-browser.py http://127.0.0.1:18080 "$site.filter
 python tests/integration/masters-browser.py http://127.0.0.1:18080 "$site"
 python tests/integration/calendar-browser.py http://127.0.0.1:18080
 python tests/integration/tournament-browser.py http://127.0.0.1:18080
+python tests/integration/squads-browser.py http://127.0.0.1:18080
 python tests/integration/desk-browser.py http://127.0.0.1:18080
 read -r assigned foreign < <(php tests/integration/rights-site.php "$site" --synthetic-local-test | tail -1)
 for helper in helper110a helper110b; do
