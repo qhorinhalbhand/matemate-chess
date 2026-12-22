@@ -4,7 +4,7 @@ namespace MateMate\Component\MateMate\Administrator\Shared;
 /** The live bindings retain their RC1 shape. Only local differences are stored. */
 final class RightsDraft
 {
-    public const OBJECTS=['tournament','series','venue','player','calendar','area'];
+    public const OBJECTS=['tournament','series','venue','player','calendar','area','team','season'];
 
     public static function start(array $params): array
     {
@@ -21,12 +21,11 @@ final class RightsDraft
         if ($row['planned']) return ['-'];
         if ($base===1) return [$default];
         $options=array_unique(array_slice($row['roles'],1));
-        if (in_array($base,[5,6,8,11,13,14,15],true)
+        if ($code[0]==='O' || in_array($base,[5,6,8,11,13,14,15],true)
             || ($base===7 && in_array($code[0],['C','D','E'],true))
             || $code[0]==='N' || in_array($code,['A01','B01','H01','D03','E16'],true)) {
             return array_unique(['-',$default]);
         }
-        // Never offer team-season access without an assignable team.
         return array_unique(array_merge(['-',$default],array_diff($options,['T','J','E','S'])));
     }
 
@@ -40,7 +39,7 @@ final class RightsDraft
     public static function validate(array $draft,array $choices): void
     {
         $rows=$draft['bindings'];
-        if (!$rows || !array_is_list($rows) || count($rows)>500) throw new \InvalidArgumentException();
+        if ((!$rows && ($draft['removeLast']??false)!==true) || !array_is_list($rows) || count($rows)>500) throw new \InvalidArgumentException();
         foreach ($draft['policy']['roles'] as $id=>$role) {
             if ($id<2 || !in_array($role['base'],range(2,15),true) || !trim($role['name'])) throw new \InvalidArgumentException();
             foreach ($role['changes'] as $code=>$scope) {
@@ -67,6 +66,12 @@ final class RightsDraft
                     :(!is_int($item) || $item<1 || !isset($choices[$key][$item]))) throw new \InvalidArgumentException();
             }
         }
+        if (isset($row['team']) || isset($row['season'])) {
+            $base=$draft['policy']['roles'][$row['role']]['base']??$row['role'];
+            if ($base!==9 || count($row['team']??[])!==1 || count($row['season']??[])!==1) {
+                throw new \InvalidArgumentException();
+            }
+        }
     }
 
     public static function edit(array $draft,object $post,array $choices): array
@@ -80,6 +85,7 @@ final class RightsDraft
         if ($op==='remove') {
             if (!$existing || !$post->getInt('confirm')) throw new \InvalidArgumentException();
             array_splice($draft['bindings'],$index,1);
+            if (!$draft['bindings']) $draft['removeLast']=true;
             return $draft;
         }
         if ($id<2 || !isset($roles[$id])) throw new \InvalidArgumentException();
@@ -89,9 +95,12 @@ final class RightsDraft
             $row=[$target=>$post->getInt('subject'),'role'=>$id,'delegate'=>(bool)$post->getInt('delegate')];
             foreach (['omit',...self::OBJECTS] as $key) {
                 $items=$post->get($key,[],'array');
+                if (in_array($key,['team','season'],true) && $items===['']) continue;
                 if ($items) $row[$key]=$key==='omit'?$items:array_map('intval',$items);
             }
+            if ($base===9 && !isset($row['team'],$row['season'])) throw new \InvalidArgumentException();
             self::validateRow($row,$draft,$choices);
+            unset($draft['removeLast']);
             if ($index===-1) $draft['bindings'][]=$row;
             else {
                 if (!$existing || !isset($existing[$target]) || array_diff(array_keys($existing),[$target,'role','delegate','omit',...self::OBJECTS])) {

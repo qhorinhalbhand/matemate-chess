@@ -16,7 +16,7 @@ foreach ([[],[$binding+['extra'=>[]]],[['user'=>2]+$binding],[['role'=>1,'user'=
     } catch (\InvalidArgumentException $expected) {}
 }
 foreach (['N08','N04','L09','E14','H04','O01'] as $code) {
-    $base=['N08'=>3,'N04'=>5,'L09'=>13,'E14'=>8,'H04'=>6,'O01'=>3][$code];
+    $base=['N08'=>3,'N04'=>5,'L09'=>13,'E14'=>8,'H04'=>6,'O01'=>9][$code];
     if (in_array('+',RightsDraft::scopes($base,$code),true)) throw new \LogicException($code);
 }
 echo "Draft validation passed\n";

@@ -91,6 +91,7 @@ foreach (['PublicIdentity','TournamentRules','EventDesk'] as $file) require_once
 $desk=\MateMate\Component\MateMate\Administrator\Shared\EventDesk::render($u,(object)['id'=>9,'status'=>'active'],'#');
 foreach (['Private','Surname','Hidden','2000-05-01','1337','Visible','input name="reason"','expected_result'] as $field) verify(!str_contains($desk,$field),$field);
 verify(substr_count($desk,'<form')===1 && str_contains($desk,'Tisch 3') && str_contains($desk,'Ace'),'helper projection');
+ComponentHelper::$policy=['version'=>2,'roles'=>[]];
 foreach (Rights::PROFILES as $role=>$label) {
     ComponentHelper::$bindings=[['group'=>10,'role'=>$role]];
     foreach (Rights::matrix() as $code=>$row) {

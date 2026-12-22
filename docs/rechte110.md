@@ -1,4 +1,4 @@
-# Rechte und Einstellungen in MateMate Chess 1.1.0 RC2
+# Rechte und Einstellungen in MateMate Chess 1.1.0 RC3
 
 ## Abnahme vor dem Wechsel
 
@@ -28,3 +28,18 @@ Der Auftrag muss den Bereich Jugend enthalten. Unter Turniere gelten N04 bis N07
 Ein unter Jugendbereich neu angelegtes Turnier erhält die Vorgaben, sofern keine konkreteren Werte gesetzt wurden. Die Jugendwart-Aufträge für diesen Bereich übernehmen das neue Turnier. Bestehende Turniere bleiben explizit zuzuordnen. Das Alter der Teilnehmer ändert keine Zuständigkeit. Ein Jugendsprecher benötigt einen eigenen Entwurf im zugewiesenen Jugendbereich. Die Veröffentlichung bleibt getrennt.
 
 Die Prüfung der Matrix mit Testdoubles und die tatsächliche Abnahme mit getrennten Konten sind unterschiedliche Nachweise. Insbesondere externe Anmelderegeln und die fachlichen Voraussetzungen einer einzelnen Aktion separat prüfen.
+
+## Mannschaftsaufträge ab RC3
+
+Die 28 Aufgaben O01 bis O28 sind in der unveränderten Werksmatrix wirksam. Im bisherigen Joomla-Modus bleiben sie Komponentenadministratoren vorbehalten. Ein vorhandener aktiver zentraler Rechtebestand verwendet die Aufgaben der jeweiligen Vorlage. Eine ausdrückliche Joomla-Verweigerung für die Organisation bleibt bei zentraler Verwaltung wirksam. Frontend-Aufträge brauchen keinen Backendzugang.
+
+1. Mannschaft und Saison anlegen. Unter Einstellungen → Benutzer & Rechte die Rolle Mannschaftsführer verwenden oder als eigene Vorlage kopieren. Eine Kopie übernimmt die beim Kopieren geltenden Abweichungen. Änderungen der gewählten Vorlage wirken nach Aktivierung für ihre Aufträge. Zum Beispiel O09 in der Vorlage abschalten, wenn alle Vertretungen ohne Kontakte arbeiten.
+2. Unter Benutzer- oder Gruppenzuordnung Namen suchen und die Vorlage auswählen. Genau eine Mannschaft und eine Saison je Auftrag wählen. Für eine zweite Mannschaft oder Saison einen weiteren Auftrag anlegen. Unter Ausnahmen einzelne Aufgaben zusätzlich sperren, etwa O28 für eine Vertretung ohne Druckrecht. Die Angabe eines Namens in den Mannschaftsdaten erteilt keine Rechte.
+3. Unter Effektive Rechte Konto, Mannschaft und Saison gemeinsam prüfen. Die Jugendzuordnung ergibt sich aus der Mannschaft. Die Auswahl Jugend allein dient zur Bereichsprüfung. Ein Jugendwart braucht den Auftrag für Jugend. Vorstand, Spielleiter und dessen Stellvertretung arbeiten vereinsweit. Der Vorstand darf O27 nicht ausüben.
+4. Auswirkungen prüfen und den Entwurf bestätigen. Im Frontend mit getrennten Konten testen. Bei einer anderen Mannschaft darf ein Auftrag weder O03 noch O09 freigeben. Vorgänge für Ersatzspieler immer aus dem eigenen Auftrag starten.
+5. Zum Entzug den Auftrag entfernen, Auswirkungen prüfen und aktivieren. Auch der letzte Auftrag kann ausdrücklich entfernt werden. Andere direkte oder über Gruppen geerbte Aufträge separat prüfen. Bei externem Entzug einer Gruppenmitgliedschaft die bereits geöffnete Seite erneut abrufen und das alte Formular absenden. Die erste Rechteprüfung je HTTP-Anfrage erneuert den Joomla-Rechtecache der Identität.
+
+### Prüffälle
+
+- `tests/team-rights.php` prüft die 15 Profile über 28 Aufgaben, fremde Bereiche, fehlende Geltungsbereiche, Gastzugriff, getrennte Aufträge und Widerruf. `tests/rights-panel.php` prüft Kopie, Aktivierung und letzten Widerruf mit Testdoubles.
+- `tests/integration/role-scenarios.py` und die zugehörige PHP-Hilfe sind für die isolierte Joomla-Installation in CI vorgesehen. Dort wird eine Mannschaftsführervorlage kopiert, O09 entfernt und O28 im Gruppenauftrag ausgenommen. Ein mobiles Frontendkonto speichert eine Verfügbarkeit. Nach externem Gruppenwechsel muss derselbe Browser beim erneuten Absenden scheitern und die gespeicherte Verfügbarkeit unverändert bleiben. Die Ausführung ist anhand des betreffenden CI-Laufs nachzuweisen.

@@ -48,12 +48,45 @@ if ($stage==='prepare') {
         checkRole(S::tournament($id)->rating_mode==='glicko2' && S::rounds($id)[0]->status==='completed','Rated fixture');
         $events[]=$id;
     }
-    echo json_encode($events,JSON_THROW_ON_ERROR).PHP_EOL;
+    $record=static function(string $kind,array $payload) use ($db): int {
+        $json=$db->quote(json_encode($payload,JSON_THROW_ON_ERROR));
+        $db->setQuery("INSERT INTO #__matemate_club_records (uuid,kind,title,payload)
+            VALUES (UUID(),'$kind','Synthetic113 $kind',$json)")->execute();
+        return (int)$db->insertid();
+    };
+    $season=$record('season',['start'=>'2026-07-01','end'=>'2027-06-30','year'=>2026]);
+    $team=$record('team',['number'=>1,'youth'=>0,'age'=>0]);
+    $player=(int)$players[0];
+    $entry=$record('entry',compact('team','season')+['level'=>1,'boards'=>1,'number'=>1,'profile'=>'free',
+        'lowest'=>1,'stage'=>'active','roster'=>[$player=>['name'=>'Test','dwz'=>1500,'rank'=>1,'order'=>1]],'versions'=>[]]);
+    $fixture=$record('fixture',compact('entry')+['date'=>'2027-02-01','time'=>'14:00','state'=>'draft',
+        'available'=>[],'line'=>[],'round'=>'1']);
+    echo json_encode([...$events,$team,$season,$entry,$fixture,$player],JSON_THROW_ON_ERROR).PHP_EOL;
     exit;
 }
 $events=array_map('intval',array_slice($argv,4));
-checkRole(count($events)===3,'Three scenario IDs');
-[$direct,$review,$other]=$events;
+checkRole(count($events)===8,'Three tournaments and team fixture');
+[$direct,$review,$other,$team,$season,$entry,$fixture,$player]=$events;
+$events=[$direct,$review,$other];
+$scope=compact('team','season');
+$captain=$users->loadUserByUsername('captain113');
+if ($stage==='draft') checkRole(!Rights::teamAccess($captain),'Inactive captain draft');
+if (in_array($stage,['revoke','revoked'],true)) {
+    $id=(int)$captain->id;
+    checkRole($id>0 && Rights::central(),'Expected active synthetic captain');
+    $payload=json_decode($db->setQuery("SELECT payload FROM #__matemate_club_records WHERE id=$fixture")->loadResult(),true,32,JSON_THROW_ON_ERROR);
+    checkRole((int)($payload['available'][$player]??0)===1,'Only authorized availability persisted');
+    if ($stage==='revoke') {
+        checkRole(Rights::allows($captain,'O10',$scope),'Authorized before revocation');
+        // Simulate an external directory sync without Joomla user save events or cache clearing.
+        $db->setQuery("UPDATE #__user_usergroup_map SET group_id=2 WHERE user_id=$id AND group_id=3")->execute();
+        checkRole($db->getAffectedRows()===1,'External Author membership removed');
+    } else {
+        checkRole(!Rights::teamAccess($captain),'Removed group no longer grants team tasks');
+    }
+    echo "PASS: $stage external group with active frontend session\n";
+    exit;
+}
 if (in_array($stage,['draft','restored'],true)) {
     checkRole(!Rights::central() && count(Rights::bindings()??[])===1,'Draft must not change active assignments');
     echo "PASS: $stage RC1 assignment retained\n";
@@ -64,6 +97,14 @@ $director=$users->loadUserByUsername('director112');
 $limited=$users->loadUserByUsername('review112');
 $youth=$users->loadUserByUsername('youth112');
 $editor=$users->loadUserByUsername('editor112');
+$sport=$users->loadUserByUsername('sport113');
+checkRole(Rights::allows($sport,'O15',$scope) && !Rights::allows($editor,'O15',$scope),'Separate season approval');
+checkRole(!Rights::allows($youth,'O15',$scope) && Rights::allows($youth,'O15',$scope+['area'=>1]),'Youth team boundary');
+if ($stage==='active' && in_array(3,array_map('intval',$captain->getAuthorisedGroups()),true)) {
+    checkRole(!Rights::allows($captain,'O15',$scope) && Rights::allows($captain,'O19',$scope)
+        && !Rights::allows($captain,'O09',$scope) && !Rights::allows($captain,'O28',$scope)
+        && !Rights::allows($captain,'O19',['season'=>$season+1]+$scope),'Inherited captain scope, local change and exception');
+}
 checkRole(!$director->authorise('matemate.run','com_matemate') && TournamentRules::canFrontendManage($director),'No second sport ACL');
 checkRole(Rights::allows($director,'E15',['tournament'=>$direct]) && Rights::allows($director,'E16',['tournament'=>$direct]),'Direct rating grant');
 checkRole(Rights::allows($limited,'E15',['tournament'=>$review]) && !Rights::allows($limited,'E16',['tournament'=>$review]),'Missing rating grant');

@@ -74,8 +74,10 @@ def assign(page, username, role, tournament=None, omit=False, youth=False):
 
 
 event_ids = stage("prepare")
-direct, review, other = event_ids
+direct, review, other, team, season, entry, fixture_id, player = event_ids
+squads = site + view + f'squads&entry={entry}&pane=availability'
 for username, group in (("director112", "Registered"), ("review112", "Registered"),
+                        ("captain113", "Author"), ("sport113", "Registered"),
                         ("youth112", "Jugendwart"), ("editor112", "Jugendwart")):
     # Only the two backend users need Joomla core.manage and backend login.
     cmd = ["php", str(root / "cli/joomla.php"), "user:add", "--no-interaction",
@@ -89,6 +91,8 @@ with sync_playwright() as pw:
     guest = browser.new_page()
     guest.goto(manage + str(other))
     assert "Foreign112" not in guest.content()
+    guest.goto(squads)
+    expect(guest.locator('section[data-squads]')).to_have_count(0)
     guest.close()
     page = login(browser, os.environ["MM_QA_USER"], True)
     page.goto(roles + "roles")
@@ -101,7 +105,26 @@ with sync_playwright() as pw:
     search.fill("E16")
     expect(panel.locator("tr[data-section]:visible")).to_have_count(1)
     expect(panel.locator('select[name="grant[E16]"]')).to_have_value("A")
-    expect(panel.locator('select[name="grant[O01]"]')).to_have_count(0)
+    expect(panel.locator('select[name="grant[O01]"]')).to_have_value("-")
+    page.goto(roles + "roles")
+    clone = panel.locator("form:has(input[name=operation][value=clone])")
+    clone.locator("select[name=role]").select_option("9")
+    clone.locator("input[name=name]").fill("CaptainTemplate113")
+    submit(page, clone)
+    page.goto(roles + "matrix&role=16")
+    matrix = panel.locator("form:has(input[name=operation][value=matrix])")
+    expect(matrix.locator('select[name="grant[O09]"]')).to_have_value("T")
+    matrix.locator('select[name="grant[O09]"]').select_option("-")
+    submit(page, matrix)
+    page.goto(roles + "groups")
+    assignment = panel.locator("form:has(input[name=operation][value=assign])")
+    assignment.locator("select[name=subject]").select_option("3")
+    assignment.locator("select[name=role]").select_option(label="CaptainTemplate113")
+    assignment.locator('select[name="team[]"]').select_option(str(team))
+    assignment.locator('select[name="season[]"]').select_option(str(season))
+    assignment.locator('select[name="omit[]"]').select_option("O28")
+    submit(page, assignment)
+    assign(page, "sport113", 3)
     assign(page, "director112", 7, direct)
     assign(page, "review112", 7, review, omit=True)
     assign(page, "youth112", 5, youth=True)
@@ -133,6 +156,23 @@ with sync_playwright() as pw:
     stage("active", *event_ids)
     print("PASS: Joomla rights management, matrix filter, draft and global activation")
 
+    captain = login(browser, "captain113", False)
+    captain.set_viewport_size({"width": 375, "height": 800})
+    captain.goto(squads)
+    availability = captain.locator("section[data-squads] form[data-op=availability]").first
+    expect(availability).to_be_visible()
+    key = f"available[{player}]"
+    expect(availability.locator(f'select[name="{key}"]')).to_have_count(1)
+    captain.request.post(squads, form={**fields(availability), key: "1"}, max_redirects=0)
+    captain.goto(squads)
+    expect(availability.locator(f'select[name="{key}"]')).to_have_value("1")
+    retry = {**fields(availability), key: "2"}
+    stage("revoke", *event_ids)
+    captain.request.post(squads, form=retry, max_redirects=0)
+    captain.goto(squads)
+    expect(captain.locator("section[data-squads]")).to_have_count(0)
+    stage("revoked", *event_ids)
+    captain.close()
     youth = login(browser, "youth112", True)
     youth.goto(settings + "events")
     youth_form = youth.locator("form:has(input[name=operation][value=youth])")
