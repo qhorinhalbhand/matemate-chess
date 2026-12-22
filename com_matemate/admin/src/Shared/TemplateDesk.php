@@ -211,7 +211,8 @@ final class TemplateDesk
                 $data=self::definition($other);
                 if (empty($data['default']) || $data['profile']!==$definition['profile'] || !array_intersect($data['formats'],$definition['formats'])) continue;
                 $data['default']=false;
-                $db->updateObject($table,(object)['id'=>$other->id,'definition'=>json_encode($data,JSON_THROW_ON_ERROR)],'id');
+                $previous=(object)['id'=>$other->id,'definition'=>json_encode($data,JSON_THROW_ON_ERROR)];
+                $db->updateObject($table,$previous,'id');
             }
             if ($id) {
                 $record->id=$id;

@@ -132,7 +132,7 @@ final class RightsPanel
             $values=$params['youth_defaults']??[];
             foreach (['age_group'=>'N04','rating_mode'=>'N05','private'=>'N06','group_name'=>'N07'] as $key=>$right) {
                 if (!Rights::allows($user,$right,['area'=>1])) continue;
-                $value=trim($post->getString($key));
+                $value=trim($post->getString($key,''));
                 if ($value==='') unset($values[$key]);
                 else {
                     if (!match($key) {
@@ -355,7 +355,7 @@ final class RightsPanel
             .self::select('user',$choices['user'],[$uid],false,'account',true).'<div class="row">';
         $context=[];
         foreach (RightsDraft::OBJECTS as $key) {
-            $id=$query->getInt('check_'.$key);
+            $id=$query->getInt('check_'.$key,0);
             if (isset($choices[$key][$id])) $context[$key]=$id;
             $html.='<div class="col-md-4">'.self::select($key,$choices[$key],[$id],false,'check_'.$key).'</div>';
         }

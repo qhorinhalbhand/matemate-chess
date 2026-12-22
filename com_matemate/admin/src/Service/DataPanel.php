@@ -130,10 +130,20 @@ final class DataPanel
                     $summary['+']=count($plan);
                 }
                 if ($history) $summary['+'] = (int)(bool)HistoryTransfer::plan($local,$data,$kind);
+                $examples=[];
+                if ($players) {
+                    $new=array_fill_keys(array_column(array_column($plan,'player'),'uuid'),true);
+                    foreach (array_slice($data['players'],0,50) as $person) {
+                        $examples[]=trim(($person['first_name']??'').' '.$person['last_name']).' · '
+                            .(isset($new[$person['uuid']])?self::l('Neu, inaktiv und verborgen','New, inactive and hidden'):self::l('Unverändert','Unchanged'));
+                    }
+                } elseif ($history) {
+                    foreach (array_slice($data[$kind],0,50) as $event) $examples[]=($event['title']??'').' · '.self::l('Nur Archiv','Archive only');
+                }
                 $preview = [
                     'actor'=>(int)$user->id,'op'=>$history?($kind==='tournaments'?'eventsave':'seriessave'):($players?'apply':'restore'),'copy'=>$id,
                     'digest'=>hash('sha256',$payload),'state'=>hash('sha256',serialize($local)),
-                    'summary'=>$summary,
+                    'summary'=>$summary,'examples'=>$examples,
                 ];
                 if ($op!==$preview['op']) {
                     $session->set(self::SESSION,$preview+['expires'=>time()+600]);
@@ -294,6 +304,10 @@ final class DataPanel
         if (($preview['expires']??0)>=time() && $preview['actor']===(int)$user->id && Rights::allows($user,self::ACL[$preview['op']])) {
             $summary='<h3>'.Text::_('COM_MATEMATE_DATA_SUMMARY').'</h3><p>'.Text::_('COM_MATEMATE_DATA_'.strtoupper($preview['op'])).'</p><ul>';
             foreach ($preview['summary'] as $table=>$count) if ($count || $table==='+') $summary.='<li>'.htmlspecialchars($table).' · '.(int)$count.'</li>';
+            if (!empty($preview['examples'])) {
+                $summary.='</ul><h4>'.self::l('Vorschau der ersten 50 Einträge','Preview of the first 50 entries').'</h4><ul>';
+                foreach ($preview['examples'] as $example) $summary.='<li>'.htmlspecialchars($example).'</li>';
+            }
             $tab=self::tab($preview['op']);
             $sections[$tab]=$summary.'</ul>'.self::form($user,$preview['op'],$preview['copy'],$preview['digest']).$sections[$tab];
         }

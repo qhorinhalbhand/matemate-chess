@@ -33,7 +33,7 @@ if ($c->dbprefix==='rcactive_' && in_array($mode,['snapshot','compare'],true)) {
     $where=" WHERE element='com_matemate' AND type='component'";
     if ($mode==='snapshot') {
         $json=json_encode($bindings,JSON_THROW_ON_ERROR);
-        $db->query("UPDATE $table SET params=JSON_SET(params,'$.rights_bindings',CAST('$json' AS JSON))".$where);
+        $db->query("UPDATE $table SET params=JSON_SET(IF(JSON_VALID(params),params,JSON_OBJECT()),'$.rights_bindings',CAST('$json' AS JSON))".$where);
     }
     $params=json_decode($db->query("SELECT params FROM $table".$where)->fetch_row()[0],true);
     if (($params['rights_bindings']??null)!=$bindings) throw new RuntimeException('RC1 assignment mismatch');
