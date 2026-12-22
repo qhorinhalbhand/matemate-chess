@@ -103,5 +103,29 @@ namespace MateMate\Component\MateMate\Administrator\Shared {
     Rights::$denied=['H05'];
     ClubCalendar::syncMatch(15,3,4,$match);
     checkResult(!$list(true,3));
+    Rights::$denied=[];
+    $newId=ClubCalendar::syncMatch(17,0,4,['team_id'=>12,'season_id'=>6]+$match);
+    $first=$list(true,$newId)[0];
+    checkResult($first['kind']==='match' && $first['ids']===[4]);
+    ClubCalendar::syncMatch(17,$newId,4,['start'=>'2031-07-14','status'=>'moved']+$match);
+    $moved=$list(true,$newId)[0];
+    checkResult($first['uid']===$moved['uid'] && $moved['revision']>$first['revision'] && $moved['start']==='2031-07-14');
+    foreach ([[18,$newId,4],[19,0,1]] as $invalid) {
+        try {
+            ClubCalendar::syncMatch(...[...$invalid,$match]);
+            throw new \Exception('Conflicting source or non-team category accepted');
+        } catch (\DomainException) {}
+    }
+    Rights::$denied=['H04'];
+    try {
+        ClubCalendar::syncMatch(21,0,4,$match);
+        throw new \Exception('Missing calendar creation right');
+    } catch (\DomainException) {}
+    Rights::$denied=[];
+    $f->data=['cc'=>['complete'=>1,'title'=>'All day','categories'=>[1],'status'=>'confirmed','visibility'=>'public',
+        'parts'=>[['start'=>'2031-08-03','time'=>'08:00','until'=>'07:00','all_day'=>'1','venue'=>'0','place'=>'INACTIVE']]]];
+    ClubCalendar::manage('calendar_save',$input);
+    $allDay=$list(true,count($f->events))[0];
+    checkResult($allDay['time']==='' && $allDay['until']==='' && $allDay['location']==='');
     echo "Calendar visibility OK\n";
 }

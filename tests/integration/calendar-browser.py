@@ -149,7 +149,8 @@ with sync_playwright() as pw:
         form("title").fill(marker + kind)
         form("parts][0][start").fill("2091-07-04")
         form("parts][0][time").fill("18:00")
-        form("categories][").first.check()
+        category = {"evening": "Vereinsabend|Club night", "youth": "Training", "external": "Mannschaftsspiel|Team match"}[kind]
+        page.locator('.mm-cc-choices label').filter(has_text=re.compile(category, re.I)).first.locator('input').check()
         if kind == "youth":
             form("youth").check()
             form("repeat").select_option("monthly")
