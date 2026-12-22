@@ -37,6 +37,17 @@ class DisplayController extends BaseController
             $seriesId = $input->post->getInt('series_id', 0);
             try {
                 if (!Session::checkToken('post')) throw new \RuntimeException('Ungültiges Sicherheitstoken.');
+                if ($task==='opening_preview') {
+                    TaskRights::demand($app->getIdentity(),'J01');
+                    $post=$input->post;
+                    $result=\MateMate\Component\MateMate\Administrator\Shared\OpeningPosition::parse($post->get('moves','','raw'),$post->getCmd('notation'));
+                    $app->setHeader('Content-Type','application/json',true);
+                    $app->setHeader('Cache-Control','no-store',true);
+                    $app->sendHeaders();
+                    echo json_encode($result,JSON_THROW_ON_ERROR);
+                    $app->close();
+                    return $this;
+                }
                 $software = str_starts_with($task, 'software_');
                 $scope = $software ? 'site' : 'write';
                 UpdateGuard::lock(Service::db(), $scope);
@@ -44,7 +55,11 @@ class DisplayController extends BaseController
                 if ($seriesAction || $software || in_array($task,['maintenance_purge','setup_roles'],true)) {
                     TaskRights::check($app->getIdentity(),$task,$input->post);
                 }
-                if ($task==='rights_save') {
+                if (str_starts_with($task,'calendar_')) {
+                    \MateMate\Component\MateMate\Administrator\Shared\ClubCalendar::manage($task,$input);
+                } elseif (str_starts_with($task,'template_')) {
+                    $created=\MateMate\Component\MateMate\Administrator\Shared\TemplateDesk::execute($task,$input->post);
+                } elseif ($task==='rights_save') {
                     RightsPanel::save($app->getIdentity(),$input->post);
                 } elseif (str_starts_with($task,'data_')) {
                     $download = \MateMate\Component\MateMate\Administrator\Service\DataPanel::execute(Service::db(),substr($task,5));
@@ -127,6 +142,9 @@ class DisplayController extends BaseController
             $view = $seriesAction ? 'series' : $input->post->getCmd('return_view', 'dashboard');
             $id = $seriesAction ? $seriesId : $input->post->getInt('return_id', 0);
             $url = 'index.php?option=com_matemate&view=' . rawurlencode($view) . ($id ? '&id=' . $id : '');
+            if (!empty($created)) $url='index.php?option=com_matemate&view=tournaments&id='.(int)$created;
+            if ($task==='rights_save') $url.='&section='.rawurlencode($input->post->getCmd('section')).'&pane='.rawurlencode($input->post->getCmd('pane')).'&role='.$input->post->getInt('role');
+            if (str_starts_with($task,'data_')) $url.='&tab='.rawurlencode($input->post->getCmd('tab'));
             if (($e??null) instanceof \MateMate\Component\MateMate\Administrator\Shared\PrizeValidationException) {
                 if ($task==='change_prizes') $url.='&prize_error=edit';
                 if ($task==='create_tournament') {

@@ -75,10 +75,16 @@ wait "$server" || true
 trap - EXIT
 
 # Every released 1.1 RC must also become an upgrade base for the next candidate.
-for base in 1.0.7; do
+for base in 1.0.7 1.1.0-rc.1; do
   port=18081
   prefix=up_
   checksum=f0cda0a4e058b81572f1e721048c2ab66deb578b7c9d1266e1f15e22e5ac517d
+  if [[ "$base" == 1.1.0-rc.1 ]]; then
+    checksum=bfb30e9e9009a59df79689205c263270bad01924695e5015034c0c790fd8f430
+    upgrade="$upgrade-rc1"
+    unzip -q "$site.zip" -d "$upgrade"
+    prefix=rc_
+  fi
   install_core "$upgrade" "$prefix"
   php tests/integration/platform-ci.php "$upgrade" "$1" "$2" disable
   curl -fsSL --retry 3 "https://github.com/qhorinhalbhand/matemate-chess/releases/download/v$base/MateMate_Chess_$base.zip" -o "$upgrade.zip"

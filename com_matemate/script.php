@@ -148,6 +148,7 @@ return new class implements InstallerScriptInterface {
         // MySQL lacks portable ADD COLUMN IF NOT EXISTS. Recheck each table on retry.
         $db = Factory::getContainer()->get(DatabaseInterface::class);
         $additions = [
+            'openings'=>['eco'=>"VARCHAR(3) NOT NULL DEFAULT ''",'notation'=>"VARCHAR(4) NOT NULL DEFAULT ''"],
             'model_history'=>[
                 'deleted_title' => "VARCHAR(255) NULL",
             ],
@@ -186,6 +187,7 @@ return new class implements InstallerScriptInterface {
                 'ranking_order' => "VARCHAR(80) NULL",
             ],
             'tournaments'=>[
+                'template_token'=>'CHAR(64) NULL',
                 'decisions_json'=>'MEDIUMTEXT NULL',
                 'rating_approval_requested'=>'TINYINT NOT NULL DEFAULT 0',
                 'age_year' => "SMALLINT UNSIGNED NOT NULL DEFAULT 0",
@@ -247,6 +249,12 @@ return new class implements InstallerScriptInterface {
         $counts = \MateMate\Component\MateMate\Administrator\Shared\Chess960Migration::run($db);
         require_once JPATH_ADMINISTRATOR.'/components/com_matemate/src/Shared/Archive.php';
         \MateMate\Component\MateMate\Administrator\Shared\Archive::migrate($db);
+        require_once JPATH_ADMINISTRATOR.'/components/com_matemate/src/Shared/ClubCalendar.php';
+        \MateMate\Component\MateMate\Administrator\Shared\ClubCalendar::migrate($db);
+        $db->setQuery('CREATE TABLE IF NOT EXISTS #__matemate_event_templates (
+            id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, title VARCHAR(190) NOT NULL,
+            definition LONGTEXT NOT NULL, uuid CHAR(36) NOT NULL DEFAULT (UUID()), UNIQUE KEY mm_template_uuid (uuid)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4')->execute();
         if ($counts) $this->details .= ' chess960='.json_encode($counts);
         return true;
     }
@@ -259,6 +267,12 @@ return new class implements InstallerScriptInterface {
 
     public function postflight(string $type, InstallerAdapter $adapter): bool
     {
+        if (in_array($type,['install','update'],true)) {
+            $module=new \Joomla\CMS\Installer\Installer();
+            if (!$module->install(JPATH_ADMINISTRATOR.'/components/com_matemate/mod_matemate_calendar')) {
+                throw new \RuntimeException('mod_matemate_calendar');
+            }
+        }
         if (!$this->pending) return true;
         $db = Factory::getContainer()->get(DatabaseInterface::class);
         // Joomla's Extension plugin reads this in-memory manifest after postflight.

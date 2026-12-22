@@ -9,7 +9,7 @@ use MateMate\Component\MateMate\Administrator\Shared\ParticipantInfo;
 require_once __DIR__.'/../Shared/ParticipantInfo.php';
 use Joomla\CMS\Factory;
 use MateMate\Component\MateMate\Administrator\Shared\Rights;
-use MateMate\Component\MateMate\Administrator\Shared\RightsPanel;
+use MateMate\Component\MateMate\Administrator\Shared\{RightsPanel,ClubCalendar,TemplateDesk};
 require_once __DIR__.'/../Shared/Rights.php';
 use MateMate\Component\MateMate\Administrator\Shared\EventDesk;
 use MateMate\Component\MateMate\Administrator\Shared\InitialRating;
@@ -356,6 +356,12 @@ class AdminRenderer
         $assets = Factory::getApplication()->getDocument()->getWebAssetManager();
         $assets->registerAndUseStyle('com_matemate.site', 'com_matemate/site.css', ['version'=>'auto']);
         $assets->registerAndUseStyle('com_matemate.branding', 'com_matemate/branding.css', ['version'=>'auto']);
+        foreach (['desk','calendar'] as $name) {
+            $assets->registerAndUseStyle('com_matemate.'.$name, 'com_matemate/'.$name.'.css', ['version'=>'auto']);
+        }
+        foreach (['desk','calendar','rights'] as $name) {
+            $assets->registerAndUseScript('com_matemate.'.$name, 'com_matemate/'.$name.'.js', ['version'=>'auto'], ['defer'=>true]);
+        }
         $this->frontend=false;
         $user=Factory::getApplication()->getIdentity();
         $configured=Rights::configured();
@@ -363,52 +369,48 @@ class AdminRenderer
         $menu=[
             'dashboard'=>!$configured || $can('A05'),
             'players'=>Rules::canManagePlayers($user) && (!$configured || $can('B02')),
-            'tournaments'=>!$configured || $can('C01') || $can('C02'),
+            'tournaments'=>!$configured || $can('C01') || $can('C02') || Rights::allows($user,'C02',['area'=>1]),
             'series'=>Rules::canManageSeries($user) && (!$configured || $can('G01')),
+            'calendar'=>class_exists(ClubCalendar::class) && ClubCalendar::canManage(),
             'master'=>$can('I02') || $can('J01') || $can('J06'),
             'data'=>class_exists(DataPanel::class) && DataPanel::visible($user),
-            'rights'=>$user->authorise('core.admin','com_matemate') && $can('N08'),
+            'rights'=>method_exists(RightsPanel::class,'available') && RightsPanel::available($user),
         ];
         if (!$view || ($view==='dashboard' && !$menu['dashboard'])) $view=array_key_first(array_filter($menu))??'';
-        $visible=$menu+['venues'=>$can('I02'),'openings'=>$can('J01'),'presets'=>$can('J06')];
+        $visible=$menu+['venues'=>$can('I02'),'openings'=>$can('J01'),'presets'=>$can('J06'),'templates'=>$can('C18') || $can('C02')];
         if (!($visible[$view]??false)) throw new \RuntimeException(Text::_('JERROR_ALERTNOAUTHOR'),403);
         $body=match($view){
-            'master','venues','openings','presets'=>$this->master($view,$id,$user),
+            'master','venues','openings','presets','templates'=>$this->master($view,$id,$user),
             'players'=>$this->players($id),
             'tournaments'=>$this->tournaments($id),
             'series'=>$this->series($id),
             'data'=>DataPanel::render(S::db()),
-            'rights'=>'<p><a class="btn btn-outline-secondary" href="'.S::h(Route::_('index.php?option=com_config&view=component&component=com_matemate', false)).'">'.Text::_('JOPTIONS').'</a></p>'.RightsPanel::render($user),
+            'rights'=>RightsPanel::render($user),
+            'calendar'=>ClubCalendar::admin(),
             default=>$this->dashboard(),
         };
         $options='';
         foreach (array_filter($menu) as $page=>$allowed) {
-            $options.='<a class="btn btn-primary"'.($view===$page?' aria-current="page"':'').' href="'.S::h($this->url($page)).'">'.S::h(Text::_('COM_MATEMATE_'.strtoupper($page))).'</a>';
+            $options.='<a class="btn btn-primary"'.($view===$page?' aria-current="page"':'').' href="'.S::h($this->url($page)).'">'.S::h(Text::_('COM_MATEMATE_'.($page==='calendar'?'CLUB_CALENDAR':strtoupper($page)))).'</a>';
         }
         $dashboard = $view === 'dashboard' || $view === '';
         $heading = '<div class="d-flex align-items-center gap-2">'.Branding::admin($dashboard)
             .'<h1 class="'.($dashboard ? 'visually-hidden' : 'h4 mb-0').'">'.S::h(Text::_('COM_MATEMATE')).'</h1></div>';
-        return '<div class="container-fluid matemate-admin"><div class="d-flex justify-content-between flex-wrap align-items-center mb-3"><div>'.$heading.'<small class="text-muted">'.ReleaseInfo::VERSION.'</small></div><div class="btn-group flex-wrap">'.$options.'</div></div>'.$body.'</div>';
+        return '<div class="container-fluid matemate-admin"><div class="d-flex justify-content-between flex-wrap align-items-center mb-3"><div>'.$heading.'<small class="text-muted">'.ReleaseInfo::VERSION.'</small></div><div class="mm-tabs">'.$options.'</div></div>'.$body.'</div>';
     }
 
     private function master(string $view,int $id,object $user): string
     {
-        $html='<div class="d-flex flex-wrap gap-2 mb-3">';
-        foreach (['venues'=>['I02','VENUES'],'openings'=>['J01','OPENINGS'],'presets'=>['J06','PRESETS110']] as $page=>[$code,$label]) {
+        $html='<div class="mm-tabs">';
+        foreach (['venues'=>['I02','VENUES'],'openings'=>['J01','OPENINGS'],'presets'=>['J06','PRESETS110'],'templates'=>[Rights::allows($user,'C18')?'C18':'C02','TEMPLATES112']] as $page=>[$code,$label]) {
             if (!Rights::allows($user,$code)) continue;
             if ($view==='master') $view=$page;
-            $html.='<a class="btn btn-outline-primary"'.($page===$view?' aria-current="page"':'').' href="'.S::h($this->url($page)).'">'.Text::_('COM_MATEMATE_'.$label).'</a>';
+            $html.='<a class="btn btn-primary"'.($page===$view?' aria-current="page"':'').' href="'.S::h($this->url($page)).'">'.Text::_('COM_MATEMATE_'.$label).'</a>';
         }
         $html.='</div>';
         if ($view==='venues') return $html.VenueView::library($id,fn($task)=>$this->form($task,'venues'),fn($key)=>$this->url('venues',$key));
         if ($view==='openings') return $html.OpeningBook::library(fn($task)=>$this->form($task,'openings'),$user);
-        $html.='<h2>'.Text::_('COM_MATEMATE_PRESETS110').'</h2><ul>';
-        $rows=S::db()->setQuery('SELECT title,definition FROM #__matemate_ranking_templates ORDER BY title,id')->loadObjectList();
-        foreach ($rows as $row) {
-            $criteria=json_decode($row->definition,true)['active']??[];
-            $html.='<li><strong>'.S::h($row->title).'</strong> · '.implode(' → ',array_map(static fn($key)=>S::h(Text::_('COM_MATEMATE_RANK_'.strtoupper($key))),$criteria)).'</li>';
-        }
-        return $html.'</ul>'.($rows?'':Text::_('JGLOBAL_NO_MATCHING_RESULTS'));
+        return $html.TemplateDesk::render($view,$id);
     }
     private function series(int $id): string
     {
@@ -636,6 +638,7 @@ class AdminRenderer
         $html.=$this->seedFields(null);
         $html.=$this->field('Runden (Schweizer System / MonsterDYP)','rounds',5,'number',true,'min="1" max="30"').$this->nameMode($kind==='tandem'?1:2).OpeningBook::commentField(null).$this->prizeFields(null,$kind,Factory::getApplication()->getInput()->getCmd('prize_error')==='create').'<div class="form-check mb-3"><input class="form-check-input" type="checkbox" name="published" id="pub" value="1"><label class="form-check-label" for="pub">Auf Webseite anzeigen</label></div><button class="btn btn-primary">Turnier anlegen</button></form></div></div></div>';
         $create=!Rights::configured() || Rights::allows($user,'C02');
+        if (class_exists(TemplateDesk::class)) $html=TemplateDesk::actions($t).$html;
         if (!$create) $html='<div class="row g-3">';
         $html.='<div class="'.($create?'col-lg-8':'col-12').'"><div class="card"><div class="card-header">Turnierübersicht</div>'.$this->overviewFilters('tournaments').'<div class="table-responsive"><table class="table table-striped mb-0"><thead><tr><th>Turnier</th><th>Datum</th><th>Modus</th><th>Status</th><th></th></tr></thead><tbody>';
         foreach($list as $x)$html.='<tr><td>'.S::h($x->title).'</td><td>'.S::h(EventDetails::overviewSummary($x)).'</td><td>'.S::h(S::formatLabel($x)).'<br><small>'.S::h(R::modeLabel($x->rating_mode)).'</small></td><td>'.S::h(Text::_('COM_MATEMATE_FILTER_'.strtoupper($x->status))).((int)$x->archived?' · Archiv':'').'</td><td><a class="btn btn-sm btn-primary" href="'.$this->url('tournaments',(int)$x->id).'">Öffnen</a></td></tr>';
