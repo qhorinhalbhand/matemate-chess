@@ -15,6 +15,6 @@ Im vorhandenen Turnier bleiben Änderungen getrennte Aktionen. Was sich bearbeit
 
 ## Reproduzierbare Prüfung
 
-- \`tests/rankings.php\` prüft erlaubte und unzulässige Feinwertungen.
-- \`tests/rating-service.php\` bindet \`tests/fixtures/rankings.php\` ein und startet Rapid 10+3, Jugendblitz und Monster-DYP 5+0 mit sieben geplanten Runden. Die Eröffnungsprüfung steht in \`tests/fixtures/openings.php\`.
-- Auf einer isolierten Joomla-Installation mit synthetischen Konten \`python tests/integration/tournament-browser.py http://127.0.0.1:PORT\` ausführen. Die Umgebungsvariablen \`MM_QA_USER\` und \`MM_QA_PASSWORD\` dienen der Anmeldung. \`MM_QA_SCREENSHOTS\` gibt optional das Ziel für Bildschirmfotos an. Die Browserprüfung erzeugt Entwürfe und liest gespeicherte Werte aus der Bearbeitung. Sie ersetzt keine Abnahme des vollständigen Turnierverlaufs.
+- `tests/rankings.php` prüft erlaubte und unzulässige Feinwertungen.
+- `tests/rating-service.php` bindet `tests/fixtures/rankings.php` ein und startet Rapid 10+3, Jugendblitz und Monster-DYP 5+0 mit sieben geplanten Runden. Die Eröffnungsprüfung steht in `tests/fixtures/openings.php`.
+- Auf einer isolierten Joomla-Installation mit synthetischen Konten `python tests/integration/tournament-browser.py http://127.0.0.1:PORT` ausführen. Die Umgebungsvariablen `MM_QA_USER` und `MM_QA_PASSWORD` dienen der Anmeldung. `MM_QA_SCREENSHOTS` gibt optional das Ziel für Bildschirmfotos an. Die Browserprüfung erzeugt Entwürfe und liest gespeicherte Werte aus der Bearbeitung. Sie ersetzt keine Abnahme des vollständigen Turnierverlaufs.

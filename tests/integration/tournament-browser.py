@@ -1,4 +1,5 @@
 """Disposable Joomla only. Run after filters-browser.py with the same base URL."""
+import json
 import os
 import re
 import sys
@@ -10,9 +11,7 @@ base = sys.argv[1].rstrip("/")
 if urlparse(base).hostname != "127.0.0.1":
     raise ValueError("Only the disposable loopback installation")
 admin = base + "/administrator/index.php"
-view = "?option=com_matemate&view=calendar"
 tournaments = admin + "?option=com_matemate&view=tournaments"
-site = base + "/index.php" + view
 marker = "Event-" + uuid.uuid4().hex[:8]
 
 with sync_playwright() as pw:
@@ -77,5 +76,30 @@ with sync_playwright() as pw:
         if discipline=="blitz":
             expect(edit.locator("[name=age_group]")).to_have_value("18")
         print("PASS",title)
+    page.goto(admin+"?option=com_matemate&view=templates")
+    page.locator('a[href*="edit=new"]').first.click()
+    editor=page.locator("form.mm-editor")
+    editor.locator("[name=title]").fill(marker)
+    editor.locator("[name=event_time]").fill("09:00")
+    editor.locator("[name=discipline]").select_option("rapid")
+    editor.locator("button.btn-primary").click()
+    expect(page.locator("tbody tr").filter(has_text=marker)).to_have_count(1)
+    page.goto(tournaments)
+    template=page.locator("details").filter(has=page.locator("summary").filter(has_text=marker)).last
+    template.evaluate("el=>{for(let p=el;p;p=p.parentElement) if(p.tagName==='DETAILS') p.open=true}")
+    editor=template.locator("form[data-mm-pattern]")
+    editor.locator("[name=pattern]").fill(marker+" {Jahr}")
+    editor.locator("[name=event_date]").fill("2092-06-05")
+    editor.locator("details.mm-calendar > summary").click()
+    editor.locator("[data-cal=mode]").select_option("individual")
+    for date, rounds in [("2092-06-05","2"),("2092-06-19","3")]:
+        editor.locator("[data-cal=add]").click()
+        editor.locator("[data-cal=date]").last.fill(date)
+        editor.locator("[data-cal=rounds]").last.fill(rounds)
+    editor.locator("button.btn-primary").click()
+    page.wait_for_url(re.compile(r"view=tournaments&id=\d+"))
+    stored=page.locator("form:has([value=change_event_details]) [name=round_days]").input_value()
+    assert [(d["date"],len(d["times"])) for d in json.loads(stored)["days"]]==[("2092-06-05",2),("2092-06-19",3)]
+    print("PASS multiday tournament from template")
     assert not errors,errors
     browser.close()
