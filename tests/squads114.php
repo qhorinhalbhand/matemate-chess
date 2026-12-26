@@ -47,3 +47,8 @@ attempt114($data,['sure'=>'0']+$edit,false);
 attempt114($data,['profile'=>'regional']+$edit,false);
 attempt114($data,['stamp'=>'stale']+$edit,false);
 echo "PASS RC4 scope, dependencies, edit, confirmation, ACL, stale writes\n";
+
+$locked=[5=>[],7=>['protected'=>true]];
+expect114(SquadRules::preserves($locked,[5,7,9]),'append');
+expect114(!SquadRules::preserves($locked,[7,5]),'swap');
+expect114(!SquadRules::preserves($locked,[5]),'delete');

@@ -83,6 +83,33 @@ final class PlayerProfile
         return $html.'</ul></details>';
     }
 
+    public static function membershipRevision(object $p):string
+    {
+        return hash('sha256',json_encode([(int)$p->id,$p->uuid??null,$p->membership_status??'unknown',$p->joined_on??null,$p->eligible_from??null]));
+    }
+
+    public static function membershipForm(array $players,object $user,string $hidden):string
+    {
+        $items='';
+        foreach($players as $p){
+            if(!Rights::allows($user,'B07',['player'=>(int)$p->id])) continue;
+            $items.='<label class="d-block"><input type="checkbox" name="members['.(int)$p->id.']" value="'.self::membershipRevision($p).'"> '
+                .MateMateService::h($p->first_name.' '.$p->last_name).' · '.self::label($p->membership_status).' · '
+                .self::label('joined_on').' '.MateMateService::h($p->joined_on??'—').' · '.self::label('eligible_from').' '.MateMateService::h($p->eligible_from??'—').'</label>';
+        }
+        if(!$items) return '';
+
+        $options='';
+        foreach(self::STATUS as $status) $options.='<option value="'.$status.'">'.self::label($status).'</option>';
+        return '<details><summary>'.Text::_('COM_MATEMATE_MEMBERS_REVIEW').'</summary><form method="post">'
+            .$hidden.'<div style="max-height:18rem;overflow:auto">'.$items.'</div><label>'.self::label('membership')
+            .' <select name="membership_status"><option value="">'.Text::_('COM_MATEMATE_MEMBERS_KEEP').'</option>'.$options.'</select></label> '
+            .'<label>'.self::label('joined_on').' <input type="date" name="joined_on"></label> '
+            .'<label>'.self::label('eligible_from').' <input type="date" name="eligible_from"></label> '
+            .'<label><input type="checkbox" name="confirmed" required value="1"> '.Text::_('COM_MATEMATE_MEMBERS_CONFIRM').'</label> '
+            .'<button class="btn btn-primary">'.Text::_('JSAVE').'</button></form></details>';
+    }
+
     public static function editor(?object $p): string
     {
         $html = '<label>'.self::label('membership').'<select class="form-select" name="membership_status">';

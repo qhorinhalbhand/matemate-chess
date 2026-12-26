@@ -351,7 +351,7 @@ trait SquadForms
         $print=true;
         $item=function($pid,$p) {
             $known=$p['member'] && $p['active'] && $p['permit'] && $p['joined'];
-            return '<li draggable="true" data-id="'.(int)$pid.'" data-rating="'.(int)$p['dwz'].'" data-ready="'.(int)$known.'"><b></b> '.S::h($p['name']).' · '.($p['dwz']?:'–').($known?'':' ⚠').'</li>';
+            return '<li draggable="true" data-id="'.(int)$pid.'" data-rating="'.(int)$p['dwz'].'" data-protected="'.(int)!empty($p['protected']).'" data-ready="'.(int)$known.'"><b></b> '.S::h($p['name']).' · '.($p['dwz']?:'–').($known?'':' ⚠').'</li>';
         };
         $body='<div data-plan class="mm-team-wide"><p>⚠ '.$this->message('unknown').'</p><div class="mm-team-grid">';
         foreach ($group as $id=>$row) {
@@ -364,7 +364,7 @@ trait SquadForms
             }
             $body.='</ol></section>';
         }
-        $body.='</div><button type="button" class="btn btn-secondary" data-suggest>'.$this->t('Mannschaften nach DWZ vorbelegen','Suggest by DWZ').'</button><input type="hidden" name="plan"><section data-unused><h4>'.$this->t('Verfügbar','Available').'</h4><ol data-team="0">';
+        $body.='</div><button type="button" class="btn btn-secondary" data-suggest>'.$this->t('Mannschaften nach DWZ vorbelegen','Suggest by DWZ').'</button><input type="hidden" name="plan"><input type="hidden" name="locks"><section data-unused><h4>'.$this->t('Verfügbar','Available').'</h4><ol data-team="0">';
         foreach ($this->directory() as $pid=>$p)
             if (!isset($used[$pid]) && SquadRules::internal($p) && $this->candidate($e,$pid,$p)) $body.=$item($pid,$p);
         return ($print?'<button data-print class="btn btn-secondary">'.$this->t('Drucken / als PDF speichern','Print / save PDF').'</button>':'').$this->form('planning',$body.'</ol></section></div>',$this->t('Entwürfe speichern','Save drafts'));

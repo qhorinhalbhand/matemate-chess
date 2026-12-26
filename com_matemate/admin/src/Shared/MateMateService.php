@@ -328,6 +328,29 @@ final class MateMateService
         return self::fetchAll($query);
     }
 
+    public static function memberships(object $user,object $post):void
+    {
+        $rows=(array)$post->get('members',[],'array');
+        $changes=[];
+        foreach(['membership_status','joined_on','eligible_from'] as $field){
+            $value=$post->getString($field,'');
+            if($value!=='') $changes[$field]=$value;
+        }
+        if(!$rows || count($rows)>250 || !$changes || $post->getInt('confirmed')!==1
+            || !TournamentRules::canManagePlayers($user) || !Rights::sport($user,'core.edit')) throw new \DomainException('COM_MATEMATE_CATALOG_INVALID');
+        ksort($rows,SORT_NUMERIC);
+        self::transactional(static function()use($rows,$changes,$user){
+            foreach($rows as $id=>$rev){
+                if(!is_int($id) || $id<1) throw new \DomainException('COM_MATEMATE_CATALOG_INVALID');
+                $before=self::fetchOne('SELECT * FROM #__matemate_players WHERE id='.$id.' FOR UPDATE');
+                if(!$before || $rev!==PlayerProfile::membershipRevision($before)) throw new \DomainException('COM_MATEMATE_CATALOG_INVALID');
+                $patch=(object)['id'=>$id];
+                PlayerProfile::fields(PlayerProfile::authorize($user,$id,$changes),$patch);
+                self::update('players',$patch);
+            }
+        });
+    }
+
     public static function player(int $id): ?object
     {
         if ($id < 1) return null;

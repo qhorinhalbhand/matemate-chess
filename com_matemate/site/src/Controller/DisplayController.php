@@ -16,12 +16,24 @@ use MateMate\Component\MateMate\Administrator\Shared\TournamentActions;
 
 class DisplayController extends BaseController
 {
+    private function editorReply(array $result):void
+    {
+        $app=Factory::getApplication();
+        $app->setHeader('Content-Type','application/json',true);
+        $app->setHeader('Cache-Control','private, no-store',true);
+        $app->sendHeaders();
+        echo json_encode($result,JSON_THROW_ON_ERROR);
+        $app->close();
+    }
+
     public function display($cachable = false, $urlparams = [])
     {
         $app = Factory::getApplication();
         $input = $app->getInput();
         $task = $input->post->getCmd('matemate_task', '');
         if ($task==='squads_save') {\MateMate\Component\MateMate\Administrator\Shared\Squads::submit();return $this;}
+        $feedback=$input->post->getInt('event_feedback') && $input->post->getCmd('return_view')==='tournaments'
+            && in_array($task,['change_event_details','change_format','change_prizes','change_ranking','change_venue','rename_event'],true);
         if ($task !== '') {
             try {
                 if (!Session::checkToken('post')) throw new \RuntimeException('Ungültiges Sicherheitstoken.');
@@ -48,6 +60,12 @@ class DisplayController extends BaseController
                     if (in_array($task,['delete_team','set_team_name'],true) && !in_array($input->post->getInt('team_id'),array_map('intval',array_column(Service::fixedTeams($tid),'id')),true)) throw new \RuntimeException('Team gehört nicht zum Turnier.');
                     TournamentActions::execute($task,$input);
                     $app->enqueueMessage('Änderung gespeichert.','message');
+                    if ($feedback) {
+                        UpdateGuard::unlock(Service::db());
+                        $locked=false;
+                        $this->editorReply(['id'=>$tid]);
+                        return $this;
+                    }
                     $app->redirect(Route::_('index.php?option=com_matemate&view=manage&id='.$tid,false));
                     return $this;
                 }
@@ -89,6 +107,11 @@ class DisplayController extends BaseController
                 $app->enqueueMessage((str_starts_with($message,'COM_MATEMATE_RANK_') || str_starts_with($message,'COM_MATEMATE_VENUE_')) ? \Joomla\CMS\Language\Text::_($message) : $message, 'error');
             } finally {
                 if ($locked ?? false) UpdateGuard::unlock(Service::db());
+            }
+            if ($feedback && isset($e)) {
+                $this->editorReply(['error'=>\Joomla\CMS\Language\Text::_($e instanceof \DomainException || $e instanceof \InvalidArgumentException
+                    ? $message : 'COM_MATEMATE_SETUP_INVALID')]);
+                return $this;
             }
             if ($input->post->getCmd('return_view','') === 'tournaments') {
                 $flag=$task==='change_prizes' ? '&prize_error=edit' : '';

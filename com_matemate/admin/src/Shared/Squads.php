@@ -496,6 +496,16 @@ final class Squads
             }
             unset($p);
             $this->check(count($list)<1000 && count(array_unique(array_column($list,'pos')))===count($list),'order');
+            if(!$late){
+                $this->check(SquadRules::preserves($e['roster'],array_keys($list)),'frozen');
+                if(isset($in['protect'])){
+                    $need('O01'); $need('O13');
+                    $locks=json_decode($in['protect'],true,4);
+                    $this->check(is_array($locks) && array_is_list($locks));
+                }
+                foreach($list as $pid=>$person) $list[$pid]['protected']=isset($locks)
+                    ?in_array((string)$pid,$locks,true):!empty($e['roster'][$pid]['protected']);
+            }
             $e['roster']=$list;
             $e['stage']='draft';
         } elseif ($op==='send') {
@@ -677,6 +687,8 @@ final class Squads
     private function planSave(array $e,array $in): int
     {
         $plan=json_decode($in['plan']??'',true,5);
+        $locks=json_decode($in['locks']??'{}',true,4);
+        $this->check(is_array($locks));
         $seen=[];
         foreach ($this->planGroup($e) as $id=>$row) {
             $players=$plan[$id]??null;
@@ -686,9 +698,11 @@ final class Squads
                 if ($e['system']==='list') $this->check(!isset($seen[$pid]),'duplicate');
                 $seen[$pid]=true;
             }
-            if ($players===array_map('strval',array_keys($row['roster']))) continue;
+            $oldLocks=array_map('strval',array_keys(array_filter($row['roster'],fn($p)=>!empty($p['protected']))));
+            $newLocks=$locks[$id]??$oldLocks;
+            if ($players===array_map('strval',array_keys($row['roster'])) && $newLocks===$oldLocks) continue;
             $this->check($row['stage']==='draft' && !$row['versions'],'frozen');
-            $this->apply(['action113'=>'roster','entry'=>(string)$id,'complete'=>'1','stamp'=>$this->stamp,'players'=>$players]);
+            $this->apply(['action113'=>'roster','entry'=>(string)$id,'complete'=>'1','stamp'=>$this->stamp,'players'=>$players,'protect'=>json_encode($newLocks,JSON_THROW_ON_ERROR)]);
         }
         return $e['id'];
     }

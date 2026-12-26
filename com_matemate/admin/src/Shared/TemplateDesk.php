@@ -275,7 +275,7 @@ final class TemplateDesk
             $labels['place']=json_decode($cfg['venue_snapshot']??'',true)['name']??'–';
             $labels['rated']=($cfg['rating_mode']??'auto')!=='unrated';
         }
-        return '<h3 class="h5">'.Text::_('COM_MATEMATE_SETUP_REVIEW').'</h3><div class="border rounded p-2 mb-3" aria-live="polite" data-review="'
+        return '<h3 class="h5" data-event-section="REVIEW">'.Text::_('COM_MATEMATE_SETUP_REVIEW').'</h3><div class="border rounded p-2 mb-3" aria-live="polite" data-review="'
             .S::h(json_encode($labels,JSON_THROW_ON_ERROR)).'"></div>';
     }
 

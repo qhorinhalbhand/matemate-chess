@@ -131,7 +131,7 @@ for (const root of document.querySelectorAll('[data-squads]')) {
     const lists=[...plan.querySelectorAll('ol')],free=lists.at(-1);
     let dragged,dirty=false;
     const render=()=>{
-        const payload={};
+        const payload={},locks={};
         const mean=a=>{
             const values=a.map(li=>+li.dataset.rating).filter(Boolean);
             return values.length?Math.round(values.reduce((a,b)=>a+b)/values.length):'–';
@@ -142,9 +142,11 @@ for (const root of document.querySelectorAll('[data-squads]')) {
                 row.querySelector('b').textContent=!n?'':(i>=n && +list.dataset.offset?+list.dataset.offset+i-n+1:+list.dataset.first+i);
             });
             if (!n) continue;
+            locks[list.dataset.team]=rows.filter(x=>x.querySelector('[data-lock]')?.checked || (!x.querySelector('[data-lock]') && +x.dataset.protected)).map(x=>x.dataset.id);
             payload[list.dataset.team]=rows.map(x=>x.dataset.id);
             list.previousElementSibling.value=Math.min(n,rows.length)+'/'+n+' + '+Math.max(0,rows.length-n)+' · Ø DWZ '+mean(rows.slice(0,n))+' / '+mean(rows)+' · – '+rows.filter(r=>!+r.dataset.rating).length;
         }
+        plan.querySelector('[name=locks]').value=JSON.stringify(locks);
         plan.querySelector('[name=plan]').value=JSON.stringify(payload);
     };
     for (const list of lists.filter(l=>!l.hasAttribute('data-fixed'))) {
@@ -156,6 +158,14 @@ for (const root of document.querySelectorAll('[data-squads]')) {
             render();
         };
         for (const row of list.children) {
+            const lock=document.createElement('input');
+            lock.type='checkbox';
+            lock.dataset.lock='1';
+            lock.checked=!!Number(row.dataset.protected);
+            lock.onchange=()=>{dirty=true;render();};
+            const label=document.createElement('label');
+            label.append(lock,de?' Platz schützen':' Protect position');
+            row.append(label);
             row.ondragstart=()=>dragged=row;
             row.ondragend=()=>dragged=null;
             const target=document.createElement('select');

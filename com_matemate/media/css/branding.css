@@ -91,9 +91,15 @@
 [data-bs-theme="dark"] .matemate-public :is(.matemate-card-meta,.matemate-kicker,.matemate-card-foot,.matemate-title p,.matemate-footnote,.matemate-ratings span,.matemate-profile-head p) { color: #c1ccda; }
 [data-bs-theme="dark"] .matemate-public :is(.matemate-back a,.matemate-chart svg,.matemate-correction) { color: #92cdff; }
 
-.matemate-admin .mm-editor[data-event-new] {max-width:none;display:grid;gap:1rem;grid-template-columns:repeat(auto-fit,minmax(min(100%,27rem),1fr))}
+.mm-event-settings {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,26rem),1fr));gap:.5rem;align-items:start}
+.mm-event-settings > * {min-width:0;overflow-wrap:anywhere}
+.mm-event-settings > details[open] {grid-column:1/-1}
+.matemate-admin .mm-editor:is([data-event-new],.mm-event-times form) {max-width:none;display:grid;gap:1rem;grid-template-columns:repeat(auto-fit,minmax(min(100%,27rem),1fr))}
 [data-event-new] > section {min-width:0}
-[data-event-new] > section:last-child {grid-column:1/-1}
+[data-event-new] > section:last-child, [data-event-new] > section:has([data-custom-order]:checked),.mm-event-times form > footer {grid-column:1/-1}
+[data-event-new] [data-order] fieldset:not([hidden]) {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr));gap:.5rem}
+[data-event-new] [data-order] [data-key] {min-width:0}
+.mm-event-times form > section {min-width:0}
 .matemate-tournament-overview > div { min-width: 0; }
 .matemate-tournament-overview .table { width: 100%; }
 .matemate-tournament-overview .table :is(th,td) { white-space: normal; overflow-wrap: anywhere; }

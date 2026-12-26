@@ -340,6 +340,7 @@ for (const panel of document.querySelectorAll('[data-review]')) {
             labels.place || selected(mode);
         const rated=f.rating_mode?f.rating_mode.value!=='unrated':labels.rated;
         const source=[
+            f.title?.value, selected(f.format),
             labels.venue+' · '+(venue||'–'),
             Number(f.registration_minutes.value)>0?labels.REG+' · '+date+' '+time:'',
             labels.START+' · '+(isFinite(start)?clock(new Date(+start+Number(f.registration_minutes.value)*60000)):date),
@@ -405,11 +406,15 @@ for (const q of document.querySelectorAll('[name="ko_rules[qualification]"]')) {
     update();
 }
 
-for (const form of document.querySelectorAll('form[data-event-new]')) {
+for (const form of document.querySelectorAll('form[data-event-new],.mm-event-times form')) {
     let section;
     for (const child of [...form.children]) {
         if (child.matches('[data-event-section],h3')) {
             section=document.createElement('section');
+            form.insertBefore(section,child);
+        }
+        if (form.closest('.mm-event-times') && child.tagName==='BUTTON') {
+            section=document.createElement('footer');
             form.insertBefore(section,child);
         }
         if (section) section.append(child);
@@ -417,7 +422,8 @@ for (const form of document.querySelectorAll('form[data-event-new]')) {
 }
 // Capture invalid before the browser tries to focus a control inside closed details.
 for (const form of document.querySelectorAll('.matemate-admin form')) {
-    if (!document.querySelector('.matemate-tournament-overview,.matemate-admin [data-event-setup]')) continue;
+    const settings=form.closest('.mm-event-settings');
+    if (!settings && !document.querySelector('.matemate-tournament-overview,.matemate-admin [data-event-setup]')) continue;
     const task=form.elements.namedItem('matemate_task')?.value;
     if (!['create_tournament','template_create','change_event_details','change_format','change_prizes','change_ranking','change_venue','rename_event'].includes(task)) continue;
     const reveal=field=>{
@@ -425,6 +431,19 @@ for (const form of document.querySelectorAll('.matemate-admin form')) {
     };
     form.addEventListener('invalid',e=>reveal(e.target),true);
     form.classList.add('mm-editor','mm-event-editor');
+    if (settings) {
+        const de=document.documentElement.lang.startsWith('de');
+        const close=document.createElement('button'), cancel=document.createElement('button');
+        close.name='close_event';
+        close.value='1';
+        close.className='btn btn-secondary';
+        close.textContent=de?'Speichern und schließen':'Save and close';
+        cancel.type='button';
+        cancel.className='btn btn-link';
+        cancel.textContent=de?'Abbrechen':'Cancel';
+        cancel.onclick=()=>location.reload();
+        (form.querySelector('footer')||form).append(close,cancel);
+    }
     let busy=false;
     const alert=document.createElement('p');
     alert.className='alert alert-danger';
@@ -456,14 +475,20 @@ for (const form of document.querySelectorAll('.matemate-admin form')) {
             const response=await fetch(form.action,{method:'POST',body:data,redirect:'error'});
             const result=await response.json();
             if (result.error) {
-                const field=/wertungsreihenfolge|ranking|tie.break/i.test(result.error)?'ranking_template':
+                const field=/e.?mail/i.test(result.error)?[...form.elements].find(el=>el.type==='email' && el.value)?.name:
+                    /datum|date/i.test(result.error)?'event_date':
+                    /anmeldung|registration/i.test(result.error)?'registration_minutes':
+                    /wertungsreihenfolge|ranking|tie.break/i.test(result.error)?'ranking_template':
                     /time control|bedenkzeit|strict|regelprofil/i.test(result.error)?'time_control':
                     /venue|spielort/i.test(result.error)?'venue[mode]':'';
                 feedback(result.error,form.elements.namedItem(field)||active);
                 return;
             }
             if (!Number.isInteger(result.id) || result.id<=0) throw new Error();
-            location.assign(data.has('close_event')?'index.php?option=com_matemate&view=tournaments':'index.php?option=com_matemate&view=tournaments&id='+result.id);
+            const overview=settings?.dataset.overviewUrl||'index.php?option=com_matemate&view=tournaments';
+            if (data.has('close_event')) location.assign(overview);
+            else if(settings) location.reload();
+            else location.assign('index.php?option=com_matemate&view=tournaments&id='+result.id);
         } catch {
             feedback(JSON.parse(document.querySelector('[data-review]')?.dataset.review||'{}').RETRY||'⚠');
         }
