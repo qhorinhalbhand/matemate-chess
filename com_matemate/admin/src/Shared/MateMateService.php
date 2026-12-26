@@ -443,7 +443,7 @@ final class MateMateService
                         if ($entry['player']===$id && empty($entry['revoked'])) throw new \RuntimeException(\Joomla\CMS\Language\Text::_('COM_MATEMATE_SQUAD_HISTORY'));
                         continue;
                     }
-                    foreach ([$entry,...$entry['versions']] as $v) if (isset($v['roster'][$id])) throw new \RuntimeException(\Joomla\CMS\Language\Text::_('COM_MATEMATE_SQUAD_HISTORY'));
+                    foreach ([$entry,...$entry['versions'],...($entry['revoked']??[])] as $v) if (isset($v['roster'][$id])) throw new \RuntimeException(\Joomla\CMS\Language\Text::_('COM_MATEMATE_SQUAD_HISTORY'));
                     foreach ($entry['leaders']??[] as $l) if (in_array($id,[$l['captain'],$l['deputy']],true)) throw new \RuntimeException(\Joomla\CMS\Language\Text::_('COM_MATEMATE_SQUAD_HISTORY'));
                 }
             }

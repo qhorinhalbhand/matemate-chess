@@ -31,7 +31,7 @@ final class Documents
     private static function available(object $user,object $t):array
     {
         $scope=['tournament'=>(int)$t->id];
-        if(!Rights::allows($user,'C01',$scope)) return [];
+        foreach(['C01','B03','D01'] as $required) if(!Rights::allows($user,$required,$scope)) return [];
         return array_filter(self::labels($t),static fn($k)=>Rights::allows($user,$k,$scope),ARRAY_FILTER_USE_KEY);
     }
 

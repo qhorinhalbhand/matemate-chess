@@ -27,6 +27,16 @@ class DisplayController extends BaseController
                 if (!Session::checkToken('post')) throw new \RuntimeException('Ungültiges Sicherheitstoken.');
                 $user = $app->getIdentity();
                 if ($user->guest) throw new \RuntimeException('Keine Berechtigung.');
+                if ($task==='event_document') {
+                    $tid=$input->post->getInt('return_id');
+                    $event=Service::tournament($tid);
+                    if (!Rights::configured() || !Rules::canFrontendManage($user) || !$event || $event->archived
+                        || !(Rights::allows($user,'C03',['tournament'=>$tid]) || Rights::allows($user,'E08',['tournament'=>$tid]))) {
+                        throw new \RuntimeException('Access denied',403);
+                    }
+                    \MateMate\Component\MateMate\Administrator\Shared\Documents::send($app,$input->post);
+                    return $this;
+                }
                 UpdateGuard::lock(Service::db());
                 $locked = true;
                 // Protected management forms use the same event action dispatcher as the backend.
@@ -75,7 +85,7 @@ class DisplayController extends BaseController
                     $app->enqueueMessage('Ergebnis wurde gespeichert.', 'message');
                 }
             } catch (\Throwable $e) {
-                $message = $e->getMessage();
+                $message = $task==='event_document' ? \Joomla\CMS\Language\Text::_('COM_MATEMATE_TRF_INVALID') : $e->getMessage();
                 $app->enqueueMessage((str_starts_with($message,'COM_MATEMATE_RANK_') || str_starts_with($message,'COM_MATEMATE_VENUE_')) ? \Joomla\CMS\Language\Text::_($message) : $message, 'error');
             } finally {
                 if ($locked ?? false) UpdateGuard::unlock(Service::db());

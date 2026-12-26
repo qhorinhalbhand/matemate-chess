@@ -122,6 +122,7 @@ class AdminRenderer
             $extra='';
             if (Rights::configured()) {
                 $extra=EventDesk::render($account,$t,$this->url('tournaments',$id));
+                $extra.=\MateMate\Component\MateMate\Administrator\Shared\Documents::menu($account,$t,$this->form('event_document','tournaments',$id));
                 if (!Rights::allows($account,'C03',['tournament'=>$id])) return $extra;
             }
             return $extra.'<div class="matemate-admin"><p><a href="'.S::h($this->url('tournaments')).'">← Turnierverwaltung</a> · <a href="'.S::h(Route::_('index.php?option=com_matemate&view=tournament&id='.$id,false)).'">Öffentliche Ansicht</a></p>'.($t?$this->tournamentDetail($t):'<p>Turnier nicht gefunden.</p>').'</div>';

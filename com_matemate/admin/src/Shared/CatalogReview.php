@@ -18,7 +18,7 @@ trait CatalogReview
                 $record=json_decode($raw,true,64,JSON_THROW_ON_ERROR);
                 if (($record['player']??0)===$remove && empty($record['revoked'])) return null;
                 foreach ($record['leaders']??[] as $leader) if (in_array($remove,[$leader['captain'],$leader['deputy']],true)) return null;
-                foreach ([$record,...($record['versions']??[])] as $version) if (isset($version['roster'][$remove])) return null;
+                foreach ([$record,...($record['versions']??[]),...(is_array($record['revoked']??null)?$record['revoked']:[])] as $version) if (isset($version['roster'][$remove])) return null;
             }
         }
         $players=$db->setQuery("SELECT * FROM #__matemate_players WHERE id IN ($keep,$remove) ORDER BY id".$suffix)->loadObjectList();
