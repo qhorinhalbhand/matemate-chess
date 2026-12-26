@@ -53,7 +53,7 @@ with sync_playwright() as pw:
                 if os.getenv('MM_QA_SCREENSHOTS'):
                     page.screenshot(path=f"{os.environ['MM_QA_SCREENSHOTS']}/{key}-{width}-{theme}.png")
     visit(root)
-    send('season', title=name, start='2026-08-01', end='2027-07-31', year=2026, links='Table | https://example.org/standings')
+    send('season', title=name, start='2026-08-01', end='2027-07-31', year=2026, linkLabel='Table', linkUrl='https://example.org/standings')
     entries = []
     players = []
     offset = 0
@@ -79,7 +79,7 @@ with sync_playwright() as pw:
         players.append(group)
         send('roster')
         send('send')
-        send('approve')
+        send('approve', reason='Synthetic verification')
         send('activate')
     visit(entries[0]+'&pane=fixtures')
     send('fixture', title='Visitors', round='1', date='2026-11-18', time='14:00', roundKey=name, sync=bool(int(category)))

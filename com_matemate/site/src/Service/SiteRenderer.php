@@ -214,6 +214,11 @@ class SiteRenderer
         }
         $html .= '<p>'.S::h(Text::sprintf('COM_MATEMATE_SERIES_STATS', count($results['events']),
             count($results['rows']), $participations)).'</p>';
+        foreach (array_merge($results['upcoming'],$results['events']) as $event) {
+            if (($event->discipline??'')!=='960') continue;
+            $diagram=\MateMate\Component\MateMate\Administrator\Shared\Chess960::diagram($event,1);
+            if ($diagram) $html.='<details><summary>'.S::h($event->title).' · Chess960 · 1</summary>'.$diagram.'</details>';
+        }
         if ($results['upcoming']) {
             $html .= '<h3>'.$text('DATES').'</h3><ul>';
             foreach ($results['upcoming'] as $event) {

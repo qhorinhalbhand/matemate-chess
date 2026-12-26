@@ -38,6 +38,10 @@ class DisplayController extends BaseController
             $seriesId = $input->post->getInt('series_id', 0);
             try {
                 if (!Session::checkToken('post')) throw new \RuntimeException('Ungültiges Sicherheitstoken.');
+                if ($task==='event_document') {
+                    \MateMate\Component\MateMate\Administrator\Shared\Documents::send($app,$input->post);
+                    return $this;
+                }
                 if ($task==='opening_preview') {
                     TaskRights::demand($app->getIdentity(),'J01');
                     $post=$input->post;
@@ -126,6 +130,7 @@ class DisplayController extends BaseController
                 if (($software ?? false) && !($e instanceof \DomainException)) {
                     $message = Text::_('COM_MATEMATE_UPDATE_FAILED');
                 }
+                if ($task==='event_document') $message=Text::_('COM_MATEMATE_TRF_INVALID');
                 if (str_starts_with($task,'data_')) $message = Text::_('COM_MATEMATE_DATA_INVALID');
                 $app->enqueueMessage($message, 'error');
             } finally {

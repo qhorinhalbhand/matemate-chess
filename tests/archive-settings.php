@@ -59,3 +59,31 @@ try {
     throw new RuntimeException('Redirected grant');
 } catch (DomainException) {}
 echo "PASS no implicit rights restore, mismatched user and module category rejected\n";
+
+$linked=$snapshot;
+$linked['players']=[['id'=>8,'uuid'=>'player8']];
+$linked['club_records']=[
+    ['id'=>10,'uuid'=>'account10','kind'=>'account','payload'=>json_encode(['player'=>8,'user'=>3])],
+    ['id'=>11,'uuid'=>'entry11','kind'=>'entry','payload'=>json_encode(['team'=>2,'season'=>5,'stage'=>'draft',
+        'leaders'=>[['captain'=>8,'accounts'=>['captain'=>3],'grant'=>['captain'=>true]]]])],
+];
+ArchiveSettings::checkRestore($linked,$linked);
+ArchiveSettings::checkRestore($snapshot,$linked,true);
+foreach (['user','player'] as $field) {
+    $changed=$linked;
+    if ($field==='user') $changed['settings']['identities']['user'][3]='other';
+    else $changed['players'][0]['uuid']='other';
+    try {
+        ArchiveSettings::checkRestore($changed,$linked,$field==='user');
+        throw new RuntimeException('Silent redirect of '.$field);
+    } catch (DomainException) {}
+}
+foreach ([0,1] as $i) {
+    $changed=$linked;
+    unset($changed['club_records'][$i]);
+    try {
+        ArchiveSettings::checkRestore($changed,$linked);
+        throw new RuntimeException('Silent profile or appointment restore');
+    } catch (DomainException) {}
+}
+echo "PASS appointments and links require explicit permission restore\n";

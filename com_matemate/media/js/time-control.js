@@ -405,6 +405,16 @@ for (const q of document.querySelectorAll('[name="ko_rules[qualification]"]')) {
     update();
 }
 
+for (const form of document.querySelectorAll('form[data-event-new]')) {
+    let section;
+    for (const child of [...form.children]) {
+        if (child.matches('[data-event-section],h3')) {
+            section=document.createElement('section');
+            form.insertBefore(section,child);
+        }
+        if (section) section.append(child);
+    }
+}
 // Capture invalid before the browser tries to focus a control inside closed details.
 for (const form of document.querySelectorAll('.matemate-admin form')) {
     if (!document.querySelector('.matemate-tournament-overview,.matemate-admin [data-event-setup]')) continue;
@@ -428,7 +438,7 @@ for (const form of document.querySelectorAll('.matemate-admin form')) {
         e.preventDefault();
         if (busy) return;
         busy=true;
-        const data=new FormData(form);
+        const data=new FormData(form,e.submitter);
         data.set('event_feedback','1');
         const feedback=(message,target)=>{
             busy=false;
@@ -453,7 +463,7 @@ for (const form of document.querySelectorAll('.matemate-admin form')) {
                 return;
             }
             if (!Number.isInteger(result.id) || result.id<=0) throw new Error();
-            location.assign('index.php?option=com_matemate&view=tournaments&id='+result.id);
+            location.assign(data.has('close_event')?'index.php?option=com_matemate&view=tournaments':'index.php?option=com_matemate&view=tournaments&id='+result.id);
         } catch {
             feedback(JSON.parse(document.querySelector('[data-review]')?.dataset.review||'{}').RETRY||'⚠');
         }

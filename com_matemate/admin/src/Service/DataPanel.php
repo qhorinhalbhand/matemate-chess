@@ -189,7 +189,7 @@ final class DataPanel
             $html.='<label><input type="checkbox" name="settings" value="1"> '.Text::_('COM_MATEMATE_DATA_SETTINGS').'</label>';
         }
         if ($op==='restore' && Rights::allows($user,'N08')) {
-            $html.='<label><input type="checkbox" name="restore_rights" value="1"> '.self::l('Zusätzlich lokale Rollen wiederherstellen (Einstellungen erforderlich)','Also restore local roles (requires settings)').'</label>';
+            $html.='<label><input type="checkbox" name="restore_rights" value="1"> '.self::l('Lokale Rollen, Spielerkonten und Mannschaftsrechte wiederherstellen (Einstellungen erforderlich). Ohne Auswahl sind Änderungen an aktiven Verknüpfungen und Ernennungen gesperrt.','Restore local roles, player links and team permissions (requires settings). Otherwise changes to active links and appointments are blocked.').'</label>';
         }
         if (in_array($op,['selected','event','series'],true)) $html.=self::picker($op);
         if ($op==='auto') {

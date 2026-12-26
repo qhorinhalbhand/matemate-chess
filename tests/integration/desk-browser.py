@@ -77,7 +77,7 @@ with sync_playwright() as pw:
         form.locator("[name=confirm_name]").fill(marker+"copy")
         form.locator("button.btn-danger").click()
         expect(duplicate).to_have_count(0)
-    page.goto(admin + "?option=com_matemate&view=tournaments")
+    page.goto(admin + "?option=com_matemate&view=tournaments&kind=tandem")
     target=page.locator("details").filter(has=page.locator("summary").filter(has_text=marker+"templates")).last
     target.evaluate("el=>{for(let p=el;p;p=p.parentElement) if(p.tagName==='DETAILS') p.open=true}")
     editor=target.locator("form[data-mm-pattern]")

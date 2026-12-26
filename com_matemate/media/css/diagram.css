@@ -1,3 +1,8 @@
+.mm960 [data-diagram] span {white-space:normal;display:grid;min-width:0}
+.mm960 [data-diagram] {margin-block:.5rem;print-color-adjust:exact;}
+.mm-screen .mm960 [data-diagram] {width:min(100%,52vh);margin:auto}
+.mm960 {break-inside:avoid}
+.mm960 [data-diagram]:not([hidden]),
 [data-opening-editor] [data-diagram]:not([hidden]) {
     display: grid;
     width: min(100%, 29rem);

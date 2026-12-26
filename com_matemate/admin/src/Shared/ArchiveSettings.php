@@ -112,6 +112,30 @@ final class ArchiveSettings
         }
     }
 
+    /** A sports-only restore must leave every live profile link and delegation unchanged. */
+    private static function localLinks(array $snapshot): array
+    {
+        $players=array_column($snapshot['players']??[],'uuid','id');
+        $records=array_column($snapshot['club_records']??[],'uuid','id');
+        $links=[];
+        foreach ($snapshot['club_records']??[] as $record) {
+            $data=json_decode($record['payload'],true,64,JSON_THROW_ON_ERROR);
+            if (($record['kind']??'')==='account' && empty($data['revoked'])) {
+                $links[$record['uuid']]=[$data,$players[$data['player']]??null];
+            }
+            if (($record['kind']??'')!=='entry' || ($data['stage']??'')==='closed') continue;
+            foreach ($data['leaders']??[] as $index=>$leader) {
+                if (!empty($leader['revoked']) || empty($leader['accounts'])) continue;
+                $links[$record['uuid'].'/'.$index]=[
+                    $data['team'],$records[$data['team']]??null,$data['season'],$records[$data['season']]??null,
+                    $leader,$players[$leader['captain']??0]??null,$players[$leader['deputy']??0]??null,
+                ];
+            }
+        }
+        ksort($links);
+        return $links;
+    }
+
     /** Validate under the restore transaction, including when settings are not selected. */
     public static function checkRestore(array $current,array $copy,bool $rights=false): void
     {
@@ -120,6 +144,7 @@ final class ArchiveSettings
         $grants=self::grants($before['rights']??[]);
         if ($rights) $grants=array_merge($grants,self::grants($after['rights']??[]));
         ArchiveZip::check(self::sameAssignments($grants,$current,$copy));
+        if (!$rights) ArchiveZip::check(self::localLinks($current)===self::localLinks($copy));
         $ids=['user'=>[],'group'=>[]];
         if ($rights) {
             foreach (self::grants($after['rights']??[]) as $grant)
@@ -127,6 +152,11 @@ final class ArchiveSettings
         }
         foreach ($copy['club_records']??[] as $record) {
             $club=json_decode($record['payload'],true,64,JSON_THROW_ON_ERROR);
+            if (($record['kind']??'')==='account' && empty($club['revoked'])) $ids['user'][]=(int)$club['user'];
+            foreach ($club['leaders']??[] as $appointment) {
+                if (!empty($appointment['revoked']) || ($club['stage']??'')==='closed') continue;
+                foreach ($appointment['accounts']??[] as $uid) $ids['user'][]=(int)$uid;
+            }
             foreach (['captain','deputy'] as $field) if (!empty($club[$field])) $ids['user'][]=(int)$club[$field];
         }
         foreach ($copy['calendar']??[] as $row) {

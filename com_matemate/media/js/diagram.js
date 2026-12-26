@@ -58,6 +58,44 @@
         board.setAttribute('aria-label', description.join(', '));
     }
 
+    const de=document.documentElement.lang.startsWith('de');
+    window.mmDrawPosition=(board,fen)=>draw(board,fen,false,de?
+        {pieces:'König,Dame,Turm,Läufer,Springer,Bauer',w:'Weiß',b:'Schwarz'}:
+        {pieces:'king,queen,rook,bishop,knight,pawn',w:'White',b:'Black'});
+    for (const board of document.querySelectorAll('[data-position][data-diagram]')) window.mmDrawPosition(board,board.dataset.position);
+    for (const picker of document.querySelectorAll('[data-picker960]')) {
+        const input=picker.querySelector('[name=position960]'), board=picker.querySelector('[data-diagram]');
+        const update=()=>{
+            picker.querySelector('[name=confirm960]').checked=false;
+            board.hidden=!input.validity.valid;
+            if (board.hidden) return;
+            const n=input.valueAsNumber, files=Array(8).fill('');
+            files[2*(n%4)+1]=files[2*(Math.floor(n/4)%4)]='B';
+            files[files.flatMap((v,i)=>v?[]:[i])[Math.floor(n/16)%6]]='Q';
+            const pieces='NNRKR NRNKR NRKNR NRKRN RNNKR RNKNR RNKRN RKNNR RKNRN RKRNN'.split(' ')[Math.floor(n/96)].split('');
+            const rank=files.map(v=>v||pieces.shift()).join('');
+            window.mmDrawPosition(board,rank.toLowerCase()+'/pppppppp/8/8/8/8/PPPPPPPP/'+rank);
+        };
+        input.addEventListener('input',update);
+        picker.querySelectorAll('[data-step]').forEach(button=>button.onclick=()=>{
+            const step=Number(button.dataset.step);
+            let r;
+            do { r=crypto.getRandomValues(new Uint16Array(1))[0]; } while (r>=65280);
+            input.value=step?(Number(input.value)+step+960)%960:r%960;
+            update();
+        });
+        update();
+    }
+    for (const box of document.querySelectorAll('[data-variant960]')) {
+        const f=box.form.elements, manual=box.querySelector('fieldset');
+        const sync=()=>{
+            box.hidden=box.disabled=f.discipline.value!=='960';
+            manual.hidden=manual.disabled=!['manual','select'].includes(f.mode960.value);
+        };
+        box.form.addEventListener('change',sync);
+        f.discipline.addEventListener('change',sync);
+        sync();
+    }
     document.querySelectorAll('[data-opening-editor]').forEach(form => {
         const labels = form.dataset;
         const moves = form.elements.opening_moves;

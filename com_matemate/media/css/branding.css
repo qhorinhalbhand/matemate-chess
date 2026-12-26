@@ -91,6 +91,9 @@
 [data-bs-theme="dark"] .matemate-public :is(.matemate-card-meta,.matemate-kicker,.matemate-card-foot,.matemate-title p,.matemate-footnote,.matemate-ratings span,.matemate-profile-head p) { color: #c1ccda; }
 [data-bs-theme="dark"] .matemate-public :is(.matemate-back a,.matemate-chart svg,.matemate-correction) { color: #92cdff; }
 
+.matemate-admin .mm-editor[data-event-new] {max-width:none;display:grid;gap:1rem;grid-template-columns:repeat(auto-fit,minmax(min(100%,27rem),1fr))}
+[data-event-new] > section {min-width:0}
+[data-event-new] > section:last-child {grid-column:1/-1}
 .matemate-tournament-overview > div { min-width: 0; }
 .matemate-tournament-overview .table { width: 100%; }
 .matemate-tournament-overview .table :is(th,td) { white-space: normal; overflow-wrap: anywhere; }

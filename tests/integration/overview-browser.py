@@ -68,6 +68,7 @@ with sync_playwright() as pw:
     for kind, count in (("rapid",9),("classic",7),("blitz",5),("960",1),("opening",7)):
         page.locator('select[name=discipline]').first.select_option(kind)
         assert page.locator('#event-new option').count()==count, kind
+    page.locator('[data-overview]').click()
     filters = page.locator("form:has(select[name=status])")
     assert filters.locator("[name=status]").input_value() == "current"
     filters.locator("[name=status]").select_option("all")
@@ -79,7 +80,7 @@ with sync_playwright() as pw:
         grid = page.locator(".matemate-tournament-overview")
         boxes = grid.locator(":scope > div").evaluate_all(
             "els=>els.map(e=>({x:e.offsetLeft,w:e.offsetWidth}))")
-        assert boxes[0]["w"] < boxes[1]["w"] and boxes[1]["x"] > boxes[0]["x"], boxes
+        assert len(boxes)==1 and boxes[0]["w"] >= grid.bounding_box()["width"]-2, boxes
         table = grid.locator(".table-responsive").first
         assert table.evaluate("e=>e.scrollWidth<=e.clientWidth+1"), width
     page.goto(admin + "?option=com_matemate&view=dashboard")

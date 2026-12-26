@@ -13,6 +13,14 @@ trait CatalogReview
         if ($keep<1 || $remove<1 || $keep===$remove) return null;
         $db=MateMateService::db();
         $suffix=$lock?' FOR UPDATE':'';
+        if (defined('JPATH_ROOT')) {
+            foreach ($db->setQuery("SELECT payload FROM #__matemate_club_records WHERE kind IN ('entry','account')".$suffix)->loadColumn() as $raw) {
+                $record=json_decode($raw,true,64,JSON_THROW_ON_ERROR);
+                if (($record['player']??0)===$remove && empty($record['revoked'])) return null;
+                foreach ($record['leaders']??[] as $leader) if (in_array($remove,[$leader['captain'],$leader['deputy']],true)) return null;
+                foreach ([$record,...($record['versions']??[])] as $version) if (isset($version['roster'][$remove])) return null;
+            }
+        }
         $players=$db->setQuery("SELECT * FROM #__matemate_players WHERE id IN ($keep,$remove) ORDER BY id".$suffix)->loadObjectList();
         if (count($players)!==2) return null;
         $players=array_column($players,null,'id');

@@ -150,6 +150,7 @@ final class SingleRenderer
                 ? ($de ? KnockoutRenderer::stage($de['frames'][$number-$offset-1]??$de,$number-$offset)
                     : Knockout::roundName($number-$offset,(int)$t->rounds-$offset,$fieldSize)) : 'Runde '.$number);
             $html.=$admin&&!$management?'<div class="matemate-round"><h4>'.$title.'</h4>':'<details class="matemate-round"'.((!$management&&BergerSchedule::fixed($t))||(int)$round->round_no===$reportRound?' open':'').'><summary>'.$title.'</summary>';
+            $html.=Chess960::diagram($t,(int)$round->round_no);
             if (!empty($round->opening_text)) {
                 $html.='<p class="matemate-event-comment"><strong>'.Text::_('COM_MATEMATE_OPENING').'</strong> '.MateMateService::h($round->opening_text).'</p>';
             }

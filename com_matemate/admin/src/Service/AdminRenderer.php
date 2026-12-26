@@ -28,6 +28,7 @@ require_once __DIR__.'/../Shared/PublicIdentity.php';
 use Joomla\CMS\HTML\HTMLHelper;
 use Joomla\CMS\Language\Text;
 use MateMate\Component\MateMate\Administrator\Shared\OpeningBook;
+use MateMate\Component\MateMate\Administrator\Shared\Chess960;
 use MateMate\Component\MateMate\Administrator\Shared\Venues;
 use MateMate\Component\MateMate\Administrator\Shared\VenueView;
 require_once __DIR__.'/../Shared/VenueView.php';
@@ -318,6 +319,10 @@ class AdminRenderer
     {
         $id=(int)$t->id;$user=Factory::getApplication()->getIdentity();$html=$this->editEvent($t).OpeningBook::commentHtml($t).PlayingDays::summary($t,!$this->frontend && $this->canEdit());
         $html.=Venues::html($t);
+        if ($t->discipline==='960' && !$t->archived && $t->status!=='completed' && $this->canEdit()
+            && (!Rights::configured() || Rights::allows($user,'E18',['tournament'=>$id]))) {
+            $html.=Chess960::editor($t,$this->form('change_position','tournaments',$id));
+        }
         if ($this->canEdit() && !$t->archived && $t->status!=='completed') {
             $html.='<details class="mb-3"><summary>'.Text::_('COM_MATEMATE_VENUE_EDIT').'</summary><form method="post">'
                 .$this->form('change_venue','tournaments',$id).'<input type="hidden" name="tournament_id" value="'.$id.'">'
@@ -639,7 +644,7 @@ class AdminRenderer
         $l=static fn($k)=>Text::_('COM_MATEMATE_SETUP_'.$k);
         $parts=$this->eventParts($kind);
         $templates=class_exists(TemplateDesk::class);
-        $html='<div class="row g-3 matemate-tournament-overview"><div class="col-lg-4"><div class="card"><div class="card-header">'.$l('NEW').'</div>'
+        $html='<div class="row g-3 matemate-tournament-overview"><div class="col-12"><div class="card"><div class="card-header">'.$l('NEW').'</div>'
             .'<div class="card-body d-flex flex-column" data-event-setup>'
             .'<form class="mm-editor" data-event-new method="post">'.$this->form('create_tournament','tournaments')
             .'<input type="hidden" name="tournament_type" value="'.$kind.'">'.self::section('GENERAL')
@@ -662,7 +667,7 @@ class AdminRenderer
             foreach (SingleEngine::DISCIPLINES as $key=>$name) $html.='<option value="'.$key.'">'.Text::_('COM_MATEMATE_EVENT_'.strtoupper($key)).'</option>';
             $html.='</select></label>';
         }
-        $html.=self::section('DATE').$parts['date'].VenueView::picker($series,'create').self::section('MODE');
+        $html.=self::section('DATE').$parts['date'].'<h3 class="h5 mt-3 pt-3 border-top" data-event-section="VENUE">'.Text::_('COM_MATEMATE_VENUES').'</h3>'.VenueView::picker($series,'create').self::section('MODE');
         if ($kind==='single') {
             $html.=\MateMate\Component\MateMate\Administrator\Shared\StrictRules::fields()
                 .'<label class="d-block">'.$l('PAIR').'<select class="form-select" name="format">';
@@ -671,7 +676,7 @@ class AdminRenderer
             }
             $html.='</select></label><small>'.Text::_('COM_MATEMATE_SEED_HELP').'</small>';
             $html.=\MateMate\Component\MateMate\Administrator\Shared\KnockoutDuelRenderer::fields();
-            $html.='<p hidden data-opening-hint>'.Text::_('COM_MATEMATE_OPENING_CREATE').'</p><p hidden data-960>'.Text::_('COM_MATEMATE_ONLY_960').'</p>';
+            $html.=Chess960::fields().'<p hidden data-opening-hint>'.Text::_('COM_MATEMATE_OPENING_CREATE').'</p><p hidden data-960>'.Text::_('COM_MATEMATE_ONLY_960').'</p>';
         }else{
             $html.='<div class="mb-3"><label class="form-label">'.$l('PAIR').'</label><select class="form-select" name="format" aria-label="'.$l('PAIR').'">';
             $html.=\MateMate\Component\MateMate\Administrator\Shared\RotationView::options();
@@ -692,9 +697,9 @@ class AdminRenderer
             .($templates?TemplateDesk::initialRanking():'').$this->seedFields(null).self::section('STAFF').$parts['staff']
             .self::section('PRIZES').$parts['ages'].$this->prizeFields(null,$kind,Factory::getApplication()->getInput()->getCmd('prize_error')==='create')
             .self::section('MORE').$this->nameMode($kind==='tandem'?1:2).OpeningBook::commentField(null)
-            .'<div class="form-check mb-3"><input class="form-check-input" type="checkbox" name="published" id="pub" value="1">'
+            .'<h3 class="h5 mt-3 pt-3 border-top">'.$l('PUBLISH').'</h3><div class="form-check mb-3"><input class="form-check-input" type="checkbox" name="published" id="pub" value="1">'
             .'<label class="form-check-label" for="pub">'.$l('PUBLISH').'</label></div>'
-            .($templates?TemplateDesk::review():'').'<button class="btn btn-primary">'.$l('CREATE').'</button></form>'
+            .($templates?TemplateDesk::review():'').'<button class="btn btn-secondary" name="close_event" value="1">'.(str_starts_with(Factory::getApplication()->getLanguage()->getTag(),'de')?'Speichern und schließen':'Save and close').'</button> <a class="btn btn-link" href="'.$this->url('tournaments').'">'.Text::_('JCANCEL').'</a> <button class="btn btn-primary">'.$l('CREATE').'</button></form>'
             .'<div class="order-first">'.($templates?TemplateDesk::actions(null,$sid):'').'</div></div></div></div>';
         $create=!Rights::configured() || Rights::allows($user,'C02');
         if (Rights::central() && Rights::allows($user,'C02',['area'=>1])) {
@@ -703,18 +708,25 @@ class AdminRenderer
             $html=str_replace('<input type="hidden" name="tournament_type"', $field.'<input type="hidden" name="tournament_type"', $html);
             $create=true;
         }
-        if (!$create) $html='<div class="row g-3">';
-        $html.='<div class="'.($create?'col-lg-8':'col-12').'"><div class="card"><div class="card-header">Turnierübersicht</div>'.$this->overviewFilters('tournaments').'<div class="table-responsive"><table class="table table-striped mb-0"><thead><tr><th>Turnier</th><th>Datum</th><th>Modus</th><th>Status</th><th></th></tr></thead><tbody>';
+        $de=str_starts_with(Factory::getApplication()->getLanguage()->getTag(),'de');
+        $overview=$de?'Turnierübersicht':'Tournament overview';
+        $new=$create && !$id && ($sid || Factory::getApplication()->getInput()->getCmd('kind','')!=='');
+        $nav='<nav class="d-flex flex-wrap gap-2 mb-3"><a data-overview class="btn '.(!$new&&!$id?'btn-primary':'btn-outline-secondary').'" href="'.$this->url('tournaments').'">'.$overview.'</a>'
+            .($create?'<a class="btn '.($new?'btn-primary':'btn-outline-secondary').'" href="'.$this->url('tournaments').'&amp;kind=tandem">'.$l('NEW').'</a>':'').'</nav>';
+        if ($new) return $nav.$html.'</div>';
+        $html='<div class="row g-3 matemate-tournament-overview">';
+        $html.='<div class="col-12"><div class="card"><div class="card-header">'.$overview.'</div>'.$this->overviewFilters('tournaments').'<div class="table-responsive"><table class="table table-striped mb-0"><thead><tr><th>Turnier</th><th>Datum</th><th>Modus</th><th>Status</th><th></th></tr></thead><tbody>';
         foreach($list as $x)$html.='<tr><td>'.S::h($x->title).'</td><td>'.S::h(EventDetails::overviewSummary($x)).'</td><td>'.S::h(S::formatLabel($x)).'<br><small>'.S::h(R::modeLabel($x->rating_mode)).'</small></td><td>'.S::h(Text::_('COM_MATEMATE_FILTER_'.strtoupper($x->status))).((int)$x->archived?' · Archiv':'').'</td><td><a class="btn btn-sm btn-primary" href="'.$this->url('tournaments',(int)$x->id).'">Öffnen</a></td></tr>';
         if(!$list)$html.='<tr><td colspan="5">Noch keine Turniere vorhanden.</td></tr>';
         $html.='</tbody></table></div></div></div></div>';
         if ($t) {
-            $html.=$this->tournamentDetail($t);
+            $html='<div class="matemate-tournament-overview">'.$this->tournamentDetail($t).'</div>';
             if (!$this->frontend && ($t->status==='completed' || $t->archived)) {
                 $html.=Maintenance::panel('event',$t,$this->form('maintenance_purge','tournaments'));
             }
         }
-        return ($templates && $t?TemplateDesk::actions($t):'').$html;
+        if ($t && !$this->frontend) $nav.=\MateMate\Component\MateMate\Administrator\Shared\Documents::menu($user,$t,$this->form('event_document','tournaments',$id));
+        return $nav.($templates && $t?TemplateDesk::actions($t):'').$html;
     }
     /** Private metadata for administrative roster and selection only. */
     private function eventRoster(array $participants): array
@@ -741,7 +753,21 @@ class AdminRenderer
     {
         $id=(int)$t->id;$pid=(int)$p->player_id;$action=$this->url('tournaments',$id);$html='';$active=(int)$p->tournament_active===1;
         $hidden='<input type="hidden" name="player_id" value="'.$pid.'"><input type="hidden" name="expected_rounds" value="'.count($rounds).'">';
-        if(S::participantWindow($t,$rounds))$html.=SingleRenderer::form('set_participant_active',$id,$action,true).$hidden.'<button class="btn btn-sm btn-outline-secondary" name="active" value="'.($active?0:1).'" type="submit">'.($active?'Pausieren':'Reaktivieren').'</button></form>';
+        $withdraw=\MateMate\Component\MateMate\Administrator\Shared\Withdrawal::class;
+        $out=$withdraw::state($t,$pid);
+        $de=str_starts_with(Factory::getApplication()->getLanguage()->getTag(),'de');
+        if($out) $html.='<strong>'.($de?'Rücktritt ab Runde ':'Withdrawn from round ').(int)$out['from'].'</strong>';
+        if($withdraw::supported($t,$rounds) && (!$out || $out['from']===count($rounds)+1)
+            && \MateMate\Component\MateMate\Administrator\Shared\Rights::allows(Factory::getApplication()->getIdentity(),'D08',['tournament'=>$id])){
+            $title=$out?($de?'Rücktritt korrigieren':'Undo withdrawal'):($de?'Dauerhafter Rücktritt':'Permanent withdrawal');
+            $html.='<details><summary>'.$title.'</summary>'.SingleRenderer::form('withdraw_player',$id,$action,true).$hidden
+                .'<input type="hidden" name="revision" value="'.$withdraw::revision($t).'">'
+                .'<label>'.($de?'Interner Grund':'Internal reason').' <input name="reason" maxlength="500"></label>'
+                .'<label><input required type="checkbox" name="confirmed" value="1"> '.($de?'Ab Runde ':'From round ').(count($rounds)+1)
+                .($de?' · Gilt auch für feste Partner. Bestehende Paarungen bleiben.':' · Includes fixed partners. Existing pairings remain.').'</label>'
+                .'<button class="btn btn-warning">'.$title.'</button></form></details>';
+        }
+        if(!$out && S::participantWindow($t,$rounds))$html.=SingleRenderer::form('set_participant_active',$id,$action,true).$hidden.'<button class="btn btn-sm btn-outline-secondary" name="active" value="'.($active?0:1).'" type="submit">'.($active?'Pausieren':'Reaktivieren').'</button></form>';
         if(!$rounds&&$t->status==='planned')$html.=SingleRenderer::form('remove_participant',$id,$action,true).$hidden.'<button class="btn btn-sm btn-outline-danger" onclick="return confirm(\'Aus dem Turnier entfernen? Ein vorhandenes Team wird aufgelöst.\')">Entfernen</button></form>';
         if (empty($t->rule_profile) && $t->status==='active') {
             $label=static fn($key)=>Text::_('COM_MATEMATE_EVENT_'.$key);

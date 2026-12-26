@@ -26,6 +26,7 @@ final class Squads
         if (!Rights::teamAccess($this->user)) throw new \RuntimeException('403',403);
         $this->db=S::db();
         $raw=$this->db->setQuery('SELECT * FROM '.self::TABLE.' ORDER BY id'.($lock?' FOR UPDATE':''))->loadAssocList();
+        if ($lock) Rights::clearAppointments($raw);
         foreach ($raw as $r) {
             $id=(int)$r['id'];
             $this->rows[$r['kind']][$id]=['id'=>$id,'title'=>$r['title'],'rev'=>(int)$r['revision']]+json_decode($r['payload'],true,64,JSON_THROW_ON_ERROR);
@@ -106,11 +107,11 @@ final class Squads
     private function directory(): array
     {
         if ($this->players) return $this->players;
-        $query='SELECT id,first_name,last_name,public_visibility,active,birth_year,membership_status,joined_on,eligible_from,dwz,uuid,(SELECT GROUP_CONCAT(source) FROM #__matemate_catalog_links WHERE player_id=p.id) AS sources FROM #__matemate_players AS p ORDER BY last_name,first_name,id';
+        $query='SELECT id,first_name,last_name,elo,active,birth_year,membership_status,joined_on,eligible_from,dwz,uuid,(SELECT GROUP_CONCAT(source) FROM #__matemate_catalog_links WHERE player_id=p.id) AS sources FROM #__matemate_players AS p ORDER BY dwz DESC,elo DESC,last_name,first_name,id';
         foreach ($this->db->setQuery($query)->loadAssocList() as $p) {
             $this->players[$p['id']]=['name'=>trim($p['first_name'].' '.$p['last_name']),'dwz'=>(int)$p['dwz'],
                 'born'=>(int)$p['birth_year'],'active'=>(bool)$p['active'],'member'=>$p['membership_status']==='member',
-                'joined'=>$p['joined_on'],'visibility'=>$p['public_visibility'],'sources'=>$p['sources'],'permit'=>$p['eligible_from'],'uuid'=>$p['uuid']];
+                'joined'=>$p['joined_on'],'elo'=>(int)$p['elo'],'sources'=>$p['sources'],'permit'=>$p['eligible_from'],'uuid'=>$p['uuid']];
         }
         return $this->players;
     }
@@ -118,9 +119,31 @@ final class Squads
     private function candidate(array $e,int $pid,array $p): bool
     {
         if (isset($e['roster'][$pid]) || $this->can('B02')) return true;
-        if (!$p['active'] || !$p['member'] || $p['visibility']!=='full') return false;
+        if (!SquadRules::internal($p)) return false;
         $team=$this->get('team',$e['team']);
         return !$team['youth'] || AgeClass::youth($p['born'],$this->get('season',$e['season'])['year'],$team['age']?:20);
+    }
+
+    private function scope(array $e): array
+    {
+        return [$e['season'],$e['group'],$this->get('team',$e['team'])['youth']];
+    }
+
+    private function validateProfile(array $x,array $team,array $season): void
+    {
+        $profile=$x['profile'];
+        $this->check(in_array($profile,['regional','district','nrw','custom','review'],true) && in_array($x['system'],['squad','free','list'],true));
+        $this->check(!$team['youth'] || in_array($profile,['custom','review'],true),'special');
+        $this->check(!in_array($profile,['regional','district'],true) || ($season['year']===2026 && $x['system']==='list'),'special');
+        if ($profile==='nrw' && $season['year']>2026) $this->check($x['deviation']!=='','special');
+    }
+
+    private function conditions(callable $str): array
+    {
+        $duration=(int)($str('duration')?:360);
+        $start=$str('time');
+        $this->check($duration>0 && $duration<=1440 && (!$start || preg_match('/^([01][0-9]|2[0-3]):[0-5][0-9]$/D',$start)));
+        return ['clock'=>$str('clock'),'grace'=>$str('grace'),'time'=>$start,'duration'=>$duration];
     }
 
     private function pool(array $e,string $date): array
@@ -145,10 +168,10 @@ final class Squads
         foreach ($this->rows['fixture']??[] as $id=>$m) {
             if ($id===$exclude || $m['state']!=='nominated' || !in_array($pid,$m['line'],true)) continue;
             $x=$m['rules'];
-            if ($x['season']===$e['season'] && $x['group']===$e['group']) $h[]=$x+['date'=>$m['date'],'playoff'=>$m['playoff'],'dayKey'=>$m['roundKey']?:$m['date']];
+            if ($this->scope($this->get('entry',$m['entry']))===$this->scope($e)) $h[]=$x+['date'=>$m['date'],'playoff'=>$m['playoff'],'dayKey'=>$m['roundKey']?:$m['date']];
         }
         foreach ($this->rows['external']??[] as $x)
-            if (!$x['void'] && $x['season']===$e['season'] && $x['group']===$e['group'] && $x['player']===$pid) $h[]=$x;
+            if (!$x['void'] && $this->scope($this->get('entry',$x['entry']))===$this->scope($e) && $x['player']===$pid) $h[]=$x;
         usort($h,fn($a,$b)=>$a['date']<=>$b['date']);
         return $h;
     }
@@ -168,7 +191,7 @@ final class Squads
         if ($from['id']!==$e['id'] && ($m['requests'][$pid]['state']??'')!=='accepted') $r['block'][]='request';
         foreach ($this->rows['fixture']??[] as $other) {
             if ($m['id']===$other['id'] || $other['state']==='cancelled' || !in_array($pid,$other['line'],true)) continue;
-            if (SquadRules::overlap($m,$other)) $r[$other['state']==='draft'?'warning':'block'][]='parallel';
+            if (SquadRules::overlap(['group'=>$this->scope($e)]+$m,['group'=>$this->scope($this->get('entry',$other['entry']))]+$other)) $r[$other['state']==='draft'?'warning':'block'][]='parallel';
         }
         return $r;
     }
@@ -178,7 +201,7 @@ final class Squads
         $out=[];
         foreach (preg_split('/\R/u',trim($raw),-1,PREG_SPLIT_NO_EMPTY) as $line) {
             [$label,$url]=array_pad(array_map('trim',explode('|',$line,2)),2,'');
-            $this->check($label!=='' && preg_match('~^https?://~i',$url) && filter_var($url,FILTER_VALIDATE_URL) && !isset(parse_url($url)['user']),'link');
+            $this->check($label!=='' && preg_match('~^https://~i',$url) && filter_var($url,FILTER_VALIDATE_URL) && !isset(parse_url($url)['user']),'link');
             $out[$label]=compact('label','url')+['season'=>''];
         }
         return $out;
@@ -234,10 +257,11 @@ final class Squads
             $season=$this->get('season',$num('season'));
             $x=['team'=>$team['id'],'season'=>$season['id']];
             foreach (['O01','O14'] as $right) $this->demand($right,$x);
-            $this->check(mb_strlen($team['title'].' · '.$title.' · '.$season['title'])<=190 && $title!=='' && $str('class')!=='' && $str('group')!=='' && $num('level')>0);
+            $copyCompetition=$num('previous') && $num('copycompetition');
+            $this->check(mb_strlen($team['title'].' · '.$title.' · '.$season['title'])<=190 && ($copyCompetition || ($title!=='' && $str('class')!=='')) && $str('group')!=='' && $num('level')>0);
             $first=1;
             foreach ($this->rows['entry']??[] as $other) {
-                if ($other['season']!==$x['season'] || $other['group']!==$str('group')) continue;
+                if ($this->get('team',$other['team'])['youth']!==$team['youth'] || $other['season']!==$x['season'] || $other['group']!==$str('group')) continue;
                 $this->check($other['number']!==$team['number'],'duplicate');
                 $this->check($other['number']<$team['number'] && !$other['lowest'],'sequence');
                 $first+=$other['boards'];
@@ -245,9 +269,7 @@ final class Squads
             $system=$str('system');$profile=$str('profile');
             $this->check(in_array($system,['squad','free','list'],true) && in_array($profile,['regional','district','nrw','custom','review'],true));
             $this->check($num('boards')>=1 && $num('boards')<=64 && $num('cap')>=0 && $num('extra')>=0 && $num('quota')>=0);
-            $this->check(!$team['youth'] || !in_array($profile,['regional','district','nrw'],true),'special');
             $this->check(!$num('category') || isset(ClubCalendar::teamCategories()[$num('category')]));
-            $this->check(!in_array($profile,['regional','district'],true) || (!$team['youth'] && $season['year']===2026 && $system==='list'),'special');
             $x+=['competition'=>$title,'title'=>$team['title'].' · '.$title.' · '.$season['title'],'number'=>$team['number'],'first'=>$first,
                 'lowest'=>(bool)$num('lowest'),'second'=>(int)substr($season['end'],0,4),'roster'=>[],'versions'=>[],'stage'=>'draft',
                 'links'=>$this->links($str('links'))+$season['links']+$team['links'],'system'=>$system,'profile'=>$profile,
@@ -255,21 +277,51 @@ final class Squads
                 'cap'=>$num('cap'),'extra'=>$num('extra'),'level'=>$num('level'),'class'=>$str('class'),'division'=>$str('division'),
                 'group'=>$str('group'),'author'=>$str('author'),'source'=>$str('source'),'rulesDate'=>$this->day($str('rulesDate')),
                 'deadline'=>$this->day($str('deadline')),'deviation'=>$str('deviation'),'multi'=>max(1,$num('multi'))];
+            $x+=$this->conditions($str);
+
             if ($num('previous')) {
                 $prev=$this->get('entry',$num('previous'));
                 $this->check($prev['team']===$x['team'] && $prev['season']!==$x['season']);
                 $this->demand('O03',$prev);
+                if ($num('copycompetition')) {
+                    foreach (['competition','class','division','level','author'] as $key) $x[$key]=$prev[$key];
+                    $x['title']=$team['title'].' · '.$x['competition'].' · '.$season['title'];
+                    $this->check(mb_strlen($x['title'])<=190);
+                }
+                if ($num('copyrules')) foreach (['profile','system','source','rulesDate','cap','extra','multi','quota'] as $key)
+                    $x[$key]=$prev[$key];
+                if ($num('copyleaders')) {
+                    $this->demand('O02',$x);
+                    foreach (array_reverse($prev['leaders']??[]) as $old) {
+                        if (!empty($old['revoked'])) continue;
+                        $leader=['start'=>$season['start'],'end'=>$season['end'],'by'=>(int)$this->user->id,'at'=>gmdate('c')];
+                        foreach (['captain','deputy'] as $key) {
+                            $pid=$old[$key];
+                            $person=$this->directory()[$pid]??null;
+                            $leader[$key]=$person && SquadRules::internal($person) && $this->candidate($x,$pid,$person)?$pid:0;
+                        }
+                        $this->check((bool)($leader['captain'] || $leader['deputy']),'unknown');
+                        $leader['names']=($this->directory()[$leader['captain']]['name']??'–').' / '.($this->directory()[$leader['deputy']]['name']??'–');
+                        $x['leaders'][]=$leader;
+                        break;
+                    }
+                }
                 if ($num('copybase')) {
                     foreach (['class','level','division','author','venue','category','boards','lowest'] as $field) $x[$field]=$prev[$field];
                     $this->check(!$x['category'] || isset(ClubCalendar::teamCategories()[$x['category']]));
                 }
+                foreach (['boards','venue','category','clock','grace','time','duration','class','division','author'] as $key)
+                    if ($num('copy'.$key) && isset($prev[$key])) $x[$key]=$prev[$key];
+                $this->check(!$x['category'] || isset(ClubCalendar::teamCategories()[$x['category']]));
                 if ($num('copylinks')) $x['links']+=$prev['links'];
                 if ($num('copyroster')) {
+                    $this->demand('O05',$x);
                     $this->demand('O04',$x);
-                    foreach (array_keys($prev['roster']) as $pid) if (isset($this->directory()[$pid]))
+                    foreach (array_keys($prev['roster']) as $pid) if (isset($this->directory()[$pid]) && SquadRules::internal($this->directory()[$pid]))
                         $x['roster'][$pid]=$this->directory()[$pid]+SquadRules::rank($x,count($x['roster'])+1);
                 }
             }
+            $this->validateProfile($x,$team,$season);
             return $this->save('entry',$x,$op);
         }
         $e=$this->get('entry',$id);
@@ -284,10 +336,81 @@ final class Squads
             $this->check($day>=$season['start'] && $day<=$season['end'],'date');
             return $day;
         };
-        if ($op==='settings') {
+        if ($op==='planning') {
+            return $this->planSave($e,$in);
+        } elseif ($op==='remove') {
+            $need('O01');$need('O14');
+            $this->check(!$e['versions'] && empty($e['leaders']) && empty($e['revoked']) && $e['stage']==='draft' && $num('sure') && $reason!=='','frozen');
+            foreach (['fixture','external'] as $kind) foreach ($this->rows[$kind]??[] as $row)
+                $this->check($row['entry']!==$id,'frozen');
+            foreach ($this->rows['entry'] as $other)
+                $this->check($this->scope($other)!==$this->scope($e) || $other['number']<=$e['number'],'sequence');
+            $this->save('team',['reason'=>$reason]+$team,'remove #'.$id);
+            $this->db->setQuery('DELETE FROM '.self::TABLE.' WHERE id='.(int)$id)->execute();
+            return 0;
+        } elseif ($op==='recall') {
+            $need('O04');
+            $this->check($e['stage']==='submitted' && $reason!=='');
+            $e['stage']='draft';
+        } elseif ($op==='revoke') {
+            foreach (['O06','O15','O07','O25'] as $r) $need($r);
+            $this->check($e['stage']==='approved' && $reason!=='' && $num('sure'));
+            $version=end($e['versions']);
+            $this->check((bool)$version);
+            foreach ($this->rows['fixture']??[] as $match) {
+                if ($this->scope($this->get('entry',$match['entry']))!==$this->scope($e)) continue;
+                foreach ([$match,...($match['previous']??[])] as $day) {
+                    if ($day['date']<$version['since']) continue;
+                    $this->check(!array_intersect($day['line'],array_keys($version['roster']))
+                        && !in_array($id,array_column($day['requests'],'entry'),true)
+                        && !in_array($id,array_column($day['sheet']??[],'entry'),true),'frozen');
+                }
+            }
+            foreach ($this->rows['external']??[] as $x)
+                $this->check($x['entry']!==$id || $x['date']<$version['since'],'frozen');
+            $e['revoked'][]=array_pop($e['versions']);
+            $e['stage']='draft';
+        } elseif ($op==='organization') {
+            $need('O08');
+            $this->check($e['stage']==='draft');
+            $e=$this->conditions($str)+$e;
+        } elseif ($op==='settings') {
             $need('O01');$need('O14');
             $this->check($e['stage']==='draft' && !$e['versions'],'frozen');
-            foreach ($this->rows['fixture']??[] as $match) $this->check($match['entry']!==$id,'frozen');
+            $this->check($title!=='' && $num('boards')>=1 && $num('boards')<=64);
+            $target=['team'=>$num('team'),'season'=>$num('season'),'group'=>$str('group')];
+            $moved=$target['team']!==$e['team'] || $target['season']!==$e['season'];
+            $reorder=$moved || $target['group']!==$e['group'] || $num('boards')!==$e['boards'] || (bool)$num('lowest')!==$e['lowest'];
+            $team=$this->get('team',$target['team']);
+            $season=$this->get('season',$target['season']);
+            foreach (['O01','O14','O03'] as $right) $this->demand($right,$target);
+            $full=$team['title'].' · '.$title.' · '.$season['title'];
+            $this->check(mb_strlen($full)<=190 && $target['group']!=='');
+            if ($moved) $this->check(empty($e['leaders']) && !$e['roster'],'frozen');
+            if ($reorder || $str('system')!==$e['system'] || $str('profile')!==$e['profile']) {
+                $this->check($num('sure')===1 && empty($e['revoked']),'frozen');
+                foreach (['fixture','external'] as $kind) foreach ($this->rows[$kind]??[] as $row)
+                    $this->check($row['entry']!==$id,'frozen');
+                if ($reorder) {
+                    $first=1;
+                    foreach ($this->rows['entry'] as $other) {
+                        if ($other['id']===$id) continue;
+                        $this->check($this->scope($other)!==$this->scope($e) || $other['number']<$e['number'],'sequence');
+                        if ($this->scope($other)!==$this->scope($target)) continue;
+                        $this->check($other['number']<$team['number'] && !$other['lowest'],'sequence');
+                        $first+=$other['boards'];
+                    }
+                    $e=$target+['first'=>$first,'number'=>$team['number'],'second'=>(int)substr($season['end'],0,4)]+$e;
+                }
+                $e['boards']=$num('boards');$e['lowest']=(bool)$num('lowest');
+                $i=0;
+                foreach ($e['roster'] as $pid=>$p) $e['roster'][$pid]=SquadRules::rank($e,++$i)+$p;
+            }
+            $e['profile']=$str('profile');$e['system']=$str('system');
+            foreach (['quota','cap','extra','multi'] as $key) $e[$key]=$num($key);
+            $this->check(min($e['quota'],$e['cap'],$e['extra'],$e['multi'])>=0);
+            $e['multi']=max(1,$e['multi']);
+            $e['title']=$full;$e['competition']=$title;
             $this->check($str('class')!=='' && $num('level')>0);
             foreach (['class','division','source','author','deviation'] as $key) $e[$key]=$str($key);
             $e['level']=$num('level');
@@ -297,12 +420,51 @@ final class Squads
             $e['venue']=$num('venue');
             $this->check(!$num('category') || isset(ClubCalendar::teamCategories()[$num('category')]));
             $e['category']=$num('category');
+            $this->validateProfile($e,$team,$season);
+        } elseif ($op==='revokeLeader') {
+            $need('O02');
+            $index=$num('appointment');
+            $this->check(ctype_digit($str('appointment')) && $num('confirm')===1 && isset($e['leaders'][$index]) && empty($e['leaders'][$index]['revoked']));
+            $e['leaders'][$index]['revoked']=['by'=>(int)$this->user->id,'at'=>gmdate('c')];
         } elseif ($op==='leaders') {
             $need('O02');
             $leaders=['captain'=>$num('captain'),'deputy'=>$num('deputy'),'start'=>$valid($date('start')),'end'=>$valid($date('end'))];
             $this->check($leaders['start']<=$leaders['end']);
             foreach (['captain','deputy'] as $role) if ($leaders[$role]) $this->check(isset($this->directory()[$leaders[$role]]) && $this->candidate($e,$leaders[$role],$this->directory()[$leaders[$role]]));
             $this->check(!$leaders['captain'] || $leaders['captain']!==$leaders['deputy']);
+            $this->check((bool)($leaders['captain'] || $leaders['deputy']));
+            foreach (['captain','deputy'] as $role) {
+                $pid=$leaders[$role];
+                $uid=$num($role.'Account');
+                $grant=$str($role.'Grant')==='1';
+                $this->check(!$grant || ($uid && Rights::central()),'denied');
+                if ($uid) {
+                    $this->check($pid && $uid>0 && (bool)$this->db->setQuery('SELECT id FROM #__users WHERE block=0 AND id='.$uid.' FOR UPDATE')->loadResult());
+                    $leaders['accounts'][$role]=$uid;
+                    $leaders['grant'][$role]=$grant;
+                    foreach ($this->rows['account']??[] as $link) {
+                        if (empty($link['revoked'])) $this->check(($uid===$link['user'])===($pid===$link['player']),'duplicate');
+                    }
+                }
+                if (!$pid) continue;
+                foreach ($this->rows['entry'] as $other) {
+                    if ($other['stage']==='closed') continue;
+                    foreach ($other['leaders']??[] as $old) {
+                        if (!empty($old['revoked'])) continue;
+                        if ($other['id']===$id && $old[$role] && $old['start']<=$leaders['end'] && $old['end']>=$leaders['start'])
+                            $this->check(false,'duplicate');
+                        foreach ($old['accounts']??[] as $key=>$account) {
+                            if ($uid) $this->check(($pid===$old[$key])===($uid===$account),'duplicate');
+                        }
+                    }
+                }
+            }
+            $this->check(!$num('captainAccount') || $num('captainAccount')!==$num('deputyAccount'),'duplicate');
+            foreach (Rights::matrix() as $code=>$task) {
+                if ($code[0]==='O' && $task['roles'][9]==='T' && !$this->can($code,$e)) $leaders['omit'][]=$code;
+            }
+            $leaders['by']=(int)$this->user->id;
+            $leaders['at']=gmdate('c');
             if ($str('contact')!=='') {$need('O09');$this->check($num('release')===1);$leaders['contact']=$str('contact');}
             $leaders['names']=($this->directory()[$leaders['captain']]['name']??'–').' / '.($this->directory()[$leaders['deputy']]['name']??'–');
             $e['leaders'][]=$leaders;
@@ -355,6 +517,16 @@ final class Squads
                 if ($m['date']<$since || !in_array($m['state'],['confirmed','nominated'],true)) continue;
                 foreach ($m['sheet']??[] as $member) $this->check($member['entry']!==$id,'frozen');
             }
+            foreach ($e['roster'] as $pid=>$person) {
+                $live=$this->directory()[$pid]??[];
+                foreach (['active','member','joined','permit','born'] as $field)
+                    $this->check(($person[$field]??null)===($live[$field]??null),'stale');
+                if ($e['system']!=='free' && (!SquadRules::internal($person) || !$person['joined'] || !$person['permit'])) {
+                    $need('O27');$this->check($reason!=='','unknown');
+                }
+                if ($e['system']==='list' && $e['profile']!=='custom' && !$last && ($person['permit']??'')>$e['deadline'])
+                    $this->check($e['lowest'] && $person['reserve'] && !empty($person['late']),'late');
+            }
             $this->validateRoster($e,$season);
             $e['versions'][]=['since'=>$since,'roster'=>$e['roster'],'by'=>(int)$this->user->id,'at'=>gmdate('c')];
             $e['stage']='approved';
@@ -405,7 +577,7 @@ final class Squads
                     }
                     $venue=$num('venue');
                     $snapshot=$mid && $venue===($m['venue']??0)?($m['snapshot']??''):($venue?Venues::resolve(['mode'=>'saved','id'=>$venue]):'');
-                    foreach (['round','roundKey','location','room','meeting','meetTime','travel','notes','time'] as $k) $m[$k]=$str($k);
+                    foreach (['clock','grace','round','roundKey','location','room','meeting','meetTime','travel','notes','time'] as $k) $m[$k]=$str($k);
                     $m=array_replace($m,['title'=>$title,'date'=>$day,'venue'=>$venue,'snapshot'=>$snapshot,'away'=>$num('away'),
                         'duration'=>$num('duration'),'playoff'=>(bool)$num('playoff'),'links'=>$this->links($str('links')),
                         'visibility'=>$num('publish')?'public':'draft']);
@@ -431,7 +603,7 @@ final class Squads
                     if ($op==='availability') {
                         $need('O10');
                         foreach ($in['available']??[] as $pid=>$value) {
-                            $this->check(isset($pool[$pid]) && in_array((string)$value,['0','1','2'],true));
+                            $this->check((isset($pool[$pid]) || isset($e['roster'][$pid])) && in_array((string)$value,['0','1','2','3'],true));
                             $m['available'][$pid]=(int)$value;
                         }
                     } elseif ($op==='ask' || $op==='withdraw') {
@@ -489,6 +661,38 @@ final class Squads
         return $id;
     }
 
+    private function planGroup(array $entry): array
+    {
+        $this->demand('O01');
+        $group=[];
+        foreach ($this->rows['entry'] as $id=>$row) {
+            if ($this->scope($row)!==$this->scope($entry) || $row['system']!==$entry['system']) continue;
+            foreach (['O03','O04','O05','O11','O12','O13'] as $code) $this->demand($code,$row);
+            $group[$id]=$row;
+        }
+        uasort($group,fn($a,$b)=>$a['number']<=>$b['number']);
+        return $group;
+    }
+
+    private function planSave(array $e,array $in): int
+    {
+        $plan=json_decode($in['plan']??'',true,5);
+        $seen=[];
+        foreach ($this->planGroup($e) as $id=>$row) {
+            $players=$plan[$id]??null;
+            $this->check(is_array($players) && array_is_list($players));
+            foreach ($players as $pid) {
+                $this->check(is_string($pid) && ctype_digit($pid) && (string)(int)$pid===$pid);
+                if ($e['system']==='list') $this->check(!isset($seen[$pid]),'duplicate');
+                $seen[$pid]=true;
+            }
+            if ($players===array_map('strval',array_keys($row['roster']))) continue;
+            $this->check($row['stage']==='draft' && !$row['versions'],'frozen');
+            $this->apply(['action113'=>'roster','entry'=>(string)$id,'complete'=>'1','stamp'=>$this->stamp,'players'=>$players]);
+        }
+        return $e['id'];
+    }
+
     private function snapshot(array $m): array
     {
         unset($m['previous'],$m['audit']);
@@ -498,7 +702,7 @@ final class Squads
     private function validateRoster(array $e,array $season): void
     {
         $nrw=$e['profile']==='nrw';
-        $cap=$e['cap']?:($nrw && $e['system']==='squad'?18:0);
+        $cap=$e['system']==='squad'?($e['cap']?:($nrw?18:0)):0;
         foreach ($e['roster'] as $pid=>$p) {
             $live=$this->directory()[$pid]??[];
             $this->check(($live['uuid']??null)===$p['uuid'],'stale');
@@ -508,7 +712,7 @@ final class Squads
                 $this->check($p['order']%1000<=$cap+$e['extra'] && AgeClass::youth($p['born'],$season['year'],20),'age');
             $count=1;
             foreach ($this->rows['entry'] as $o) {
-                if ($o['id']===$e['id'] || $o['season']!==$e['season'] || $o['group']!==$e['group']) continue;
+                if ($o['id']===$e['id'] || $this->scope($o)!==$this->scope($e)) continue;
                 $old=end($o['versions']);
                 if (!isset($old['roster'][$pid])) continue;
                 if ($o['system']==='list' && $e['system']==='list') $this->check(false,'duplicate');

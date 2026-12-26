@@ -39,9 +39,14 @@ with sync_playwright() as pw:
         page.goto(tournaments+"&kind="+("tandem" if discipline=="tandem" else "single"))
         form=page.locator("form[data-event-new]")
         field=lambda key:form.locator('[name="'+key+'"]')
-        expect(form.locator('[data-event-section]')).to_have_count(8)
+        expect(form.locator('[data-event-section]')).to_have_count(9)
         if discipline!="tandem":
             field("discipline").select_option(discipline)
+        if discipline=="960":
+            field("mode960").select_option("manual")
+            expect(form.locator('[data-square="a1"]')).to_have_attribute("data-piece","R")
+            expect(form.locator('[data-square="e8"]')).to_have_attribute("data-piece","k")
+            field("confirm960").check()
         field("format").select_option(mode)
         field("title").fill(title+" "+marker)
         field("event_date").fill("2092-06-05")
@@ -84,7 +89,7 @@ with sync_playwright() as pw:
     editor.locator("[name=discipline]").select_option("rapid")
     editor.locator("button.btn-primary").click()
     expect(page.locator("tbody tr").filter(has_text=marker)).to_have_count(1)
-    page.goto(tournaments)
+    page.goto(tournaments+'&kind=tandem')
     template=page.locator("details").filter(has=page.locator("summary").filter(has_text=marker)).last
     template.evaluate("el=>{for(let p=el;p;p=p.parentElement) if(p.tagName==='DETAILS') p.open=true}")
     editor=template.locator("form[data-mm-pattern]")

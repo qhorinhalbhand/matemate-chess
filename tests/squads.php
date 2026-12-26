@@ -49,4 +49,8 @@ $match=['date'=>'2027-01-02','time'=>'10:00','duration'=>180,'roundKey'=>'A'];
 verify113(R::overlap($match,['date'=>'2027-02-03']+$match),'same round moved');
 verify113(!R::overlap($match,['roundKey'=>'B','time'=>'13:00']+$match),'same day, different round');
 verify113(R::overlap($match,['roundKey'=>'B','time'=>'12:59']+$match),'overlap');
+verify113(!R::overlap(['group'=>'A']+$match,['group'=>'B','date'=>'2027-02-02']+$match),'different competitions');
+verify113(R::overlap(['group'=>'A']+$match,['group'=>'B']+$match),'physical overlap');
+verify113(R::internal(['active'=>true,'member'=>true,'visibility'=>'none']),'private member');
+verify113(!R::internal(['active'=>true,'member'=>false,'visibility'=>'full']),'non-member');
 echo "PASS RC3 mixed quotas, ranks, limits, dates\n";

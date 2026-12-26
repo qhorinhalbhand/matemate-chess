@@ -135,11 +135,11 @@ final class TournamentRules
             'delete_venue'=>'core.delete',
             'save_opening', 'save_player' => $playerId > 0 ? 'core.edit' : 'core.create',
             'create_tournament' => 'core.create',
-            'rename_event','change_format','change_venue','change_rule_profile' => 'core.edit',
+            'change_position','rename_event','change_format','change_venue','change_rule_profile' => 'core.edit',
             'create_consolation' => 'core.create',
             'delete_opening', 'delete_player', 'delete_tournament' => 'core.delete',
             'edit_round', 'correct_result', 'single_correct', 'correct_single_pairings' => 'matemate.correct',
-            'round_state', 'remove_adjustment', 'add_participants', 'set_participant_active', 'remove_participant', 'add_point_adjustment', 'create_fixed_team', 'delete_team', 'randomize_teams',
+            'round_state', 'remove_adjustment', 'add_participants', 'withdraw_player','set_participant_active', 'remove_participant', 'add_point_adjustment', 'create_fixed_team', 'delete_team', 'randomize_teams',
             'set_start_numbers', 'set_team_name', 'generate_round', 'playoff_result', 'set_result', 'single_result', 'finalize_tournament',
             'toggle_published', 'toggle_archived', 'change_nickname_only', 'change_ranking','change_prizes','change_seed', 'change_event_details', 'change_comment', 'change_round_count', 'change_rating_mode' => 'core.edit',
             default => throw new \InvalidArgumentException('Unbekannte Aktion.'),
@@ -186,10 +186,10 @@ final class TournamentRules
     public static function canFrontendTask(object $user, string $task): bool
     {
         return self::canFrontendManage($user) && in_array($task, [
-            'onsite_player','record_decision','round_state','edit_round','remove_adjustment','add_participants','set_participant_active','remove_participant','add_point_adjustment',
+            'onsite_player','record_decision','round_state','edit_round','remove_adjustment','add_participants','withdraw_player','set_participant_active','remove_participant','add_point_adjustment',
             'create_fixed_team','delete_team','randomize_teams','set_start_numbers','set_team_name','generate_round',
             'set_result','single_result','correct_result','single_correct','correct_single_pairings',
-            'rename_event','change_format','change_venue','change_event_details','finalize_tournament','change_ranking','change_prizes','change_seed','change_nickname_only','change_round_count','change_rating_mode',
+            'change_position','rename_event','change_format','change_venue','change_event_details','finalize_tournament','change_ranking','change_prizes','change_seed','change_nickname_only','change_round_count','change_rating_mode',
             'toggle_published','toggle_archived',
         ], true);
     }
