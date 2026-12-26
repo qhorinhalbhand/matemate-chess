@@ -8,6 +8,7 @@ use InvalidArgumentException;
 use Throwable;
 
 require_once __DIR__.'/SeriesScoring.php';
+require_once __DIR__.'/Chess960.php';
 require_once __DIR__.'/Overview.php';
 
 final class SeriesService
@@ -63,12 +64,17 @@ final class SeriesService
 
     public static function events(int $id, bool $public = false): array
     {
-        return MateMateService::db()->setQuery(
+        $events=MateMateService::db()->setQuery(
             'SELECT t.id, t.title, t.status, t.published, t.archived, t.event_date, t.event_time, t.registration_minutes, t.time_control, t.format, t.discipline, t.opening_plan'
             .' FROM `#__matemate_series_events` AS e JOIN `#__matemate_tournaments` AS t ON t.id = e.tournament_id'
             .' WHERE e.series_id = '.$id
             .($public ? ' AND t.published = 1' : '').' ORDER BY t.event_date, t.id'
         )->loadObjectList();
+        foreach ($events as $event) {
+            $event->positions=Chess960::releases($event);
+            unset($event->opening_plan);
+        }
+        return $events;
     }
 
     public static function save(int $id, string $title, mixed $planned, mixed $drops, mixed $bonus, string $points, bool $published, ?array $order=null, ?string $venue=null): int

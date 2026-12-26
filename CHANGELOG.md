@@ -1,5 +1,12 @@
 # MateMate Chess
 
+## [1.1.0-rc.4](docs/releases/1.1.0-rc.4.md) · Teststand
+
+- Separate Turniererstellung, korrigierte Sprachressourcen und rollenabhängige Rechteverwaltung.
+- [Mannschaften](docs/mannschaften-113.md) mit Saisonplanung, geschützten Plätzen, Verfügbarkeiten und befristeten Aufträgen.
+- [Chess960](docs/chess960-114.md), protokollierter Rücktritt, PDF über Browserdruck und TRF16 für geeignete Einzelturniere.
+- [Anleitung und Grenzen](docs/praxis-114.md) · [Testprotokoll](docs/tests-1.1.0-rc.4.md) · [Abnahme](docs/abnahme-114.md). Stable bleibt 1.0.7.
+
 ## [1.1.0-rc.3](docs/releases/1.1.0-rc.3.md) · Teststand
 
 - Mannschaften, Saisons, interne Freigaben, Verfügbarkeit, Ersatz, Nominierung, Einsatzprüfung und Spieltagskalender.

@@ -1031,6 +1031,32 @@ PY;
             return S::tournament(S::createTournament(['title'=>'OS','format'=>'monster_dyp'],1))->rating_mode==='openskill'
                 && S::tournament(S::createTournament(['title'=>'G2','format'=>'single_swiss','discipline'=>'960','rating_mode'=>'auto'],1))->rating_mode==='glicko2';
         });
+        check('RC4 withdrawal after draw, undo, stale revision, future Swiss and 960 rounds',function(){
+            foreach(['rapid','960'] as $discipline){
+                $tid=S::createTournament(['title'=>'Withdrawal','format'=>'single_swiss','discipline'=>$discipline,'rounds'=>3],1);
+                $pool=[];
+                for($i=0;$i<6;$i++) $pool[]=S::savePlayer(['first_name'=>'Withdraw'.$discipline.$i,'last_name'=>'Trial','active'=>1]);
+                S::addParticipants($tid,$pool);
+                S::nextRound($tid,false,0,'random');
+                $first=S::singleGames($tid);
+                $id=$pool[0];
+                $revision=fn()=>\MateMate\Component\MateMate\Administrator\Shared\Withdrawal::revision(S::tournament($tid));
+                $old=$revision();
+                S::withdrawPlayer($tid,$id,1,$old,'internal',1);
+                if(S::singleGames($tid)!=$first || count(S::activeParticipants($tid))!==5)return false;
+                try{S::withdrawPlayer($tid,$id,1,$old,'',1);return false;}catch(RuntimeException){}
+                try{S::setParticipantActive($tid,$id,true,1);return false;}catch(RuntimeException){}
+                S::withdrawPlayer($tid,$id,1,$revision(),'correction',1);
+                if(count(S::activeParticipants($tid))!==6)return false;
+                S::withdrawPlayer($tid,$id,1,$revision(),'final',1);
+                foreach($first as $game) S::setSingleResult($tid,(int)$game->id,'draw','',1,true);
+                $rid=S::nextRound($tid,false,1,'random');
+                foreach(S::singleGames($tid) as $g) if($g->round_id==$rid && in_array($id,[$g->white_id,$g->black_id])) return false;
+                if(in_array($id,array_column(S::individualByes($rid),'player_id')))return false;
+                try{S::withdrawPlayer($tid,$id,2,$revision(),'late',1);return false;}catch(RuntimeException){}
+            }
+            return true;
+        });
     } catch(Throwable $e){++$failed;echo 'FAIL: fixture/service setup: '.$e->getMessage()."\n";}
     exit($failed?1:0);
 }

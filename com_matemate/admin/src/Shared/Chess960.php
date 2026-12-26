@@ -51,8 +51,17 @@ final class Chess960
     private static function plan(object $t):array
     {
         if (($t->discipline??'')!=='960') throw new \DomainException('Chess960');
-        return json_decode($t->opening_plan??'null',true,512,JSON_THROW_ON_ERROR)
-            ?? ['mode'=>'round','numbers'=>[],'released'=>[],'revision'=>0];
+        $raw=$t->opening_plan??null;
+        if ($raw===null || $raw==='') return ['mode'=>'round','numbers'=>[],'released'=>[],'revision'=>0];
+        $plan=json_decode($raw,true,512,JSON_THROW_ON_ERROR);
+        if (!in_array($plan['mode']??null,['random','manual','round','select'],true)
+            || !is_int($plan['revision']??null) || !is_array($plan['numbers']??null) || !is_array($plan['released']??null)
+            || array_diff_key($plan['released'],$plan['numbers'])) throw new \DomainException('Chess960');
+        foreach ($plan['numbers'] as $r=>$number) {
+            if (!is_int($r) || $r<1 || !is_int($number) || $number<0 || $number>959
+                || (array_key_exists($r,$plan['released']) && $plan['released'][$r]!==true)) throw new \DomainException('Chess960');
+        }
+        return $plan;
     }
 
     private static function key(array $plan,int $round):int
@@ -66,6 +75,16 @@ final class Chess960
         $plan=self::plan($t);
         $key=self::key($plan,$round);
         return !empty($plan['released'][$key])?$plan['numbers'][$key]:null;
+    }
+
+    /** Only this projection may enter the public series result set. */
+    public static function releases(object $t):array
+    {
+        if (($t->discipline??'')!=='960') return [];
+        $plan=self::plan($t);
+        $released=array_intersect_key($plan['numbers'],$plan['released']);
+        ksort($released);
+        return $released;
     }
 
     // Only during round generation under the tournament row lock.
@@ -114,7 +133,11 @@ final class Chess960
     public static function diagram(object $t,int $round):string
     {
         $n=self::published($t,$round);
-        if ($n===null) return '';
+        return $n===null?'':self::figure($n);
+    }
+
+    public static function figure(int $n):string
+    {
         self::assets();
         return '<figure class="mm960"><figcaption>Chess960 #'.$n.' · '.self::rank($n).'</figcaption><div role="img" data-diagram data-position="'.self::board($n).'"></div></figure>';
     }

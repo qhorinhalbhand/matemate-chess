@@ -20,7 +20,7 @@ final class Rights
             [$code,$area,$name]=$fields;
             if (count($fields)!==18 || isset($matrix[$code])) throw new \LogicException('Invalid permissions matrix');
             $roles=array_combine(range(1,15),array_slice($fields,3));
-            $planned=in_array($code,['K01','K09','K10','K13','K16'],true)
+            $planned=in_array($code,['K09','K10','K13','K16'],true)
                 || in_array($code,['A02','C08','D05','F06','G09','G10'],true);
             $matrix[$code]=compact('area','name','roles','planned');
         }
@@ -224,7 +224,7 @@ final class Rights
     {
         $row=self::matrix()[$code]??null;
         if (!$row || $row['planned']) return [];
-        if (in_array($code,['A01','B01','H01'],true) && ($context['public']??false)===true) return ['P'];
+        if (in_array($code,['A01','B01','H01','K01'],true) && ($context['public']??false)===true) return ['P'];
         if (($user->guest??false) || ($user->block??false)) return [];
         self::refresh($user);
         $acl=static fn(string $action)=>$user->authorise($action,'com_matemate');

@@ -156,7 +156,7 @@ trait SquadForms
         $prev=[0=>'–'];$preview='';
         foreach ($this->rows['entry']??[] as $id=>$x) if ($this->can('O03',$x)) {
             $prev[$id]=$x['title'];
-            $preview.='<details><summary>'.S::h($x['title']).'</summary>'.S::h(implode(' · ',[$x['class'],$x['boards'],$x['source'],$x['rulesDate'],$x['clock']??'',$x['duration']??360,$this->venues()[$x['venue']]??'–',implode(', ',array_map(fn($l)=>$l['names'].' ('.$l['end'].')',array_filter($x['leaders']??[],fn($l)=>empty($l['revoked']))))]).' · '.implode(', ',array_column($x['roster'],'name'))).$this->linksView($x['links']??[]).'</details>';
+            $preview.='<details><summary>'.S::h($x['title']).'</summary>'.S::h(implode(' · ',[$x['class'],$x['boards'],$x['source']??'–',$x['rulesDate']??'–',$x['clock']??'',$x['duration']??360,$this->venues()[$x['venue']??0]??'–',implode(', ',array_map(fn($l)=>$l['names'].' ('.$l['end'].')',array_filter($x['leaders']??[],fn($l)=>empty($l['revoked']))))]).' · '.implode(', ',array_column($x['roster'],'name'))).$this->linksView($x['links']??[]).'</details>';
         }
         return $html.'<details id="entries"><summary>'.$this->t('Saisonmeldung vorbereiten','Prepare registration').'</summary>'.$this->form('entry',
             ($preview?'<details class="mm-team-wide"><summary>'.$this->t('Vorherige Saison übernehmen · Vorschau','Copy previous season · preview').'</summary>'.$preview.'<div class="mm-team-grid">'.

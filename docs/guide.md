@@ -1,5 +1,7 @@
 # MateMate Chess · Vereinshandbuch / User guide
 
+[RC4 · Schritt für Schritt](praxis-114.md) · [Abnahme](abnahme-114.md)
+
 ## RC3 · Arbeitsabläufe
 
 [Vereinsmannschaften und Regelprofile](mannschaften-113.md) · [Vereinskalender](kalender-1.1.0-rc3.md) · [Turniere](turniere-113.md) · [Konten und Rechte](rechte110.md) · [Abnahme](abnahme-113.md)

@@ -165,6 +165,11 @@ for (const root of document.querySelectorAll('[data-squads]')) {
             lock.onchange=()=>{dirty=true;render();};
             const label=document.createElement('label');
             label.append(lock,de?' Platz schützen':' Protect position');
+            const handle=document.createElement('span');
+            handle.textContent='⠿ ';
+            handle.dataset.drag='1';
+            handle.title=de?'Zum Verschieben ziehen':'Drag to move';
+            row.prepend(handle);
             row.append(label);
             row.ondragstart=()=>dragged=row;
             row.ondragend=()=>dragged=null;
@@ -191,6 +196,6 @@ for (const root of document.querySelectorAll('[data-squads]')) {
         render();
     };
     window.addEventListener('beforeunload',event=>{if(dirty){event.preventDefault();event.returnValue=true;}});
-    plan.closest('form').onsubmit=()=>dirty=false;
+    plan.closest('form').addEventListener('submit',()=>{ dirty=false; });
     render();
 }

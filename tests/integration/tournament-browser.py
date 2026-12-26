@@ -70,6 +70,8 @@ with sync_playwright() as pw:
             expect(form.locator('[data-square="a1"]')).to_have_attribute("data-piece","B")
             field("confirm960").check()
             field("published").check()
+            # This browser fixture leaves rounds open and must not reserve existing test players' ratings.
+            form.locator('input[name=rating_mode][value=unrated]').check()
         field("format").select_option(mode)
         field("title").fill(title+" "+marker)
         field("event_date").fill("2092-06-05")
@@ -117,7 +119,7 @@ with sync_playwright() as pw:
             for box in draw.locator('[name=confirm_schedule]').all():
                 box.check()
             draw.locator("button.btn-primary").click()
-            expect(page.locator(".matemate-round")).to_have_count(3)
+            expect(page.locator(".matemate-round"),page.locator("#system-message-container").inner_text()).to_have_count(3)
             guest.goto(public)
             verify_labels(guest)
             expect(guest.locator('.matemate-round')).to_have_count(3)

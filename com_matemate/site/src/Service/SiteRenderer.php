@@ -216,8 +216,10 @@ class SiteRenderer
             count($results['rows']), $participations)).'</p>';
         foreach (array_merge($results['upcoming'],$results['events']) as $event) {
             if (($event->discipline??'')!=='960') continue;
-            $diagram=\MateMate\Component\MateMate\Administrator\Shared\Chess960::diagram($event,1);
-            if ($diagram) $html.='<details><summary>'.S::h($event->title).' · Chess960 · 1</summary>'.$diagram.'</details>';
+            foreach ($event->positions??[] as $round=>$number) {
+                $html.='<details><summary>'.S::h($event->title).' · Chess960 · '.(int)$round.'</summary>'
+                    .\MateMate\Component\MateMate\Administrator\Shared\Chess960::figure($number).'</details>';
+            }
         }
         if ($results['upcoming']) {
             $html .= '<h3>'.$text('DATES').'</h3><ul>';
@@ -279,11 +281,19 @@ class SiteRenderer
                 $p=$this->participantIndex[$pid]??null;
                 return $p?$this->eventPlayer($pid,$p->snapshot_first,$p->snapshot_last,$p->snapshot_nickname):'Unbekannt';
             };
-        $offers=\MateMate\Component\MateMate\Administrator\Shared\Venues::html($t).EventDetails::contacts($t).OpeningBook::commentHtml($t).PlayingDays::summary($t).EventDetails::offers($t);
+        $paper='';
+        if($t->published && Rights::allows($user,'K01',['public'=>true])){
+            Factory::getApplication()->getDocument()->getWebAssetManager()->registerAndUseScript(
+                'com_matemate.print','com_matemate/print.js',['version'=>'auto'],['defer'=>true]);
+            $paper='<button class="btn btn-outline-secondary" data-event-print type="button">'.S::h(Text::_('COM_MATEMATE_EVENT_PRINT')).'</button>';
+        }
+        $status=static fn($p)=>\MateMate\Component\MateMate\Administrator\Shared\Withdrawal::state($t,(int)$p->player_id)
+            ?'<small>'.S::h(Text::_('COM_MATEMATE_EVENT_OUT')).'</small>':(!(int)$p->tournament_active?' <small>(pausiert)</small>':'');
+        $offers=$paper.\MateMate\Component\MateMate\Administrator\Shared\Venues::html($t).EventDetails::contacts($t).OpeningBook::commentHtml($t).PlayingDays::summary($t).EventDetails::offers($t);
         $prizes=\MateMate\Component\MateMate\Administrator\Shared\PrizeEngine::render($t,$name,false);
         if (S::isSingle($t)) {
             $html='<div class="matemate-back"><a href="'.$this->url('tournaments').'">Zur Turnierübersicht</a></div><section class="matemate-title"><h2>'.S::h($t->title).'</h2><p>'.S::h(S::formatLabel($t)).' · '.S::h(EventDetails::summary($t)).' · '.S::h(R::modeLabel($t->rating_mode)).'</p></section>'.$offers.'<h3>Teilnehmer ('.count($participants).')</h3><div class="matemate-table-wrap"><table class="matemate-table"><thead><tr><th>Spieler/-in</th><th>'.Ratings::seedLabel($t).' bei Anmeldung</th></tr></thead><tbody>';
-            foreach($participants as $p) $html.='<tr><td>'.$name((int)$p->player_id).(!(int)$p->tournament_active?' <small>(pausiert)</small>':'').((int)$p->entry_round>1?' <small>(ab Runde '.(int)$p->entry_round.')</small>':'').'</td><td>'.Ratings::seedValue($t,$p).'</td></tr>';
+            foreach($participants as $p) $html.='<tr><td>'.$name((int)$p->player_id).$status($p).((int)$p->entry_round>1?' <small>(ab Runde '.(int)$p->entry_round.')</small>':'').'</td><td>'.Ratings::seedValue($t,$p).'</td></tr>';
             $allowed=(bool)$t->published&&!(int)$t->archived&&!$user->guest;
             return $html.'</tbody></table></div>'.$prizes.SingleRenderer::games($t,$name,Route::_('index.php?option=com_matemate&view=tournament&id='.$id,false),false,$allowed&&$can('E08')&&$can('E09')&&Rights::sport($user,'matemate.report'),$allowed&&$can('E09')&&Rights::sport($user,'matemate.correct'),$allowed&&$can('E02')&&Rights::sport($user,'matemate.pair'),false);
         }
@@ -298,7 +308,7 @@ class SiteRenderer
 
         $html .= ($rounds?BergerSchedule::numbers($t,$name):'').$offers.'<section class="matemate-section"><h3>Teilnehmer (' . count($participants) . ')</h3><div class="matemate-table-wrap"><table class="matemate-table"><thead><tr><th>Spieler/-in</th><th>'.Ratings::seedLabel($t).' bei Anmeldung</th></tr></thead><tbody>';
         foreach ($participants as $p) {
-            $html .= '<tr><td>' . $this->eventPlayer((int)$p->player_id, $p->snapshot_first, $p->snapshot_last, $p->snapshot_nickname) . (!(int)$p->tournament_active?' <small>(pausiert)</small>':'').((int)$p->entry_round>1?' <small>(ab Runde '.(int)$p->entry_round.')</small>':'').' </td><td>' . Ratings::seedValue($t,$p) . '</td></tr>';
+            $html .= '<tr><td>' . $this->eventPlayer((int)$p->player_id, $p->snapshot_first, $p->snapshot_last, $p->snapshot_nickname) . $status($p).((int)$p->entry_round>1?' <small>(ab Runde '.(int)$p->entry_round.')</small>':'').' </td><td>' . Ratings::seedValue($t,$p) . '</td></tr>';
         }
         if (!$participants) $html .= '<tr><td colspan="2">Noch keine Teilnehmer eingetragen.</td></tr>';
         $html .= '</tbody></table></div></section>';

@@ -28,4 +28,18 @@ $t->opening_plan=C::prepare($t,[1,2]);
 ensure960(C::prepare($t,[1,2])===$t->opening_plan);
 $t->opening_plan=C::change($t,1,'publish',0,[]);
 ensure960(C::published($t,1)!==null && C::published($t,2)===null);
+ensure960(C::releases($t)===[1=>C::published($t,1)]);
+ensure960(C::releases((object)['discipline'=>'classic'])===[]);
+$t->opening_plan=C::create('select',518,true);
+try { C::prepare($t,[1,2]); throw new Exception('Missing manual position'); } catch (DomainException) {}
+$t->opening_plan=C::change($t,2,'set',959,[]);
+ensure960(C::prepare($t,[1,2])===$t->opening_plan);
+foreach ([-1,960] as $n) {
+    try { C::create('manual',$n,true); throw new Exception('Range'); } catch (InvalidArgumentException) {}
+}
+try { C::create('manual',1,false); throw new Exception('Confirmation'); } catch (InvalidArgumentException) {}
+$t->opening_plan=C::create('random',-1,false);
+ensure960(C::prepare($t,[1,2,3])===$t->opening_plan && C::releases($t)===[]);
+$t->opening_plan=C::change($t,1,'publish',0,[]);
+ensure960(C::published($t,1)===C::published($t,3) && C::published($t,1)!==null);
 echo "960 OK\n";

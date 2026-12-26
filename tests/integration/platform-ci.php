@@ -5,7 +5,7 @@ if (PHP_SAPI !== 'cli' || getenv('GITHUB_ACTIONS') !== 'true' || $argc !== 5) ex
 require $site.'/configuration.php';
 $c = new JConfig();
 if ($c->db !== 'mmci'.str_replace('.','',$expected) || $c->host!=='localhost'
-    || !in_array($c->dbprefix,['ci_','up_','rc_','rcactive_','rc1_'],true)) exit(2);
+    || !in_array($c->dbprefix,['ci_','up_','rc_','rc3_','rcactive_','rc1_'],true)) exit(2);
 define('_JEXEC',1);
 require $site.'/libraries/src/Version.php';
 $v = \Joomla\CMS\Version::MAJOR_VERSION.'.'.\Joomla\CMS\Version::MINOR_VERSION.'.'.\Joomla\CMS\Version::PATCH_VERSION;
@@ -38,7 +38,7 @@ if ($c->dbprefix==='rcactive_' && in_array($mode,['snapshot','compare'],true)) {
     $params=json_decode($db->query("SELECT params FROM $table".$where)->fetch_row()[0],true);
     if (($params['rights_bindings']??null)!=$bindings) throw new RuntimeException('RC1 assignment mismatch');
 }
-if (in_array($c->dbprefix,['rc_','rcactive_'],true) && $mode!=='verify') {
+if (in_array($c->dbprefix,['rc_','rc3_','rcactive_'],true) && $mode!=='verify') {
     $modules=$c->dbprefix.'modules';
     if ($mode==='snapshot') {
         $db->query("UPDATE $modules SET position='sidebar-right' WHERE module='mod_matemate_calendar'");
