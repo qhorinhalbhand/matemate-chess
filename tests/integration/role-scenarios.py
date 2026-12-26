@@ -57,14 +57,21 @@ def assign(page, username, role, tournament=None, omit=False, youth=False):
     page.goto(roles + "users")
     form = page.locator("form:has(input[name=operation][value=assign])")
     expect(form).to_be_visible()
+    expect(form.locator("select:visible")).to_have_count(2)
     form.locator("[data-lookup]:has(select[name=subject]) input").fill(username)
     option = form.locator('select[name=subject] option').filter(has_text="(" + username + ")")
     expect(option).to_have_count(1)
     form.locator('select[name=subject]').select_option(option.get_attribute("value"))
     form.locator("select[name=role]").select_option(str(role))
+    if role == 3:
+        expect(form.locator("select:visible")).to_have_count(2)
+    if role == 7:
+        expect(form.locator('select[name="tournament[]"]')).to_be_visible()
+        expect(form.locator('select[name="team[]"]')).to_be_hidden()
     if tournament:
         form.locator('select[name="tournament[]"]').select_option(str(tournament))
     if omit:
+        form.locator('[data-scope=omit] summary').click()
         form.locator('select[name="omit[]"]').select_option("E16")
     if youth:
         form.locator('select[name="area[]"]').select_option("1")
@@ -122,6 +129,7 @@ with sync_playwright() as pw:
     assignment.locator("select[name=role]").select_option(label="CaptainTemplate113")
     assignment.locator('select[name="team[]"]').select_option(str(team))
     assignment.locator('select[name="season[]"]').select_option(str(season))
+    assignment.locator('[data-scope=omit] summary').click()
     assignment.locator('select[name="omit[]"]').select_option("O28")
     submit(page, assignment)
     assign(page, "sport113", 3)

@@ -10,6 +10,8 @@ namespace MateMate\Component\MateMate\Administrator\Shared;
 use Joomla\CMS\Factory;
 use Joomla\Database\DatabaseInterface;
 
+require_once __DIR__.'/Withdrawal.php';
+require_once __DIR__.'/Documents.php';
 require_once __DIR__ . '/PlayerProfile.php';
 require_once __DIR__ . '/DrawScores.php';
 require_once __DIR__ . '/Maintenance.php';
@@ -54,6 +56,7 @@ require_once __DIR__ . '/RotationView.php';
 
 require_once __DIR__.'/RoundOperations.php';
 
+require_once __DIR__.'/Chess960.php';
 require_once __DIR__.'/EventEdit.php';
 
 final class MateMateService
@@ -325,6 +328,29 @@ final class MateMateService
         return self::fetchAll($query);
     }
 
+    public static function memberships(object $user,object $post):void
+    {
+        $rows=(array)$post->get('members',[],'array');
+        $changes=[];
+        foreach(['membership_status','joined_on','eligible_from'] as $field){
+            $value=$post->getString($field,'');
+            if($value!=='') $changes[$field]=$value;
+        }
+        if(!$rows || count($rows)>250 || !$changes || $post->getInt('confirmed')!==1
+            || !TournamentRules::canManagePlayers($user) || !Rights::sport($user,'core.edit')) throw new \DomainException('COM_MATEMATE_CATALOG_INVALID');
+        ksort($rows,SORT_NUMERIC);
+        self::transactional(static function()use($rows,$changes,$user){
+            foreach($rows as $id=>$rev){
+                if(!is_int($id) || $id<1) throw new \DomainException('COM_MATEMATE_CATALOG_INVALID');
+                $before=self::fetchOne('SELECT * FROM #__matemate_players WHERE id='.$id.' FOR UPDATE');
+                if(!$before || $rev!==PlayerProfile::membershipRevision($before)) throw new \DomainException('COM_MATEMATE_CATALOG_INVALID');
+                $patch=(object)['id'=>$id];
+                PlayerProfile::fields(PlayerProfile::authorize($user,$id,$changes),$patch);
+                self::update('players',$patch);
+            }
+        });
+    }
+
     public static function player(int $id): ?object
     {
         if ($id < 1) return null;
@@ -434,9 +460,13 @@ final class MateMateService
             $db->setQuery($query);
             if ((int) $db->loadResult() > 0) throw new \RuntimeException('Diese Person hat Turnierhistorie und kann deshalb nicht gelöscht werden. Bitte stattdessen deaktivieren.');
             if (defined('JPATH_ROOT')) {
-                foreach ($db->setQuery("SELECT payload FROM #__matemate_club_records WHERE kind='entry'")->loadColumn() as $raw) {
+                foreach ($db->setQuery("SELECT payload FROM #__matemate_club_records WHERE kind IN ('entry','account')")->loadColumn() as $raw) {
                     $entry=json_decode($raw,true,64,JSON_THROW_ON_ERROR);
-                    foreach ([$entry,...$entry['versions']] as $v) if (isset($v['roster'][$id])) throw new \RuntimeException(\Joomla\CMS\Language\Text::_('COM_MATEMATE_SQUAD_HISTORY'));
+                    if (isset($entry['user'],$entry['player'])) {
+                        if ($entry['player']===$id && empty($entry['revoked'])) throw new \RuntimeException(\Joomla\CMS\Language\Text::_('COM_MATEMATE_SQUAD_HISTORY'));
+                        continue;
+                    }
+                    foreach ([$entry,...$entry['versions'],...($entry['revoked']??[])] as $v) if (isset($v['roster'][$id])) throw new \RuntimeException(\Joomla\CMS\Language\Text::_('COM_MATEMATE_SQUAD_HISTORY'));
                     foreach ($entry['leaders']??[] as $l) if (in_array($id,[$l['captain'],$l['deputy']],true)) throw new \RuntimeException(\Joomla\CMS\Language\Text::_('COM_MATEMATE_SQUAD_HISTORY'));
                 }
             }
@@ -597,6 +627,7 @@ final class MateMateService
             : SeedRating::policy((array)($data['seed']??[]),(bool)$profile);
         return self::insert('tournaments', (object) ($ages+[
             'venue_snapshot'=>$snapshot,
+            'opening_plan'=>$discipline==='960'?Chess960::create($data['mode960']??'round',$data['position960']??-1,!empty($data['confirm960'])):null,
             'event_comment'=>OpeningBook::comment($data['event_comment']??''),
             'ko_rules'=>self::isSingleKnockout((object)['format'=>$format])
                 ? json_encode(KnockoutDuel::config((array)($data['ko_rules']??[]),self::koLegs((object)['format'=>$format]),$discipline),JSON_THROW_ON_ERROR)
@@ -626,6 +657,18 @@ final class MateMateService
         }
         if ($field==='nickname_only' && !in_array($value,[0,1,2],true)) throw new \InvalidArgumentException('Ungültige Namensanzeige.');
         self::update('tournaments', (object) ['id' => $id, $field => $field==='nickname_only' ? $value : ($value ? 1 : 0), 'modified' => Factory::getDate()->toSql()]);
+    }
+
+    public static function set960(int $id,int $revision,int $round,string $op,int $n):void
+    {
+        self::transactional(static function() use($id,$revision,$round,$op,$n) {
+            $t=self::lockTournament($id);
+            if ($t->status==='completed' || $t->archived || (json_decode($t->opening_plan??'null',true)['revision']??0)!==$revision) {
+                throw new \DomainException('Chess960 · 🔒');
+            }
+            $json=Chess960::change($t,$round,$op,$n,self::rounds($id));
+            self::update('tournaments',(object)['id'=>$id,'opening_plan'=>$json]);
+        });
     }
 
     public static function setComment(int $tid, string $comment, array $plan, int $drawn): void
@@ -906,6 +949,38 @@ final class MateMateService
     {
         if(!self::participantWindow($t,$rounds))throw new \RuntimeException('Teilnehmeränderungen sind nur vor oder zwischen noch auszulösenden Runden möglich.');
     }
+    public static function withdrawPlayer(int $tid,int $pid,int $drawn,string $revision,string $reason,int $actor): void
+    {
+        self::transactional(static function()use($tid,$pid,$drawn,$revision,$reason,$actor):void{
+            $t=self::lockTournament($tid);
+            $rounds=self::rounds($tid);
+            self::roundGuard(Withdrawal::supported($t,$rounds) && count($rounds)===$drawn
+                && hash_equals(Withdrawal::revision($t),$revision) && mb_strlen($reason)<=500);
+            $players=array_column(self::tournamentPlayers($tid),null,'player_id');
+            self::roundGuard(isset($players[$pid]));
+            $previous=Withdrawal::state($t,$pid);
+            $ids=[$pid];
+            if(!self::isSingle($t) && !self::isDyp($t)){
+                foreach(self::fixedTeams($tid) as $team){
+                    $pair=[(int)$team->player1_id,(int)$team->player2_id];
+                    if(in_array($pid,$pair,true)) $ids=$pair;
+                }
+                self::roundGuard(count($ids)===2);
+            }
+            if($previous) self::roundGuard($previous['from']===$drawn+1 && $previous['out']===$ids);
+            $prior=[];
+            foreach($ids as $id){
+                $prior[$id]=(int)$players[$id]->tournament_active;
+                self::update('tournament_players',(object)['id'=>(int)$players[$id]->id,
+                    'tournament_active'=>$previous?$previous['prior'][$id]:0]);
+            }
+            $log=json_decode($t->decisions_json??'[]',true,32,JSON_THROW_ON_ERROR);
+            $log[]=['out'=>$ids,'from'=>$drawn+1,'prior'=>$prior,'undo'=>(bool)$previous,
+                'actor'=>$actor,'at'=>gmdate('Y-m-d H:i:s'),'reason'=>($previous?'↶ ':'').'#'.implode(', #',$ids).' · R'.($drawn+1).' · '.trim(strip_tags($reason))];
+            self::update('tournaments',(object)['id'=>$tid,'decisions_json'=>json_encode($log,JSON_THROW_ON_ERROR)]);
+        });
+    }
+
     public static function setParticipantActive(int $tid,int $pid,bool $active,int $expectedRounds): void
     {
         self::transactional(static function()use($tid,$pid,$active,$expectedRounds):void{
@@ -915,6 +990,7 @@ final class MateMateService
             foreach(self::tournamentPlayers($tid) as $p)if((int)$p->player_id===$pid){
                 $ids=[$pid];
                 if(!self::isSingle($t)&&!self::isDyp($t))foreach(self::fixedTeams($tid) as $team)if(in_array($pid,[(int)$team->player1_id,(int)$team->player2_id],true))$ids=[(int)$team->player1_id,(int)$team->player2_id];
+                foreach($ids as $target) self::roundGuard(!Withdrawal::state($t,$target));
                 foreach(self::tournamentPlayers($tid) as $member)if(in_array((int)$member->player_id,$ids,true))self::update('tournament_players',(object)['id'=>(int)$member->id,'tournament_active'=>(int)$active]);
                 if(self::isRoundRobin($t)&&$rounds)self::refreshRoundRobin($tid);return;
             }
@@ -1223,7 +1299,12 @@ final class MateMateService
             self::roundGuard(count(self::visibleRounds($tournamentId))===$before);
             if ($draft) self::roundGuard(!self::isSingleKnockout($t) && $t->format!=='team_ko');
             $id=self::buildNextRound($tournamentId,$publicOnly,$expectedRounds,$mode,$manual,$manualBye,$confirmSchedule);
-            foreach (array_slice(self::rounds($tournamentId),$before) as $round) {
+            $newRounds=array_slice(self::rounds($tournamentId),$before);
+            if (($t->discipline??'')==='960') {
+                $json=Chess960::prepare($t,array_column($newRounds,'round_no'));
+                self::update('tournaments',(object)['id'=>$tournamentId,'opening_plan'=>$json]);
+            }
+            foreach ($newRounds as $round) {
                 self::update('rounds',(object)['id'=>$round->id,'phase'=>$draft?'draft':'published']);
             }
             if ($last!==null) MatchForecast::capture($tournamentId,$last);

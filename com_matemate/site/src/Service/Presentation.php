@@ -5,6 +5,7 @@ namespace MateMate\Component\MateMate\Site\Service;
 
 use Joomla\CMS\Component\ComponentHelper;
 use Joomla\CMS\Factory;
+use MateMate\Component\MateMate\Administrator\Shared\Chess960;
 use MateMate\Component\MateMate\Administrator\Shared\Rights;
 use MateMate\Component\MateMate\Administrator\Shared\ParticipantInfo;
 use Joomla\CMS\Form\Form;
@@ -125,7 +126,9 @@ final class Presentation
         if (!self::allowed($user) || (Rights::configured() && !Rights::allows($user,'F01',['tournament'=>$id]))) throw new \RuntimeException(self::label('denied'),403);
         $t=S::tournament($id);
         if (!$t) throw new \RuntimeException(self::label('missing'),404);
+        $can960=($t->discipline??'')==='960' && (!Rights::configured() || Rights::allows($user,'F06',['tournament'=>$id]));
         if (!$live) {
+            if ($can960) Chess960::assets();
             return '<section class="mm-screen"'.self::assets($user,$id).' data-url="'.self::url($id,true).'" data-stale="'
                 .S::h(self::label('stale')).'" data-denied="'.S::h(self::label('denied')).'">'
                 .'<header><img hidden data-brand src="'.S::h(Uri::root(true).'/media/com_matemate/images/branding/matemate-chess-icon-128.png').'" alt="MateMate Chess">'
@@ -140,7 +143,7 @@ final class Presentation
         $ratings=$input->getInt('ratings')===1 && (!Rights::configured() || Rights::allows($user,'F04',['tournament'=>$id]));
         $image=self::canSelectImage($user)?$input->getString('screenImage',''):'';
         if ($image==='') $image=(string)ComponentHelper::getParams('com_matemate')->get('screen_logo','');
-        $revision=self::revision($t,[$user->id,$mode,$number,$ratings,$image]);
+        $revision=self::revision($t,[$can960,$user->id,$mode,$number,$ratings,$image]);
         if ($revision===$input->getCmd('revision','')) return '{}';
         $round=self::selectRound($t,S::rounds($id),$number);
         if ($mode==='auto') $mode=self::automatic($t,$round);
@@ -148,6 +151,9 @@ final class Presentation
         if ($mode==='awards' && (!self::awards($t) || (Rights::configured() && !Rights::allows($user,'F05',['tournament'=>$id])))) $mode='final';
         if ($mode==='final' && $t->status!=='completed') $mode='standings';
         $panels=self::panels($t,$round,$mode,$ratings);
+        if ($can960 && $round && ($n=Chess960::published($t,(int)$round->round_no))!==null && in_array($mode,['pairs','combined'],true)) {
+            array_unshift($panels,['title'=>'Chess960 #'.$n,'head'=>[Chess960::rank($n)],'rows'=>[['']],'position'=>Chess960::board($n)]);
+        }
         $title=$t->title;
         $status=self::label(match ($t->status) {'completed'=>'completed','planned'=>'planned',default=>'running'});
         $meta=$status.' · '.self::label('round').' '.(int)($round->round_no??0).'/'.(int)$t->rounds.' · '.$t->time_control;

@@ -38,6 +38,10 @@ class DisplayController extends BaseController
             $seriesId = $input->post->getInt('series_id', 0);
             try {
                 if (!Session::checkToken('post')) throw new \RuntimeException('Ungültiges Sicherheitstoken.');
+                if ($task==='event_document') {
+                    \MateMate\Component\MateMate\Administrator\Shared\Documents::send($app,$input->post);
+                    return $this;
+                }
                 if ($task==='opening_preview') {
                     TaskRights::demand($app->getIdentity(),'J01');
                     $post=$input->post;
@@ -60,6 +64,9 @@ class DisplayController extends BaseController
                     \MateMate\Component\MateMate\Administrator\Shared\ClubCalendar::manage($task,$input);
                 } elseif (str_starts_with($task,'template_')) {
                     $created=\MateMate\Component\MateMate\Administrator\Shared\TemplateDesk::execute($task,$input->post);
+                } elseif ($task==='memberships') {
+                    Service::memberships($app->getIdentity(),$input->post);
+                    $app->enqueueMessage(Text::_('COM_MATEMATE_DATA_DONE'),'message');
                 } elseif ($task==='rights_save') {
                     RightsPanel::save($app->getIdentity(),$input->post);
                 } elseif (str_starts_with($task,'data_')) {
@@ -126,6 +133,8 @@ class DisplayController extends BaseController
                 if (($software ?? false) && !($e instanceof \DomainException)) {
                     $message = Text::_('COM_MATEMATE_UPDATE_FAILED');
                 }
+                if ($task==='memberships') $message=Text::_('COM_MATEMATE_CATALOG_INVALID');
+                if ($task==='event_document') $message=Text::_('COM_MATEMATE_TRF_INVALID');
                 if (str_starts_with($task,'data_')) $message = Text::_('COM_MATEMATE_DATA_INVALID');
                 $app->enqueueMessage($message, 'error');
             } finally {
@@ -158,6 +167,7 @@ class DisplayController extends BaseController
             }
             $view = $seriesAction ? 'series' : $input->post->getCmd('return_view', 'dashboard');
             $id = $seriesAction ? $seriesId : $input->post->getInt('return_id', 0);
+            if (!isset($e) && $view==='tournaments' && $input->post->getInt('close_event')) $id=0;
             $url = 'index.php?option=com_matemate&view=' . rawurlencode($view) . ($id ? '&id=' . $id : '');
             if (!empty($created)) $url='index.php?option=com_matemate&view=tournaments&id='.(int)$created;
             if ($task==='rights_save') $url.='&section='.rawurlencode($input->post->getCmd('section')).'&pane='.rawurlencode($input->post->getCmd('pane')).'&role='.$input->post->getInt('role');

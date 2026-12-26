@@ -27,6 +27,7 @@ final class RightsPanel
         'roles'=>['Rollen','Roles'],'groups'=>['Gruppenzuordnung','Group assignments'],
         'users'=>['Benutzerzuordnung','User assignments'],'matrix'=>['Berechtigungsmatrix','Permissions matrix'],
         'effective'=>['Effektive Rechte','Effective permissions'],
+        'accounts'=>['Spielerkonten','Player accounts'],
     ];
     private const LABELS=[
         'user'=>['Benutzer','User'],'group'=>['Gruppe','Group'],'role'=>['Rolle','Role'],
@@ -173,7 +174,10 @@ final class RightsPanel
             } else {
                 $op=$post->getCmd('operation');
                 $draft=RightsDraft::start($params);
-                if ($op==='activate' || $op==='restore') {
+                if ($op==='linkAccount' || $op==='unlinkAccount') {
+                    if ($post->getInt('confirm')!==1) throw new \InvalidArgumentException();
+                    self::changeAccount($user,$post,self::choices($draft));
+                } elseif ($op==='activate' || $op==='restore') {
                     if (!$post->getInt('confirm')) throw new \InvalidArgumentException();
                     $state=$params[$op==='restore'?'rights_previous':'rights_draft']??null;
                     if (!$state) throw new \InvalidArgumentException();
@@ -286,10 +290,30 @@ final class RightsPanel
         $html.=self::form('rights',$pane,$revision,'assign').'<input type="hidden" name="assignment" value="'.($pending?-1:$index).'">'
             .self::select($target,$choices[$target],[$row[$target]??0],false,'subject',true)
             .self::select('role',$roles,[$row['role']??0],false,'role',true)
-            .'<label><input type="checkbox" name="delegate" value="1" '.(!empty($row['delegate'])?'checked':'').'> E14 · '.self::t('Rundenabschluss delegieren','Delegate round completion').'</label>'
-            .'<p>'.self::t('F�r Mannschaftsf�hrer und ihre Vorlagen genau eine Mannschaft und Saison je Auftrag w�hlen. Einzelne Aufgaben unter Ausnahmen ausschlie�en. Bei anderen Rollen beide Felder leer lassen.',
-                'Select one team and season per captain assignment or captain template. Exclude individual tasks under exceptions. Leave both fields empty for other roles.').'</p>'
-            .'<p>'.self::t('Mehrfachauswahl mit Strg oder ⌘. Auswahlen bleiben bei der Suche erhalten.','Use Ctrl or ⌘ for multiple selections. Searching preserves selections.').'</p><div class="row">';
+            .'<label data-scope="delegate"><input type="checkbox" name="delegate" value="1" '.(!empty($row['delegate'])?'checked':'').'> E14 · '.self::t('Rundenabschluss delegieren','Delegate round completion').'</label>';
+        $fields=[];
+        foreach ($roles as $id=>$name) {
+            $local=$draft['policy']['roles'][$id]??[];
+            $base=$local['base']??$id;
+            $fields[$id]=match($base) {
+                5=>['area','tournament','player','series','venue','calendar'],
+                6=>['area','tournament','calendar'],
+                7=>['tournament','player','calendar'],
+                8=>['tournament','player','delegate'],
+                9=>['team','season'],
+                10=>['player','calendar','tournament'],
+                11=>['tournament'],
+                default=>[],
+            };
+            foreach ($local['changes']??[] as $code=>$scope) {
+                if ($scope==='A') $fields[$id][]=match($code[0]){
+                    'B'=>'player','G'=>'series','H'=>'calendar','I'=>'venue',default=>'tournament'
+                };
+            }
+        }
+        $html.='<div class="row" data-scopes="'.self::h(json_encode($fields,JSON_THROW_ON_ERROR)).'">'
+            .'<p data-scope="team">'.self::t('Für Mannschaftsführer und ihre Vorlagen genau eine Mannschaft und Saison je Auftrag wählen.',
+                'Select one team and season per captain assignment or captain template.').'</p>';
         $choices['omit']=[];
         foreach (Rights::matrix() as $code=>$task) {
             if (!$task['planned'] || in_array($code,$row['omit']??[],true)) $choices['omit'][$code]=$code.' · '.self::task($code);
@@ -297,9 +321,69 @@ final class RightsPanel
         foreach ([...RightsDraft::OBJECTS,'omit'] as $key) {
             foreach ($row[$key]??[] as $id) $choices[$key][$id]??=$unknown;
             $single=in_array($key,['team','season'],true);
-            $html.='<div class="col-md-6">'.self::select($key,$choices[$key],$row[$key]??[],!$single,$single?$key.'[]':$key).'</div>';
+            $control=self::select($key,$choices[$key],$row[$key]??[],!$single,$single?$key.'[]':$key);
+            if ($key==='omit') $html.='<details data-scope="omit" '.(!empty($row['omit'])?'open':'').'><summary>'.self::t('Erweiterte Einschränkungen','Advanced restrictions').'</summary>'.$control.'</details>';
+            else $html.='<div class="col-md-6" data-scope="'.$key.'">'.$control.'</div>';
         }
         return $html.'</div><input type="hidden" name="complete" value="1">'.self::previewButton().self::submit(self::t('Entwurf speichern','Save draft'));
+    }
+
+    /** The component write mutex also serializes leadership, merge and deletion. */
+    private static function changeAccount(object $actor,object $post,array $choices): void
+    {
+        $db=MateMateService::db();
+        $table='#__matemate_club_records';
+        $audit=['by'=>(int)$actor->id,'at'=>gmdate('c')];
+        $user=$post->getInt('account');
+        $player=$post->getInt('profile');
+        $add=$post->getCmd('operation')==='linkAccount';
+        foreach ($db->setQuery("SELECT * FROM $table WHERE kind IN ('account','entry')")->loadAssocList() as $row) {
+            $data=json_decode($row['payload'],true,64,JSON_THROW_ON_ERROR);
+            if ($row['kind']==='account') {
+                if (!empty($data['revoked'])) continue;
+                if (!$add && hash_equals($row['uuid'],$post->getString('record'))) {
+                    $data['revoked']=$audit;
+                    $update=(object)['id'=>$row['id'],'revision'=>$row['revision']+1,'payload'=>json_encode($data,JSON_THROW_ON_ERROR)];
+                    if (!$db->updateObject($table,$update,'id')) throw new \RuntimeException();
+                    return;
+                }
+                if ($add && ($data['user']===$user || $data['player']===$player)) throw new \InvalidArgumentException();
+            } elseif ($add && $data['stage']!=='closed') {
+                foreach ($data['leaders']??[] as $l) {
+                    if (!empty($l['revoked'])) continue;
+                    foreach ($l['accounts']??[] as $role=>$uid) {
+                        if (($uid===$user)!==($l[$role]===$player)) throw new \InvalidArgumentException();
+                    }
+                }
+            }
+        }
+        if (!$add || !isset($choices['user'][$user],$choices['player'][$player])) throw new \InvalidArgumentException();
+        $row=(object)['kind'=>'account','title'=>'','revision'=>1,'payload'=>json_encode(compact('user','player')+$audit,JSON_THROW_ON_ERROR)];
+        if (!$db->insertObject($table,$row)) throw new \RuntimeException();
+    }
+
+    private static function accounts(array $choices,string $revision): string
+    {
+        $html='<p>'.self::t('Verknüpfungen gelten sofort und erteilen keine Rechte. Für Korrekturen zuerst lösen. Mannschaftsernennungen bleiben separat bestehen.',
+            'Links take effect immediately without granting permissions. Unlink before correcting. Team appointments remain separate.').'</p>';
+        $history='';
+        $rows=MateMateService::db()->setQuery("SELECT payload,uuid FROM #__matemate_club_records WHERE kind='account' ORDER BY id DESC")->loadAssocList();
+        foreach ($rows as $record) {
+            $link=json_decode($record['payload'],true,64,JSON_THROW_ON_ERROR);
+            $who=static fn($uid)=>$choices['user'][$uid]??'#'.$uid;
+            $log=static fn($item)=>self::h($who($item['by']).' · '.$item['at']);
+            $label=self::h($who($link['user']).' ↔ '.($choices['player'][$link['player']]??'#'.$link['player']));
+            if (!empty($link['revoked'])) {
+                $history.='<p>'.$label.' · '.$log($link).' → '.$log($link['revoked']).'</p>';
+                continue;
+            }
+            $html.='<p><strong>'.$label.'</strong> · '.$log($link).'</p>'.self::form('rights','accounts',$revision,'unlinkAccount')
+                .'<input type="hidden" name="record" value="'.self::h($record['uuid']).'">'.self::submit(self::t('Verknüpfung lösen','Unlink'),true);
+        }
+        return $html.self::form('rights','accounts',$revision,'linkAccount')
+            .self::select('user',$choices['user'],[],false,'account',true).self::select('player',$choices['player'],[],false,'profile',true)
+            .self::submit(self::t('Konto verknüpfen','Link account'),true)
+            .'<details><summary>'.self::t('Gelöste Verknüpfungen','Removed links').'</summary>'.$history.'</details>';
     }
 
     private static function previewButton(): string
@@ -346,6 +430,7 @@ final class RightsPanel
         if (!$sources) return self::t('Gesperrt · Auftrag, Bereich oder Voraussetzung fehlt','Blocked · missing assignment, scope or prerequisite');
         return self::h(implode(', ',array_map(static function ($source) use ($choices) {
             if (str_starts_with($source,'@')) return self::t('Direkt','Direct').substr($source,1);
+            if (str_starts_with($source,'~')) return self::t('Automatisch','Automatic').substr($source,1);
             if (preg_match('/^#(\d+)(.*)$/u',$source,$match)) {
                 return self::t('Gruppe','Group').' '.($choices['group'][$match[1]]??'—').$match[2];
             }
@@ -406,7 +491,7 @@ final class RightsPanel
         foreach ($choices['user'] as $uid=>$label) {
             $subject=$factory->loadUserById($uid);
             $contexts=[''=>[]];
-            foreach (array_merge($old??[],$draft['bindings']) as $row) {
+            foreach (array_merge($old??[],$draft['bindings'],Rights::appointments($uid)) as $row) {
                 if (($row['user']??0)!==$uid && !in_array($row['group']??0,$subject->getAuthorisedGroups())) continue;
                 if (isset($row['team'][0],$row['season'][0])) {
                     $pair=['team'=>$row['team'][0],'season'=>$row['season'][0]];
@@ -455,7 +540,8 @@ final class RightsPanel
         $index=$input->getInt('assignment',-1);
         $html.='<nav class="mm-tabs">';
         foreach (self::PANES as $name=>$titles) $html.=self::link(self::t(...$titles),'rights',$name,'',$pane===$name);
-        $html.='</nav><p>'.self::t('Aktiv','Active').' · '.(Rights::central()?'MateMate 1.1':(Rights::configured()?'RC1':'Joomla')).' · '
+        $html.='</nav><p role="status"><strong>'.self::t('Aktiv','Active').' · '.(Rights::central()?'MateMate 1.1':(Rights::configured()?'RC1':'Joomla'))
+            .(isset($params['rights_draft'])?self::t(' · Entwurf vorhanden, Aktivierung erforderlich',' · Draft pending, activation required'):'').'</strong> · '
             .self::t('Änderungen bleiben bis zur Aktivierung im Entwurf. Joomla-Mitgliedschaften bleiben erhalten.','Changes stay in draft until activation. Joomla memberships remain unchanged.').'</p>';
         $pending=false;
         $preview=$input->post->getInt('rights_preview');
@@ -486,14 +572,15 @@ final class RightsPanel
             }
         } elseif ($pane==='matrix') $html.=self::matrix($draft,$revision,$input->getInt('role',3));
         elseif ($pane==='effective') $html.=self::effective($draft,$choices,$input,(int)$user->id);
+        elseif ($pane==='accounts') $html.=self::accounts($choices,$revision);
         else $html.=self::assignments($pane,$draft,$choices,$revision,$index,$pending);
         if (!$preview && isset($params['rights_draft'])) {
             if ($input->getInt('review')) {
                 try {
                     RightsDraft::validate($draft,$choices);
                     if (!$draft['bindings']) {
-                        $html.='<p role="alert">'.self::t('Mit der Aktivierung entfallen alle Auftr�ge. Nur Joomla-Komponentenadministratoren behalten Verwaltungsrechte.',
-                            'Activation removes all assignments. Only Joomla component administrators retain management access.').'</p>';
+                        $html.='<p role="alert">'.self::t('Mit der Aktivierung entfallen alle manuellen Aufträge. Automatische Mannschaftsrechte gesondert prüfen.',
+                            'Activation removes all manual assignments. Check automatic team permissions separately.').'</p>';
                     }
                     $html.=self::impact($draft,$choices);
                     $app->getSession()->set('matemate.review',hash('sha256',$user->id.'|'.$raw));

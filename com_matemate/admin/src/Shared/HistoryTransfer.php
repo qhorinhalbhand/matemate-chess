@@ -40,6 +40,20 @@ final class HistoryTransfer
             foreach ($rows[$name] as $row) {
                 if (!isset($events[$name==='tournaments'?$row['id']:($row['tournament_id']??0)])) continue;
                 if ($name==='tournament_players') $players[$row['player_id']]=true;
+                if ($name==='tournaments') {
+                    if (($row['discipline']??'')==='960' && !empty($row['opening_plan'])) {
+                        $plan=json_decode($row['opening_plan'],true,32,JSON_THROW_ON_ERROR);
+                        $plan['numbers']=array_intersect_key($plan['numbers']??[],array_filter($plan['released']??[]));
+                        $row['opening_plan']=json_encode($plan,JSON_THROW_ON_ERROR);
+                    }
+                    if (!empty($row['decisions_json'])) {
+                        $public=[];
+                        foreach(json_decode($row['decisions_json'],true,32,JSON_THROW_ON_ERROR) as $entry){
+                            if(isset($entry['out'])) $public[]=array_intersect_key($entry,array_flip(['out','from','undo','at']));
+                        }
+                        $row['decisions_json']=json_encode($public,JSON_THROW_ON_ERROR);
+                    }
+                }
                 foreach (['ranking_config','point_adjustments','seed_audit','result_audit','result_log'] as $field) {
                     if (empty($row[$field])) continue;
                     $values = json_decode($row[$field],true,64,JSON_THROW_ON_ERROR);

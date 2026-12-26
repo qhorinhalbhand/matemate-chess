@@ -35,6 +35,10 @@ namespace MateMate\Component\MateMate\Administrator\Shared;
 use Joomla\CMS\Factory;
 use Joomla\CMS\User;
 class MateMateService {
+    public static array $records=[];
+    public function loadAssocList(){return self::$records;}
+    public function insertObject($table,$row){self::$records[1]=['id'=>1,'uuid'=>'link']+(array)$row;return true;}
+    public function updateObject($table,$row,$key){self::$records[$row->id]=(array)$row+self::$records[$row->id];return true;}
     public static string $params='{}';
     public static function db(){return new self;}
     public function setQuery($query){return $this;}
@@ -50,9 +54,10 @@ require __DIR__.'/../com_matemate/admin/src/Shared/RightsPanel.php';
 $user=new User(1);
 foreach (['de-DE','en-GB'] as $lang) {
     Factory::$lang=$lang;
-    foreach (['roles','users','groups','matrix','effective'] as $pane) {
+    foreach (['roles','users','groups','matrix','effective','accounts'] as $pane) {
         Factory::$data=['pane'=>$pane];
         $html=RightsPanel::render($user);
+        if ($pane==='users' && isset($argv[2])) file_put_contents($argv[2],$html);
         if (!str_contains($html,'data-mm-settings') || str_contains($html,'JSON') || str_contains($html,'Guest <test>')) throw new \LogicException($pane);
         if (isset($argv[1]) && $pane==='matrix') file_put_contents($argv[1],$html);
     }
@@ -84,3 +89,17 @@ RightsPanel::render($user);
 perform('activate',['confirm'=>1]);
 if ((json_decode(MateMateService::$params,true)['rights_bindings']??null)!==[]) throw new \LogicException('last assignment');
 echo "Panel lifecycle passed\n";
+perform('linkAccount',['confirm'=>1,'account'=>5,'profile'=>1]);
+foreach ([[5,1],[1,1],[5,5],[0,1],[5,999]] as [$uid,$pid]) {
+    try {
+        perform('linkAccount',['confirm'=>1,'account'=>$uid,'profile'=>$pid]);
+        throw new \LogicException('Conflicting account link');
+    } catch (\RuntimeException) {}
+}
+Factory::$data=['pane'=>'accounts'];
+if (!str_contains(RightsPanel::render($user),'unlinkAccount')) throw new \LogicException('Missing unlink action');
+perform('unlinkAccount',['confirm'=>1,'record'=>'link']);
+$link=json_decode(MateMateService::$records[1]['payload'],true);
+if ($link['by']!==1 || $link['revoked']['by']!==1) throw new \LogicException('Missing link audit');
+perform('linkAccount',['confirm'=>1,'account'=>5,'profile'=>5]);
+echo "Unique profile links and revocation passed\n";

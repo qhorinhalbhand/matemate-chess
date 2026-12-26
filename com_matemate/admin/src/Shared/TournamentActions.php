@@ -99,6 +99,11 @@ final class TournamentActions
                 Service::changeFormat($input->post->getInt('tournament_id'),$input->post->getString('target_format'),
                     $input->post->getString('event_revision'),$input->post->getInt('confirm_format')===1,$userId);
                 break;
+            case 'change_position':
+                if ($input->post->getInt('confirm960')!==1) throw new \DomainException('Chess960');
+                Service::set960($input->post->getInt('tournament_id'),$input->post->getInt('revision960',-1),
+                    $input->post->getInt('round960'),$input->post->getCmd('op960'),$input->post->getInt('position960',-1));
+                break;
             case 'change_comment':
                 Service::setComment($input->post->getInt('tournament_id'),$input->post->getString('event_comment',''),
                     $input->post->get('opening_plan',[],'array'),$input->post->getInt('drawn',0));
@@ -113,6 +118,7 @@ final class TournamentActions
                 if ($sid && !TournamentRules::canManageSeries($user)) throw new \DomainException('COM_MATEMATE_VENUE_INVALID');
                 if ($input->post->getString('ranking_template','')!=='') TaskRights::demand($user,'J06');
                 $id = Service::createTournament([
+                    'mode960'=>$input->post->getCmd('mode960','round'),'position960'=>$input->post->getInt('position960',-1),'confirm960'=>$input->post->getInt('confirm960'),
                     'ranking_template'=>$input->post->getString('ranking_template',''),
                     'ranking'=>(array)$input->post->get('ranking',[],'array'),
                     'youth_event'=>Rights::central() && $input->post->getInt('youth_event')===1,
@@ -188,6 +194,12 @@ final class TournamentActions
                 Service::addPointAdjustment($input->post->getInt('tournament_id'),$input->post->getInt('player_id'),EventDetails::points($input->post->getString('points')),$input->post->getString('reason'),$userId);break;
             case 'correct_single_pairings':
                 Service::correctSinglePairings($input->post->getInt('tournament_id'),$input->post->getInt('round_id'),(array)$input->post->get('correct_pairs',[],'array'),$input->post->getInt('correct_bye'),$input->post->getString('revision'));break;
+            case 'withdraw_player':
+                $post=$input->post;
+                if ($post->getInt('confirmed')!==1) throw new \RuntimeException('Confirmation required.');
+                Service::withdrawPlayer($post->getInt('tournament_id'),$post->getInt('player_id'),
+                    $post->getInt('expected_rounds'),$post->getString('revision'),$post->getString('reason'),$userId);
+                break;
             case 'set_participant_active':
                 $active=$input->post->getInt('active',-1);
                 if(!in_array($active,[0,1],true))throw new \RuntimeException('Ungültiger Teilnehmerstatus.');

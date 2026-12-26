@@ -189,6 +189,7 @@ final class Archive
 
     public static function restore(object $db, array $data, string $expected,bool $settings=false,bool $rights=false): void
     {
+        ArchiveZip::check(!$rights || $settings);
         self::checkpoint($db);
         self::atomic($db,static function() use ($db,$data,$expected,$settings,$rights) {
             $current = self::rows($db,self::TABLES,true);

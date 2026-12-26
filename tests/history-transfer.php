@@ -13,8 +13,12 @@ $fixture['tournament_players'][]=['id'=>1,'uuid'=>$uuid,'tournament_id'=>71,'pla
 $fixture['rounds'][]=['id'=>1,'uuid'=>$uuid,'tournament_id'=>71,'draw_scores'=>'{"7":1}'];
 $fixture['individual_byes'][]=['id'=>1,'uuid'=>$uuid,'tournament_id'=>71,'round_id'=>1,'player_id'=>7];
 $fixture['model_history'][]=['id'=>71,'tournament_id'=>null,'player_id'=>7,'uuid'=>$uuid];
+$fixture['tournaments'][0]+=['discipline'=>'960','opening_plan'=>'{"mode":"round","numbers":{"1":0,"2":519},"released":{"1":true}}',
+ 'decisions_json'=>'[{"reason":"private","actor":48,"out":[7],"from":2}]'];
 $data=HistoryTransfer::select($fixture,'series',4);
 if ($data['model_history'] || count($data['tournaments'])!==1 || !empty($data['tournaments'][0]['created_by']) || $data['rounds'][0]['draw_scores']!=='{"7":1}') throw new Exception('Wrong event scope');
+$event=$data['tournaments'][0];
+if(json_decode($event['opening_plan'],true)['numbers']!==[1=>0] || str_contains($event['decisions_json'],'private') || str_contains($event['decisions_json'],'48')) throw new Exception('Private fields exported');
 HistoryTransfer::validate($data,'series');
 $data['individual_byes'][0]['round_id']=999;
 try { HistoryTransfer::validate($data,'series'); throw new Exception('Unresolved reference'); }

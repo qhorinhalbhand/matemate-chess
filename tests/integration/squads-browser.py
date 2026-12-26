@@ -49,11 +49,12 @@ with sync_playwright() as pw:
             page.set_viewport_size(dict(width=width,height=height))
             for theme in ['light','dark']:
                 page.evaluate('t=>document.documentElement.dataset.bsTheme=t',theme)
+                page.locator('[data-squads]').evaluate('s=>window.scrollTo({top:s.getBoundingClientRect().top+window.scrollY-120,behavior:"instant"})')
                 assert page.locator('[data-squads]').evaluate('s=>s.scrollWidth<=s.clientWidth+2'), (key,width)
                 if os.getenv('MM_QA_SCREENSHOTS'):
                     page.screenshot(path=f"{os.environ['MM_QA_SCREENSHOTS']}/{key}-{width}-{theme}.png")
     visit(root)
-    send('season', title=name, start='2026-08-01', end='2027-07-31', year=2026, links='Table | https://example.org/standings')
+    send('season', title=name, start='2026-08-01', end='2027-07-31', year=2026, linkLabel='Table', linkUrl='https://example.org/standings')
     entries = []
     players = []
     offset = 0
@@ -78,11 +79,45 @@ with sync_playwright() as pw:
         offset+=size
         players.append(group)
         send('roster')
+        if i==1:
+            visit(url+'&pane=planning')
+            plan=form('planning')
+            row=plan.locator('ol[data-boards] li')
+            assert row.count()==12
+            row.first.evaluate("el=>el.scrollIntoView({block:'center',behavior:'instant'})")
+            row.nth(1).locator('button').first.press('Enter')
+            assert row.first.get_attribute('data-id')==group[1]
+            # Target the grip, not a native select or text inside the row.
+            row.first.locator('[data-drag]').hover()
+            page.mouse.down()
+            target=row.nth(2).locator('[data-drag]')
+            target.hover()
+            target.hover()  # second mousemove triggers dragover on Chromium/Linux
+            page.mouse.up()
+            assert row.first.get_attribute('data-id')==group[0]
+            row.first.locator('[data-lock]').check()
+            plan.locator('[data-suggest]').click()
+            assert row.count()==12
+            shot('planning')
+            send('planning')
+            assert row.first.locator('[data-lock]').is_checked()
+            visit(url+'&pane=fixtures')
+            send('fixture', title='Visitors', round='1', date='2026-11-18', time='14:00', roundKey=name, sync=bool(int(category)))
+            visit(url+'&pane=availability')
+            cell=page.locator(f'select[name="available[{group[0]}]"]')
+            cell.select_option('3')
+            with page.expect_navigation():
+                form('availability').locator('button').click()
+            assert cell.input_value()=='3'
+            shot('provisional')
+            visit(url+'&pane=roster')
         send('send')
-        send('approve')
+        send('approve', reason='Synthetic verification')
         send('activate')
+    visit(entries[0]+'&pane=availability')
+    assert cell.input_value()=='3'
+    print('PASS provisional availability and protected position')
     visit(entries[0]+'&pane=fixtures')
-    send('fixture', title='Visitors', round='1', date='2026-11-18', time='14:00', roundKey=name, sync=bool(int(category)))
     line = players[0][:4]+[players[0][9],players[1][6],players[3][6],players[3][13]]
     for pid in line[5:]:
         btn = page.locator(f'form[data-op=ask]:has(input[name=player][value="{pid}"]) button')

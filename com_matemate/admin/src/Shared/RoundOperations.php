@@ -124,6 +124,10 @@ trait RoundOperations
             self::roundGuard(self::roundPhase($r)==='draft' ||
                 (!StrictRules::active($t) && self::roundPhase($r)==='published'));
         }
+        foreach(self::tournamentPlayers($tid) as $player){
+            $out=Withdrawal::state($t,(int)$player->player_id);
+            self::roundGuard(!$out || $out['from']<=count($rounds)-count($drop)+1);
+        }
         $ids=array_map('intval',array_column($drop,'id'));
         $list=implode(',',$ids);
         $db=self::db();

@@ -1,5 +1,12 @@
 # MateMate Chess
 
+## [1.1.0-rc.4](docs/releases/1.1.0-rc.4.md) · Teststand
+
+- Separate Turniererstellung, korrigierte Sprachressourcen und rollenabhängige Rechteverwaltung.
+- [Mannschaften](docs/mannschaften-113.md) mit Saisonplanung, geschützten Plätzen, Verfügbarkeiten und befristeten Aufträgen.
+- [Chess960](docs/chess960-114.md), protokollierter Rücktritt, PDF über Browserdruck und TRF16 für geeignete Einzelturniere.
+- [Anleitung und Grenzen](docs/praxis-114.md) · [Testprotokoll](docs/tests-1.1.0-rc.4.md) · [Abnahme](docs/abnahme-114.md). Stable bleibt 1.0.7.
+
 ![MateMate Chess – Tournament Manager](com_matemate/media/images/branding/matemate-chess-wordmark.png)
 
 **Good games. Great mates.** Open-Source-Schachturnierverwaltung für Vereine und Veranstalter · Open Source Chess Tournament Manager.
@@ -52,3 +59,5 @@ Für 1.0.7 gelten Joomla 6 ab 6.2.2, PHP ab 8.5.0, MySQL ab 8.0.13 mit InnoDB. D
 Developed at Chess department of PSV Duisburg 1920 e.V. · Built by chess players, for chess players.
 
 Aus der Vereinssoftware „Power Chess and Tandem Tournament-Companion“ entstand MateMate Chess. Die Beta-Historie bleibt im Git-Verlauf erhalten. [GPL-2.0-or-later](LICENSE.txt), [MIT-Hinweis zur OpenSkill-Portierung](com_matemate/LICENSE-OpenSkill.txt).
+
+[RC4 · Datenmodell und Übertragung](docs/praxis-114.md) · [Vereinsabnahme](docs/abnahme-114.md)

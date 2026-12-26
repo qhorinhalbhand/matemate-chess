@@ -20,8 +20,8 @@ final class Rights
             [$code,$area,$name]=$fields;
             if (count($fields)!==18 || isset($matrix[$code])) throw new \LogicException('Invalid permissions matrix');
             $roles=array_combine(range(1,15),array_slice($fields,3));
-            $planned=$code[0]==='K'
-                || in_array($code,['A02','C08','D05','D08','F06','G09','G10'],true);
+            $planned=in_array($code,['K09','K10','K13','K16'],true)
+                || in_array($code,['A02','C08','D05','F06','G09','G10'],true);
             $matrix[$code]=compact('area','name','roles','planned');
         }
         if (count($matrix)!==220) throw new \LogicException('Incomplete permissions matrix');
@@ -62,6 +62,7 @@ final class Rights
             'B09','C06','C07','C08','I06','J04','J09','C19','H10'=>'core.delete',
             'E08'=>'matemate.report','E02','E03'=>'matemate.pair','E04','E07','E09','E11'=>'matemate.correct',
             default=>match($code[0]){
+                'K'=>'core.edit',
                 'O'=>'matemate.organize',
                 'G','H','I'=>in_array($code,['H01','H02','I01'],true)?null:'matemate.organize',
                 'B','C','D','E','J'=>in_array($code,['B01','B02','B03','B04','B05','B13','B20','C01','J01','J06'],true)?null:'core.edit',
@@ -147,6 +148,46 @@ final class Rights
         $checked[$user]=true;
     }
 
+    private static ?array $appointments=null;
+
+    public static function clearAppointments(array $locked=[]): void
+    {
+        self::$appointments=null;
+        if ($locked) self::indexAppointments(array_column(array_filter($locked,fn($r)=>$r['kind']==='entry'),'payload'));
+    }
+
+    /** Derived only from local appointments. Never included in editable manual bindings. */
+    public static function appointments(int $uid): array
+    {
+        if ($uid<1 || !class_exists(MateMateService::class)) return [];
+        $db=MateMateService::db();
+        if (!method_exists($db,'loadColumn')) return [];
+        if (self::$appointments===null) {
+            self::indexAppointments($db->setQuery("SELECT payload FROM #__matemate_club_records WHERE kind='entry'")->loadColumn());
+        }
+        return self::$appointments[$uid]??[];
+    }
+
+    private static function indexAppointments(array $payloads): void
+    {
+            $today=gmdate('Y-m-d');
+            $byUser=[];
+            foreach ($payloads as $raw) {
+                $entry=json_decode($raw,true,64,JSON_THROW_ON_ERROR);
+                if (!in_array($entry['stage']??'',['draft','submitted','approved','active'],true)) continue;
+                foreach ($entry['leaders']??[] as $l) {
+                    if (!empty($l['revoked']) || $today<$l['start'] || $today>$l['end']) continue;
+                    foreach (['captain','deputy'] as $role) {
+                        $account=$l['accounts'][$role]??0;
+                        if (!$account || empty($l[$role]) || ($l['grant'][$role]??false)!==true) continue;
+                        $byUser[$account][]=['role'=>9,'user'=>$account,'team'=>[$entry['team']],
+                            'season'=>[$entry['season']],'automatic'=>true,'omit'=>$l['omit']??[]];
+                    }
+                }
+            }
+            self::$appointments=$byUser;
+    }
+
     /** Navigation only. Each operation still checks its own trusted team and season. */
     public static function teamAccess(object $user): bool
     {
@@ -155,7 +196,8 @@ final class Rights
         $bindings=self::bindings();
         self::refresh($user);
         if ($user->authorise('core.admin','com_matemate')) return self::allows($user,'O03');
-        if (!$bindings || ($policy['version']??0)!==2) return false;
+        if ($bindings===null || ($policy['version']??0)!==2) return false;
+        $bindings=array_merge($bindings,self::appointments((int)$user->id));
         $groups=array_map('intval',$user->getAuthorisedGroups());
         foreach ($bindings as $binding) {
             if (($binding['user']??0)!==(int)$user->id && !in_array($binding['group']??0,$groups,true)) continue;
@@ -182,7 +224,7 @@ final class Rights
     {
         $row=self::matrix()[$code]??null;
         if (!$row || $row['planned']) return [];
-        if (in_array($code,['A01','B01','H01'],true) && ($context['public']??false)===true) return ['P'];
+        if (in_array($code,['A01','B01','H01','K01'],true) && ($context['public']??false)===true) return ['P'];
         if (($user->guest??false) || ($user->block??false)) return [];
         self::refresh($user);
         $acl=static fn(string $action)=>$user->authorise($action,'com_matemate');
@@ -196,6 +238,7 @@ final class Rights
             // Preserve legacy gates. Additional transfer and administration powers are opt-in.
             $ok=match($code[0]){
                 'L','M','N','O'=>false,
+                'K'=>$acl('core.manage') && $acl('core.edit'),
                 'I'=>match($code){
                     'I01'=>$acl('matemate.run') || $acl('matemate.organize'),
                     'I06'=>$acl('core.delete') && $acl('matemate.organize'),
@@ -231,6 +274,9 @@ final class Rights
             return $ok ? ['Joomla 1.0.7'] : [];
         }
         $groups=array_map('intval',$user->getAuthorisedGroups());
+        if ($code[0]==='O' && isset($context['team'],$context['season'])) {
+            $bindings=array_merge($bindings,self::appointments((int)$user->id));
+        }
         $grants=[];
         foreach ($bindings as $binding) {
             $role=$binding['role']??0;
@@ -269,7 +315,7 @@ final class Rights
                     && ($user->id??0)>0 && (int)$user->id===($context['owner']??null),
                 default=>false,
             };
-            if ($matches) $grants[]=($uid?'@':'#'.$group).' · '.($custom['name']??self::PROFILES[$base]).' ('.$scope.')';
+            if ($matches) $grants[]=(!empty($binding['automatic'])?'~':($uid?'@':'#'.$group)).' · '.($custom['name']??self::PROFILES[$base]).' ('.$scope.')';
         }
         return $grants;
     }

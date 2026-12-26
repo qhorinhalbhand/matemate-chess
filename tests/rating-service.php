@@ -21,6 +21,7 @@ namespace Joomla\CMS {
         public static function getContainer(){return new class {public function get($id){return Factory::$db;}};}
         public static array $rights = ['*']; public static bool $guest = false; public static array $request = [], $post = [], $messages = []; public static string $redirect = '';
         public static function getApplication(){return new class {
+            public function getLanguage(){return new class {public function getTag(){return 'de-DE';}};}
             public function getDocument(){return new class {public function setTitle($title){} public function getWebAssetManager(){return new class {public function registerAndUseScript(...$args){} public function registerAndUseStyle(...$args){Factory::$styles[]=$args;}};}};}
             public function getIdentity(){return new class {public function authorise($a,$c){return in_array('*',Factory::$rights)||in_array($a,Factory::$rights);} public bool $guest; public int $id=5; public function __construct(){$this->guest=Factory::$guest;}};}
             public function getInput(){return new TestInput(Factory::$request,Factory::$post);}
@@ -173,7 +174,7 @@ PY;
         $rid=(int)S::rounds($byeEvent)[0]->id;$db->insert('byes',['tournament_id'=>$byeEvent,'round_id'=>$rid,'team_id'=>$byeTeam]);
         check('OpenSkill rates actual participants; bye-only players get no rating history or experience',function()use($byeEvent,$new){S::finalizeTournament($byeEvent);return (float)S::player($new[0])->tandem_elo>1500.0&&(float)S::player($new[2])->tandem_elo<1500.0&&(float)S::player($new[4])->tandem_elo===1500.0&&S::ratedMatchStats($new[4])['played']===0;});
         check('Completed event rejects later result correction',function()use($byeEvent){$m=S::matches($byeEvent)[0];try{S::setMatchResult((int)$m->id,(int)$m->team2_id,1,true);return false;}catch(RuntimeException $e){return S::matches($byeEvent)[0]->winner_team_id===$m->winner_team_id;}});
-        check('Admin creation form offers both rating modes with auto selected, no manual K input',function(){$html=(new \MateMate\Component\MateMate\Administrator\Service\AdminRenderer())->render('tournaments');return str_contains($html,'name="rating_mode" id="new_rating_auto" value="auto" checked')&&str_contains($html,'name="rating_mode" id="new_rating_unrated"')&&!str_contains($html,'name="k_factor"');});
+        check('Admin creation form offers both rating modes with auto selected, no manual K input',function(){$prev=Factory::$request;Factory::$request['kind']='tandem';try{$html=(new \MateMate\Component\MateMate\Administrator\Service\AdminRenderer())->render('tournaments');}finally{Factory::$request=$prev;}return str_contains($html,'name="rating_mode" id="new_rating_auto" value="auto" checked')&&str_contains($html,'name="rating_mode" id="new_rating_unrated"')&&!str_contains($html,'name="k_factor"');});
         check('Public player profile renders actual new rating statistics',function()use($a,$peak){$html=(new \MateMate\Component\MateMate\Site\Service\SiteRenderer())->render('player',$a);return str_contains($html,'COM_MATEMATE_RATED_GAMES</th><td>31')&&str_contains($html,'COM_MATEMATE_PROFILE_PEAK</th><td>'.round($peak))&&str_contains($html,'Chess960-ELO')&&str_contains($html,'COM_MATEMATE_PROVISIONAL');});
         S::setTournamentFlag($u,'published',1);
         check('Completed unrated event moves into finished tab before manual archival',function()use($u){
@@ -328,7 +329,9 @@ PY;
         check('Completed rated event refuses privileged correction and preserves results and ratings',function()use($renderer,$adminController,$controller){global $db;$pool=[];for($i=0;$i<4;$i++)$pool[]=S::savePlayer(['first_name'=>'Rating'.$i,'last_name'=>'Correction','tandem_elo'=>1500,'active'=>1]);$tid=createEvent('auto',1);S::addParticipants($tid,$pool);seedMatches($tid,array_slice($pool,0,2),array_slice($pool,2,2),[true]);S::setTournamentFlag($tid,'published',1);S::finalizeTournament($tid);$m=S::matches($tid)[0];$old=json_encode([S::matches($tid),S::tournamentPlayers($tid),S::standings($tid),array_map([S::class,'player'],$pool),$db->sql('SELECT * FROM #__matemate_rating_history WHERE tournament_id=?',[$tid])['rows']]);try{S::setMatchResult((int)$m->id,(int)$m->team2_id,1,true,$tid,(int)$m->team1_id,true);return false;}catch(RuntimeException $e){if(!str_contains($e->getMessage(),'abgeschlossener Turniere'))return false;}Factory::$rights=['*'];$html=$renderer->render('tournament',$tid);$admin=(new \MateMate\Component\MateMate\Administrator\Service\AdminRenderer())->render('tournaments',$tid);if(str_contains($html,'value="correct_result"')||str_contains($admin,'value="correct_result"')||str_contains($html,'Korrigieren:')||str_contains($admin,'Korrigieren:'))return false;Factory::$post=['matemate_task'=>'correct_result','tournament_id'=>$tid,'match_id'=>(int)$m->id,'winner_team_id'=>(int)$m->team2_id,'expected_winner'=>(int)$m->team1_id];Factory::$messages=[];$controller->display();Factory::$post=[];if(end(Factory::$messages)[1]!=='error')return false;Factory::$post=['matemate_task'=>'correct_result','return_view'=>'tournaments','return_id'=>$tid,'match_id'=>(int)$m->id,'winner_team_id'=>(int)$m->team2_id,'expected_winner'=>(int)$m->team1_id];Factory::$messages=[];$adminController->display();Factory::$post=[];return end(Factory::$messages)[1]==='error'&&$old===json_encode([S::matches($tid),S::tournamentPlayers($tid),S::standings($tid),array_map([S::class,'player'],$pool),$db->sql('SELECT * FROM #__matemate_rating_history WHERE tournament_id=?',[$tid])['rows']]);});
         check('Completed published unrated archive rejects privileged correction; no Elo changes',function()use($controller,$renderer,$ids){$tid=createEvent('unrated',1);$pool=array_slice($ids,0,4);S::addParticipants($tid,$pool);seedMatches($tid,array_slice($pool,0,2),array_slice($pool,2,2),[true]);S::setTournamentFlag($tid,'published',1);S::finalizeTournament($tid);S::setTournamentFlag($tid,'archived',1);$m=S::matches($tid)[0];$elo=S::player($pool[0])->tandem_elo;Factory::$rights=['matemate.correct'];Factory::$post=['matemate_task'=>'correct_result','tournament_id'=>$tid,'match_id'=>(int)$m->id,'winner_team_id'=>(int)$m->team2_id,'expected_winner'=>(int)$m->team1_id];Factory::$messages=[];$controller->display();Factory::$post=[];return end(Factory::$messages)[1]==='error'&&(int)S::matches($tid)[0]->winner_team_id===(int)$m->team1_id&&S::player($pool[0])->tandem_elo===$elo&&(int)S::tournament($tid)->archived===1&&!str_contains($renderer->render('tournament',$tid),'value="correct_result"');});
         check('Admin historical permission is separate from edit rights',function()use($adminController,$public,$firstMatch,$left,$right){$post=function()use($adminController,$public,$firstMatch,$left,$right){Factory::$messages=[];Factory::$post=['matemate_task'=>'correct_result','return_view'=>'tournaments','return_id'=>$public,'match_id'=>(int)$firstMatch->id,'winner_team_id'=>$right,'expected_winner'=>$left];$adminController->display();Factory::$post=[];return end(Factory::$messages)[1]??'';};Factory::$rights=['core.manage','core.edit'];if($post()!=='error')return false;Factory::$rights=['core.manage','matemate.correct'];return $post()==='message'&&(int)S::matches($public)[0]->winner_team_id===$right;});
-        check('Nickname-only control appears for new and existing tournaments',function()use($public){Factory::$rights=['core.manage','core.edit'];$html=(new \MateMate\Component\MateMate\Administrator\Service\AdminRenderer())->render('tournaments',$public);return str_contains($html,'id="new_nickname_only"')&&str_contains($html,'id="edit_nickname_only"')&&str_contains($html,'value="change_nickname_only"');});
+        check('Nickname-only control appears for new and existing tournaments',function()use($public){Factory::$rights=['core.manage','core.edit'];$html=(new \MateMate\Component\MateMate\Administrator\Service\AdminRenderer())->render('tournaments',$public);$prev=Factory::$request;Factory::$request['kind']='tandem';
+            try{$create=(new \MateMate\Component\MateMate\Administrator\Service\AdminRenderer())->render('tournaments');}finally{Factory::$request=$prev;}
+            return str_contains($create,'id="new_nickname_only"') && !str_contains($html,'id="new_nickname_only"')&&str_contains($html,'id="edit_nickname_only"')&&str_contains($html,'value="change_nickname_only"');});
         // Reproduce the reported 11-player round: two matches and three byes.
         check('Two-result MonsterDYP round closes only after the final result and finalizes Elo',function()use($db){
             $pool=[];
@@ -1027,6 +1030,49 @@ PY;
         check('New rated tandem and Chess960 events choose independent engines',function(){
             return S::tournament(S::createTournament(['title'=>'OS','format'=>'monster_dyp'],1))->rating_mode==='openskill'
                 && S::tournament(S::createTournament(['title'=>'G2','format'=>'single_swiss','discipline'=>'960','rating_mode'=>'auto'],1))->rating_mode==='glicko2';
+        });
+        check('RC4 fixed pairs withdraw together and Monster-DYP excludes only the player',function(){
+            foreach(['swiss_fixed','monster_dyp'] as $format){
+                $tid=S::createTournament(['title'=>'Withdrawal team','format'=>$format,'rounds'=>2,'rating_mode'=>'unrated'],1);
+                $pool=array_slice(array_map('intval',array_column(S::players(true),'id')),0,12);
+                S::addParticipants($tid,$pool);
+                if($format==='swiss_fixed') foreach(array_chunk($pool,2) as [$a,$b]) S::createFixedTeam($tid,$a,$b);
+                S::nextRound($tid);
+                foreach(S::matches($tid) as $m) S::setMatchResult((int)$m->id,(int)$m->team1_id,1,true,$tid);
+                S::withdrawPlayer($tid,$pool[0],1,\MateMate\Component\MateMate\Administrator\Shared\Withdrawal::revision(S::tournament($tid)),'test',1);
+                $out=array_slice($pool,0,$format==='swiss_fixed'?2:1);
+                $rid=S::nextRound($tid);
+                $seen=array_column(S::individualByes($rid),'player_id');
+                foreach(S::matches($tid,$rid) as $m) array_push($seen,$m->t1p1,$m->t1p2,$m->t2p1,$m->t2p2);
+                if(array_intersect($out,$seen) || count($seen)<8)return false;
+            }
+            return true;
+        });
+        check('RC4 withdrawal after draw, undo, stale revision, future Swiss and 960 rounds',function(){
+            foreach(['rapid','960'] as $discipline){
+                $tid=S::createTournament(['title'=>'Withdrawal','format'=>'single_swiss','discipline'=>$discipline,'rounds'=>3],1);
+                $pool=[];
+                for($i=0;$i<6;$i++) $pool[]=S::savePlayer(['first_name'=>'Withdraw'.$discipline.$i,'last_name'=>'Trial','active'=>1]);
+                S::addParticipants($tid,$pool);
+                S::nextRound($tid,false,0,'random');
+                $first=S::singleGames($tid);
+                $id=$pool[0];
+                $revision=fn()=>\MateMate\Component\MateMate\Administrator\Shared\Withdrawal::revision(S::tournament($tid));
+                $old=$revision();
+                S::withdrawPlayer($tid,$id,1,$old,'internal',1);
+                if(S::singleGames($tid)!=$first || count(S::activeParticipants($tid))!==5)return false;
+                try{S::withdrawPlayer($tid,$id,1,$old,'',1);return false;}catch(RuntimeException){}
+                try{S::setParticipantActive($tid,$id,true,1);return false;}catch(RuntimeException){}
+                S::withdrawPlayer($tid,$id,1,$revision(),'correction',1);
+                if(count(S::activeParticipants($tid))!==6)return false;
+                S::withdrawPlayer($tid,$id,1,$revision(),'final',1);
+                foreach($first as $game) S::setSingleResult($tid,(int)$game->id,'draw','',1,true);
+                $rid=S::nextRound($tid,false,1,'random');
+                foreach(S::singleGames($tid) as $g) if($g->round_id==$rid && in_array($id,[$g->white_id,$g->black_id])) return false;
+                if(in_array($id,array_column(S::individualByes($rid),'player_id')))return false;
+                try{S::withdrawPlayer($tid,$id,2,$revision(),'late',1);return false;}catch(RuntimeException){}
+            }
+            return true;
         });
     } catch(Throwable $e){++$failed;echo 'FAIL: fixture/service setup: '.$e->getMessage()."\n";}
     exit($failed?1:0);

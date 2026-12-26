@@ -29,6 +29,7 @@ final class TaskRights
             'save_opening'=>$id?'J01 J03':'J01 J02','delete_opening'=>'J01 J04',
             'create_tournament','create_consolation'=>'C02',
             'rename_event','change_nickname_only'=>'C03',
+            'change_position'=>'E18',
             'change_comment'=>'C03 E19 J05',
             'toggle_published','toggle_archived'=>'C05',
             'delete_tournament'=>MateMateService::tournament($tid)?->status==='planned'?'C06':'C07',
@@ -37,7 +38,7 @@ final class TaskRights
             'change_rating_mode'=>'C12','change_venue'=>'C14 I01',
             'change_event_details'=>'C10 C15','change_prizes'=>'C16',
             'add_participants'=>MateMateService::tournament($tid)?->status==='planned'?'D02':'D06',
-            'onsite_player'=>'D02 D03','remove_participant'=>'D04','set_participant_active'=>'D07',
+            'onsite_player'=>'D02 D03','remove_participant'=>'D04','set_participant_active'=>'D07','withdraw_player'=>'D08',
             'create_fixed_team','delete_team','randomize_teams','set_team_name'=>'D10',
             'change_seed'=>'D11','set_start_numbers'=>'D12',
             'generate_round'=>$post->getCmd('pairing_mode')==='manual'?'E03':'E02',
@@ -62,6 +63,7 @@ final class TaskRights
         if (in_array($task,['save_venue','status_venue','delete_venue'],true)) $scope=['venue'=>$id];
         if ($task==='change_ranking' && $post->getString('ranking_title')!=='') $codes.=' J07';
         if ($task==='create_tournament') {
+            if ($post->getCmd('discipline')==='960' && $post->getCmd('tournament_type')==='single') $codes.=' E18';
             $scope=Rights::central() && $post->getInt('youth_event')===1?['area'=>1]:[];
             if ($post->getInt('new_series')) self::demand($user,'G04',['series'=>$post->getInt('new_series')]);
             if (Rights::central()) {

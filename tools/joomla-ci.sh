@@ -82,7 +82,7 @@ wait "$server" || true
 trap - EXIT
 
 # Every released 1.1 RC must also become an upgrade base for the next candidate.
-for scenario in 1.0.7 1.1.0-rc.1 1.1.0-rc.2 active; do
+for scenario in 1.0.7 1.1.0-rc.1 1.1.0-rc.2 1.1.0-rc.3 active; do
   base=$scenario
   if [[ "$scenario" == active ]]; then base=1.1.0-rc.2; fi
   port=18081
@@ -93,6 +93,11 @@ for scenario in 1.0.7 1.1.0-rc.1 1.1.0-rc.2 active; do
     upgrade=$(mktemp -d)
     unzip -q "$site.zip" -d "$upgrade"
     prefix=rc1_
+  elif [[ "$base" == 1.1.0-rc.3 ]]; then
+    checksum=1ffdef79533e1285f7bc8901caf754346566c4678c38a039e7d8ecd7302c3796
+    upgrade=$(mktemp -d)
+    unzip -q "$site.zip" -d "$upgrade"
+    prefix=rc3_
   elif [[ "$base" == 1.1.0-rc.2 ]]; then
     checksum=0da8e271c85d98fdc44d3a2f211ff38cefe3eb733e7204be35ffa0cba1f34efa
     upgrade=$(mktemp -d)

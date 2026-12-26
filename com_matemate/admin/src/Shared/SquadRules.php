@@ -65,9 +65,24 @@ final class SquadRules
         return compact('block','review','warning','used','limit','dates');
     }
 
+    public static function preserves(array $roster,array $ids):bool
+    {
+        $i=0;
+        foreach($roster as $id=>$row){
+            if(!empty($row['protected']) && (int)($ids[$i]??0)!==(int)$id) return false;
+            $i++;
+        }
+        return true;
+    }
+
+    public static function internal(array $p): bool
+    {
+        return $p['active'] && $p['member'];
+    }
+
     public static function overlap(array $a,array $b): bool
     {
-        if (!empty($a['roundKey']) && $a['roundKey']===($b['roundKey']??'')) return true;
+        if (($a['group']??null)===($b['group']??null) && !empty($a['roundKey']) && $a['roundKey']===($b['roundKey']??'')) return true;
         $start=static fn($x)=>strtotime($x['date'].' '.$x['time'].' UTC');
         return $start($a)<$start($b)+60*($b['duration']??360) && $start($b)<$start($a)+60*($a['duration']??360);
     }

@@ -7,9 +7,38 @@
 [data-squads] .mm-team-scroll { overflow:auto; max-height:60vh }
 [data-squads] .mm-team-scroll td { min-width:10rem }
 [data-squads] .mm-team-scroll th:first-child { position:sticky; left:0; min-width:9rem; background:var(--body-bg,Canvas) }
-[data-squads] [data-person]:not([hidden]) { display:flex; align-items:center; flex-wrap:wrap; gap:.6rem; padding:.5rem; border-bottom:1px solid currentColor }
+[data-squads] div[data-person]:not([hidden]) { display:flex; align-items:center; flex-wrap:wrap; gap:.6rem; padding:.5rem; border-bottom:1px solid currentColor }
 [data-squads] [data-person]>label:last-child { max-width:7rem; margin-inline-start:auto }
 @media print {
     [data-squads] :is(nav,button,label,form), [data-squads] label:not(:has(:checked))+.mm-team-contact { display:none }
     [data-squads] article { break-inside:avoid }
+}
+
+[data-squads] .mm-tabs {display:flex;flex-wrap:wrap;gap:.45rem}
+[data-squads] .mm-tabs a:is(:link,:visited) {background:#e2ecf8;color:#14243b;border:1px solid #57677b;padding:.55rem;border-radius:.4rem}
+[data-squads] .mm-tabs a.btn-primary:is(:link,:visited),
+[data-squads] .mm-tabs a:is(:hover,:focus-visible) {background:#123b73;color:#fff}
+[data-squads] :focus-visible {outline:3px solid currentColor;outline-offset:3px}
+[data-squads] [data-team] {min-height:4rem;padding:0;list-style:none}
+[data-squads] [data-team] li {border-bottom:1px solid currentColor;padding:.45rem}
+[data-squads] [data-plan] .mm-team-grid {align-items:start}
+[data-squads] [data-picker] td {min-width:5rem}
+@media print {
+    [data-squads] form[data-op=planning] {display:block}
+    [data-squads] :is([data-unused],select) {display:none}
+}
+
+[data-squads] [data-drag] {cursor:grab;display:inline-block;font-size:1.4rem;line-height:1.2;padding:.25rem;user-select:none}
+[data-squads] [data-team] li :is(label,button,select) {margin-inline-start:.35rem}
+[data-squads] [data-team] li select {max-width:90%}
+@media print {[data-squads] [data-drag]{display:none}}
+
+[data-squads] h2 a:is(:visited,:link){color:inherit;text-decoration:underline}
+[data-squads] .mm-team-scroll th {white-space:normal}
+[data-squads] [data-slot] label {font-size:0;display:block}
+[data-squads] [data-slot] select {font-size:1rem}
+@media (max-width:575px) {
+    [data-squads] .mm-team-scroll th:first-child {min-width:6rem;width:6rem}
+    [data-squads] .mm-team-scroll table:not([data-picker]) td {min-width:9rem}
+    [data-squads] .mm-team-scroll table:not([data-picker]) th {max-width:11rem}
 }

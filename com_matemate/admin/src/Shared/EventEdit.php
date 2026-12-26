@@ -126,7 +126,10 @@ trait EventEdit
             $next->expected_entries=PlayingDays::expectation($next,($single && self::isSingle($t)) || $keepTeams ? (int)$t->expected_entries:0);
             $next->rr_start_order=(self::isSingleRoundRobin($t) || self::isRoundRobin($t)) && (self::isSingleRoundRobin($next) || self::isRoundRobin($next))
                 && (($single && self::isSingle($t)) || $keepTeams)?$t->rr_start_order:null;
-            if ($discipline!=='opening') $next->opening_plan=null;
+            if ($discipline!==$t->discipline) {
+                if ($t->discipline==='960' && !empty(json_decode($t->opening_plan??'null',true)['released'])) throw new \DomainException('Chess960 · 🔒');
+                $next->opening_plan=$discipline==='960'?Chess960::create('round',-1,false):null;
+            }
             if (!$keepTeams) {
                 self::db()->setQuery("DELETE FROM #__matemate_teams WHERE tournament_id=$id AND round_id IS NULL")->execute();
             }

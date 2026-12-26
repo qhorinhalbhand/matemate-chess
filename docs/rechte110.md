@@ -1,4 +1,18 @@
-# Rechte und Einstellungen in MateMate Chess 1.1.0 RC3
+# Rechte und Einstellungen in MateMate Chess 1.1.0 RC4
+
+## Schnelleinrichtung
+
+1. Als Komponentenadministrator unter Einstellungen → Benutzer & Rechte → Benutzerzuordnung das Konto suchen. Für eine ganze Joomla-Gruppe die Gruppenzuordnung wählen. Für den Spielleiter die Rolle Spielleiter wählen. Sie gilt vereinsweit. Ausnahmen bei Bedarf unter Erweiterte Einschränkungen wählen.
+2. Vorschau prüfen, Entwurf speichern und Auswirkungen vor Aktivierung prüfen. Änderungen für alle Konten bestätigen. Unter Effektive Rechte mit dem vorgesehenen Konto kontrollieren. Für den Jugendwart den Bereich Jugend bewusst auswählen.
+3. Als Spielleiter die Saisonmeldung der gewünschten Mannschaft öffnen. Unter Mannschaftsführung Spieler und optional das zugehörige Joomla-Konto ausdrücklich auswählen. Namen und Benutzernamen kontrollieren. Bei aktiver MateMate-Verwaltung die automatischen Mannschaftsrechte für jede Person separat anhaken. Kontakt nur mit Freigabe speichern.
+4. Für kürzere Vertretungen eine getrennte Ernennung nur mit Vertretung anlegen. Beginn und Ende gelten einschließlich in UTC innerhalb der Saison. Die ernennende Person braucht O02 und O03. Die Delegation ist auf ihre eigenen Mannschaftsaufgaben und das Profil Mannschaftsführer begrenzt. Ein Joomla-Veto bleibt wirksam. Die Ernennung gilt ohne weiteren Rollenentwurf. Mit dem Konto Mannschaft und Saison unter Effektive Rechte gemeinsam prüfen.
+5. Für Wechsel oder Korrektur die entsprechende Ernennung bestätigen und beenden, dann neu zuordnen. Das beendet beide Funktionen einer gemeinsamen Ernennung. Andere Ernennungen und manuelle Rechte bleiben erhalten. Offene Meldungen erlauben nur eindeutige Spieler-Konto-Paare. Es gibt keine Namensautomatik.
+
+## Spielerkonten und Rücksicherung
+
+Unter Benutzer & Rechte → Spielerkonten das Joomla-Konto und das interne Profil auswählen, prüfen und bestätigen. Verknüpfungen gelten sofort, unabhängig von Rollenentwürfen. Sie erteilen keine Rechte. Für eine Korrektur die Verbindung lösen und neu anlegen. Die Ansicht zeigt Zeitpunkt und Bearbeiter für beide Schritte. Eine Person und ein Konto können jeweils nur einen Partner haben. Bei Konflikten auch die Ernennungen in offenen Saisonmeldungen prüfen. Deren Zuordnungen bleiben beim Lösen des allgemeinen Kontolinks erhalten.
+
+Lokale Sicherungen enthalten die Verknüpfung samt Protokoll (`club_records`, Typ `account`) und die Ernennung in den Mannschaftsdaten (Meldung, `leaders`) mit Konten, Freigaben, Einschränkungen und Protokoll. Die Rücksicherung prüft die Kontoidentität aktiver Verknüpfungen und offener Ernennungen. Bei Änderungen verlangt sie die ausdrückliche Wiederherstellung von Einstellungen und Rechten durch den Komponentenadministrator. Dabei können ältere Ernennungen erneut gelten. Vorher und nachher prüfen. Kein portabler Transfer.
 
 ## Abnahme vor dem Wechsel
 

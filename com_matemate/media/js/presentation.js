@@ -172,7 +172,14 @@
                 values.forEach((value,i) => {
                     const cell = row.insertCell();
                     cell.className = header.cells[i].className;
-                    cell.append(node('span', value));
+                    if (panel.position && window.mmDrawPosition) {
+                        cell.classList.add('mm960');
+                        const board=node('div','');
+                        board.dataset.diagram='';
+                        board.setAttribute('role','img');
+                        cell.append(board);
+                        window.mmDrawPosition(board,panel.position);
+                    } else cell.append(node('span', value));
                 });
             }
             if (!panel.rows.length) {

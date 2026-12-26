@@ -14,6 +14,14 @@ admin = base + "/administrator/index.php"
 tournaments = admin + "?option=com_matemate&view=tournaments"
 marker = "Event-" + uuid.uuid4().hex[:8]
 
+def verify_labels(current):
+    labels=current.locator(".matemate-admin, .matemate-public").first
+    expect(labels).to_be_visible()
+    exposed=labels.evaluate("""el=>[el.innerText,...Array.from(el.querySelectorAll('option,[placeholder],[aria-label],[title]'),
+        e=>[e.tagName==='OPTION'?e.textContent:'',e.placeholder,e.title,e.getAttribute('aria-label')].join(' '))].join(' ')""")
+    keys=re.findall(r'COM_MATEMATE_[A-Z0-9_]+',exposed)
+    assert not keys, (current.url, sorted(set(keys)))
+
 with sync_playwright() as pw:
     browser = pw.chromium.launch()
     page = browser.new_page()
@@ -29,6 +37,12 @@ with sync_playwright() as pw:
     page.request.post(admin, form=fields, max_redirects=0)
 
 
+    page.goto(tournaments)
+    expect(page.locator("form[data-event-new]")).to_have_count(0)
+    page.locator('a[href*="kind=tandem"]').first.click()
+    expect(page.locator("form[data-event-new]")).to_be_visible()
+    expect(page.locator("select[name=status]")).to_have_count(0)
+    verify_labels(page)
     for discipline, mode, title, time, rounds in [
         ("rapid","single_swiss","PSV Triathlon Rapid","10+3","5"),
         ("tandem","monster_dyp","Monster-DYP","5+0","7"),
@@ -39,9 +53,25 @@ with sync_playwright() as pw:
         page.goto(tournaments+"&kind="+("tandem" if discipline=="tandem" else "single"))
         form=page.locator("form[data-event-new]")
         field=lambda key:form.locator('[name="'+key+'"]')
-        expect(form.locator('[data-event-section]')).to_have_count(8)
+        expect(form.locator('[data-event-section]')).to_have_count(11)
         if discipline!="tandem":
             field("discipline").select_option(discipline)
+        if discipline=="960":
+            field("mode960").select_option("manual")
+            expect(form.locator('[data-square="a1"]')).to_have_attribute("data-piece","R")
+            expect(form.locator('[data-square="e8"]')).to_have_attribute("data-piece","k")
+            field("confirm960").check()
+            form.locator('[data-step="1"]').click()
+            expect(field("position960")).to_have_value('519')
+            expect(field("confirm960")).not_to_be_checked()
+            form.locator('[data-step="-1"]').click()
+            expect(field("position960")).to_have_value("518")
+            field("position960").fill("0")
+            expect(form.locator('[data-square="a1"]')).to_have_attribute("data-piece","B")
+            field("confirm960").check()
+            field("published").check()
+            # This browser fixture leaves rounds open and must not reserve existing test players' ratings.
+            form.locator('input[name=rating_mode][value=unrated]').check()
         field("format").select_option(mode)
         field("title").fill(title+" "+marker)
         field("event_date").fill("2092-06-05")
@@ -68,6 +98,7 @@ with sync_playwright() as pw:
                         form.screenshot(path=os.environ["MM_QA_SCREENSHOTS"]+f"/event-{width}-{theme}.png")
         expect(form.locator("[data-review]")).to_contain_text("2092-06-06 00:15")
         expect(form.locator("[data-review]")).to_contain_text(time)
+        verify_labels(page)
         form.locator('button.btn-primary').last.click()
         page.wait_for_url(re.compile(r"view=tournaments&id=\d+"))
         edit=page.locator("form:has([value=change_event_details])")
@@ -75,6 +106,78 @@ with sync_playwright() as pw:
         expect(edit.locator("[name=event_time]")).to_have_value("23:45")
         if discipline=="blitz":
             expect(edit.locator("[name=age_group]")).to_have_value("18")
+        verify_labels(page)
+        if discipline=="960":
+            tid=re.search(r"[?&]id=(\d+)",page.url).group(1)
+            public=base+"/index.php?option=com_matemate&view=tournament&id="+tid
+            picker=page.locator('[data-picker="participants"]')
+            for i in range(4):
+                picker.locator('input[name="player_ids[]"]:visible').nth(i).check()
+            picker.locator('[data-action=add]').click()
+            draw=page.locator('form:has([value="generate_round"])').first
+            expect(draw).to_be_visible()
+            for box in draw.locator('[name=confirm_schedule]').all():
+                box.check()
+            draw.locator("button.btn-primary").click()
+            expect(page.locator(".matemate-round"),page.locator("#system-message-container").inner_text()).to_have_count(3)
+            guest.goto(public)
+            verify_labels(guest)
+            expect(guest.locator('.matemate-round')).to_have_count(3)
+            for secret in ('BBQNNRKR','bbqnnrkr','opening_plan','data-position=','Chess960 #0'):
+                assert secret not in guest.content(),secret
+            release=page.locator('form:has([name=op960][value=publish])')
+            release.evaluate("el=>{for(let p=el;p;p=p.parentElement) if(p.tagName==='DETAILS') p.open=true}")
+            release.locator('[name=confirm960]').check()
+            stale=release.evaluate('form=>Object.fromEntries(new FormData(form))')
+            release.locator('[name=op960]').click()
+            expect(page.locator(".matemate-round .mm960 figcaption")).to_have_count(3)
+            page.request.post(page.url,form=dict(stale,op960="set",position960="518"),max_redirects=0)
+            page.reload()
+            expect(page.locator(".matemate-round .mm960 figcaption").first).to_contain_text("#0")
+            guest.reload()
+            expect(guest.locator(".matemate-round .mm960 figcaption")).to_have_count(3)
+            expect(guest.locator('[data-square="a8"]').first).to_have_attribute("data-piece","b")
+            verify_labels(guest)
+            director=browser.new_page(viewport={"width":1366,"height":768})
+            director.on("pageerror",lambda error: errors.append(str(error)))
+            site=base+"/index.php"
+            director.goto(site+"?option=com_users&view=login")
+            fields=director.locator('form:has(input[name="username"])').first.locator('input[type=hidden]').evaluate_all(
+                "els=>Object.fromEntries(els.map(e=>[e.name,e.value]))")
+            fields.update(username=os.environ["MM_QA_USER"],password=os.environ["MM_QA_PASSWORD"],
+                          task="user.login",option="com_users")
+            director.request.post(site+"?option=com_users&task=user.login",form=fields,max_redirects=0)
+            manage=site+"?option=com_matemate&view=manage&id="+tid
+            director.goto(manage)
+            verify_labels(director)
+            expect(director.locator(".matemate-round .mm960 figcaption")).to_have_count(3)
+            director.locator(".mm-event-times > summary").click()
+            times=director.locator(".mm-event-times form")
+            expect(times.locator('[name="event_time"]')).to_have_value("23:45")
+            times.locator('[name="time_control"]').fill("10+3")
+            with director.expect_navigation():
+                times.locator('button.btn-primary').last.click()
+            expect(times.locator('[name="time_control"]')).to_have_value("10+3")
+            expect(director.locator(".matemate-round .mm960 figcaption").first).to_contain_text("#0")
+            director.goto(manage+"&presentation=1")
+            expect(director.locator('.mm-screen [data-square="a8"]').first).to_have_attribute("data-piece","b",timeout=12000)
+            if os.environ.get("MM_QA_SCREENSHOTS"):
+                director.screenshot(path=os.environ["MM_QA_SCREENSHOTS"]+"/screen960.png")
+                guest.locator('.matemate-round .mm960').first.screenshot(path=os.environ["MM_QA_SCREENSHOTS"]+"/round960.png")
+            director.close()
+            export=page.locator('form:has(input[value=event_document])')
+            request=export.evaluate("f=>Object.fromEntries(new FormData(f))")
+            for key in ("K02","K03","K04","K05","K08","K11","K12","K14"):
+                response=page.request.post(page.url,form=dict(request,document=key),max_redirects=0)
+                assert response.status==200 and "no-store" in response.headers["cache-control"],key
+                paper=browser.new_page()
+                paper.set_content(response.text())
+                expect(paper.locator("h1")).to_contain_text(marker)
+                if key in ("K12","K14"):
+                    expect(paper.locator("table.board")).to_have_count(3)
+                assert paper.pdf(format="A4", print_background=True).startswith(b"%PDF-")
+                paper.close()
+            print("PASS private Chess960, release, stale update, management and projector")
         print("PASS",title)
     page.goto(admin+"?option=com_matemate&view=templates")
     page.locator('a[href*="edit=new"]').first.click()
@@ -84,7 +187,7 @@ with sync_playwright() as pw:
     editor.locator("[name=discipline]").select_option("rapid")
     editor.locator("button.btn-primary").click()
     expect(page.locator("tbody tr").filter(has_text=marker)).to_have_count(1)
-    page.goto(tournaments)
+    page.goto(tournaments+'&kind=tandem')
     template=page.locator("details").filter(has=page.locator("summary").filter(has_text=marker)).last
     template.evaluate("el=>{for(let p=el;p;p=p.parentElement) if(p.tagName==='DETAILS') p.open=true}")
     editor=template.locator("form[data-mm-pattern]")
