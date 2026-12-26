@@ -158,3 +158,5 @@ Für Tandem zwei feste Partner selbst zusammenstellen (BYP) oder ein einziges Ma
 Bei der Tabellenkonfiguration die gewünschten Kriterien aktivieren und ordnen, Informationsspalten gesondert markieren. Zum Speichern einen Vorlagennamen vergeben. Beim Anwenden wird eine kompatible Vorlage in das Turnier kopiert. Für abweichende Duellregeln eine Vorlage auf die Zielphase kopieren und vor dem Start kontrollieren. Nach Ergebniskorrekturen bedingte Termine und Kalenderdatei neu prüfen.
 
 [Berger-Profil und Veranstaltercheckliste](strict-rc4.md) · [Abnahme](tests-rc4.md)
+
+[RC4 · Datenmodell und Übertragung](praxis-114.md) · [Vereinsabnahme](abnahme-114.md)

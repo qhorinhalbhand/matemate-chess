@@ -87,7 +87,13 @@ with sync_playwright() as pw:
             row.first.evaluate("el=>el.scrollIntoView({block:'center',behavior:'instant'})")
             row.nth(1).locator('button').first.press('Enter')
             assert row.first.get_attribute('data-id')==group[1]
-            row.first.locator('[data-drag]').drag_to(row.nth(2))
+            # Target the grip, not a native select or text inside the row.
+            row.first.locator('[data-drag]').hover()
+            page.mouse.down()
+            target=row.nth(2).locator('[data-drag]')
+            target.hover()
+            target.hover()  # second mousemove triggers dragover on Chromium/Linux
+            page.mouse.up()
             assert row.first.get_attribute('data-id')==group[0]
             row.first.locator('[data-lock]').check()
             plan.locator('[data-suggest]').click()

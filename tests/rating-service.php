@@ -1031,6 +1031,23 @@ PY;
             return S::tournament(S::createTournament(['title'=>'OS','format'=>'monster_dyp'],1))->rating_mode==='openskill'
                 && S::tournament(S::createTournament(['title'=>'G2','format'=>'single_swiss','discipline'=>'960','rating_mode'=>'auto'],1))->rating_mode==='glicko2';
         });
+        check('RC4 fixed pairs withdraw together and Monster-DYP excludes only the player',function(){
+            foreach(['swiss_fixed','monster_dyp'] as $format){
+                $tid=S::createTournament(['title'=>'Withdrawal team','format'=>$format,'rounds'=>2,'rating_mode'=>'unrated'],1);
+                $pool=array_slice(array_map('intval',array_column(S::players(true),'id')),0,12);
+                S::addParticipants($tid,$pool);
+                if($format==='swiss_fixed') foreach(array_chunk($pool,2) as [$a,$b]) S::createFixedTeam($tid,$a,$b);
+                S::nextRound($tid);
+                foreach(S::matches($tid) as $m) S::setMatchResult((int)$m->id,(int)$m->team1_id,1,true,$tid);
+                S::withdrawPlayer($tid,$pool[0],1,\MateMate\Component\MateMate\Administrator\Shared\Withdrawal::revision(S::tournament($tid)),'test',1);
+                $out=array_slice($pool,0,$format==='swiss_fixed'?2:1);
+                $rid=S::nextRound($tid);
+                $seen=array_column(S::individualByes($rid),'player_id');
+                foreach(S::matches($tid,$rid) as $m) array_push($seen,$m->t1p1,$m->t1p2,$m->t2p1,$m->t2p2);
+                if(array_intersect($out,$seen) || count($seen)<8)return false;
+            }
+            return true;
+        });
         check('RC4 withdrawal after draw, undo, stale revision, future Swiss and 960 rounds',function(){
             foreach(['rapid','960'] as $discipline){
                 $tid=S::createTournament(['title'=>'Withdrawal','format'=>'single_swiss','discipline'=>$discipline,'rounds'=>3],1);

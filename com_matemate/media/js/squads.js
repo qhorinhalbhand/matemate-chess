@@ -171,7 +171,12 @@ for (const root of document.querySelectorAll('[data-squads]')) {
             handle.title=de?'Zum Verschieben ziehen':'Drag to move';
             row.prepend(handle);
             row.append(label);
-            row.ondragstart=()=>dragged=row;
+            handle.draggable=true;
+            row.ondragstart=event=>{
+                dragged=row;
+                event.dataTransfer.effectAllowed='move';
+                event.dataTransfer.setData('text/plain',row.dataset.id);
+            };
             row.ondragend=()=>dragged=null;
             const target=document.createElement('select');
             target.setAttribute('aria-label',de?'Verschieben':'Move');

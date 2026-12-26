@@ -59,3 +59,5 @@ Für 1.0.7 gelten Joomla 6 ab 6.2.2, PHP ab 8.5.0, MySQL ab 8.0.13 mit InnoDB. D
 Developed at Chess department of PSV Duisburg 1920 e.V. · Built by chess players, for chess players.
 
 Aus der Vereinssoftware „Power Chess and Tandem Tournament-Companion“ entstand MateMate Chess. Die Beta-Historie bleibt im Git-Verlauf erhalten. [GPL-2.0-or-later](LICENSE.txt), [MIT-Hinweis zur OpenSkill-Portierung](com_matemate/LICENSE-OpenSkill.txt).
+
+[RC4 · Datenmodell und Übertragung](docs/praxis-114.md) · [Vereinsabnahme](docs/abnahme-114.md)

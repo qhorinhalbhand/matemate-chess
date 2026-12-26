@@ -827,6 +827,11 @@ class AdminRenderer
         }
         $html.=$this->prizeControls($t).$this->eventControls($t).$this->prizeResults($t);
         if ($edit) $html.=$this->seedEditor($t);
+        if ($rounds && $t->status==='active' && !\MateMate\Component\MateMate\Administrator\Shared\Withdrawal::supported($t,$rounds)) {
+            $html.='<p>'.(str_starts_with(Factory::getApplication()->getLanguage()->getTag(),'de')
+                ?'Kein automatischer Rücktritt bei festem Spielplan, Sonderregeln oder nach der letzten Auslosung. Bereits ausgeloste Partien einzeln nach dem Regelwerk behandeln.'
+                :'Automatic withdrawal is unavailable for fixed schedules, special rules or after the last draw. Resolve drawn games individually under the tournament rules.').'</p>';
+        }
         $html.='<h3>Teilnehmer</h3><p>'.S::h(ParticipantInfo::summary($t,$participants,ParticipantInfo::selectRound($t,$rounds,0))).'</p><div class="table-responsive"><table class="table table-sm"><thead><tr><th>'.Text::_('COM_MATEMATE_SCREEN_NUMBER').'</th><th>Spieler/-in</th><th>'.Ratings::seedLabel($t).' bei Anmeldung</th></tr></thead><tbody>';
         foreach(array_values($participants) as $index=>$p){
             $pid=(int)$p->player_id;$active=(int)$p->tournament_active===1;
