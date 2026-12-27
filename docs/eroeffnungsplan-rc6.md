@@ -2,7 +2,7 @@
 
 ## Einrichten
 
-Ein Einzelturnier mit der Disziplin Eröffnungsvorgabe und Schweizer System anlegen. Bei Doppelpartien gilt dieselbe Vorgabe für Hin- und Rückpartie. Die Auswahl „Eine Eröffnung für das gesamte Turnier“ bindet alle Runden an eine einzige Stellung. Bei einer Eröffnung je Runde ist der Wiederholungsschutz zuerst aktiv.
+Ein Einzelturnier mit der Disziplin Eröffnungsvorgabe und Schweizer System anlegen. Bei Doppelpartien gilt dieselbe Vorgabe für Hin- und Rückpartie. Die Auswahl „Ganzes Turnier“ bindet alle Runden an eine einzige Stellung. Bei einer Eröffnung je Runde ist der Wiederholungsschutz zuerst aktiv.
 
 Als Quelle stehen die gültigen Vereinseröffnungen, eine persönliche Auswahl daraus und ECO-Bereiche aus Verein oder mitgeliefertem Katalog zur Wahl. Mehrere Bereiche mit Komma trennen, beispielsweise `B20-B99, C00-C19, D06`. Die Suche filtert die Liste. Bereits gesetzte Häkchen bleiben auch außerhalb der Treffer erhalten. Ein Klick auf eine Zeile öffnet die Vorschau. Die erste Zahl zählt die ausgewählten Varianten, die zweite die verschiedenen Zielstellungen.
 
