@@ -62,11 +62,14 @@ trait RoundOperations
         return hash('sha256',json_encode([$tid,$rid,$state],JSON_THROW_ON_ERROR));
     }
 
-    private static function resultStarted(int $tid,int $rid): void
+    private static function resultStarted(int $tid,int $rid,?object $event=null): void
     {
         $r=array_column(self::rounds($tid),null,'id')[$rid]??null;
         self::roundGuard($r && !in_array($r->phase??'',['draft','confirmed'],true));
-        if (($r->phase??'')==='published') self::update('rounds',(object)['id'=>$rid,'phase'=>'running']);
+        if (($r->phase??'')==='published') {
+            self::update('rounds',(object)['id'=>$rid,'phase'=>'running']);
+            if ($event) self::release960($event);
+        }
     }
 
     public static function roundAction(int $tid,int $rid,string $op,string $rev,int $from,int $to,int $user): void
@@ -100,6 +103,7 @@ trait RoundOperations
                 if ((int)$item->id!==$rid && !($op==='publish' && ($item->phase??'')==='draft')) continue;
                 self::update('rounds',(object)['id'=>$item->id,'phase'=>$next,'edit_no'=>(int)($item->edit_no??0)+1]);
             }
+            if ($op==='publish' || $op==='start') self::release960($t);
         });
     }
 

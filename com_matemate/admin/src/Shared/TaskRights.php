@@ -61,9 +61,16 @@ final class TaskRights
         }
         if (in_array($task,['save_player','delete_player'],true)) $scope=[];
         if (in_array($task,['save_venue','status_venue','delete_venue'],true)) $scope=['venue'=>$id];
+        if ($task==='change_format' && (str_ends_with($post->getString('target_format'),':960')
+            || MateMateService::tournament($tid)?->discipline==='960')) $codes.=' E18';
+        if ($task==='change_position') {
+            $event=MateMateService::tournament($tid);
+            if (!$event || ($event->discipline??'')!=='960') throw new \RuntimeException('Chess960',403);
+            if (!$event->published) $codes.=' C01';
+        }
         if ($task==='change_ranking' && $post->getString('ranking_title')!=='') $codes.=' J07';
         if ($task==='create_tournament') {
-            if ($post->getCmd('discipline')==='960' && $post->getCmd('tournament_type')==='single') $codes.=' E18';
+            if ($post->getCmd('discipline')==='960') $codes.=' E18';
             $scope=Rights::central() && $post->getInt('youth_event')===1?['area'=>1]:[];
             if ($post->getInt('new_series')) self::demand($user,'G04',['series'=>$post->getInt('new_series')]);
             if (Rights::central()) {

@@ -39,6 +39,10 @@ class DisplayController extends BaseController
                 if (!Session::checkToken('post')) throw new \RuntimeException('Ungültiges Sicherheitstoken.');
                 $user = $app->getIdentity();
                 if ($user->guest) throw new \RuntimeException('Keine Berechtigung.');
+                if ($task==='registration_search' || $task==='registration_submit') {
+                    \MateMate\Component\MateMate\Administrator\Shared\RegistrationDesk::respond($app,$task,$input->post);
+                    return $this;
+                }
                 if ($task==='event_document') {
                     $tid=$input->post->getInt('return_id');
                     $event=Service::tournament($tid);

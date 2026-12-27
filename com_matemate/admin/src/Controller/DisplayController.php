@@ -38,6 +38,10 @@ class DisplayController extends BaseController
             $seriesId = $input->post->getInt('series_id', 0);
             try {
                 if (!Session::checkToken('post')) throw new \RuntimeException('Ungültiges Sicherheitstoken.');
+                if ($task==='registration_search' || $task==='registration_submit') {
+                    \MateMate\Component\MateMate\Administrator\Shared\RegistrationDesk::respond($app,$task,$input->post);
+                    return $this;
+                }
                 if ($task==='event_document') {
                     \MateMate\Component\MateMate\Administrator\Shared\Documents::send($app,$input->post);
                     return $this;

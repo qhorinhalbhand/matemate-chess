@@ -12,6 +12,7 @@ foreach (['de-DE','en-GB'] as $lang) {
 foreach(new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root)) as $file){
     if (!in_array($file->getExtension(),['php','ini','xml','js','sql','css','tsv'],true)) continue;
     $text=file_get_contents($file);
+    if ($file->getExtension()==='php' && preg_match('/Text::_\([\\x22\\x27]JPUBLISH[\\x22\\x27]/',$text)) $errors[]='Invalid Joomla key in '.$file;
     if (!mb_check_encoding($text,'UTF-8') || preg_match('/\x{fffd}|Ã[\x{80}-\x{bf}]|â€[œž™]|Â·/u',$text)) $errors[]=(string)$file;
 }
 if ($errors) throw new RuntimeException(implode("\n",$errors));

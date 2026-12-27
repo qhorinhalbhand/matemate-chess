@@ -158,6 +158,67 @@ final class CatalogService
             .' AND external_id='.$db->quote($id).' FOR UPDATE')->loadResult();
     }
 
+    /** Registration runs under the caller's tournament transaction. Never update a linked profile. */
+    public static function onsite(object $db,array $choice): int
+    {
+        $fail=static fn()=>throw new DomainException('COM_MATEMATE_REG_REVIEW');
+        $db->setQuery('SELECT source FROM #__matemate_catalog_status ORDER BY source FOR UPDATE')->loadObjectList();
+        $row=self::lockedRow($db,self::source($choice['source']),$choice['key']);
+        $ids=self::memberIdentities($db,$row);
+        if (!$ids) $fail();
+        $rows=[$row->source=>$row];
+        if (isset($ids['fide'])) {
+            $fide=$db->quote($ids['fide']);
+            $matches=$db->setQuery("SELECT * FROM #__matemate_catalog WHERE (source='dsb' AND fide_id=$fide)"
+                ." OR (source='fide' AND external_id=$fide) ORDER BY source LIMIT 3 FOR UPDATE")->loadObjectList();
+            foreach ($matches as $peer) {
+                if (!self::personalId($peer->source,$peer->external_id)
+                    || (isset($ids[$peer->source]) && $ids[$peer->source]!==$peer->external_id)) $fail();
+                $rows[$peer->source]=$peer;
+                $ids[$peer->source]=$peer->external_id;
+            }
+        }
+        ksort($rows);
+        if (!hash_equals(RegistrationDesk::revision(...array_values($rows)),$choice['revision'])) $fail();
+        $owner=0;
+        foreach ($ids as $source=>$id) {
+            $other=self::owner($db,self::source($source),$id);
+            if ($other && $owner && $owner!==$other) $fail();
+            $owner=$other ?: $owner;
+        }
+        if ($owner) {
+            $profile=$db->setQuery('SELECT * FROM #__matemate_players WHERE id='.$owner.' FOR UPDATE')->loadObject();
+            if (!$profile || !$profile->active) $fail();
+            foreach (self::links($owner) as $link) {
+                if (isset($ids[$link->source]) && $ids[$link->source]!==$link->external_id) $fail();
+            }
+            // Existing profiles and their other links require separate review by a player manager.
+            return $owner;
+        }
+        $data=['active'=>1,'membership_status'=>'guest','public_visibility'=>'hidden'];
+        foreach ($rows as $item) {
+            foreach (['first_name','last_name'] as $name) {
+                if (!trim($item->$name) || mb_strlen($item->$name)>120 || strip_tags($item->$name)!==$item->$name) $fail();
+            }
+            if (self::nameKey($item)!==self::nameKey($row)) $fail();
+            if (!empty($data['birth_year']) && $item->birth_year && $data['birth_year']!=$item->birth_year) $fail();
+            foreach (['first_name','last_name','club','birth_year','dwz','elo','rapid_elo','blitz_elo'] as $field) {
+                if ($item->$field && (empty($data[$field]) || in_array($field,self::ratingFields($item->source),true))) {
+                    $data[$field]=$item->$field;
+                }
+            }
+        }
+        $same=$db->setQuery('SELECT id FROM #__matemate_players WHERE first_name='.$db->quote($data['first_name'])
+            .' AND last_name='.$db->quote($data['last_name']).' LIMIT 1 FOR UPDATE')->loadResult();
+        if ($same) $fail();
+        $player=MateMateService::savePlayerRecord($data,0,$row->source);
+        foreach ($ids as $source=>$id) {
+            $db->setQuery('INSERT INTO #__matemate_catalog_links (player_id,source,external_id) VALUES ('
+                .$player.','.self::source($source).','.$db->quote($id).')')->execute();
+        }
+        return $player;
+    }
+
     public static function create(string $source, string $id, string $digest, string $first, string $last): int
     {
         $quoted = self::source($source);

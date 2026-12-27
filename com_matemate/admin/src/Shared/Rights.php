@@ -21,10 +21,10 @@ final class Rights
             if (count($fields)!==18 || isset($matrix[$code])) throw new \LogicException('Invalid permissions matrix');
             $roles=array_combine(range(1,15),array_slice($fields,3));
             $planned=in_array($code,['K09','K10','K13','K16'],true)
-                || in_array($code,['A02','C08','D05','F06','G09','G10'],true);
+                || in_array($code,['A02','C08','D05','G09','G10'],true);
             $matrix[$code]=compact('area','name','roles','planned');
         }
-        if (count($matrix)!==220) throw new \LogicException('Incomplete permissions matrix');
+        if (count($matrix)!==222) throw new \LogicException('Incomplete permissions matrix');
         return $rows=$matrix;
     }
 
@@ -65,7 +65,7 @@ final class Rights
                 'K'=>'core.edit',
                 'O'=>'matemate.organize',
                 'G','H','I'=>in_array($code,['H01','H02','I01'],true)?null:'matemate.organize',
-                'B','C','D','E','J'=>in_array($code,['B01','B02','B03','B04','B05','B13','B20','C01','J01','J06'],true)?null:'core.edit',
+                'B','C','D','E','J'=>in_array($code,['B01','B02','B03','B04','B05','B13','B20','D13','C01','J01','J06'],true)?null:'core.edit',
                 default=>null,
             },
         };
@@ -235,6 +235,7 @@ final class Rights
         if ($code==='N08' || ($code[0]==='O' && ($policy['version']??0)!==2)) return [];
         $bindings=$preview??self::bindings();
         if ($bindings===null) {
+            if (in_array($code,['D13','D14'],true)) return [];
             // Preserve legacy gates. Additional transfer and administration powers are opt-in.
             $ok=match($code[0]){
                 'L','M','N','O'=>false,

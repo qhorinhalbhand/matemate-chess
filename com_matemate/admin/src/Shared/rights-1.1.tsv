@@ -58,6 +58,8 @@ D09	Teilnehmer	Spieler austauschen	+	-	+	+	J	-	A	-	-	-	-	-	-	-	-
 D10	Teilnehmer	Teams zusammenstellen	+	-	+	+	J	-	A	-	-	-	-	-	-	-	-
 D11	Teilnehmer	Setzwertungen anpassen	+	-	+	+	J	-	A	-	-	-	-	-	-	-	-
 D12	Teilnehmer	Startnummern ändern	+	-	+	+	J	-	A	-	-	-	-	-	-	-	-
+D13	Teilnehmer	DSB und FIDE am Turnier durchsuchen	+	+	+	+	J	-	A	A	-	-	-	-	+	-	-
+D14	Teilnehmer	Katalogspieler am Turnier übernehmen	+	+	+	+	J	-	A	-	-	-	-	-	+	-	-
 E01	Durchführung	Starten	+	-	+	+	J	-	A	-	-	-	-	-	-	-	-
 E02	Durchführung	Automatisch paaren	+	-	+	+	J	-	A	-	-	-	-	-	-	-	-
 E03	Durchführung	Manuell paaren	+	-	+	+	J	-	A	-	-	-	-	-	-	-	-

@@ -40,7 +40,7 @@ with sync_playwright() as pw:
         res = page.request.post(admin+'?option=com_installer&task=install.install',multipart=form,max_redirects=0,timeout=90000)
         assert res.status in (200,302,303), res.status
         page.goto(dashboard)
-    assert page.locator('input[name=target]').count()==1
+    assert page.locator('input[name=target]').count()==(0 if os.environ.get('MM_QA_EMPTY')=='1' else 1)
     page.request.post(dashboard,form=dict(settings(),channel='rc'),max_redirects=0)
     page.goto(dashboard)
     assert page.locator('select[name=channel]').input_value()=='rc'
@@ -49,6 +49,12 @@ with sync_playwright() as pw:
         assert heading.startswith(f'Version {old} '), (old,heading)
     verify_original()
     upload()
+    if os.environ.get('MM_QA_EMPTY')=='1':
+        assert new in page.locator('.matemate-release summary').inner_text()
+        assert page.locator('select[name=channel]').input_value()=='rc'
+        print('PASS: empty installation updated from '+old+' to '+new)
+        browser.close()
+        sys.exit(0)
     verify_original()
     print('PASS: channel switch, active tournament still on '+old,flush=True)
     approval=fields('form:has(input[name=target])')

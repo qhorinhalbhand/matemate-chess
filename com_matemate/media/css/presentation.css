@@ -1,6 +1,11 @@
 .mm-controls { display:flex; flex-wrap:wrap; gap:.75rem; align-items:start; margin-block:1rem }
 .mm-controls label,.mm-controls button { display:inline-block; margin:.4rem }
 .mm-controls summary { cursor:pointer; padding:.45rem }
+.mm-columns > figure.mm960 { flex:none; margin:auto; text-align:center; color:var(--ink) }
+.mm-columns > figure.mm960 figcaption { color:var(--accent); font-size:1.2em; font-weight:bold; line-height:1.5 }
+.mm-screen .mm-columns [data-diagram] { margin:auto; max-width:100%; aspect-ratio:1 }
+.mm-screen .mm-columns .mm-no-axes { grid-template-columns:repeat(8,minmax(0,1fr)); grid-template-rows:repeat(8,minmax(0,1fr)) }
+.mm-screen .mm-columns .mm-no-axes .mm-axis { display:none }
 body:has(.mm-screen) { overflow:hidden }
 .mm-screen {
     --back:#071727; --ink:#f7fbff; --stripe:#132c43; --accent:#7de8d2;

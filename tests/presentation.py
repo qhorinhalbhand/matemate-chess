@@ -2,8 +2,8 @@
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 media = Path(__file__).resolve().parents[1] / 'com_matemate/media'
-style = (media/'css/presentation.css').read_text()
-script = (media/'js/presentation.js').read_text()
+style = (media/'css/diagram.css').read_text(encoding="utf-8") + (media/'css/presentation.css').read_text(encoding="utf-8")
+script = (media/'js/diagram.js').read_text(encoding="utf-8") + (media/'js/presentation.js').read_text(encoding="utf-8")
 rows = [[i, 'Name One (1) + Name Two (2)', 'Name Three (3) + Name Four (4)', '…'] for i in range(1,151)]
 pairs = dict(title='Paarungen', head=['Nr.', 'Team 1', 'Team 2', 'Erg.'], rows=rows)
 ranking = dict(title='Rangliste', head=['#', 'Name', 'Pkt.'], rows=[[1, 'Name', 3]])
@@ -137,6 +137,25 @@ with sync_playwright() as pw:
     state.update(revision='e',title='Updated')
     page.wait_for_selector('text=Updated',timeout=6000)
     assert page.locator('output').inner_text()==before and before.startswith('2 / ')
+    state.update(scene='pairs960',revision='960',panels=[pairs],board=dict(number=869,
+        position='qrbbkrnn/pppppppp/8/8/8/8/PPPPPPPP/QRBBKRNN'))
+    page.wait_for_selector('figure svg',timeout=6500)
+    for w,h in [(1280,720),(1920,1080),(3840,2160),(375,812)]:
+        page.set_viewport_size(dict(width=w,height=h))
+        page.wait_for_function("""() => {
+            const rect=document.querySelector('[data-diagram]').getBoundingClientRect();
+            return rect.width >= Math.min(innerHeight * .66,innerWidth * .85) &&
+                rect.bottom <= document.querySelector('footer').getBoundingClientRect().top &&
+                rect.right<=innerWidth && rect.left>=0 && Math.abs(rect.width-rect.height)<1;
+        }""")
+        assert page.locator('figure svg').count()==32
+        if w>=1280:
+            page.keyboard.press('ArrowRight')
+            assert page.locator('figure').is_visible() and page.locator('table').is_visible()
+            page.keyboard.press('ArrowLeft')
+    state.update(scene='position',revision='960b',panels=[])
+    page.wait_for_function("document.querySelector('output').textContent==='1 / 1'",timeout=6500)
+    assert page.locator('figure').is_visible() and not page.locator('table').count()
     status=503
     page.wait_for_selector('text=stale',timeout=6000)
     status=200
@@ -144,6 +163,7 @@ with sync_playwright() as pw:
     status=403
     page.wait_for_selector('text=denied',timeout=6000)
     assert not page.locator('table').count()
+    assert not page.locator('figure').count()
     assert not page.locator('header img:visible').count()
     browser.close()
     print('PASS: large display, paging, combined results, reconnect and access loss')

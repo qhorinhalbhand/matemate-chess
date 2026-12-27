@@ -43,3 +43,43 @@ ensure960(C::prepare($t,[1,2,3])===$t->opening_plan && C::releases($t)===[]);
 $t->opening_plan=C::change($t,1,'publish',0,[]);
 ensure960(C::published($t,1)===C::published($t,3) && C::published($t,1)!==null);
 echo "960 OK\n";
+
+// https://chess.hu/wp-content/uploads/2023/07/chess960-starting-positions.pdf#page=6
+ensure960(C::rank(869)==='QRBBKRNN');
+$t->opening_plan=C::create('round',518,true);
+$plan=json_decode($t->opening_plan,true);
+ensure960($plan['numbers']===[] && $plan['publication']==='pairs' && $plan['unique'] && !$plan['exclude518']);
+$rounds=[];
+foreach ([869,0,518,959] as $i=>$n) {
+    $rounds[]=(object)['round_no'=>$i+1,'phase'=>'draft','status'=>'open'];
+    $t->opening_plan=C::change($t,$i+1,'set',$n,[]);
+}
+ensure960(C::prepare($t,[1,2,3,4])===$t->opening_plan);
+ensure960(C::automatic($t,$rounds)===null);
+foreach ($rounds as $r) $r->phase='published';
+$t->opening_plan=C::automatic($t,$rounds);
+ensure960(C::releases($t)===[1=>869] && C::automatic($t,$rounds)===null);
+try { C::change($t,2,'publish',0,$rounds); throw new Exception('Future position'); } catch (DomainException) {}
+$rounds[0]->status='completed';
+$t->opening_plan=C::automatic($t,$rounds);
+ensure960(C::releases($t)===[1=>869,2=>0]);
+$t->opening_plan=C::create('manual',869,true,'start');
+ensure960(C::automatic($t,$rounds)===null);
+$rounds[1]->phase='running';
+$t->opening_plan=C::automatic($t,$rounds);
+ensure960(C::published($t,2)===869);
+$t->opening_plan='{"mode":"round","numbers":{"1":0,"2":869},"released":{"1":true},"revision":3}';
+ensure960(C::automatic($t,$rounds)===null && C::releases($t)===[1=>0]);
+foreach ([869,0,518,959] as $remaining) {
+    $plan['numbers']=array_combine(range(1,959),array_diff(range(0,959),[$remaining]));
+    $plan['released']=[1=>true];
+    $t->opening_plan=json_encode($plan);
+    $t->opening_plan=C::prepare($t,[960]);
+    ensure960(json_decode($t->opening_plan,true)['numbers'][960]===$remaining);
+    try { C::prepare($t,[961]); throw new Exception('Exhaustion'); } catch (DomainException) {}
+}
+$t->opening_plan=C::create('round',-1,false,'pairs',true,true);
+$t->opening_plan=C::prepare($t,range(1,959));
+$draw=json_decode($t->opening_plan,true)['numbers'];
+ensure960(count(array_unique($draw))===959 && !in_array(518,$draw,true));
+echo "960 lifecycle OK\n";
