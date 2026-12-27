@@ -7,6 +7,9 @@ foreach (['de-DE','en-GB'] as $lang) {
         $keys[$lang][$app]=array_keys($ini);
         foreach (array_diff($keys['de-DE'][$app],$keys[$lang][$app]) as $key) $errors[]="$lang $app $key";
     }
+    foreach(['FILTER_ACTIVE','FILTER_PLANNED','FILTER_COMPLETED','ROUND_DRAFT','ROUND_PUBLISHED','ROUND_RUNNING','ROUND_ENDED','ROUND_CONFIRMED'] as $name){
+        if(!in_array('COM_MATEMATE_'.$name,$keys[$lang][''],true)) $errors[]="Frontend $lang $name";
+    }
     foreach(array_diff($keys[$lang][''],$keys[$lang]['admin/']) as $key) $errors[]="Backend $lang $key";
 }
 foreach(new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root)) as $file){

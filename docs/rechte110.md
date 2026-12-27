@@ -57,3 +57,20 @@ Die 28 Aufgaben O01 bis O28 sind in der unveränderten Werksmatrix wirksam. Im b
 
 - `tests/team-rights.php` prüft die 15 Profile über 28 Aufgaben, fremde Bereiche, fehlende Geltungsbereiche, Gastzugriff, getrennte Aufträge und Widerruf. `tests/rights-panel.php` prüft Kopie, Aktivierung und letzten Widerruf mit Testdoubles.
 - `tests/integration/role-scenarios.py` und die zugehörige PHP-Hilfe sind für die isolierte Joomla-Installation in CI vorgesehen. Dort wird eine Mannschaftsführervorlage kopiert, O09 entfernt und O28 im Gruppenauftrag ausgenommen. Ein mobiles Frontendkonto speichert eine Verfügbarkeit. Nach externem Gruppenwechsel muss derselbe Browser beim erneuten Absenden scheitern und die gespeicherte Verfügbarkeit unverändert bleiben. Die Ausführung ist anhand des betreffenden CI-Laufs nachzuweisen.
+
+## Vor-Ort-Anmeldung ab RC5
+
+Die 220 ursprünglichen Aufgaben bleiben erhalten. D13 und D14 ergänzen die Matrix auf 222 Aufgaben für die 15 Standardprofile.
+
+| Profil | D13 für lokale Katalogsuche | D14 für Übernahme | D02 für Turnieranmeldung |
+|---|---|---|---|
+| Administrator, Spielleiter, Stellvertretung | Ja | Ja | Ja |
+| Vereinsvorstand, Spielerverwalter | Ja | Ja | Nein |
+| Jugendwart | Zuständiges Turnier | Zuständiges Turnier | Zuständiges Turnier |
+| Turnierleiter | Zugewiesenes Turnier | Zugewiesenes Turnier | Zugewiesenes Turnier |
+| Schiedsrichter | Zugewiesenes Turnier | Nein | Nein |
+| Übrige Standardprofile | Nein | Nein | Nein |
+
+Die kombinierte Aktion benötigt D02, D13, D14 und B03 am selben Turnier. Die interne Suche verlangt D02 und B03, die externe Suche D13 und B03, die manuelle Neuanlage D02 und D03. B04 steuert die Ausgabe des Jahrgangs, B20 die Sichtbarkeit inaktiver Profile. Für öffentliche und unveröffentlichte Turniere gelten weiterhin die bisherigen Zutrittsregeln mit A03 im Frontend, A04 im Backend und C01 bei unveröffentlichten Turnieren. Ein Spielerverwalter ohne eigene Turnierzuordnung nutzt die bisherige Spielerverwaltung. D13 und D14 erteilen weder Backendzugriff noch B06, B07 oder B14. Die Zuordnung zu einem bestehenden Profil ohne eindeutig gespeicherte Kennung erfolgt separat in der Spielerverwaltung.
+
+[Anmeldung und Abnahme](registration115.md)

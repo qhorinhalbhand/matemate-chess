@@ -163,6 +163,7 @@ for account in role7qa projectorqa; do
 done
 php tests/integration/rc5-users.php "$chain" --synthetic-local-test
 python tests/integration/screen115-browser.py "http://127.0.0.1:$port"
+php tests/integration/restore115.php "$chain" --synthetic-local-test
 kill "$server"
 wait "$server" || true
 trap - EXIT
