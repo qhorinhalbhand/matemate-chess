@@ -88,6 +88,19 @@ with sync_playwright() as pw:
     expect(plan.locator('[data-list] input').first).to_be_visible()
     plan.locator('[data-list] input').first.check()
     assert 'COM_MATEMATE_' not in plan.inner_text()
+    for width in (375,768,1366,1920):
+        backend.set_viewport_size(dict(width=width,height=900))
+        for theme in ('light','dark'):
+            backend.emulate_media(color_scheme=theme)
+            backend.evaluate("theme=>document.documentElement.dataset.bsTheme=theme",theme)
+            dims=plan.evaluate('''root=>{
+                const grid=root.querySelector('.mm-plan-settings'), first=grid.querySelector('select');
+                return [grid.clientWidth,first.clientWidth,root.clientWidth,root.scrollWidth]
+            }''')
+            assert dims[0] >= dims[2]*.74 and dims[1]>=min(150,dims[0]-24) and dims[3]<=dims[2]+2,(width,dims)
+            plan.evaluate("el=>window.scrollBy(0,el.getBoundingClientRect().top-135)")
+            capture(plan,f'pool-{width}-{theme}')
+    backend.set_viewport_size(dict(width=1366,height=900))
     capture(plan,'pool')
     tid=sys.argv[2]
     manage=site+view+'manage&id='+tid

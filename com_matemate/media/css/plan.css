@@ -28,3 +28,9 @@
 .mm-plan .btn {white-space: normal}
 .mm-plan summary {cursor: pointer; padding: .5rem 0}
 @media print {.mm-plan {display: none !important}}
+
+/* Atum floats the full-width legend next to the first non-hidden sibling. */
+fieldset.mm-plan > legend { float:none; max-width:100%; white-space:normal }
+.mm-plan .mm-plan-settings { clear:both; min-width:0 }
+.mm-plan-settings > label, .mm-plan-picker > div { min-width:0 }
+.mm-plan-settings > label { display:block; margin-inline:0 }
