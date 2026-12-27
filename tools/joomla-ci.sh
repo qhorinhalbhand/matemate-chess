@@ -146,6 +146,7 @@ php tests/integration/platform-ci.php "$chain" "$1" "$2" disable
 old=1.0.7
 php "$chain/cli/joomla.php" extension:install --path="$site.$old.base.zip"
 sed -i 's/public \$sef = true;/public $sef = false;/' "$chain/configuration.php"
+sed -i "s|public .*live_site = '';|public \$live_site = 'http://127.0.0.1:$port';|" "$chain/configuration.php"
 php -S 127.0.0.1:$port -t "$chain" >"$chain.server.log" 2>&1 &
 server=$!
 trap 'kill "$server" 2>/dev/null || true' EXIT
@@ -157,6 +158,11 @@ for path in "$site".1.1.0-rc.{1,2,3,4}.base.zip dist/*.zip; do
   diff -u "$chain.before" "$chain.after"
   old=$(python -c 'import json,sys,zipfile;print(json.loads(zipfile.ZipFile(sys.argv[1]).read("release.json"))["version"])' "$path")
 done
+for account in role7qa projectorqa; do
+  php "$chain/cli/joomla.php" user:add -n --username="$account" --name="$account" --password="$MM_QA_PASSWORD" --email="$account@example.org" --usergroup=Registered
+done
+php tests/integration/rc5-users.php "$chain" --synthetic-local-test
+python tests/integration/screen115-browser.py "http://127.0.0.1:$port"
 kill "$server"
 wait "$server" || true
 trap - EXIT

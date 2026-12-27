@@ -102,7 +102,7 @@ with sync_playwright() as pw:
     display = toolbar.locator("a").first.evaluate('a=>a.href')
     wall.goto(display)
     wall.evaluate("window.originalWindow=true")
-    live = wall.locator('.mm-screen').get_attribute('data-url')
+    live = wall.locator('.mm-screen').evaluate("el=>new URL(el.dataset.url,location.href).href")
     assert guest.request.get(live).status in (401,403)
     toolbar.locator('summary').first.click()
     mode = toolbar.locator('[name=mode]')
@@ -134,7 +134,7 @@ with sync_playwright() as pw:
         expect(wall.locator('figure figcaption')).to_have_text("Chess960 #"+str(number),timeout=12500)
         assert wall.evaluate("window.originalWindow===true")
         for area in [current, guest.locator('.matemate-round'), wall.locator('.mm-screen')]:
-            board = area.locator('figure').filter(has_text=re.compile(r'#'+str(number)+r'\b')).first
+            board = area.locator('figure').filter(has=area.page.locator('figcaption',has_text=re.compile(r'#'+str(number)+r'\b'))).first
             assert rank(board)==expected
         assert wall.locator('table').count()
         if r == 1:
@@ -171,4 +171,3 @@ with sync_playwright() as pw:
     assert not errors,errors
     print("PASS five rounds",tid,seen)
     browser.close()
-

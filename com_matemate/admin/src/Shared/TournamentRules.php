@@ -139,7 +139,7 @@ final class TournamentRules
             'create_consolation' => 'core.create',
             'delete_opening', 'delete_player', 'delete_tournament' => 'core.delete',
             'edit_round', 'correct_result', 'single_correct', 'correct_single_pairings' => 'matemate.correct',
-            'round_state', 'remove_adjustment', 'add_participants', 'withdraw_player','set_participant_active', 'remove_participant', 'add_point_adjustment', 'create_fixed_team', 'delete_team', 'randomize_teams',
+            'onsite_player', 'round_state', 'remove_adjustment', 'add_participants', 'withdraw_player','set_participant_active', 'remove_participant', 'add_point_adjustment', 'create_fixed_team', 'delete_team', 'randomize_teams',
             'set_start_numbers', 'set_team_name', 'generate_round', 'playoff_result', 'set_result', 'single_result', 'finalize_tournament',
             'toggle_published', 'toggle_archived', 'change_nickname_only', 'change_ranking','change_prizes','change_seed', 'change_event_details', 'change_comment', 'change_round_count', 'change_rating_mode' => 'core.edit',
             default => throw new \InvalidArgumentException('Unbekannte Aktion.'),

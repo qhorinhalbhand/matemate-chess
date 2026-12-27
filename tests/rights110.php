@@ -14,7 +14,7 @@ class MateMateService {
     public static function singleGames($id){return [(object)['round_id'=>9,'id'=>8,'white_id'=>23,'black_id'=>24,'board_no'=>3,'result'=>''],
         (object)['round_id'=>9,'id'=>10,'white_id'=>23,'black_id'=>24,'board_no'=>4,'result'=>'black']];}
     public static function tournament(int $tid): object {
-        return (object)['published'=>self::$published,'status'=>'active','archived'=>0];
+        return (object)['published'=>self::$published,'status'=>'active','archived'=>0,'discipline'=>'960'];
     }
 }
 class BergerSchedule {public static function reportRound($t,$rounds){return 1;}}
@@ -98,6 +98,23 @@ foreach (['PublicIdentity','TournamentRules','EventDesk'] as $file) require_once
 $desk=\MateMate\Component\MateMate\Administrator\Shared\EventDesk::render($u,(object)['id'=>9,'status'=>'active'],'#');
 foreach (['Private','Surname','Hidden','2000-05-01','1337','Visible','input name="reason"','expected_result'] as $field) verify(!str_contains($desk,$field),$field);
 verify(substr_count($desk,'<form')===1 && str_contains($desk,'Tisch 3') && str_contains($desk,'Ace'),'helper projection');
+// The scoped director can work with positions without edit, results or backend permissions.
+ComponentHelper::$bindings=[['group'=>10,'role'=>7,'tournament'=>[9],'omit'=>['C03','D02','D13','E08','A04','C01']]];
+check('C03',false,['tournament'=>9]);
+check('A04',false);
+check('E18',true,['tournament'=>9]);
+verify(\MateMate\Component\MateMate\Administrator\Shared\TournamentRules::canFrontendTask($u,'change_position'),'Frontend E18');
+$positionTask=fn()=>\MateMate\Component\MateMate\Administrator\Shared\TaskRights::check($u,'change_position',$post,true);
+$positionTask();
+$desk=\MateMate\Component\MateMate\Administrator\Shared\EventDesk::render($u,(object)['id'=>9,'status'=>'active','discipline'=>'960'],'#');
+verify(!str_contains($desk,'Tisch 3'),'E18 is not E08');
+foreach ([10,9] as $tid) {
+    $post->values['tournament_id']=$tid;
+    \MateMate\Component\MateMate\Administrator\Shared\MateMateService::$published=$tid!==9;
+    try {$positionTask();throw new \LogicException('Unassigned or unpublished position');}
+    catch (\RuntimeException $e){verify($e->getCode()===403,'E18 scope');}
+}
+\MateMate\Component\MateMate\Administrator\Shared\MateMateService::$published=true;
 ComponentHelper::$policy=['version'=>2,'roles'=>[]];
 foreach (Rights::PROFILES as $role=>$label) {
     ComponentHelper::$bindings=[['group'=>10,'role'=>$role]];

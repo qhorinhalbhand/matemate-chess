@@ -32,6 +32,30 @@ function checkRole(bool $pass,string $label): void
 checkRole((int)$db->setQuery("SELECT enabled FROM #__extensions WHERE type='plugin' AND folder='behaviour' AND element='compat6'")->loadResult()===0,'compat6');
 $stage=$argv[3]??'';
 $users=$container->get(UserFactoryInterface::class);
+if ($stage==='desk') {
+    $id=S::createTournament(['title'=>'Registration115','format'=>'single_swiss','discipline'=>'960','rounds'=>3,
+        'rating_mode'=>'unrated','published'=>0],1);
+    $db->setQuery("INSERT INTO #__matemate_catalog (source,external_id,fide_id,name,first_name,last_name,club,birth_year,birth_date,dwz,elo) VALUES
+        ('dsb','NU115672','91599321','López, Elia','Elia','López','Testclub 115',2002,'2002-02-04',1510,0),
+        ('fide','91599321','','López, Elia','Elia','López','',2002,NULL,0,1600),
+        ('fide','91599322','','Meyer, Rune','Rune','Meyer','',2003,NULL,0,1750),
+        ('dsb','NU115673','','Müller, Jona','Jona','Müller','Testclub 115',2001,NULL,1430,0)")->execute();
+    S::savePlayer(['first_name'=>'Intern115','last_name'=>'Klein','active'=>1]);
+    S::savePlayer(['first_name'=>'Former115','last_name'=>'Klein','active'=>0]);
+    foreach (['East','West'] as $club) S::savePlayer(['first_name'=>'Sam115','last_name'=>'Meyer','club'=>$club,'active'=>1]);
+    echo json_encode($id,JSON_THROW_ON_ERROR).PHP_EOL;
+    exit;
+}
+if ($stage==='deskcheck') {
+    $tid=(int)$argv[4];
+    checkRole(count(S::tournamentPlayers($tid))===5,'Five registrations');
+    $p=$db->setQuery("SELECT * FROM #__matemate_players WHERE last_name='López' AND first_name='Elia'")->loadObject();
+    checkRole($p && $p->membership_status==='guest' && $p->public_visibility==='hidden' && !$p->birth_date
+        && (int)$p->dwz===1510 && (int)$p->elo===1600,'Private guest and both sources');
+    checkRole((int)$db->setQuery('SELECT COUNT(*) FROM #__matemate_catalog_links WHERE player_id='.(int)$p->id)->loadResult()===2,'Two links');
+    echo "PASS: local registration, guest identity, DSB and FIDE\n";
+    exit;
+}
 if ($stage==='prepare') {
     checkRole(!Rights::central() && count(Rights::bindings()??[])===1,'Expected the unchanged RC1 helper assignment');
     $events=[];

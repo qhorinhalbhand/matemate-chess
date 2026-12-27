@@ -23,7 +23,7 @@ fixture = ["php", str(Path(__file__).with_suffix(".php")), str(root), "--synthet
 def stage(name, *ids):
     output = subprocess.check_output(fixture + [name] + list(map(str, ids)), text=True)
     assert not any(word in output for word in ("Deprecated:", "Warning:", "Fatal error:")), output
-    if name == "prepare":
+    if name in ("prepare", "desk"):
         return json.loads(output.strip().splitlines()[-1])
     print(output.strip())
 
@@ -81,9 +81,10 @@ def assign(page, username, role, tournament=None, omit=False, youth=False):
 
 
 event_ids = stage("prepare")
+desk = stage("desk")
 direct, review, other, team, season, entry, fixture_id, player = event_ids
 squads = site + view + f'squads&entry={entry}&pane=availability'
-for username, group in (("director112", "Registered"), ("review112", "Registered"),
+for username, group in (("desk115", "Registered"), ("director112", "Registered"), ("review112", "Registered"),
                         ("captain113", "Author"), ("sport113", "Registered"),
                         ("youth112", "Jugendwart"), ("editor112", "Jugendwart")):
     # Only the two backend users need Joomla core.manage and backend login.
@@ -132,6 +133,7 @@ with sync_playwright() as pw:
     assignment.locator('[data-scope=omit] summary').click()
     assignment.locator('select[name="omit[]"]').select_option("O28")
     submit(page, assignment)
+    assign(page, "desk115", 7, desk)
     assign(page, "sport113", 3)
     assign(page, "director112", 7, direct)
     assign(page, "review112", 7, review, omit=True)
@@ -163,6 +165,47 @@ with sync_playwright() as pw:
     submit(page, activation)
     stage("active", *event_ids)
     print("PASS: Joomla rights management, matrix filter, draft and global activation")
+
+    lead = login(browser, "desk115", False)
+    lead.goto(manage + str(desk))
+    region = lead.locator("#mm-registration")
+    query = region.locator("input[name=query]")
+    expect(query).to_be_visible()
+    data = fields(region.locator("form").first)
+    denied = lead.request.post(manage + str(other), form=dict(data, return_id=other,
+        tournament_id=other, query="López", source="all"))
+    assert "error" in denied.json()
+    query.fill("Sam115")
+    expect(region.locator("tbody tr")).to_have_count(2)
+    query.fill("Former115")
+    expect(region.locator("tbody tr")).to_have_count(0)
+    for term in ("López", "91599322", "Mueller", "Intern115"):
+        with lead.expect_response(lambda r: r.request.method == "POST" and "application/json" in
+                                  r.headers.get("content-type", "")) as search:
+            query.fill(term)
+        assert "2002-02-04" not in search.value.text()
+        button = region.locator("tbody button")
+        expect(button).to_have_count(1)
+        if term == "López":
+            expect(region.locator("tbody")).to_contain_text("NU115672")
+            expect(region.locator("tbody")).to_contain_text("91599321")
+            if os.environ.get("MM_QA_SCREENSHOTS"):
+                for width in (375, 768, 1366, 1920):
+                    lead.set_viewport_size({"width": width, "height": 900})
+                    region.screenshot(path=folder / f"registration-{width}.png")
+        with lead.expect_navigation(wait_until="domcontentloaded"):
+            button.press("Enter")
+        expect(query).to_be_focused()
+        query.fill(term)
+        expect(region.locator("tbody tr")).to_have_count(1)
+        expect(region.locator("tbody button")).to_have_count(0)
+    region.locator("summary").click()
+    region.locator("[name=first_name]").fill("Manual115")
+    region.locator("[name=last_name]").fill("Example")
+    with lead.expect_navigation(wait_until="domcontentloaded"):
+        region.locator("details button").click()
+    stage("deskcheck", desk)
+    lead.close()
 
     captain = login(browser, "captain113", False)
     captain.set_viewport_size({"width": 375, "height": 800})

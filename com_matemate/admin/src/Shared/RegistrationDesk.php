@@ -51,7 +51,7 @@ final class RegistrationDesk
         self::authorize($user,S::tournament($tid));
         $can=static fn($code)=>Rights::allows($user,$code,['tournament'=>$tid]);
         $internal=$can('D02') && $can('B03');
-        $catalog=$can('D13');
+        $catalog=$can('D13') && $can('B03');
         if (!$internal && !$catalog) throw new \RuntimeException('Access denied',403);
         $q=trim($q);
         if (mb_strlen($q)<2 || mb_strlen($q)>100 || !in_array($filter,['all','internal','dsb','fide'],true)) return [];
@@ -186,7 +186,7 @@ final class RegistrationDesk
         if (!Rights::configured() && !$user->authorise('core.admin','com_matemate')) return '';
         $id=(int)$t->id;
         $can=static fn($code)=>Rights::allows($user,$code,['tournament'=>$id]);
-        if (!$can('D02') && !$can('D13')) return '';
+        if ((!$can('D02') && !$can('D13')) || (!$can('B03') && !$can('D03'))) return '';
         Factory::getApplication()->getDocument()->getWebAssetManager()->registerAndUseScript(
             'com_matemate.registration','com_matemate/registration.js',['version'=>'auto'],['defer'=>true]);
         $labels=[];
