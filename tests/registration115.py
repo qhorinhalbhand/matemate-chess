@@ -9,7 +9,7 @@ html = """<!doctype html><meta charset="utf-8"><section id="mm-registration"
  <form method="post"><input type="hidden" name="tournament_id" value="15">
  <input type="hidden" name="matemate_task" value="registration_search">
  <input type="search" name="query"><select name="source"><option value="all">Alle</option></select></form>
- <p role="status"></p><div hidden><table><tbody></tbody></table></div></section><script>""" + script + "</script>"
+ <p role="status"></p><div hidden><table><thead><tr><th>Heading</th><th>Heading</th><th>Heading</th><th>Heading</th><th>Heading</th><th>Heading</th><th>Heading</th></tr></thead><tbody></tbody></table></div></section><script>""" + script + "</script>"
 writes = []
 
 

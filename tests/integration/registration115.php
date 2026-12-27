@@ -24,6 +24,13 @@ check('Local combined registration with two persistent identities, privacy, dupl
     ComponentHelper::$params['rights_bindings'][0]['role']=8;
     try{S::registerOnsite($user,$tid,$item);return false;}catch(RuntimeException){}
     ComponentHelper::$params['rights_bindings'][0]['role']=7;
+    $db->sql("CREATE TRIGGER reject_guest BEFORE INSERT ON test_matemate_tournament_players
+        WHEN NEW.tournament_id=$tid BEGIN SELECT RAISE(ABORT,'synthetic registration failure'); END");
+    try{S::registerOnsite($user,$tid,$item);return false;}
+    catch(RuntimeException $e){if(!str_contains($e->getMessage(),'synthetic registration failure'))return false;}
+    finally{$db->sql("DROP TRIGGER reject_guest");}
+    if($db->setQuery("SELECT COUNT(*) FROM #__matemate_players WHERE last_name='López'")->loadResult()
+        || $db->setQuery("SELECT COUNT(*) FROM #__matemate_catalog_links WHERE external_id IN ('NU671','90123')")->loadResult())return false;
     S::registerOnsite($user,$tid,$item);
     $p=$db->setQuery("SELECT * FROM #__matemate_players WHERE last_name='López'")->loadObject();
     if(!$p || $p->membership_status!=='guest'||$p->public_visibility!=='hidden'||$p->birth_date||$p->birth_year!=2002||

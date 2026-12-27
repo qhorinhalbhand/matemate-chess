@@ -41,6 +41,11 @@
         return svg;
     }
 
+    for (const cell of document.querySelectorAll('table.board td[data-print-piece]')) {
+        const symbol=cell.dataset.printPiece;
+        if (/^[KQRBNPkqrbnp]$/.test(symbol)) cell.replaceChildren(piece(symbol));
+    }
+
     // Only the FEN is needed to render, independent of the source or variant.
     function draw(board, fen, flipped, labels) {
         const squares = fen.split(' ')[0].replaceAll('/', '').replace(/[1-8]/g, n => ' '.repeat(+n));

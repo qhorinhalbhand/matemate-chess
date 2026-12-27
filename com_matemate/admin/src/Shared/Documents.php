@@ -55,7 +55,7 @@ final class Documents
             $cells=preg_replace_callback('/[1-8]/',fn($m)=>str_repeat(' ',(int)$m[0]),$row);
             if(strlen($cells)!==8) return '';
             $html.='<tr><th>'.(8-$i).'</th>';
-            foreach(str_split($cells) as $piece) $html.='<td>'.($icons[$piece]??'').'</td>';
+            foreach(str_split($cells) as $piece) $html.=isset($icons[$piece])?'<td data-print-piece="'.$piece.'">'.$icons[$piece].'</td>':'<td></td>';
             $html.='</tr>';
         }
         return $html.'</tbody><tfoot><tr><th></th><th>'.implode('</th><th>',range('a','h')).'</th></tr></tfoot></table>';
@@ -104,9 +104,10 @@ body{max-width:185mm;margin:auto;color:black;background:white;font:10pt/1.35 sys
 img{max-width:44mm;max-height:17mm}h1{font-size:17pt}h2,h3{break-after:avoid}
 table{width:100%;border-collapse:collapse;margin-bottom:4mm}th,td{border:1px solid #999;padding:1.5mm;text-align:left}
 thead{display:table-header-group}tr,.board{break-inside:avoid}
-.board{width:85mm;table-layout:fixed}.board td,.board th{text-align:center;padding:0;height:9mm}.board td{font:18pt serif}
+.board svg{width:8mm;height:8mm;vertical-align:middle}.board{width:85mm;table-layout:fixed}.board td,.board th{text-align:center;padding:0;height:9mm}.board td{font:18pt serif}
 .board tr:nth-child(odd) td:nth-child(odd),.board tr:nth-child(even) td:nth-child(even){background:#bbb;print-color-adjust:exact}
 @media print{nav{display:none}}</style><body><nav>'.($de?'Drucken / Als PDF speichern':'Print / Save as PDF').' · Ctrl+P</nav>'
+            .'<script defer src="'.S::h(\Joomla\CMS\Uri\Uri::root().'media/com_matemate/js/diagram.js?v='.ReleaseInfo::VERSION).'"></script>'
             .Branding::frontend('header').'<h1>'.$title.' · '.$label.'</h1>'.Venues::html($t)
             .'<p>'.S::h($t->event_date.' · '.$t->discipline.' · '.$t->time_control).' · '.gmdate('Y-m-d H:i').' UTC</p>';
         if($all || $key==='K11') $html.=OpeningBook::commentHtml($t).PlayingDays::summary($t);

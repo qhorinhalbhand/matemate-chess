@@ -58,6 +58,10 @@
             tr.insertCell().textContent = value || '–';
         }
         const action = tr.insertCell();
+        const headers = panel.querySelectorAll('thead th');
+        Array.from(tr.cells).forEach((cell, index) => {
+            cell.dataset.label = headers[index].textContent;
+        });
         if (['take', 'register', 'linked_register'].includes(row.status)) {
             const button = document.createElement('button');
             button.type = 'button';
@@ -90,7 +94,7 @@
                 }
                 result.rows.forEach(show);
                 table.hidden = !result.rows.length;
-                status.textContent = table.hidden ? labels.empty : String(result.rows.length);
+                status.textContent = table.hidden ? labels.empty : labels.hits + ' ' + result.rows.length;
             } catch {
                 if (!signal.aborted) status.textContent = labels.error;
             }

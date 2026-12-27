@@ -205,6 +205,7 @@ with sync_playwright() as pw:
                 expect(paper.locator("h1")).to_contain_text(marker)
                 if key in ("K12","K14"):
                     expect(paper.locator("table.board")).to_have_count(3)
+                    expect(paper.locator("table.board svg")).to_have_count(96)
                 assert paper.pdf(format="A4", print_background=True).startswith(b"%PDF-")
                 paper.close()
             print("PASS private Chess960, release, stale update, management and projector")
