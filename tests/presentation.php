@@ -14,13 +14,14 @@ namespace MateMate\Component\MateMate\Administrator\Shared {
     class DrawScores { public static function label($round,$id) { return " ($id)"; } }
     class MateMateService {
         public static int $loads=0;
+        public static string $plan='';
         public static string $status='running';
         public static array $awards=[];
         public static function db() { return new self(); }
         public function setQuery($query) { return $this; }
         public function loadRow() { return [1]; }
         public static function tournament($id) {
-            return (object)['id'=>$id,'published'=>0,'status'=>self::$status,'prize_results'=>json_encode(self::$awards),'nickname_only'=>2,'title'=>'Test','rounds'=>3,'time_control'=>'5+3'];
+            return (object)['discipline'=>self::$plan?'960':'','opening_plan'=>self::$plan,'id'=>$id,'published'=>0,'status'=>self::$status,'prize_results'=>json_encode(self::$awards),'nickname_only'=>2,'title'=>'Test','rounds'=>3,'time_control'=>'5+3'];
         }
         public static function rounds($id) {
             return [(object)['id'=>1,'round_no'=>1,'status'=>'open','phase'=>'running']];
@@ -161,6 +162,26 @@ namespace {
     foreach (['https://example.org/a.png','images/../logo.png','images/test.svg','images/missing.png'] as $invalid) {
         $input->image=$invalid;
         check($logo()==='','ignore unsafe or missing logo');
+    }
+    require_once __DIR__.'/../com_matemate/admin/src/Shared/Chess960.php';
+    $service::$status='running';
+    $plan=['mode'=>'round','revision'=>2,'released'=>[],'numbers'=>[1=>869]];
+    $service::$plan=json_encode($plan);
+    $input->mode='auto';
+    $input->revision='';
+    $poll=static fn()=>json_decode(Presentation::response($user,42,true,$input),true);
+    $pending=$poll();
+    check(isset($pending['board']['pending']) && !str_contains(json_encode($pending),'QRBBKRNN'),'pending position is private');
+    $input->revision=$pending['revision'];
+    $plan['released'][1]=true;
+    $service::$plan=json_encode($plan);
+    $released=$poll();
+    check($released['revision']!==$input->revision && $released['board']['number']===869 && str_ends_with($released['board']['position'],'/QRBBKRNN'),'release alone refreshes the screen');
+    $input->revision='';
+    foreach(['pairs'=>1,'combined'=>2,'position'=>0,'pairs960'=>1] as $mode=>$tables) {
+        $input->mode=$mode;
+        $snapshot=$poll();
+        check(count($snapshot['panels'])===$tables && $snapshot['board']['number']===869,'board independent of paginated tables '.$mode);
     }
     $user->guest=true;
     check(!Presentation::allowed($user),'guest denied');

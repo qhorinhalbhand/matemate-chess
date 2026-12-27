@@ -30,4 +30,17 @@ check('Full-point forfeits count against bye priority',function(){
     $p=participants(5);$games=[(object)['white_id'=>1,'black_id'=>2,'result'=>'white_forfeit'],(object)['white_id'=>3,'black_id'=>4,'result'=>'draw']];$byes=[5=>1];
     $r=E::draw(E::standings($p,$games,$byes),$games,$byes,2,'swiss');return !in_array($r['bye'],[1,5]);
 });
+check('Swiss 256 and 257 preserve all seeds, color alternation and bye order',function(){
+    foreach ([256,257] as $n) {
+        $players=participants($n);
+        foreach ($players as $p) $p->entry_dwz=1200;
+        $draw=E::draw(E::standings($players,[],[]),[],[],1,'swiss');
+        if (count($draw['pairs'])!==128 || ($n===257 && $draw['bye']!==257)) return false;
+        foreach ($draw['pairs'] as $i=>[$a,$b]) {
+            if (P::pairKey($a,$b)!==P::pairKey($i+1,$i+129)) return false;
+            if ($i && ($a<=128)===($draw['pairs'][$i-1][0]<=128)) return false;
+        }
+    }
+    return true;
+});
 exit($failed?1:0);

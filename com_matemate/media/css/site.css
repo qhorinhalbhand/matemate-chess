@@ -113,3 +113,29 @@
     .matemate-public tr { break-inside:avoid }
     .matemate-public thead { display:table-header-group }
 }
+
+/* Cassiopeia link styles must not override a button's paired foreground. */
+.matemate-public a.btn.btn-primary:any-link,
+.matemate-public .mm-tools summary,
+.matemate-public .mm-controls > a.btn:any-link {
+    color:#fff; background:#123b73; border:1px solid #123b73;
+    border-radius:.4rem; padding:.55rem .85rem; text-decoration:none;
+    line-height:1.45; white-space:normal; overflow-wrap:anywhere; transition:none;
+}
+.matemate-public a.btn.btn-primary:any-link:is(:hover,:active,:focus),
+.matemate-public .mm-tools summary:is(:hover,:active,:focus) { color:white; background:#082950; text-decoration:underline }
+.matemate-public .mm-tools,.matemate-public .mm-tools .mm-controls {
+    display:flex; flex-wrap:wrap; gap:.625rem; align-items:flex-start;
+    margin:.5rem 0 1rem; max-width:100%; min-width:0;
+}
+.matemate-public .mm-tools .mm-controls {margin:0}
+.matemate-public .mm-tools :is(details,form,label,select,input,textarea,button) {
+    max-width:100%; min-width:0; box-sizing:border-box; overflow-wrap:anywhere;
+}
+.matemate-public .mm-tools details[open] {flex:1 1 100%}
+.matemate-public .mm-tools details[open] > summary {margin-bottom:.75rem}
+.matemate-public .mm-tools form {display:flex;flex-wrap:wrap;gap:.5rem;align-items:end}
+.matemate-public .mm-tools summary {cursor:pointer}
+.matemate-public :is(a,button,summary,input,select,textarea):focus-visible {
+    outline:3px solid #1662ba; outline-offset:3px; box-shadow:0 0 0 3px #fff;
+}

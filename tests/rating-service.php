@@ -1048,6 +1048,7 @@ PY;
             }
             return true;
         });
+        require __DIR__.'/integration/chess115.php';
         check('RC4 withdrawal after draw, undo, stale revision, future Swiss and 960 rounds',function(){
             foreach(['rapid','960'] as $discipline){
                 $tid=S::createTournament(['title'=>'Withdrawal','format'=>'single_swiss','discipline'=>$discipline,'rounds'=>3],1);
@@ -1074,6 +1075,7 @@ PY;
             }
             return true;
         });
+        require __DIR__.'/integration/registration115.php';
     } catch(Throwable $e){++$failed;echo 'FAIL: fixture/service setup: '.$e->getMessage()."\n";}
     exit($failed?1:0);
 }

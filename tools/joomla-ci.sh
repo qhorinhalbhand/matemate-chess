@@ -82,7 +82,7 @@ wait "$server" || true
 trap - EXIT
 
 # Every released 1.1 RC must also become an upgrade base for the next candidate.
-for scenario in 1.0.7 1.1.0-rc.1 1.1.0-rc.2 1.1.0-rc.3 active; do
+for scenario in 1.0.7 1.1.0-rc.1 1.1.0-rc.2 1.1.0-rc.3 1.1.0-rc.4 active; do
   base=$scenario
   if [[ "$scenario" == active ]]; then base=1.1.0-rc.2; fi
   port=18081
@@ -93,6 +93,11 @@ for scenario in 1.0.7 1.1.0-rc.1 1.1.0-rc.2 1.1.0-rc.3 active; do
     upgrade=$(mktemp -d)
     unzip -q "$site.zip" -d "$upgrade"
     prefix=rc1_
+  elif [[ "$base" == 1.1.0-rc.4 ]]; then
+    checksum=dd8f70b3fbe74ae05c280c3620781715d88b850044b35b49c97136189a40a88c
+    upgrade=$(mktemp -d)
+    unzip -q "$site.zip" -d "$upgrade"
+    prefix=rc4_
   elif [[ "$base" == 1.1.0-rc.3 ]]; then
     checksum=1ffdef79533e1285f7bc8901caf754346566c4678c38a039e7d8ecd7302c3796
     upgrade=$(mktemp -d)
@@ -110,6 +115,7 @@ for scenario in 1.0.7 1.1.0-rc.1 1.1.0-rc.2 1.1.0-rc.3 active; do
   curl -fsSL --retry 3 "https://github.com/qhorinhalbhand/matemate-chess/releases/download/v$base/MateMate_Chess_$base.zip" -o "$upgrade.zip"
   echo "$checksum  $upgrade.zip" | sha256sum -c
   php "$upgrade/cli/joomla.php" extension:install --path="$upgrade.zip"
+  cp "$upgrade.zip" "$site.$base.base.zip"
   for suite in matemate ratings openings; do
     php "tests/integration/joomla-$suite.php" "$upgrade" --synthetic-local-test
   done
@@ -131,3 +137,34 @@ for scenario in 1.0.7 1.1.0-rc.1 1.1.0-rc.2 1.1.0-rc.3 active; do
   php tests/integration/joomla-venues.php "$upgrade" --synthetic-local-test
   echo "Upgrade from $base verified with unchanged MateMate data"
 done
+
+# Separate empty sequential upgrade, using the exact same verified originals.
+chain=$(mktemp -d)
+unzip -q "$site.zip" -d "$chain"
+install_core "$chain" chain_
+php tests/integration/platform-ci.php "$chain" "$1" "$2" disable
+old=1.0.7
+php "$chain/cli/joomla.php" extension:install --path="$site.$old.base.zip"
+sed -i 's/public \$sef = true;/public $sef = false;/' "$chain/configuration.php"
+sed -i "s|public .*live_site = '';|public \$live_site = 'http://127.0.0.1:$port';|" "$chain/configuration.php"
+php -S 127.0.0.1:$port -t "$chain" >"$chain.server.log" 2>&1 &
+server=$!
+trap 'kill "$server" 2>/dev/null || true' EXIT
+sleep 1
+for path in "$site".1.1.0-rc.{1,2,3,4}.base.zip dist/*.zip; do
+  php tests/integration/platform-ci.php "$chain" "$1" "$2" snapshot > "$chain.before"
+  MM_QA_EMPTY=1 MM_QA_FROM="$old" python tests/integration/upgrade-browser.py http://127.0.0.1:$port "$path" --synthetic-local-test
+  php tests/integration/platform-ci.php "$chain" "$1" "$2" compare > "$chain.after"
+  diff -u "$chain.before" "$chain.after"
+  old=$(python -c 'import json,sys,zipfile;print(json.loads(zipfile.ZipFile(sys.argv[1]).read("release.json"))["version"])' "$path")
+done
+for account in role7qa projectorqa; do
+  php "$chain/cli/joomla.php" user:add -n --username="$account" --name="$account" --password="$MM_QA_PASSWORD" --email="$account@example.org" --usergroup=Registered
+done
+php tests/integration/rc5-users.php "$chain" --synthetic-local-test
+python tests/integration/screen115-browser.py "http://127.0.0.1:$port"
+php tests/integration/restore115.php "$chain" --synthetic-local-test
+kill "$server"
+wait "$server" || true
+trap - EXIT
+check_web_log "$chain.server.log"

@@ -21,6 +21,8 @@ def verify_labels(current):
         e=>[e.tagName==='OPTION'?e.textContent:'',e.placeholder,e.title,e.getAttribute('aria-label')].join(' '))].join(' ')""")
     keys=re.findall(r'COM_MATEMATE_[A-Z0-9_]+',exposed)
     assert not keys, (current.url, sorted(set(keys)))
+    assert not re.search(r'\b(?:JPUBLISH|JNEW|JDELETE|JUNPUBLISH|JSAVE|JCANCEL)\b|�|Ã[\x80-\xbf]',exposed), current.url
+
 
 with sync_playwright() as pw:
     browser = pw.chromium.launch()
@@ -57,6 +59,10 @@ with sync_playwright() as pw:
         if discipline!="tandem":
             field("discipline").select_option(discipline)
         if discipline=="960":
+            expect(field("publish960")).to_have_value("pairs")
+            expect(form.locator('[name=unique960][type=checkbox]')).to_be_checked()
+            expect(field("exclude518")).not_to_be_checked()
+            field("publish960").select_option("manual")
             field("mode960").select_option("manual")
             expect(form.locator('[data-square="a1"]')).to_have_attribute("data-piece","R")
             expect(form.locator('[data-square="e8"]')).to_have_attribute("data-piece","k")
@@ -125,6 +131,9 @@ with sync_playwright() as pw:
             expect(guest.locator('.matemate-round')).to_have_count(3)
             for secret in ('BBQNNRKR','bbqnnrkr','opening_plan','data-position=','Chess960 #0'):
                 assert secret not in guest.content(),secret
+            expect(page.locator('.mm-current960 > figure')).to_be_visible()
+            expect(page.locator('[data-manual960] [name=position960]')).to_have_value('')
+            assert 'JPUBLISH' not in page.content()
             release=page.locator('form:has([name=op960][value=publish])')
             release.evaluate("el=>{for(let p=el;p;p=p.parentElement) if(p.tagName==='DETAILS') p.open=true}")
             release.locator('[name=confirm960]').check()
@@ -150,6 +159,27 @@ with sync_playwright() as pw:
             manage=site+"?option=com_matemate&view=manage&id="+tid
             director.goto(manage)
             verify_labels(director)
+            button=director.locator('.mm-tools .mm-controls > a').first
+            expect(button).to_be_visible()
+            for width in (375,768,1366,1920):
+                director.set_viewport_size(dict(width=width,height=900))
+                for theme in ('light','dark'):
+                    director.evaluate('t=>document.documentElement.dataset.bsTheme=t',theme)
+                    for action in (button.focus,button.hover):
+                        action()
+                        contrast=button.evaluate('''a=>{
+                            function lum(c){
+                                const rgb=c.match(/[0-9.]+/g).map(Number);
+                                if(rgb.length>3 && rgb[3]!==1)throw Error(c);
+                                const [r,g,b]=rgb.map(x=>x/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4);
+                                return .2126*r+.7152*g+.0722*b;
+                            }
+                            const s=getComputedStyle(a),x=lum(s.color),y=lum(s.backgroundColor);
+                            return (Math.max(x,y)+.05)/(Math.min(x,y)+.05)
+                        }''')
+                        assert contrast>=4.5,(width,theme,contrast)
+                    assert director.locator('.mm-tools').evaluate('el=>el.scrollWidth<=el.clientWidth+2')
+            director.set_viewport_size(dict(width=1366,height=768))
             expect(director.locator(".matemate-round .mm960 figcaption")).to_have_count(3)
             director.locator(".mm-event-times > summary").click()
             times=director.locator(".mm-event-times form")
@@ -175,6 +205,7 @@ with sync_playwright() as pw:
                 expect(paper.locator("h1")).to_contain_text(marker)
                 if key in ("K12","K14"):
                     expect(paper.locator("table.board")).to_have_count(3)
+                    expect(paper.locator("table.board svg")).to_have_count(96)
                 assert paper.pdf(format="A4", print_background=True).startswith(b"%PDF-")
                 paper.close()
             print("PASS private Chess960, release, stale update, management and projector")

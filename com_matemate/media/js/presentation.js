@@ -23,6 +23,7 @@
         }
     };
     function design(element, options) {
+        if (!element) return;
         const colors = options.theme === 'light' ? palettes.light : palettes.dark;
         for (const [field, values] of Object.entries({...colors, heading:colors.accent})) {
             const index = Number(options[field]);
@@ -76,12 +77,12 @@
             if (f.name in defaults) continue;
             if (f.type === 'checkbox') f.checked = initial[f.name] == null ? f.defaultChecked : initial[f.name] === 1;
             else if (f.name === 'screenImage') f.value = initial[f.name] || '';
-            else if ([...f.options].some(o => o.value === initial[f.name])) f.value = initial[f.name];
+            else if (f.options && [...f.options].some(o => o.value === initial[f.name])) f.value = initial[f.name];
             f.addEventListener('change', () => save(0));
         }
         lock();
         design(root.querySelector('.mm-preview'), initial);
-        root.querySelector('[data-reset]').addEventListener('click', () => {
+        root.querySelector('[data-reset]')?.addEventListener('click', () => {
             for (const field of root.querySelectorAll('[data-color],[name=theme]')) field.selectedIndex = 0;
             save(0);
         });
@@ -91,6 +92,12 @@
 
     const grid = root.querySelector('.mm-columns');
     const warning = root.querySelector('[role=alert]');
+    function preferences() {
+        const options = read();
+        if (data?.design !== false) return options;
+        const {mode, round, ratings, step} = options;
+        return {mode, round, ratings, step};
+    }
     let settings = read(), data, timer, rotation, request, page = 0, pages = 1;
     const node = (type, text) => {
         const element = document.createElement(type);
@@ -138,20 +145,45 @@
     let renderPage;
     function measure() {
         const panels = data.panels;
-        const ceremony = panels[0].awards && panels.length > 1;
+        const ceremony = panels[0]?.awards && panels.length > 1;
         const style = getComputedStyle(grid);
         const em = parseFloat(style.fontSize);
         const gap = parseFloat(style.rowGap);
         const space = grid.clientHeight - 1;
         const stacked = ceremony && settings.mode === 'final' && space >= 18 * em;
         const wide = panels.some(p => p.head.length >= 4 && !p.ranking);
-        const columns = !ceremony && grid.clientWidth >= (wide ? 76 : 62) * em + gap ? 2 : 1;
+        // Keep the square board out of table width measurement and row pagination.
+        const pinned = data.board && panels.length && settings.pinBoard !== 0 &&
+            grid.clientWidth >= 48 * em;
+        const side = pinned ? Math.min(grid.clientWidth * .42, space) : grid.clientWidth;
+        const available = grid.clientWidth - (pinned ? side + gap : 0);
+        const columns = !ceremony && available >= (wide ? 76 : 62) * em + gap ? 2 : 1;
         const separate = !stacked && panels.length > columns;
         const split = columns === 2 && panels.length === 1;
-        const width = (grid.clientWidth - gap * (columns - 1)) / columns;
+        const width = (available - gap * (columns - 1)) / columns;
         grid.classList.toggle('mm-narrow', width < 30 * em);
         grid.classList.toggle('mm-stacked', Boolean(stacked));
         grid.replaceChildren();
+        let figure;
+        if (data.board) {
+            figure = node('figure', '');
+            figure.className = 'mm960';
+            figure.style.width = side + 'px';
+            const {number, position, pending} = data.board;
+            const label = settings.boardNumber === 0 ? 'Chess960' : 'Chess960 #' + number;
+            figure.append(node('figcaption', pending || label));
+            if (position) {
+                const board = node('div', '');
+                board.dataset.diagram = '';
+                board.dataset.position = position;
+                board.setAttribute('role','img');
+                const size = Math.max(70, Math.min(100, Number(settings.boardSize) || 100));
+                board.style.width = Math.max(0, Math.min(side, space - 2 * em)) * size / 100 + 'px';
+                board.classList.toggle('mm-no-axes', settings.axes === 0);
+                window.mmDrawPosition(board, position);
+                figure.append(board);
+            }
+        }
         // Measure complete tables at their final width. Freeze column widths before
         // removing off-page rows, so late results and short pages don't resize names.
         const deck = panels.map(panel => {
@@ -172,14 +204,7 @@
                 values.forEach((value,i) => {
                     const cell = row.insertCell();
                     cell.className = header.cells[i].className;
-                    if (panel.position && window.mmDrawPosition) {
-                        cell.classList.add('mm960');
-                        const board=node('div','');
-                        board.dataset.diagram='';
-                        board.setAttribute('role','img');
-                        cell.append(board);
-                        window.mmDrawPosition(board,panel.position);
-                    } else cell.append(node('span', value));
+                    cell.append(node('span', value));
                 });
             }
             if (!panel.rows.length) {
@@ -220,13 +245,15 @@
             d.tables = split ? [d.table, d.table.cloneNode(true)] : [d.table];
             return Math.ceil(d.chunks.length / d.tables.length);
         });
-        const pages = separate ? lengths.reduce((a,b) => a+b) : Math.max(...lengths);
+        const boardPage = figure && !pinned ? 1 : 0;
+        const pages = boardPage + (separate ? lengths.reduce((a,b) => a+b) : Math.max(0,...lengths));
         return {pages, render(step) {
             page = step ? (page + step + pages) % pages : Math.min(page, pages - 1);
-            let offset = 0;
+            let offset = boardPage;
             grid.replaceChildren();
             deck.forEach(({tables,chunks},i) => {
-                const local = separate ? page - offset : page % lengths[i];
+                if (page < boardPage) return;
+                const local = separate ? page - offset : (page - boardPage) % lengths[i];
                 offset += lengths[i];
                 tables.forEach((table,j) => {
                     const chunk = chunks[local * tables.length + j];
@@ -235,6 +262,7 @@
                     grid.append(table);
                 });
             });
+            if (pinned || page < boardPage) grid.append(figure);
             root.querySelector('output').textContent = (page + 1) + ' / ' + pages;
         }};
     }
@@ -274,6 +302,9 @@
                     else logo.removeAttribute('src');
                 }
                 data = next;
+                const previousSeconds = settings.seconds;
+                settings = preferences();
+                if (previousSeconds !== settings.seconds) rotate();
                 root.querySelector('header strong').textContent = data.title;
                 root.querySelector('header span').textContent = data.meta;
                 draw();
@@ -294,7 +325,7 @@
     window.addEventListener('storage', event => {
         if (event.key !== key) return;
         const previous = settings;
-        settings = read();
+        settings = preferences();
         syncLayout(settings);
         if (previous.seconds !== settings.seconds) rotate();
         draw(Number(settings.step) || 0);

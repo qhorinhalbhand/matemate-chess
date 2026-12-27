@@ -35,3 +35,9 @@ Das lokale, signierte Vollarchiv enthält die Mannschaftsdatensätze einschließ
 Daten liegen als zusätzliche JSON-Felder in den lokalen Vereinsdatensätzen und bleiben im signierten Vollarchiv. Der Spieler- und Turniertransfer enthält keine Mannschaftsplanung.
 
 Bei der Übernahme die letzte nicht widerrufene Mannschaftsführung anhand der angezeigten Namen und Daten prüfen. Nur die aktive Mitgliedschaft wird für die neue Ernennung übernommen. Kontoverknüpfungen, automatische Berechtigungen und Kontakte erneut einrichten. Beim Ändern der Mannschaft oder Saison muss der Entwurf noch ohne Spielerliste und Führung sein. Änderungen von Brettzahl und Wertungsgruppe sind vor dem Anlegen von Spieltagen von der letzten Mannschaft aus möglich. Die Neuberechnung der Rangnummern ausdrücklich bestätigen. Unter Gesamtrangliste oder Druckansicht im Browserdruckdialog als PDF speichern.
+
+## 1.1.0-rc.5 · Vereinsabnahme
+
+[Installation, Update und offene Prüfungen](abnahme-115.md) · [Chess960](chess960-114.md) · [Beamer](screen106.md) · [Spieler anmelden](registration115.md) · [Rechte](rechte110.md) · [Datensicherung](datenverwaltung-110.md)
+
+Die Gesamtrangliste bleibt nach der Meldung unabhängig von späteren DWZ-Änderungen. Vor Freigabe einer Saison die tatsächliche Besetzung, Stellvertretung und zeitliche Überschneidungen getrennt prüfen. Neu angemeldete Gäste erhalten keine automatische Vereinsmitgliedschaft.

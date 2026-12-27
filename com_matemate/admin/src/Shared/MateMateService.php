@@ -5,6 +5,8 @@
  */
 namespace MateMate\Component\MateMate\Administrator\Shared;
 
+require_once __DIR__.'/RegistrationDesk.php';
+
 \defined('_JEXEC') or die;
 
 use Joomla\CMS\Factory;
@@ -627,7 +629,8 @@ final class MateMateService
             : SeedRating::policy((array)($data['seed']??[]),(bool)$profile);
         return self::insert('tournaments', (object) ($ages+[
             'venue_snapshot'=>$snapshot,
-            'opening_plan'=>$discipline==='960'?Chess960::create($data['mode960']??'round',$data['position960']??-1,!empty($data['confirm960'])):null,
+            'opening_plan'=>$discipline==='960'?Chess960::create($data['mode960']??'round',$data['position960']??-1,!empty($data['confirm960']),
+                $data['publish960']??'pairs',$data['unique960']??true,$data['exclude518']??false):null,
             'event_comment'=>OpeningBook::comment($data['event_comment']??''),
             'ko_rules'=>self::isSingleKnockout((object)['format'=>$format])
                 ? json_encode(KnockoutDuel::config((array)($data['ko_rules']??[]),self::koLegs((object)['format'=>$format]),$discipline),JSON_THROW_ON_ERROR)
@@ -659,14 +662,29 @@ final class MateMateService
         self::update('tournaments', (object) ['id' => $id, $field => $field==='nickname_only' ? $value : ($value ? 1 : 0), 'modified' => Factory::getDate()->toSql()]);
     }
 
-    public static function set960(int $id,int $revision,int $round,string $op,int $n):void
+    /** The caller holds the event lock and has already persisted the new round phase. */
+    private static function release960(object $t,?string $prepared=null):void
     {
-        self::transactional(static function() use($id,$revision,$round,$op,$n) {
+        if (($t->discipline??'')!=='960') return;
+        $id=(int)$t->id;
+        if ($prepared!==null) $t->opening_plan=$prepared;
+        $json=Chess960::automatic($t,self::rounds($id))??$prepared;
+        if ($json!==null) {
+            self::update('tournaments',(object)['id'=>$id,'opening_plan'=>$json]);
+            $t->opening_plan=$json;
+        }
+    }
+
+    public static function set960(int $id,int $revision,int $round,string $op,int $n,array $options=[]):void
+    {
+        self::transactional(static function() use($id,$revision,$round,$op,$n,$options) {
             $t=self::lockTournament($id);
             if ($t->status==='completed' || $t->archived || (json_decode($t->opening_plan??'null',true)['revision']??0)!==$revision) {
                 throw new \DomainException('Chess960 · 🔒');
             }
-            $json=Chess960::change($t,$round,$op,$n,self::rounds($id));
+            $rounds=self::rounds($id);
+            if ($op==='publish' && !$rounds) throw new \DomainException('Chess960 · 🔒');
+            $json=Chess960::change($t,$round,$op,$n,$rounds,$options);
             self::update('tournaments',(object)['id'=>$id,'opening_plan'=>$json]);
         });
     }
@@ -873,19 +891,43 @@ final class MateMateService
         return self::fetchAll($query);
     }
 
+    /** Profile, both identities and the entry commit together. Controllers hold UpdateGuard. */
+    public static function registerOnsite(object $user,int $tid,array $choice): void
+    {
+        self::transactional(static function () use ($user,$tid,$choice): void {
+            $event=self::lockTournament($tid);
+            RegistrationDesk::authorize($user,$event);
+            $scope=['tournament'=>$tid];
+            TaskRights::demand($user,'D02',$scope);
+            TaskRights::demand($user,'B03',$scope);
+            if ($choice['source']==='internal') {
+                $id=(int)$choice['key'];
+                $profile=self::fetchOne('SELECT * FROM #__matemate_players WHERE id='.$id.' FOR UPDATE');
+                if (!$profile || !$profile->active || !hash_equals(RegistrationDesk::revision($profile),$choice['revision'])) {
+                    throw new \DomainException('COM_MATEMATE_REG_REVIEW');
+                }
+            } else {
+                TaskRights::demand($user,'D13',$scope);
+                TaskRights::demand($user,'D14',$scope);
+                $id=CatalogService::onsite(self::db(),$choice);
+            }
+            if (self::registerParticipants($tid,[$id],0)!==1) throw new \DomainException('COM_MATEMATE_REG_REGISTERED');
+        });
+    }
+
     public static function onsitePlayer(int $tid,string $first,string $last): void
     {
         self::transactional(static function () use ($tid,$first,$last): void {
             $event=self::lockTournament($tid);
-            if ($event->status!=='planned') throw new \RuntimeException('Anmeldung geschlossen.');
+            if ($event->status!=='planned' || !empty($event->archived)) throw new \RuntimeException('Anmeldung geschlossen.');
             $db=self::db();
             $first=trim(strip_tags($first));
             $last=trim(strip_tags($last));
             $duplicate=self::fetchOne('SELECT id FROM #__matemate_players WHERE first_name='.$db->quote($first)
                 .' AND last_name='.$db->quote($last).' FOR UPDATE');
             if ($duplicate) throw new \RuntimeException('Mögliche Dublette. Bitte Spielerverwaltung kontaktieren.');
-            $id=self::savePlayerRecord(['first_name'=>$first,'last_name'=>$last,'active'=>1,'public_visibility'=>'hidden'],0,'onsite');
-            self::registerParticipants($tid,[$id],0);
+            $id=self::savePlayerRecord(['first_name'=>$first,'last_name'=>$last,'active'=>1,'membership_status'=>'guest','public_visibility'=>'hidden'],0,'onsite');
+            if (self::registerParticipants($tid,[$id],0)!==1) throw new \DomainException('COM_MATEMATE_REG_REVIEW');
         });
     }
 
@@ -1300,12 +1342,11 @@ final class MateMateService
             if ($draft) self::roundGuard(!self::isSingleKnockout($t) && $t->format!=='team_ko');
             $id=self::buildNextRound($tournamentId,$publicOnly,$expectedRounds,$mode,$manual,$manualBye,$confirmSchedule);
             $newRounds=array_slice(self::rounds($tournamentId),$before);
-            if (($t->discipline??'')==='960') {
-                $json=Chess960::prepare($t,array_column($newRounds,'round_no'));
-                self::update('tournaments',(object)['id'=>$tournamentId,'opening_plan'=>$json]);
-            }
             foreach ($newRounds as $round) {
                 self::update('rounds',(object)['id'=>$round->id,'phase'=>$draft?'draft':'published']);
+            }
+            if (($t->discipline??'')==='960') {
+                self::release960($t,Chess960::prepare($t,array_column($newRounds,'round_no')));
             }
             if ($last!==null) MatchForecast::capture($tournamentId,$last);
             return $id;
@@ -1846,7 +1887,7 @@ final class MateMateService
             $game=null;
             foreach (self::singleGames($tid) as $g) if ((int)$g->id===$gameId) {$game=$g;break;}
             if (!$game || (string)$game->result!==$expected || ($historical && $expected==='')) throw new \RuntimeException('Partie oder Ergebnisstand ungültig. Bitte neu laden.');
-            self::resultStarted($tid,(int)$game->round_id);
+            self::resultStarted($tid,(int)$game->round_id,$t);
             if (!$historical && (int)$game->round_no!==BergerSchedule::reportRound($t,self::rounds($tid))) throw new \RuntimeException('Ältere Ergebnisse sind gesperrt.');
             $ko=self::isSingleKnockout($t) && !empty($game->ko_meta);
             if (!$ko && self::isSingleKnockout($t) && (!empty($t->ko_plan)
@@ -1892,7 +1933,10 @@ final class MateMateService
             if($ko){self::refreshKnockoutRound($t,$game,$options);return;}
             $open=false;
             foreach (self::singleGames($tid) as $g) if ((int)$g->round_id===(int)$game->round_id && $g->result===null) {$open=true;break;}
-            if (!$open) self::update('rounds',(object)['id'=>(int)$game->round_id,'status'=>'completed']);
+            if (!$open) {
+                self::update('rounds',(object)['id'=>(int)$game->round_id,'status'=>'completed']);
+                if (!$historical && BergerSchedule::fixed($t)) self::release960($t);
+            }
         });
     }
 

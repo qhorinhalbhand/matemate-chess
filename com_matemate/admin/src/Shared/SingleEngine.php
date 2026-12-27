@@ -181,15 +181,16 @@ final class SingleEngine
         if(++$nodes>25000)return null;
         // Most constrained player first, then original seed order. This avoids common dead ends.
         $pick=$ids[0];$fewest=PHP_INT_MAX;
-        foreach($ids as $a){$n=0;foreach($ids as $b)if($a!==$b&&!isset($history[PairingEngine::pairKey($a,$b)])&&(!$strict||self::orientation($a,$b,$color,$roundNo)[1]<100))$n++;if($n<$fewest){$pick=$a;$fewest=$n;}}
+        // Without prior games, all players have empty color histories and equal opponent counts.
+        if ($history) foreach($ids as $a){$n=0;foreach($ids as $b)if($a!==$b&&!isset($history[PairingEngine::pairKey($a,$b)])&&(!$strict||self::orientation($a,$b,$color,$roundNo)[1]<100))$n++;if($n<$fewest){$pick=$a;$fewest=$n;}}
         if(!$fewest)return null;
         $others=array_values(array_filter($ids,static fn($id)=>$id!==$pick));$candidates=[];
+        $group=array_values(array_filter(array_keys($seed),static fn($id)=>$items[$id]['points']===$items[$pick]['points']));
+        $pos=array_flip($group);$half=max(1,intdiv(count($group),2));
         foreach($others as $b){if(isset($history[PairingEngine::pairKey($pick,$b)]))continue;
             [$pair,$cost]=self::orientation($pick,$b,$color,$roundNo);
             if($strict&&$cost>=100)continue;
             // Approximate Dutch preferences: score proximity, color constraints, then top/bottom half.
-            $group=array_values(array_filter(array_keys($seed),static fn($id)=>$items[$id]['points']===$items[$pick]['points']));
-            $pos=array_flip($group);$half=max(1,intdiv(count($group),2));
             $distance=isset($pos[$b])?abs(abs($pos[$pick]-$pos[$b])-$half):abs($seed[$pick]-$seed[$b]);
             $candidates[]=['id'=>$b,'pair'=>$pair,'key'=>$mode==='random'?[$seed[$b]]:[abs($items[$pick]['points']-$items[$b]['points']),$cost,$distance,$seed[$b]]];
         }

@@ -8,6 +8,14 @@
 4. Bei langen Listen läuft alle zehn Sekunden die nächste Seite. Das Intervall lässt sich ändern oder auf **Manuell** stellen. Die beiden Seitentasten oder die Pfeiltasten im Beamerfenster blättern weiter. In schmalen Fenstern wechseln kombinierte Tabellen seitenweise.
 5. Die Steuerung benötigt denselben Browser, dasselbe Profil, dieselbe Website und aktivierten lokalen Speicher. Sie speichert nur Anzeigeoptionen je Konto und Turnier. Nach dem Wechsel des Kontos die Beameransicht schließen und neu öffnen. Bei einer Verbindungswarnung können die sichtbaren Daten veraltet sein. Die Anzeige versucht selbstständig, die Verbindung wiederherzustellen.
 
+### Chess960 ab 1.1.0-rc.5
+
+Für den Vereinsabend **Automatisch** wählen. Bei einer veröffentlichten oder laufenden Runde stehen die Paarungen links und die Stellung rechts. Solange die Stellung noch gesperrt ist, steht dort nur ein Hinweis. Der Beamer fragt etwa alle drei Sekunden nach Änderungen. Eine nachträgliche Freigabe genügt. Die Rundenwahl folgt im Automatikmodus der jeweils aktiven freigegebenen Runde.
+
+Mit **Chess960-Stellung** und anschließend **Vollbild** im Beamerfenster lässt sich die Stellung für den Aufbau zeigen. **Paarungen und Stellung** erlaubt die feste Wahl einer Runde. Auch **Paarungen** und **Kombiniert** zeigen die freigegebene Stellung. Im Bereich **Chess960** lassen sich Koordinaten und Nummer ausblenden und 70, 85 oder 100 Prozent der verfügbaren Brettgröße wählen. Standardmäßig bleibt das Brett beim Blättern stehen. In schmalen Fenstern oder bei deaktivierter Option erscheint es auf einer eigenen Seite. Bei manuellem Seitenwechsel mit den Pfeiltasten weiterblättern.
+
+Für die geschützte Ansicht gelten zusätzlich zur Anmeldung und zur Frontend-Zugangsprüfung bei eingerichteter Rechtematrix die Rechte am jeweiligen Turnier. F01 öffnet die Ansicht, F02 wählt Inhalte und Runde, F03 steuert das Layout, F04 schaltet Wertungszahlen frei, F05 zeigt die Siegerehrung und F06 erlaubt die Chess960-Anzeige. Die Stellungsfreigabe erfolgt gesondert durch die Turnierleitung.
+
 ### Farben, Logos und Siegerehrung
 
 - Unter **Beamer steuern** den hellen oder dunklen Modus und je eine von fünf Farben für Schrift, Hintergrund, Wechselzeilen, Tabellenkopf und Akzente wählen. Vorschau und offener Beamer reagieren direkt. **Standarddesign wiederherstellen** setzt Modus und Farben auf das dunkle Standarddesign zurück. Logos, Rundenauswahl und Blätterintervall bleiben erhalten.
@@ -19,6 +27,10 @@
 Open the event under tournament management, select **Open presentation view**, move that tab to the second screen and select **Full screen**. Use **Presentation controls** in the original tab. Automatic mode follows released pairings, shows current standings between rounds and includes prizes once the event is complete. Draft rounds are unavailable. Manual selection pins a round for pairings, while standings remain current. Parentheses show pre-round points, with a dash for unavailable history. Ratings and forecasts are initially hidden.
 
 Large lists rotate every ten seconds by default. Change the interval or choose **Manual** and use the page buttons or arrow keys. Narrow screens alternate combined tables. Use the same browser profile and website with local storage enabled. Close the display before changing accounts. A warning marks stale data during outages. Updates resume automatically.
+
+### Chess960 from 1.1.0-rc.5
+
+Automatic mode follows the active released round. A pending notice replaces the board until publication. Pairings, combined mode and **Pairings and position** include the released board. Choose **Chess960 position** and **Full screen** for setup. Toggle coordinates, position number and pinning, or size the board to 70, 85 or 100 percent. Narrow screens and unpinned layouts give the board a separate page. Use arrow keys when rotation is disabled.
 
 ### Colours, logos and awards
 

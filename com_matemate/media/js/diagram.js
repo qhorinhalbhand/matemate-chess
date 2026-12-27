@@ -2,27 +2,48 @@
     'use strict';
     // Original MateMate piece silhouettes in a 48 × 48 view box.
     const paths = {
-        K: 'M24 3V16M18 8H30M24 24C7 3 2 24 13 32L12 37H36L35 32C46 24 41 3 24 24ZM13 32Q24 29 35 32',
-        Q: 'M12 37L5 12L16 23L15 9L21 22L24 5L27 22L33 9L32 23L43 12L36 37ZM12 31Q24 28 36 31',
-        R: 'M12 37L15 32V20L9 16V6H15V12H21V6H27V12H33V6H39V16L33 20V32L36 37ZM15 20H33M15 32H33',
-        B: 'M13 37Q24 30 14 26Q8 19 24 6L29 11L22 20L31 13Q40 22 33 27Q25 32 35 37ZM16 28H32',
-        N: 'M10 37Q11 31 25 21L17 23L11 29L5 24L15 11L14 5L21 9L25 5L26 10Q41 13 37 37ZM17 16H19',
-        P: 'M12 37Q11 32 18 28L20 21A8 8 0 1 1 28 21L30 28Q37 32 36 37Z',
+        K: ['M21 4H27V9H33V14H27V20C43 6 46 25 35 33V37H13V33C2 25 5 6 21 20V14H15V9H21Z',
+            'M13 33Q24 29 35 33M24 22V30'],
+        Q: ['M12 37L5 14L16 25L14 10L21 23L24 6L27 23L34 10L32 25L43 14L36 37Z',
+            'M12 32Q24 27 36 32'],
+        R: ['M12 37L15 32V20L9 16V6H15V12H21V6H27V12H33V6H39V16L33 20V32L36 37Z',
+            'M15 20H33M15 32H33'],
+        B: ['M12 37Q21 33 15 28Q5 21 24 6L29 11L21 22L32 14Q41 23 33 28Q27 33 36 37Z',
+            'M16 28H32M17 32H31'],
+        N: ['M10 37Q11 31 25 21L17 23L11 29L5 24L15 11L14 5L21 9L25 5L26 10Q41 13 37 37Z',
+            'M17 16H19M10 23L11 22M26 14Q34 17 33 32'],
+        P: ['M12 37Q11 32 18 28L20 21A8 8 0 1 1 28 21L30 28Q37 32 36 37Z',
+            'M20 22H28'],
     };
 
     function piece(symbol) {
         const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
         svg.setAttribute('viewBox', '0 0 48 48');
         svg.setAttribute('aria-hidden', 'true');
-        const path = document.createElementNS(svg.namespaceURI, 'path');
-        path.setAttribute('d', paths[symbol.toUpperCase()] + 'M12 37H36L40 42V43H8V42Z');
-        const white = symbol === symbol.toUpperCase();
-        path.setAttribute('stroke', white ? '#10171f' : '#f6f7fa');
-        path.setAttribute('fill', white ? '#fff' : '#10171f');
-        path.setAttribute('stroke-width', white ? '2' : '1.4');
-        path.setAttribute('stroke-linejoin', 'round');
-        svg.append(path);
+        const type = symbol.toUpperCase();
+        const [shape, detail] = paths[type];
+        const ink = '#10171f', fill = symbol === type ? '#fff' : ink;
+        function line(d, colour, stroke = ink) {
+            const path = document.createElementNS(svg.namespaceURI, 'path');
+            path.setAttribute('d', d);
+            path.setAttribute('stroke', stroke);
+            path.setAttribute('fill', colour);
+            path.setAttribute('stroke-width', '2');
+            path.setAttribute('stroke-linejoin', 'round');
+            path.setAttribute('stroke-linecap', 'round');
+            svg.append(path);
+        }
+        line(shape + 'M12 37H36L40 42V43H8V42Z', fill);
+        line(detail, 'none', symbol === type ? ink : '#dde7ef');
+        const crown = type === 'Q' ? [[5,13],[14,9],[24,5],[34,9],[43,13]] : [];
+        if (type === 'B') crown.push([24,6]);
+        for (const [x,y] of crown) line(`M${x-2.4} ${y}a2.4 2.4 0 1 1 4.8 0a2.4 2.4 0 1 1 -4.8 0`, fill);
         return svg;
+    }
+
+    for (const cell of document.querySelectorAll('table.board td[data-print-piece]')) {
+        const symbol=cell.dataset.printPiece;
+        if (/^[KQRBNPkqrbnp]$/.test(symbol)) cell.replaceChildren(piece(symbol));
     }
 
     // Only the FEN is needed to render, independent of the source or variant.
@@ -67,8 +88,12 @@
         const input=picker.querySelector('[name=position960]'), board=picker.querySelector('[data-diagram]');
         const update=()=>{
             picker.querySelector('[name=confirm960]').checked=false;
-            board.hidden=!input.validity.valid;
-            if (board.hidden) return;
+            board.hidden=!input.validity.valid || !Number.isInteger(input.valueAsNumber);
+            if (board.hidden) {
+                board.replaceChildren();
+                board.removeAttribute('aria-label');
+                return;
+            }
             const n=input.valueAsNumber, files=Array(8).fill('');
             files[2*(n%4)+1]=files[2*(Math.floor(n/4)%4)]='B';
             files[files.flatMap((v,i)=>v?[]:[i])[Math.floor(n/16)%6]]='Q';

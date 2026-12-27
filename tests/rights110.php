@@ -14,7 +14,7 @@ class MateMateService {
     public static function singleGames($id){return [(object)['round_id'=>9,'id'=>8,'white_id'=>23,'black_id'=>24,'board_no'=>3,'result'=>''],
         (object)['round_id'=>9,'id'=>10,'white_id'=>23,'black_id'=>24,'board_no'=>4,'result'=>'black']];}
     public static function tournament(int $tid): object {
-        return (object)['published'=>self::$published,'status'=>'active','archived'=>0];
+        return (object)['published'=>self::$published,'status'=>'active','archived'=>0,'discipline'=>'960'];
     }
 }
 class BergerSchedule {public static function reportRound($t,$rounds){return 1;}}
@@ -35,19 +35,26 @@ class Account {
 }
 require __DIR__.'/../com_matemate/admin/src/Shared/Rights.php';
 function verify(bool $ok,string $label){if(!$ok)throw new \RuntimeException($label);}
-verify(hash('sha256',str_replace("\r\n","\n",file_get_contents(__DIR__.'/../com_matemate/admin/src/Shared/rights-1.1.tsv')))==='6058f87710481d71f87dc3d6b91a04d9b951cb12d613a4286537d2e379ea0160','approved annex');
-verify(count(Rights::matrix())===220,'rows');
+verify(hash('sha256',preg_replace('/^D1[34]\t.*\n/m','',str_replace("\r\n","\n",file_get_contents(__DIR__.'/../com_matemate/admin/src/Shared/rights-1.1.tsv'))))==='6058f87710481d71f87dc3d6b91a04d9b951cb12d613a4286537d2e379ea0160','approved annex');
+verify(count(Rights::matrix())===222,'rows');
 foreach(Rights::matrix() as $code=>$row){
     verify(preg_match('/^[A-O][0-9]{2}$/D',$code) && count($row['roles'])===15,$code);
     foreach($row['roles'] as $scope) verify(in_array($scope,str_split('+-PIAJTES'),true),$code);
 }
 $u=new Account;
+foreach(range(2,15) as $role){
+    ComponentHelper::$bindings=[['group'=>10,'role'=>$role,'tournament'=>[44]]];
+    check('D13',in_array($role,[2,3,4,5,7,8,13]),['tournament'=>44]);
+    check('D14',in_array($role,[2,3,4,5,7,13]),['tournament'=>44]);
+    if(in_array($role,[5,7,8])) check('D13',false,['tournament'=>45]);
+}
 function check(string $id,bool $expected,array $context=[]){
     global $u;
     verify(Rights::allows($u,$id,$context)===$expected,$id.json_encode($context));
 }
 ComponentHelper::$bindings=[['group'=>10,'role'=>7,'tournament'=>[1]],['group'=>20,'role'=>11,'tournament'=>[2]]];
-foreach(['E15','E16'] as $id){check($id,true,['tournament'=>1]);check($id,false,['tournament'=>2]);check($id,false);}
+foreach(['F01','F02','F03','F04','F05','F06'] as $id){check($id,true,['tournament'=>1]);check($id,false,['tournament'=>2]);}
+foreach(['E15','E16','E18'] as $id){check($id,true,['tournament'=>1]);check($id,false,['tournament'=>2]);check($id,false);}
 check('E08',true,['tournament'=>2]);check('E09',false,['tournament'=>2]);check('B06',false);
 ComponentHelper::$bindings=[['group'=>10,'role'=>8,'tournament'=>[3]]];
 check('E14',false,['tournament'=>3]);check('E12',true,['tournament'=>3]);
@@ -91,6 +98,23 @@ foreach (['PublicIdentity','TournamentRules','EventDesk'] as $file) require_once
 $desk=\MateMate\Component\MateMate\Administrator\Shared\EventDesk::render($u,(object)['id'=>9,'status'=>'active'],'#');
 foreach (['Private','Surname','Hidden','2000-05-01','1337','Visible','input name="reason"','expected_result'] as $field) verify(!str_contains($desk,$field),$field);
 verify(substr_count($desk,'<form')===1 && str_contains($desk,'Tisch 3') && str_contains($desk,'Ace'),'helper projection');
+// The scoped director can work with positions without edit, results or backend permissions.
+ComponentHelper::$bindings=[['group'=>10,'role'=>7,'tournament'=>[9],'omit'=>['C03','D02','D13','E08','A04','C01']]];
+check('C03',false,['tournament'=>9]);
+check('A04',false);
+check('E18',true,['tournament'=>9]);
+verify(\MateMate\Component\MateMate\Administrator\Shared\TournamentRules::canFrontendTask($u,'change_position'),'Frontend E18');
+$positionTask=fn()=>\MateMate\Component\MateMate\Administrator\Shared\TaskRights::check($u,'change_position',$post,true);
+$positionTask();
+$desk=\MateMate\Component\MateMate\Administrator\Shared\EventDesk::render($u,(object)['id'=>9,'status'=>'active','discipline'=>'960'],'#');
+verify(!str_contains($desk,'Tisch 3'),'E18 is not E08');
+foreach ([10,9] as $tid) {
+    $post->values['tournament_id']=$tid;
+    \MateMate\Component\MateMate\Administrator\Shared\MateMateService::$published=$tid!==9;
+    try {$positionTask();throw new \LogicException('Unassigned or unpublished position');}
+    catch (\RuntimeException $e){verify($e->getCode()===403,'E18 scope');}
+}
+\MateMate\Component\MateMate\Administrator\Shared\MateMateService::$published=true;
 ComponentHelper::$policy=['version'=>2,'roles'=>[]];
 foreach (Rights::PROFILES as $role=>$label) {
     ComponentHelper::$bindings=[['group'=>10,'role'=>$role]];

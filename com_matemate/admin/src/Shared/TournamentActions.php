@@ -17,6 +17,12 @@ final class TournamentActions
         }
     }
 
+    private static function positionNumber(object $post):int
+    {
+        $raw=$post->getString('position960','');
+        return preg_match('/^[0-9]{1,3}$/D',$raw)?(int)$raw:-1;
+    }
+
     public static function execute(string $task, $input): void
     {
         $userId = (int) Factory::getApplication()->getIdentity()->id;
@@ -28,6 +34,7 @@ final class TournamentActions
                 break;
             case 'onsite_player':
                 if (!Rights::configured()) throw new \RuntimeException('D03',403);
+                RegistrationDesk::authorize(Factory::getApplication()->getIdentity(),Service::tournament($input->post->getInt('tournament_id')));
                 Service::onsitePlayer($input->post->getInt('tournament_id'),$input->post->getString('first_name'),$input->post->getString('last_name'));
                 break;
             case 'save_player':
@@ -102,7 +109,8 @@ final class TournamentActions
             case 'change_position':
                 if ($input->post->getInt('confirm960')!==1) throw new \DomainException('Chess960');
                 Service::set960($input->post->getInt('tournament_id'),$input->post->getInt('revision960',-1),
-                    $input->post->getInt('round960'),$input->post->getCmd('op960'),$input->post->getInt('position960',-1));
+                    $input->post->getInt('round960'),$input->post->getCmd('op960'),self::positionNumber($input->post),
+                    ['unique'=>$input->post->getInt('unique960')===1,'exclude518'=>$input->post->getInt('exclude518')===1]);
                 break;
             case 'change_comment':
                 Service::setComment($input->post->getInt('tournament_id'),$input->post->getString('event_comment',''),
@@ -118,7 +126,9 @@ final class TournamentActions
                 if ($sid && !TournamentRules::canManageSeries($user)) throw new \DomainException('COM_MATEMATE_VENUE_INVALID');
                 if ($input->post->getString('ranking_template','')!=='') TaskRights::demand($user,'J06');
                 $id = Service::createTournament([
-                    'mode960'=>$input->post->getCmd('mode960','round'),'position960'=>$input->post->getInt('position960',-1),'confirm960'=>$input->post->getInt('confirm960'),
+                    'mode960'=>$input->post->getCmd('mode960','round'),'position960'=>self::positionNumber($input->post),'confirm960'=>$input->post->getInt('confirm960')===1,
+                    'publish960'=>$input->post->getCmd('publish960','pairs'),
+                    'unique960'=>$input->post->getInt('unique960',1)===1,'exclude518'=>$input->post->getInt('exclude518')===1,
                     'ranking_template'=>$input->post->getString('ranking_template',''),
                     'ranking'=>(array)$input->post->get('ranking',[],'array'),
                     'youth_event'=>Rights::central() && $input->post->getInt('youth_event')===1,

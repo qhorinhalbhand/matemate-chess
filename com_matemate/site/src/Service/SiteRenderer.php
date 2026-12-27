@@ -143,7 +143,7 @@ class SiteRenderer
         $user=Factory::getApplication()->getIdentity();
         $controls=Presentation::controls($user,$id);
         if ($controls!=='' && (!Rules::canFrontendManage($user) || S::tournament($id)->status==='completed')) return $controls;
-        return $controls.(new \MateMate\Component\MateMate\Administrator\Service\AdminRenderer())->renderManagement($id);
+        return (new \MateMate\Component\MateMate\Administrator\Service\AdminRenderer())->renderManagement($id,$controls);
     }
 
     private function overviewTabs(string $active): string

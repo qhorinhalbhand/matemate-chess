@@ -99,3 +99,9 @@ Nach der vorgegebenen jahrgangsbezogenen DSJ-Regel zählt ein bekanntes Geburtsj
 - Wahl zwischen einer zufälligen regelkonformen Stellung für das gesamte Turnier, einer neuen Zufallsauswahl je Runde und manueller Auswahl aus allen 960 Stellungen. In der jeweiligen Rundenübersicht offizielle Stellungsnummer und Schachdiagramm anzeigen.
 - Zuordnung dauerhaft speichern. Nach Veröffentlichung dürfen Aktualisierung, erneutes Öffnen, andere Besucher oder Wiederherstellung keine erneute Auslosung auslösen. Eigenständige Wettbewerbe und Chess960-Turniere in Serien wie dem PSV-Triathlon unterstützen.
 - Nummer und Stellung im Turnierexport, beim Import, bei der Wiederherstellung und in geeigneten PDFs erhalten. Vor Umsetzung Nummerierung und Diagrammorientierung anhand verlässlicher Referenzen prüfen. Alle 960 Nummern auf Eindeutigkeit und korrekte Figurenverteilung testen. Lizenzen für Figuren, SVGs und Bibliotheken dokumentieren.
+
+## 1.1.0-rc.5 · Vereinsabnahme
+
+[Installation, Update und offene Prüfungen](abnahme-115.md) · [Chess960](chess960-114.md) · [Beamer](screen106.md) · [Spieler anmelden](registration115.md) · [Rechte](rechte110.md) · [Datensicherung](datenverwaltung-110.md)
+
+Die Gesamtrangliste bleibt nach der Meldung unabhängig von späteren DWZ-Änderungen. Vor Freigabe einer Saison die tatsächliche Besetzung, Stellvertretung und zeitliche Überschneidungen getrennt prüfen. Neu angemeldete Gäste erhalten keine automatische Vereinsmitgliedschaft.

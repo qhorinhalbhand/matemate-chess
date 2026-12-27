@@ -160,3 +160,9 @@ Bei der Tabellenkonfiguration die gewünschten Kriterien aktivieren und ordnen, 
 [Berger-Profil und Veranstaltercheckliste](strict-rc4.md) · [Abnahme](tests-rc4.md)
 
 [RC4 · Datenmodell und Übertragung](praxis-114.md) · [Vereinsabnahme](abnahme-114.md)
+
+## 1.1.0-rc.5 · Vereinsabnahme
+
+[Installation, Update und offene Prüfungen](abnahme-115.md) · [Chess960](chess960-114.md) · [Beamer](screen106.md) · [Spieler anmelden](registration115.md) · [Rechte](rechte110.md) · [Datensicherung](datenverwaltung-110.md)
+
+Die Gesamtrangliste bleibt nach der Meldung unabhängig von späteren DWZ-Änderungen. Vor Freigabe einer Saison die tatsächliche Besetzung, Stellvertretung und zeitliche Überschneidungen getrennt prüfen. Neu angemeldete Gäste erhalten keine automatische Vereinsmitgliedschaft.
