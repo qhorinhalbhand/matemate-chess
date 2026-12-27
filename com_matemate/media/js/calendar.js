@@ -4,23 +4,53 @@
         let index = 10000;
         const search = root.querySelector('[data-cc-search]');
         const feed = root.querySelector('[data-cc-feed]');
+        const toolbar = root.querySelector('[data-cc-active]');
+        const filters = root.querySelector('[data-cc-filters]');
+        const toggle = root.querySelector('[data-cc-toggle]');
+        if (toggle) toggle.hidden = false;
+        root.classList.add('mm-cc-ready');
+        function chip(input, label) {
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.textContent = label + ' ×';
+            button.addEventListener('click', () => {
+                if (input === search) input.value = '';
+                else input.checked = false;
+                filter();
+                search.focus();
+            });
+            toolbar.append(button);
+        }
         function filter() {
+            toolbar?.replaceChildren();
             const url = feed && new URL(feed.defaultValue);
             const groups = new Map();
             for (const box of root.querySelectorAll('[data-cc-group]:checked')) {
+                chip(box, box.parentElement.textContent.trim());
                 const group = box.dataset.ccGroup;
                 if (!groups.has(group)) groups.set(group, []);
                 groups.get(group).push(box.value);
                 if (url) url.searchParams.append('category[]', box.value);
             }
             const query = search?.value.trim().toLocaleLowerCase() || '';
+            if (query && toolbar) chip(search, search.value);
             let visible = 0;
             for (const item of root.querySelectorAll('[data-cc-item]')) {
                 const ids = (item.dataset.ccIds || '').split(',');
-                item.hidden = !item.textContent.toLocaleLowerCase().includes(query)
+                item.hidden = !(item.dataset.ccText || item.textContent).toLocaleLowerCase().includes(query)
                     || [...groups.values()].some(set => !set.some(id => ids.includes(id)));
                 if (!item.hidden) visible++;
             }
+            for (const period of root.querySelectorAll('[data-cc-period]')) period.hidden = !period.querySelector('article:not([hidden])');
+            for (const cell of root.querySelectorAll('[data-cc-day]')) {
+                const items = cell.querySelectorAll('article:not([hidden])');
+                items.forEach((item, index) => item.hidden = index >= 3);
+                const more = cell.querySelector('[data-cc-more]');
+                more.hidden = items.length <= 3;
+                more.textContent = '+ ' + (items.length - 3) + ' ' + more.dataset.ccMore;
+                cell.querySelector('[data-cc-select]').setAttribute('aria-description', String(items.length));
+            }
+            for (const day of root.querySelectorAll('[data-cc-date]')) day.querySelector('[data-cc-day-empty]').hidden = !!day.querySelector('article:not([hidden])');
             const empty = root.querySelector('[data-cc-empty]');
             if (empty) empty.hidden = visible > 0;
             if (url) {
@@ -28,6 +58,74 @@
                 feed.value = url.href;
                 root.querySelector('[data-cc-download]').href = url.href;
             }
+        }
+        let request;
+        async function navigate(href, push) {
+            request?.abort();
+            request = new AbortController();
+            try {
+                const response = await fetch(href, {signal: request.signal});
+                const doc = new DOMParser().parseFromString(await response.text(), 'text/html');
+                const view = doc.querySelector('[data-cc-public] [data-cc-month-view]');
+                if (!response.ok || !view) throw Error();
+                root.querySelector('[data-cc-month-view]').replaceWith(view);
+                if (push) history.pushState(null, '', href);
+                filter();
+                view.querySelector('h3').setAttribute('tabindex', '-1');
+                view.querySelector('h3').focus({preventScroll: true});
+            } catch (error) {
+                if (error.name !== 'AbortError') location.assign(href);
+            }
+        }
+        if (root.querySelector('[data-cc-month-view]')) window.addEventListener('popstate', () => navigate(location.href, false));
+        root.addEventListener('click', event => {
+            if (event.ctrlKey || event.shiftKey || event.altKey || event.metaKey) return;
+            const target = event.target;
+            if (target.closest('[data-cc-toggle]')) toggle.setAttribute('aria-expanded', String(filters.classList.toggle('is-open')));
+            if (target.closest('[data-cc-reset]')) {
+                root.querySelectorAll('[data-cc-group]').forEach(box => box.checked = false);
+                search.value = '';
+                filter();
+            }
+            if (target.closest('[data-cc-sort]')) {
+                const sort = target.closest('button');
+                sort.setAttribute('aria-pressed', String(sort.getAttribute('aria-pressed') !== 'true'));
+                const list = root.querySelector('[data-cc-list]');
+                for (const period of [...list.children].reverse()) {
+                    list.append(period);
+                    period.append(...[...period.querySelectorAll('article')].reverse());
+                }
+            }
+            const nav = target.closest('.mm-cc-nav a');
+            if (nav) {
+                event.preventDefault();
+                navigate(nav.href, true);
+            }
+            if (target.closest('[data-cc-jump]')) {
+                const year = root.querySelector('[data-cc-year]');
+                if (!year.reportValidity()) return;
+                const url = new URL(target.dataset.ccJump, location.href);
+                url.searchParams.set('month', year.value + '-' + root.querySelector('[data-cc-month]').value);
+                navigate(url, true);
+            }
+            const cell = target.closest('[data-cc-day]');
+            if (!cell) return;
+            event.preventDefault();
+            root.querySelectorAll('[data-cc-day]').forEach(el => el.classList.toggle('is-selected', el === cell));
+            const index = [...cell.querySelectorAll('article:not([hidden])')].indexOf(target.closest('article'));
+            for (const day of root.querySelectorAll('[data-cc-date]')) {
+                day.hidden = day.dataset.ccDate !== cell.dataset.ccDay;
+                if (day.hidden) continue;
+                const details = day.querySelectorAll('article:not([hidden]) details')[index];
+                if (details) details.open = true;
+                const focus = details?.querySelector('summary') || day.querySelector('h3');
+                focus.focus({preventScroll:true});
+                focus.scrollIntoView({block:'nearest'});
+            }
+        });
+        function compact(day) {
+            const [year, month, date] = day.split('-');
+            return [date, month, root.dataset.ccFormat.endsWith('Y') ? year : year.slice(-2)].join(root.dataset.ccFormat[1]);
         }
         const form = root.querySelector('[data-cc-editor]');
         function preview(output, first, rule, interval, count, through) {
@@ -53,11 +151,90 @@
                     if (d.getUTCFullYear() > 9999) break;
                     const day = d.toISOString().slice(0, 10);
                     if (through && day > through) break;
-                    dates.push(day);
+                    dates.push(compact(day));
                 }
             }
             output.textContent = dates.length && dates.length <= 366 ? dates.join(' · ') : output.dataset.ccPreview;
         }
+        const zone = root.dataset.ccZone;
+        const wallClock = form && new Intl.DateTimeFormat('sv-SE', {timeZone: zone, dateStyle:'short', timeStyle:'medium', hourCycle:'h23'});
+        function localInstant(date, time) {
+            const wall = Date.parse(date + 'T' + time + ':00Z');
+            let instant = wall;
+            for (let i=0; i<3; i++) {
+                const local = Date.parse(wallClock.format(instant).replace(' ', 'T') + 'Z');
+                if (local === wall) return instant;
+                instant += wall - local;
+            }
+            return NaN;
+        }
+        function timing(part, start, event) {
+            const get = key => part.querySelector('[name$="['+key+']"]');
+            const end = get('end');
+            const from = get('time').value;
+            const until = get('until').value;
+            const all = get('all_day').checked;
+            if (event?.target === end) end.dataset.manual = '1';
+            if (!end.dataset.manual && (!end.defaultValue || end.defaultValue === start.defaultValue)) {
+                get('auto_end').value = '1';
+                const date = new Date(start.value + 'T00:00:00Z');
+                if (start.value && !all && from && until && until < from) date.setUTCDate(date.getUTCDate() + 1);
+                end.value = start.value ? date.toISOString().slice(0,10) : '';
+            } else get('auto_end').value = '0';
+            part.querySelector('[data-cc-times]').hidden = all;
+            const out = part.querySelector('[data-cc-duration]');
+            out.textContent = '';
+            const confirm = get('confirm_long');
+            const long = part.querySelector('[data-cc-long]');
+            long.hidden = true;
+            confirm.required = false;
+            if (event && part.contains(event.target) && event.target !== confirm) confirm.checked = false;
+            if (!all && start.value && end.value && from && until) {
+                const finish = localInstant(end.value, until);
+                const minutes = (finish - localInstant(start.value, from)) / 60000;
+                if (minutes > 0) {
+                    const label = new Intl.DateTimeFormat(document.documentElement.lang || 'de', {timeZone:zone, dateStyle:'full', timeStyle:'short'}).format(finish);
+                    out.textContent = root.dataset.ccEndLabel + ' ' + label + ' · ' + Math.floor(minutes/60) + ' h ' + (minutes%60 ? minutes%60 + ' min' : '');
+                    if (minutes > 960 && get('auto_end').value === '1') {
+                        long.hidden = false;
+                        confirm.required = true;
+                        out.textContent += ' · ' + root.dataset.ccLongLabel;
+                    }
+                } else out.textContent = form.querySelector('[data-cc-preview]')?.dataset.ccPreview || root.dataset.ccLongLabel;
+            }
+            const scope = get('scope');
+            if (scope) {
+                const apply = part.querySelector('[data-cc-apply]');
+                apply.hidden = !scope.value;
+                const check = get('confirm_scope');
+                check.required = !!scope.value;
+                if (event && event.target !== check) check.checked = false;
+                if (scope.value) {
+                    const dates = [...form.querySelectorAll('[name$="[scope]"]')].filter(s => {
+                        const parent = s.closest('fieldset');
+                        const field = key => parent.querySelector('[name$="['+key+']"]');
+                        if (parent === part) return true;
+                        return (scope.value === 'all' || field('start').value >= start.value)
+                            && ['time','until'].every(key => field(key).value === get(key).defaultValue)
+                            && !['status','place','note','label'].some(key => field(key).value)
+                            && field('venue').value === '0';
+                    }).map(s => compact(s.closest('fieldset').querySelector('[name$="[start]"]').value));
+                    apply.querySelector('span').textContent = root.dataset.ccBatchLabel + ' ' + dates.join(' · ');
+                }
+            }
+        }
+        // Keep large series below PHP's form variable limit, leaving CSRF and revision fields intact.
+        if (form && form.querySelectorAll('[name$="[start]"]').length > 50) form.addEventListener('formdata', event => {
+            const parts = {};
+            const data = event.formData;
+            for (const [key,value] of [...data]) {
+                const match = key.match(/^cc\[parts\]\[(\d+)\]\[(\w+)\]$/);
+                if (!match) continue;
+                (parts[match[1]] ??= {})[match[2]] = value;
+                data.delete(key);
+            }
+            data.set('cc[parts_json]', JSON.stringify(Object.values(parts)));
+        });
         function edit(event) {
             if (!form) return;
             const field = key => form.elements.namedItem('cc[' + key + ']');
@@ -79,11 +256,7 @@
             const starts = form.querySelectorAll('input[name$="[start]"]');
             for (const start of starts) {
                 const part = start.closest('fieldset');
-                const end = part.querySelector('input[name$="[end]"]');
-                if (event?.target === end) end.dataset.manual = '1';
-                if (!end.defaultValue && !end.dataset.manual) end.value = start.value;
-                const all = part.querySelector('input[name$="[all_day]"]').checked;
-                part.querySelector('[data-cc-times]').hidden = all;
+                timing(part, start, event);
                 const remove = part.querySelector('[data-cc-remove]');
                 if (remove) remove.hidden = starts.length === 1;
             }

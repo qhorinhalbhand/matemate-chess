@@ -6,6 +6,8 @@ namespace MateMate\Component\MateMate\Site\Service;
 use Joomla\CMS\Component\ComponentHelper;
 use Joomla\CMS\Factory;
 use MateMate\Component\MateMate\Administrator\Shared\Chess960;
+use MateMate\Component\MateMate\Administrator\Shared\OpeningDisplay;
+use MateMate\Component\MateMate\Administrator\Shared\OpeningPlan;
 use MateMate\Component\MateMate\Administrator\Shared\Rights;
 use MateMate\Component\MateMate\Administrator\Shared\ParticipantInfo;
 use Joomla\CMS\Form\Form;
@@ -87,7 +89,7 @@ final class Presentation
             if (ParticipantInfo::released($round)) $rounds[$no]=$no;
         }
         $design=!Rights::configured() || Rights::allows($user,'F03',['tournament'=>$id]);
-        $chess=($t->discipline??'')==='960' && (!Rights::configured() || Rights::allows($user,'F06',['tournament'=>$id]));
+        $chess=in_array($t->discipline??'',['960','opening'],true) && (!Rights::configured() || Rights::allows($user,'F06',['tournament'=>$id]));
         $modes=$chess?self::MODES:array_diff(self::MODES,['position','pairs960']);
         if (Rights::configured() && !Rights::allows($user,'F02',['tournament'=>$id])) $modes=['auto'];
         if (!self::awards($t) || (Rights::configured() && !Rights::allows($user,'F05',['tournament'=>$id]))) $modes=array_values(array_diff($modes,['awards']));
@@ -103,7 +105,7 @@ final class Presentation
         foreach (['prev','next'] as $action) $html.='<button type="button" class="btn btn-secondary" data-step="'.($action==='prev'?-1:1).'">'.self::label($action).'</button>';
         if (!$design) return $html.'</details></div>';
         if ($chess) {
-            $html.='<fieldset><legend>Chess960</legend>';
+            $html.='<fieldset><legend>'.self::label('position').'</legend>';
             foreach (['boardNumber','axes','pinBoard'] as $name) {
                 $html.='<label><input type="checkbox" checked name="'.$name.'"> '.self::label($name).'</label>';
             }
@@ -140,7 +142,7 @@ final class Presentation
         if (!self::allowed($user) || (Rights::configured() && !Rights::allows($user,'F01',['tournament'=>$id]))) throw new \RuntimeException(self::label('denied'),403);
         $t=S::tournament($id);
         if (!$t) throw new \RuntimeException(self::label('missing'),404);
-        $can960=($t->discipline??'')==='960' && (!Rights::configured() || Rights::allows($user,'F06',['tournament'=>$id]));
+        $can960=in_array($t->discipline??'',['960','opening'],true) && (!Rights::configured() || Rights::allows($user,'F06',['tournament'=>$id]));
         $design=!Rights::configured() || Rights::allows($user,'F03',['tournament'=>$id]);
         $prizes=!Rights::configured() || Rights::allows($user,'F05',['tournament'=>$id]);
         if (!$live) {
@@ -168,10 +170,12 @@ final class Presentation
         if ($mode==='final' && $t->status!=='completed') $mode='standings';
         $board=null;
         if ($can960 && in_array($mode,['pairs','combined','pairs960','position'],true)) {
-            $n=$round?Chess960::published($t,(int)$round->round_no):null;
-            $board=$n===null
-                ?['pending'=>$round?sprintf(self::label('pending960'),(int)$round->round_no):self::label('waiting')]
-                :['number'=>$n,'position'=>Chess960::board($n)];
+            if ($round && $t->discipline==='opening') {
+                $board=OpeningDisplay::data(OpeningPlan::snapshot($t,$round));
+            } elseif ($round && ($n=Chess960::published($t,(int)$round->round_no))!==null) {
+                $board=['number'=>$n,'position'=>Chess960::board($n)];
+            }
+            $board??=['pending'=>$round?sprintf(self::label('pending960'),(int)$round->round_no):self::label('waiting')];
         }
         $panels=$mode==='position'?[]:self::panels($t,$round,$mode==='pairs960'?'pairs':$mode,$ratings,$prizes);
         $title=$t->title;
@@ -187,7 +191,7 @@ final class Presentation
     {
         $parts=[];
         foreach ([
-            'rounds'=>'x.id,round_no,phase,status,draw_scores',
+            'rounds'=>'x.id,round_no,phase,status,draw_scores,opening_text',
             'single_games'=>'x.id,round_id,board_no,white_id,black_id,result,ko_winner',
             'matches'=>'x.id,round_id,match_no,team1_id,team2_id,winner_team_id,forfeit',
             'individual_byes'=>'x.id,round_id,player_id',

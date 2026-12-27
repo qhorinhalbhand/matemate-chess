@@ -209,7 +209,7 @@ return new class implements InstallerScriptInterface {
                 'ko_plan' => "MEDIUMTEXT NULL",
                 'event_comment' => "TEXT NULL",
                 'venue_snapshot' => "TEXT NULL",
-                'opening_plan' => "TEXT NULL",
+                'opening_plan' => "LONGTEXT NULL",
             ],
             'rounds'=>[
                 'phase' => "VARCHAR(16) NULL",
@@ -225,6 +225,9 @@ return new class implements InstallerScriptInterface {
             $clauses = [];
             foreach (array_diff_key($fields, $existing) as $column => $type) {
                 $clauses[] = 'ADD COLUMN '.$db->quoteName($column).' '.$type;
+            }
+            if (isset($fields['opening_plan'],$existing['opening_plan']) && strtolower($existing['opening_plan'])==='text') {
+                $clauses[]='MODIFY COLUMN '.$db->quoteName('opening_plan').' LONGTEXT NULL';
             }
             if ($clauses) $db->setQuery('ALTER TABLE '.$db->quoteName($table).' '.implode(', ', $clauses))->execute();
         }

@@ -127,6 +127,7 @@ trait EventEdit
             $next->rr_start_order=(self::isSingleRoundRobin($t) || self::isRoundRobin($t)) && (self::isSingleRoundRobin($next) || self::isRoundRobin($next))
                 && (($single && self::isSingle($t)) || $keepTeams)?$t->rr_start_order:null;
             if ($discipline!==$t->discipline) {
+                if (!empty(OpeningPlan::read($t)['released'])) throw new \DomainException(Text::_('COM_MATEMATE_PLAN_LOCKED'));
                 if ($t->discipline==='960' && !empty(json_decode($t->opening_plan??'null',true)['released'])) throw new \DomainException('Chess960 · 🔒');
                 $next->opening_plan=$discipline==='960'?Chess960::create('round',-1,false):null;
             }

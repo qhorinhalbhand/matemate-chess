@@ -543,6 +543,10 @@ final class RightsPanel
         $html.='</nav><p role="status"><strong>'.self::t('Aktiv','Active').' · '.(Rights::central()?'MateMate 1.1':(Rights::configured()?'RC1':'Joomla'))
             .(isset($params['rights_draft'])?self::t(' · Entwurf vorhanden, Aktivierung erforderlich',' · Draft pending, activation required'):'').'</strong> · '
             .self::t('Änderungen bleiben bis zur Aktivierung im Entwurf. Joomla-Mitgliedschaften bleiben erhalten.','Changes stay in draft until activation. Joomla memberships remain unchanged.').'</p>';
+        $html.='<p class="form-text">'.self::t(
+            'Vor-Ort-Anmeldung im zugewiesenen Turnier: D13 und B03 erlauben die Katalogsuche. Für Übernahme und Anmeldung werden zusätzlich D14 und D02 benötigt.',
+            'On-site registration in an assigned tournament: D13 and B03 allow catalogue searches. Import and registration also require D14 and D02.'
+        ).'</p>';
         $pending=false;
         $preview=$input->post->getInt('rights_preview');
         if ($preview) {
@@ -617,7 +621,7 @@ final class RightsPanel
                 'See unpublished tournaments|Create|Edit|Duplicate|Publish or withdraw|Delete planned tournaments|Delete running tournaments|Delete completed tournaments|Change type and format|Time control and rounds|Rules and tie breaks|Rating mode|Assign directors and arbiters|Select venue|Schedule and playing days|Prize categories|Cash and other prizes|Create and edit templates|Delete templates|Publish announcements',
                 'Internal participants|Add players|Register players on site|Remove participants|Confirm attendance|Late entries|Pause and resume|Record withdrawal|Replace players|Form teams|Adjust seed ratings|Change starting numbers|Search local DSB and FIDE catalogs at a tournament|Import catalog players at a tournament',
                 'Start|Pair automatically|Pair manually|Change pairings|Publish pairings|Release round|Withdraw round|Enter results|Correct results|Forfeits|Edit byes|Adjust points|Undo adjustments|Complete round (arbiters require delegation)|Finish tournament|Commit ratings|Confirm prizes|Set Chess960 position|Set opening|Internal decision logs|Internal forecasts',
-                'Protected view|Switch content|Adjust appearance|Show ratings|Show awards|Show Chess960|Save configuration|Change branding',
+                'Protected view|Switch content|Adjust appearance|Show ratings|Show awards|Show starting position|Save configuration|Change branding',
                 'View internal series|Create|Edit|Link or unlink tournaments|Scoring and dropped results|Recalculate|Publish|Finish and archive|Delete open series|Delete completed series',
                 'Public events|Internal events|View drafts|Create|Edit|Publish|Withdraw publication|Reschedule|Cancel|Delete|Create recurrences|Change individual occurrences|Edit recurrence|Duplicate|Link tournament|Create tournament from event|Manage categories|Manage team categories|Manage season links|Links and announcements|Edit contacts|Set visibility|Configure subscriptions|Configure display and filters',
                 'Select|View venues|Create|Edit|Deactivate and reactivate|Delete|Set home venue|Read internal notes|Edit internal notes',

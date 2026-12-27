@@ -215,6 +215,10 @@ class SiteRenderer
         $html .= '<p>'.S::h(Text::sprintf('COM_MATEMATE_SERIES_STATS', count($results['events']),
             count($results['rows']), $participations)).'</p>';
         foreach (array_merge($results['upcoming'],$results['events']) as $event) {
+            foreach ($event->openings??[] as $round=>$board) {
+                $html.='<details><summary>'.S::h($event->title).' · '.(int)$round.' · '.S::h($board['title']).'</summary>'
+                    .\MateMate\Component\MateMate\Administrator\Shared\OpeningDisplay::figure($board).'</details>';
+            }
             if (($event->discipline??'')!=='960') continue;
             foreach ($event->positions??[] as $round=>$number) {
                 $html.='<details><summary>'.S::h($event->title).' · Chess960 · '.(int)$round.'</summary>'

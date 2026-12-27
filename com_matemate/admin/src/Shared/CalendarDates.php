@@ -5,6 +5,7 @@ namespace MateMate\Component\MateMate\Administrator\Shared;
 
 use DateTimeImmutable as Date;
 use DateTimeZone as Zone;
+use Joomla\CMS\Component\ComponentHelper;
 
 final class CalendarDates
 {
@@ -21,13 +22,28 @@ final class CalendarDates
 
     public static function overlaps(array $p,string $first,string $last): bool
     {
-        return $p['start']<=$last && $p['end']>=$first;
+        return $p['start']<=$last && ($p['end']>$first || ($p['end']===$first && ($p['until']??'')!=='00:00'));
+    }
+
+    public static function zone(): Zone
+    {
+        $zone=class_exists(ComponentHelper::class)?ComponentHelper::getParams('com_matemate')->get('calendar_timezone'):'';
+        static $zones;
+        $zones??=Zone::listIdentifiers(Zone::ALL_WITH_BC);
+        return new Zone(in_array($zone,$zones,true)?$zone:'Europe/Berlin');
+    }
+
+    public static function minutes(array $part): int
+    {
+        $start=self::local($part['start'],$part['time']);
+        $end=self::local($part['end'],$part['until']);
+        return intdiv($end->getTimestamp()-$start->getTimestamp(),60);
     }
 
     public static function local(string $day,string $time=''): Date
     {
         $value=$day.' '.($time?:'00:00');
-        $dt=Date::createFromFormat('!Y-m-d H:i',$value,new Zone('Europe/Berlin'));
+        $dt=Date::createFromFormat('!Y-m-d H:i',$value,self::zone());
         if (!$dt || $dt->format('Y-m-d H:i')!==$value) throw new \DomainException('COM_MATEMATE_CC_DATE');
         return $dt;
     }

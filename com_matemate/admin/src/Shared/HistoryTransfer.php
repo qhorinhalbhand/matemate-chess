@@ -46,6 +46,10 @@ final class HistoryTransfer
                         $plan['numbers']=array_intersect_key($plan['numbers']??[],array_filter($plan['released']??[]));
                         $row['opening_plan']=json_encode($plan,JSON_THROW_ON_ERROR);
                     }
+                    if (($row['discipline']??'')==='opening' && !empty($row['opening_plan'])) {
+                        $plan=json_decode($row['opening_plan'],true,32,JSON_THROW_ON_ERROR);
+                        $row['opening_plan']=json_encode(OpeningDisplay::history($plan),JSON_THROW_ON_ERROR);
+                    }
                     if (!empty($row['decisions_json'])) {
                         $public=[];
                         foreach(json_decode($row['decisions_json'],true,32,JSON_THROW_ON_ERROR) as $entry){

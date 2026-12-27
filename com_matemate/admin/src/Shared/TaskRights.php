@@ -30,6 +30,7 @@ final class TaskRights
             'create_tournament','create_consolation'=>'C02',
             'rename_event','change_nickname_only'=>'C03',
             'change_position'=>'E18',
+            'change_opening'=>'E19 J05',
             'change_comment'=>'C03 E19 J05',
             'toggle_published','toggle_archived'=>'C05',
             'delete_tournament'=>MateMateService::tournament($tid)?->status==='planned'?'C06':'C07',
@@ -63,6 +64,13 @@ final class TaskRights
         if (in_array($task,['save_venue','status_venue','delete_venue'],true)) $scope=['venue'=>$id];
         if ($task==='change_format' && (str_ends_with($post->getString('target_format'),':960')
             || MateMateService::tournament($tid)?->discipline==='960')) $codes.=' E18';
+        if ($task==='change_format' && (str_ends_with($post->getString('target_format'),':opening')
+            || MateMateService::tournament($tid)?->discipline==='opening')) $codes.=' E19 J05';
+        if ($task==='change_opening') {
+            $event=MateMateService::tournament($tid);
+            if (!$event || ($event->discipline??'')!=='opening') throw new \RuntimeException('E19',403);
+            if (!$event->published) $codes.=' C01';
+        }
         if ($task==='change_position') {
             $event=MateMateService::tournament($tid);
             if (!$event || ($event->discipline??'')!=='960') throw new \RuntimeException('Chess960',403);
@@ -70,6 +78,7 @@ final class TaskRights
         }
         if ($task==='change_ranking' && $post->getString('ranking_title')!=='') $codes.=' J07';
         if ($task==='create_tournament') {
+            if ($post->getCmd('discipline')==='opening') $codes.=' E19 J05';
             if ($post->getCmd('discipline')==='960') $codes.=' E18';
             $scope=Rights::central() && $post->getInt('youth_event')===1?['area'=>1]:[];
             if ($post->getInt('new_series')) self::demand($user,'G04',['series'=>$post->getInt('new_series')]);

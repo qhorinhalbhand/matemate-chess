@@ -9,6 +9,7 @@ use Joomla\CMS\Router\Route;
 use MateMate\Component\MateMate\Administrator\Shared\DirectoryTable as D;
 require_once __DIR__.'/DirectoryTable.php';
 require_once __DIR__.'/OpeningPosition.php';
+require_once __DIR__.'/OpeningPlan.php';
 use MateMate\Component\MateMate\Administrator\Shared\MateMateService as S;
 
 /** Draw once per round. The stored text is independent of later library changes. */
@@ -39,10 +40,11 @@ final class OpeningBook
             throw new \InvalidArgumentException(Text::_('COM_MATEMATE_OPENING_INVALID'));
         }
         $result=OpeningPosition::parse($moves,$notation);
-        if ($result['error']!=='' || !trim($moves)) {
+        if ($result['error']!=='' || !$result['steps']) {
             $old=$id>0 ? S::db()->setQuery('SELECT moves,notation FROM #__matemate_openings WHERE id='.$id)->loadObject() : null;
             if (!$old || $old->notation!=='' || $old->moves!==$moves) {
-                throw new \InvalidArgumentException(Text::_('COM_MATEMATE_BOOK_PLY').' '.$result['ply']);
+                throw new \InvalidArgumentException(Text::_('COM_MATEMATE_BOOK_PLY').' '.$result['ply']
+                    .' ('.intdiv($result['ply']+1,2).($result['ply']%2?'.':'...').')');
             }
             $row->notation='';
         }
@@ -95,6 +97,7 @@ final class OpeningBook
     public static function planFields(object $t, int $drawn): string
     {
         if ($t->discipline!=='opening') return '';
+        if (OpeningPlan::read($t)) return '<input type="hidden" name="drawn" value="'.$drawn.'">';
         $plan = json_decode($t->opening_plan??'[]',true);
         $html='<p>'.Text::_('COM_MATEMATE_OPENING_HINT').'</p><input type="hidden" name="drawn" value="'.$drawn.'">';
         for ($i=$drawn+1;$i<=(int)$t->rounds;$i++) {
@@ -117,7 +120,7 @@ final class OpeningBook
         $moves=Text::_('COM_MATEMATE_OPENING_MOVES');
         if ($mode==='list') {
             $items=self::all();
-            $html.=D::start(['ECO',D::label('name'),$moves],D::label('search'),$new?D::link($url.'&mode=new',D::label('new'),'primary'):'');
+            $html.=D::start(['ECO',D::label('name'),$moves],D::label('search'),$new?D::link($url.'&mode=new',D::label('new').' · '.D::label('catalog'),'primary'):'');
             foreach ($items as $item) {
                 $base=$url.'&id='.(int)$item->id.'&mode=';
                 $html.='<tr><td>'.S::h($item->eco).'</td><td>'.S::h($item->name)
@@ -141,6 +144,11 @@ final class OpeningBook
         $assets=$app->getDocument()->getWebAssetManager();
         $assets->registerAndUseStyle('com_matemate.diagram','com_matemate/diagram.css',['version'=>'auto']);
         $assets->registerAndUseScript('com_matemate.diagram','com_matemate/diagram.js',['version'=>'auto'],['defer'=>true]);
+        if ($mode==='new') {
+            require_once __DIR__.'/EcoCatalog.php';
+            $assets->registerAndUseScript('com_matemate.catalog','com_matemate/catalog.js',['version'=>'auto'],['defer'=>true],['com_matemate.diagram']);
+            $html.=EcoCatalog::picker();
+        }
         $labels=$mode==='edit' && !$row->notation?' data-legacy="1"':'';
         foreach (['white','black','w','b','ply','last','failed','pieces','checking'] as $key) $labels.=' data-'.$key.'="'.D::label($key).'"';
         $readonly=$preview?' readonly':'';
