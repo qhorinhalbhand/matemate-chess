@@ -44,7 +44,7 @@ final class CalendarDates
     {
         $value=$day.' '.($time?:'00:00');
         $dt=Date::createFromFormat('!Y-m-d H:i',$value,self::zone());
-        if (!$dt || $dt->format('Y-m-d H:i')!==$value) throw new \DomainException('COM_MATEMATE_CC_DATE');
+        if (!$dt || $dt->format('Y-m-d H:i')!==$value) throw new \DomainException('COM_MATEMATE_CC_DATE_CHECK');
         return $dt;
     }
 
@@ -57,10 +57,10 @@ final class CalendarDates
         $out=[];
         $limit=$through!==''?self::local($through):null;
         if ($limit) {
-            if ($limit<$start) throw new \DomainException('COM_MATEMATE_CC_DATE');
+            if ($limit<$start) throw new \DomainException('COM_MATEMATE_CC_DATE_CHECK');
             $count=367;
         }
-        if ($interval<1 || $interval>52 || $count<1 || ($through==='' && $count>366)) throw new \DomainException('COM_MATEMATE_CC_DATE');
+        if ($interval<1 || $interval>52 || $count<1 || ($through==='' && $count>366)) throw new \DomainException('COM_MATEMATE_CC_DATE_CHECK');
         for ($i=0; count($out)<$count; $i+=$interval) {
             $month=$first->modify("+$i months");
             $next=match($rule) {
@@ -69,10 +69,10 @@ final class CalendarDates
                 'ordinal'=>$month->modify('+'.((7+$start->format('N')-$month->format('N'))%7+7*intdiv($day-1,7)).' days'),
                 'monthly'=>$month->modify('+'.($day-1).' days'),
                 'annual'=>$start->modify("+$i years"),
-                default=>throw new \DomainException('COM_MATEMATE_CC_DATE'),
+                default=>throw new \DomainException('COM_MATEMATE_CC_DATE_CHECK'),
             };
             if ($limit && $next>$limit) break;
-            if (count($out)>=366 || $next->format('Y')>9999) throw new \DomainException('COM_MATEMATE_CC_DATE');
+            if (count($out)>=366 || $next->format('Y')>9999) throw new \DomainException('COM_MATEMATE_CC_DATE_CHECK');
             if (in_array($rule,['ordinal','monthly'],true) && $month->format('m')!==$next->format('m')) continue;
             if ($rule==='annual' && $next->format('m')!==$start->format('m')) continue;
             $part=$p;

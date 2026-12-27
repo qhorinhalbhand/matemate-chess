@@ -38,7 +38,7 @@ trait OpeningPlanPanel
             if (!$app->isClient('administrator') || !TournamentRules::canAdminTask($user,'create_tournament')) throw new \RuntimeException('C02',403);
             if (Rights::configured()) {
                 $scope=$post->getInt('youth_event')===1?['area'=>1]:[];
-                foreach (['C02','E19','J05'] as $code) TaskRights::demand($user,$code,$scope);
+                foreach (['C02','E19','J01','J05'] as $code) TaskRights::demand($user,$code,$scope);
             }
         }
         $catalog=$post->getCmd('source')==='catalog';
@@ -102,7 +102,7 @@ trait OpeningPlanPanel
             .self::choices('release',['pairs','manual']).self::choices('source',['club','selected','eco','catalog'])
             .'<label hidden>'.self::label('ranges').'<input class="form-control" data-ranges placeholder="B20-B99, C00-C19, D06" maxlength="5000"></label>'
             .'<label>'.self::label('limit').'<input type="number" class="form-control" data-limit min="0" max="1000" value="0"></label></div>'
-            .'<label ><input type="checkbox" checked data-unique> '.self::label('unique').'</label>'
+            .'<label><input type="checkbox" checked data-unique> '.self::label('unique').'</label>'
             .'<label hidden><input type="checkbox" data-selected> '.self::label('only').'</label>'
             .'<p role="status" data-count-text></p>'.self::picker(true).'<div data-slots></div></fieldset>';
     }
@@ -135,7 +135,7 @@ trait OpeningPlanPanel
             $html.='<form method="post" class="d-flex flex-wrap gap-2 my-2">'.$fields
                 .'<input type="hidden" name="plan_round" value="'.(int)$round->id.'">';
             if ($round->phase!=='draft') $html.='<button class="btn btn-primary" name="plan_op" value="publish">'.self::label('publish').' · '.(int)$round->round_no.'</button>';
-            if (in_array($round->phase,['published','draft'],true)) {
+            if (self::editable($plan,$round)) {
                 $current=$item;
                 $html.='<button class="btn btn-secondary" name="plan_op" value="redraw">'.self::label('redraw').'</button>'
                     .'<input type="hidden" name="plan_id"><button disabled data-set class="btn btn-secondary" name="plan_op" value="set">'.self::label('set').'</button>';
@@ -145,7 +145,7 @@ trait OpeningPlanPanel
         $reserved=[];
         foreach ($plan['assignments'] as $number=>$id) {
             if ($plan['unique'] && (!$current || $id!=$current['id'])) $reserved[$plan['pool'][$id]['position']]=true;
-            if ($number>count($rounds)) $html.='<p>'.self::label('roundlabel').' '.$number.' · '.S::h($plan['pool'][$id]['name']).'</p>';
+            if ($number>count($rounds)) $html.='<p>'.self::label('roundlabel').' '.(int)$number.' · '.S::h($plan['pool'][$id]['name']).'</p>';
         }
         $rows=[];
         foreach ($plan['pool'] as $entry) {

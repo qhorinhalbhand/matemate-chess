@@ -143,10 +143,19 @@ final class OpeningPlan
     public static function automatic(object $t,object $round):?string
     {
         $plan=self::read($t);
-        if (!$plan || $plan['release']!=='pairs' || ($round->phase??'')==='draft') return null;
+        if (!$plan || ($round->phase??'')==='draft') return null;
         $slot=self::slot($plan,(int)$round->round_no);
-        if (isset($plan['released'][$slot])) return null;
+        // A fresh pairing row still needs its compatibility text after a reset or fixed release.
+        if (isset($plan['released'][$slot])) return $t->opening_plan;
+        if ($plan['release']!=='pairs') return null;
         return self::change($t,$round,'publish','');
+    }
+
+    public static function editable(array $plan,object $round):bool
+    {
+        // Swiss round two requires round one to have finished. The fixed slot belongs to round one.
+        return ($plan['frequency']!=='fixed' || (int)$round->round_no===1)
+            && ($round->status??'open')==='open' && in_array($round->phase??'',['draft','published'],true);
     }
 
     public static function change(object $t,object $round,string $op,string $id):string
@@ -160,7 +169,7 @@ final class OpeningPlan
             self::guard(($round->phase??'')!=='draft','LOCKED');
             $plan['released'][$slot]=true;
         } else {
-            self::guard(in_array($round->phase??'',['draft','published'],true),'LOCKED');
+            self::guard(self::editable($plan,$round),'LOCKED');
             if ($op==='redraw') $id=self::pick($plan,$slot);
             self::guard(in_array($op,['set','redraw'],true) && isset($plan['pool'][$id]));
             $plan['assignments'][$slot]=$id;
@@ -176,8 +185,11 @@ final class OpeningPlan
         if (!$plan) {
             if (empty($round->opening_text)) return null;
             [$name,$moves]=array_pad(explode(' · ',$round->opening_text,2),2,'');
-            $result=OpeningPosition::parse($moves);
-            $fen=$moves && $result['error']===''?$result['fen']:'';
+            // Legacy manual instructions are a single verbatim caption, sometimes ending in SAN.
+            $line=$moves;
+            if ($line==='' && preg_match('/(?:^|\s)(1\..+)$/usD',$name,$match)) $line=$match[1];
+            $result=OpeningPosition::parse($line);
+            $fen=$line && $result['error']==='' && $result['steps']?$result['fen']:'';
             return ['name'=>$name,'moves'=>$moves,'eco'=>'','variant'=>'','fen'=>$fen,
                 'side'=>$fen?explode(' ',$fen)[1]:'','released'=>true,'source'=>'legacy','notation'=>$result['notation']];
         }

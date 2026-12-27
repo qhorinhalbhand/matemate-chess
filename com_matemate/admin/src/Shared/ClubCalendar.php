@@ -60,7 +60,7 @@ final class ClubCalendar
 
     private static function tr(string $label): string
     {
-        return Text::_('COM_MATEMATE_CC_'.strtoupper($label));
+        return Text::_('COM_MATEMATE_CC_'.strtoupper($label==='date'?'date_check':$label));
     }
 
     private static function check(bool $valid,string $label='invalid'): void
@@ -217,13 +217,16 @@ final class ClubCalendar
             $start=D::local($part['start'],$part['time']);
             $end=D::local($part['end'],$part['until']);
             self::check($part['until'] ? ($part['time']!=='' && $end>$start) : $part['end']>=$part['start'],'date');
-            if ($automatic && $part['until'] && D::minutes($part)>16*60)
+            $timing=['start'=>true,'end'=>true,'time'=>true,'until'=>true];
+            $changed=!isset($old[$uid]) || array_intersect_key($part,$timing)!==array_intersect_key($old[$uid],$timing);
+            if ($changed && $automatic && $part['until'] && D::minutes($part)>16*60)
                 self::check(!empty($raw['confirm_long']),'long');
             self::check(!$part['status'] || in_array($part['status'],self::STATES,true));
             if (isset($raw['venue']) && !in_array($raw['venue'],['custom','keep'],true)) $part['place']='';
             $part['snapshot']=self::snapshot($raw['venue']??'keep',$old[$uid]['snapshot']??'');
+            if ($changed || isset($old[$uid]['auto_end'])) $part['auto_end']=$automatic;
             if ($part!==($old[$uid]??null)) {
-                if ($old && (!isset($old[$uid]) || array_intersect_key($part,array_flip(['start','end','time','until']))!==array_intersect_key($old[$uid],array_flip(['start','end','time','until'])))) self::check(self::can('H08',$e));
+                if (($old && $changed) || $part['status']==='moved' || ($old[$uid]['status']??'')==='moved') self::check(self::can('H08',$e));
                 if (!empty($e['recurring'])) self::check(self::can('H12',$e));
                 if ($part['status']==='cancelled' || ($old[$uid]['status']??'')==='cancelled') self::check(self::can('H09',$e));
             }
@@ -253,6 +256,7 @@ final class ClubCalendar
         $to=$parts[$uid];
         $today=(new \DateTimeImmutable('now',D::zone()))->format('Y-m-d H:i');
         self::check($from['start'].' '.($from['time']?:'00:00')>$today && $from['start']===$to['start']);
+        self::check($to['start'].' '.($to['time']?:'00:00')>$today,'date');
         $days=fn($p)=>D::local($p['start'])->diff(D::local($p['end']))->days;
         $reference=$days($from);
         $duration=$days($to);
@@ -263,6 +267,7 @@ final class ClubCalendar
                 || $part['time']!==$from['time'] || $part['until']!==$from['until'] || $days($part)!==$reference) continue;
             $part['time']=$to['time'];
             $part['until']=$to['until'];
+            $part['auto_end']=$to['auto_end']??false;
             $part['end']=D::local($part['start'])->modify("+$duration days")->format('Y-m-d');
             self::check($part['start'].' '.($part['time']?:'00:00')>$today,'date');
             D::local($part['start'],$part['time']);
@@ -410,7 +415,17 @@ final class ClubCalendar
         }
         $old=self::rows()[$id]??[];
         self::check(!$id || ($old && self::editable($old) && (int)$old['revision']===$post->getInt('revision')),'stale');
-        self::check(!str_starts_with($old['source_key']??'','match:'));
+        if (str_starts_with($old['source_key']??'','match:')) {
+            // The match controls its own projection. Only its local display label is editable here.
+            self::check($task==='calendar_short' && self::can('H15',$old)
+                && ($old['visibility']==='draft' || self::can('H06',$old)));
+            $old['short_title']=self::clean($data['short_title']??'');
+            $row=(object)['id'=>$id,'title'=>$old['title'],'source_key'=>$old['source_key'],'revision'=>(int)$old['revision']+1];
+            unset($old['uuid'],$old['title'],$old['source_key'],$old['revision'],$old['id']);
+            $row->payload=json_encode($old,JSON_THROW_ON_ERROR);
+            $db->updateObject(self::TABLE,$row,'id',true);
+            return;
+        }
         if ($task==='calendar_delete') {
             self::check($id && self::can('H10',$old) && ($old['visibility']==='draft' || self::can('H07',$old)));
             $db->setQuery('DELETE FROM #__matemate_calendar WHERE id='.$id)->execute();

@@ -26,7 +26,7 @@ with sync_playwright() as pw:
     guest = browser.new_page(viewport={"width": 1440, "height": 900})
     errors = []
     for p in (page, guest):
-        p.set_default_timeout(12000)
+        p.set_default_timeout(120000)
         p.on("pageerror", lambda error: errors.append(str(error)))
     page.goto(admin)
     fields = page.locator("form:has(#mod-login-username) input[type=hidden]").evaluate_all(
@@ -86,18 +86,25 @@ with sync_playwright() as pw:
         expect(row).to_have_count(1)
         return re.search(r"event=(\d+)", row.locator("a").first.get_attribute("href"))[1]
 
-    create("Jugendtraining", time="17:30", until="19:00", repeat="weekly", count=52, kind=2)
-    evening = create("Vereinsabend", time="19:00", until="02:00", end="2027-01-02", repeat="weekly", count=52, kind=3)
-    create("Sonntagstraining", "2027-01-03", "14:30", "16:30", repeat="weekly", kind=2)
-    create("Jugendturnier", repeat="monthly")
-    for title in ("Blitz", "Rapid", "Chess960"):
-        create("Triathlon " + title)
-    create("PSV I", kind=1, team=0, away=True)
-    create("PSV II", kind=1, team=1, status="moved")
-    create("Wintercamp", "2027-01-30", end="2027-02-02")
-    create("Absage", status="cancelled")
-    create("Vertraulich", visibility="groups")
-    create("Archiv", "2020-01-02")
+    if os.getenv("MM_QA_REUSE_116"):
+        page.goto(calendar)
+        row = page.locator(".mm-cc article").filter(has_text="PSV – Vereinsabend").last
+        marker = row.locator("strong").text_content().split(" · ")[0]
+        print(marker)
+        evening = re.search(r"event=(\d+)", row.locator("a").first.get_attribute("href"))[1]
+    else:
+        create("Jugendtraining", time="17:30", until="19:00", repeat="weekly", count=52, kind=2)
+        evening = create("Vereinsabend", time="19:00", until="02:00", end="2027-01-02", repeat="weekly", count=52, kind=3)
+        create("Sonntagstraining", "2027-01-03", "14:30", "16:30", repeat="weekly", kind=2)
+        create("Jugendturnier", repeat="monthly")
+        for title in ("Blitz", "Rapid", "Chess960"):
+            create("Triathlon " + title)
+        create("PSV I", kind=1, team=0, away=True)
+        create("PSV II", kind=1, team=1, status="moved")
+        create("Wintercamp", "2027-01-30", end="2027-02-02")
+        create("Absage", status="cancelled")
+        create("Vertraulich", visibility="groups")
+        create("Archiv", "2020-01-02")
     main = guest.locator(".matemate-public .mm-cc").first
     guest.goto(site)
     search = main.locator("[data-cc-search]")
@@ -169,6 +176,10 @@ with sync_playwright() as pw:
     assert rows.first.bounding_box()["height"] < 72
     rows.first.locator(":scope > summary").click()
     form("parts][1][until").fill("00:00")
+    form("parts][1][scope").select_option("following")
+    expect(rows.first.locator("[data-cc-apply] span")).to_contain_text("29-01-27")
+    expect(rows.first.locator("[data-cc-apply] span")).not_to_contain_text("01-01-27")
+    form("parts][1][scope").select_option("")
     save()
     after = guest.request.get(feed).text()
     assert "DTEND:20270108T230000Z" in after

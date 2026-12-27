@@ -696,7 +696,13 @@ final class MateMateService
         $t->opening_plan=$json;
         self::update('tournaments',(object)['id'=>$t->id,'opening_plan'=>$json]);
         $snapshot=OpeningPlan::snapshot($t,$round);
-        if ($snapshot) self::update('rounds',(object)['id'=>$round->id,'opening_text'=>$snapshot['name'].' · '.$snapshot['moves']]);
+        if (!$snapshot) return;
+        $targets=OpeningPlan::read($t)['frequency']==='fixed'?self::visibleRounds((int)$t->id):[$round];
+        foreach ($targets as $target) {
+            if (empty($target->opening_text)) {
+                self::update('rounds',(object)['id'=>$target->id,'opening_text'=>$snapshot['name'].' · '.$snapshot['moves']]);
+            }
+        }
     }
 
     public static function setOpening(int $tid,int $revision,int $rid,string $op,string $id,array $config=[]):void
@@ -1372,6 +1378,12 @@ final class MateMateService
             $before=count(self::rounds($tournamentId));
             self::roundGuard(count(self::visibleRounds($tournamentId))===$before);
             if ($draft) self::roundGuard(!self::isSingleKnockout($t) && $t->format!=='team_ko');
+            // Blank plans from templates or a format change get the same preflight as creation.
+            // Historical rounds and manual RC5 entries always retain their original format.
+            if (!$before && $t->discipline==='opening' && in_array($t->opening_plan??null,[null,'','[]','{}'],true)) {
+                $t->opening_plan=OpeningPlan::create([],(int)$t->rounds);
+                self::update('tournaments',(object)['id'=>$tournamentId,'opening_plan'=>$t->opening_plan]);
+            }
             $id=self::buildNextRound($tournamentId,$publicOnly,$expectedRounds,$mode,$manual,$manualBye,$confirmSchedule);
             $newRounds=array_slice(self::rounds($tournamentId),$before);
             foreach ($newRounds as $round) {

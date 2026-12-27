@@ -53,4 +53,16 @@ ClubCalendar::manage('calendar_save',$input);
 $after=$list(true,$id);
 checkResult(array_column($all,'uid')===array_column($after,'uid'));
 checkResult(array_slice(array_column($after,'time'),0,4)===['19:00','19:30','18:30','19:30']);
+$auto=$normalise(['start'=>'2027-01-01','time'=>'19:00','until'=>'02:00']);
+checkResult(!empty($auto['auto_end']));
+$manual=$normalise(['start'=>'2027-01-01','time'=>'19:00','until'=>'23:00','end'=>'2027-01-01','auto_end'=>'0']);
+checkResult(isset($manual['auto_end']) && !$manual['auto_end']);
+$matchId=ClubCalendar::syncMatch(23,0,4,$match);
+$f->data=['calendar_id'=>$matchId,'revision'=>1,'cc'=>['complete'=>1,'short_title'=>'PSV I']];
+Rights::$denied=['H06'];
+try { ClubCalendar::manage('calendar_short',$input); throw new \Exception('Missing publish right'); } catch (\DomainException) {}
+Rights::$denied=[];
+ClubCalendar::manage('calendar_short',$input);
+ClubCalendar::syncMatch(23,$matchId,4,['title'=>'New name']+$match);
+checkResult($list(true,$matchId)[0]['short']==='PSV I' && $list(true,$matchId)[0]['title']==='New name');
 echo "Calendar RC6 OK\n";

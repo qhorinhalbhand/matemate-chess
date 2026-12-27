@@ -64,6 +64,7 @@ php tests/integration/joomla-filters.php "$site" --synthetic-local-test > "$site
 python tests/integration/filters-browser.py http://127.0.0.1:18080 "$site.filters"
 python tests/integration/masters-browser.py http://127.0.0.1:18080 "$site"
 python tests/integration/calendar-browser.py http://127.0.0.1:18080
+python tests/integration/calendar116.py http://127.0.0.1:18080
 python tests/integration/tournament-browser.py http://127.0.0.1:18080
 python tests/integration/squads-browser.py http://127.0.0.1:18080
 php tests/integration/squad-restore.php "$site" --synthetic-local-test
@@ -168,6 +169,8 @@ for account in role7qa projectorqa; do
 done
 php tests/integration/rc5-users.php "$chain" --synthetic-local-test
 python tests/integration/screen115-browser.py "http://127.0.0.1:$port"
+opening=$(php tests/integration/opening116-seed.php "$chain" --synthetic-local-test)
+python tests/integration/opening116-browser.py "http://127.0.0.1:$port" "$opening"
 php tests/integration/plan116.php "$chain" --synthetic-local-test
 php tests/integration/restore115.php "$chain" --synthetic-local-test
 kill "$server"

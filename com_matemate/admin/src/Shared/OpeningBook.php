@@ -10,6 +10,7 @@ use MateMate\Component\MateMate\Administrator\Shared\DirectoryTable as D;
 require_once __DIR__.'/DirectoryTable.php';
 require_once __DIR__.'/OpeningPosition.php';
 require_once __DIR__.'/OpeningPlan.php';
+require_once __DIR__.'/OpeningDisplay.php';
 use MateMate\Component\MateMate\Administrator\Shared\MateMateService as S;
 
 /** Draw once per round. The stored text is independent of later library changes. */

@@ -175,7 +175,7 @@
             const until = get('until').value;
             const all = get('all_day').checked;
             if (event?.target === end) end.dataset.manual = '1';
-            if (!end.dataset.manual && (!end.defaultValue || end.defaultValue === start.defaultValue)) {
+            if (!end.dataset.manual && get('auto_end').dataset.ccAuto === '1') {
                 get('auto_end').value = '1';
                 const date = new Date(start.value + 'T00:00:00Z');
                 if (start.value && !all && from && until && until < from) date.setUTCDate(date.getUTCDate() + 1);
@@ -195,12 +195,13 @@
                 if (minutes > 0) {
                     const label = new Intl.DateTimeFormat(document.documentElement.lang || 'de', {timeZone:zone, dateStyle:'full', timeStyle:'short'}).format(finish);
                     out.textContent = root.dataset.ccEndLabel + ' ' + label + ' · ' + Math.floor(minutes/60) + ' h ' + (minutes%60 ? minutes%60 + ' min' : '');
-                    if (minutes > 960 && get('auto_end').value === '1') {
+                    const changed = ['start','end','time','until'].some(key => get(key).value !== get(key).defaultValue);
+                    if (changed && minutes > 960 && get('auto_end').value === '1') {
                         long.hidden = false;
                         confirm.required = true;
                         out.textContent += ' · ' + root.dataset.ccLongLabel;
                     }
-                } else out.textContent = form.querySelector('[data-cc-preview]')?.dataset.ccPreview || root.dataset.ccLongLabel;
+                } else out.textContent = root.dataset.ccDateLabel;
             }
             const scope = get('scope');
             if (scope) {
@@ -208,23 +209,34 @@
                 apply.hidden = !scope.value;
                 const check = get('confirm_scope');
                 check.required = !!scope.value;
+                check.setCustomValidity('');
                 if (event && event.target !== check) check.checked = false;
                 if (scope.value) {
+                    const offset = field => Date.parse(field('end').defaultValue) - Date.parse(field('start').defaultValue);
+                    const candidate = field => field('start').value + ' ' + (all ? '00:00' : from || '00:00');
+                    const valid = start.value === start.defaultValue && candidate(get) > root.dataset.ccNow;
                     const dates = [...form.querySelectorAll('[name$="[scope]"]')].filter(s => {
                         const parent = s.closest('fieldset');
                         const field = key => parent.querySelector('[name$="['+key+']"]');
                         if (parent === part) return true;
-                        return (scope.value === 'all' || field('start').value >= start.value)
+                        return candidate(field) > root.dataset.ccNow
+                            && (scope.value === 'all' || field('start').value >= start.defaultValue)
                             && ['time','until'].every(key => field(key).value === get(key).defaultValue)
-                            && !['status','place','note','label'].some(key => field(key).value)
-                            && field('venue').value === '0';
+                            && ['time','until','start','end'].every(key => field(key).value === field(key).defaultValue)
+                            && offset(field) === offset(get)
+                            && field('all_day').checked === field('all_day').defaultChecked
+                            && !['place','note','label'].some(key => field(key).value || field(key).defaultValue)
+                            && ['status','venue'].every(key => field(key).selectedOptions[0].defaultSelected)
+                            && !field('status').value && field('venue').value === '0';
                     }).map(s => compact(s.closest('fieldset').querySelector('[name$="[start]"]').value));
-                    apply.querySelector('span').textContent = root.dataset.ccBatchLabel + ' ' + dates.join(' · ');
+                    apply.querySelector('span').textContent = valid ? root.dataset.ccBatchLabel + ' ' + dates.join(' · ') : root.dataset.ccDateLabel;
+                    check.setCustomValidity(valid ? '' : root.dataset.ccDateLabel);
                 }
             }
         }
         // Keep large series below PHP's form variable limit, leaving CSRF and revision fields intact.
-        if (form && form.querySelectorAll('[name$="[start]"]').length > 50) form.addEventListener('formdata', event => {
+        if (form) form.addEventListener('formdata', event => {
+            if (form.querySelectorAll('[name$="[start]"]').length <= 50) return;
             const parts = {};
             const data = event.formData;
             for (const [key,value] of [...data]) {
@@ -241,7 +253,7 @@
             const panel = key => form.querySelector('[data-cc-panel="' + key + '"]');
             const source = Boolean(field('source')?.value);
             form.querySelector('[data-cc-origin]').hidden = !source;
-            panel('dates').hidden = source;
+            panel('local_dates').hidden = source;
             if (field('visibility')) panel('publication').querySelector('fieldset').hidden = field('visibility').value !== 'groups';
             for (const picker of form.querySelectorAll('.mm-cc-picker')) {
                 const query = picker.querySelector('input[type=search]').value.toLocaleLowerCase().trim();

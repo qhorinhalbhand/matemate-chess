@@ -72,7 +72,8 @@ trait CalendarEditor
     private static function dateFields(array $part,string $prefix,bool $recurring): string
     {
         $fields='<input type="hidden" name="'.$prefix.'[uid]" value="'.S::h($part['uid']??'').'">';
-        $fields.='<input type="hidden" name="'.$prefix.'[auto_end]" value="0">';
+        $automatic=$part['auto_end']??(($part['start']??'')===($part['end']??''));
+        $fields.='<input type="hidden" name="'.$prefix.'[auto_end]" data-cc-auto="'.(int)$automatic.'" value="0">';
         $fields.=self::field('start',$part,'date',$prefix).self::field('end',$part,'date',$prefix)
             .self::field('all_day',['all_day'=>isset($part['time']) && $part['time']===''],'checkbox',$prefix)
             .'<div class="mm-cc-grid mm-cc-wide" data-cc-times>'.self::field('time',$part,'time',$prefix).self::field('until',$part,'time',$prefix).'</div>';
@@ -102,7 +103,7 @@ trait CalendarEditor
             $html.=self::select('repeat',[''=>self::tr('once')]+self::labels(['weekly','fortnight','monthly','ordinal','annual']))
                 .'<div class="mm-cc-grid mm-cc-wide" data-cc-rule>'.self::field('interval',['interval'=>1],'number')
                 .self::select('limit_mode',self::labels(['count','through'])).self::field('count',['count'=>2],'number')
-                .self::field('through',[],'date').'<output class="mm-cc-wide" data-cc-preview="'.S::h(self::tr('date')).'"></output></div>';
+                .self::field('through',[],'date').'<output class="mm-cc-wide" data-cc-preview="'.S::h(self::tr('date_check')).'"></output></div>';
         }
         $place=self::address($e['snapshot']??'')?:($e['location']??'');
         $extra=self::repeatFields('parts',$parts?array_combine(range(1,count($parts)),$parts):[],
@@ -191,7 +192,7 @@ trait CalendarEditor
             .self::field('description',$e,'textarea').self::field('external',$e,'checkbox');
         $basic.=empty($e['id'])?self::field('youth',$e,'checkbox'):'<span>'.self::tr($e['youth']?'youth_scope':'club').'</span>';
         $html.=self::panel('basic',$basic.'<small class="mm-cc-wide">'.self::tr('scope_hint').'</small>');
-        $html.='<p data-cc-origin>'.self::tr('origin_hint').'</p>'.self::panel('dates','<small>'.S::h(D::zone()->getName()).'</small>'.self::dates($e));
+        $html.='<p data-cc-origin>'.self::tr('origin_hint').'</p>'.self::panel('local_dates','<small>'.S::h(D::zone()->getName()).'</small>'.self::dates($e));
         $groups=[];
         foreach (self::categories() as $id=>$c) if (empty($c['disabled']) || in_array($id,$e['categories']??[],true))
             $groups[$c['section']][$id]=$c['title'];
@@ -229,7 +230,7 @@ trait CalendarEditor
         if (self::can('H04') || self::can('H04',['youth'=>1])) $tabs[]='new';
         if (self::can('H17') || self::can('H18')) $tabs[]='categories';
         if (self::can('H23') || self::can('H24')) $tabs[]='settings';
-        $html='<section class="mm-cc" data-cc-zone="'.S::h(D::zone()->getName()).'" data-cc-format="'.DisplayDate::format().'" data-cc-long-label="'.S::h(self::tr('long')).'" data-cc-end-label="'.S::h(self::tr('ends')).'" data-cc-batch-label="'.S::h(self::tr('batch')).'" data-cc-confirm-label="'.self::tr('delete').'?"><nav class="mm-tabs">';
+        $html='<section class="mm-cc" data-cc-now="'.(new \DateTimeImmutable('now',D::zone()))->format('Y-m-d H:i').'" data-cc-date-label="'.S::h(self::tr('date_check')).'" data-cc-zone="'.S::h(D::zone()->getName()).'" data-cc-format="'.DisplayDate::format().'" data-cc-long-label="'.S::h(self::tr('long')).'" data-cc-end-label="'.S::h(self::tr('ends')).'" data-cc-batch-label="'.S::h(self::tr('batch')).'" data-cc-confirm-label="'.self::tr('delete').'?"><nav class="mm-tabs">';
         foreach ($tabs as $tab) $html.='<a href="'.$base.$tab.'"'.($mode===$tab?' aria-current="page"':'').'>'.self::tr($tab).'</a>';
         $html.='</nav>';
         $rows=array_filter(self::rows(),self::editable(...));
@@ -251,6 +252,8 @@ trait CalendarEditor
                     if (str_starts_with($e['source_key']??'','match:')) {
                         $html.='<article data-cc-item><strong>'.S::h($e['title'].' · '.DisplayDate::compact($e['parts'][0]['start'])).'</strong> · '
                             .self::tr($e['visibility']).' · '.self::tr($e['status']).'<p>'.self::tr('managed_match').'</p>'
+                            .(self::can('H15',$e) && ($e['visibility']==='draft' || self::can('H06',$e))
+                                ?self::form('short',$e).self::field('short_title',$e).self::submit():'')
                             .(!empty($e['pending_sync'])?'<p>'.self::tr('pending_sync').'</p>':'').'</article>';
                         continue;
                     }

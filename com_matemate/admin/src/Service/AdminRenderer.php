@@ -111,7 +111,7 @@ class AdminRenderer
     {
         if (!Rules::canFrontendManage(Factory::getApplication()->getIdentity())) throw new \RuntimeException('Keine Berechtigung zur Turnierleitung.',403);
         $account=Factory::getApplication()->getIdentity();
-        $available=static fn($tid,$event)=>!Rights::configured() || (($event->discipline??'')==='opening' && Rights::allows($account,'E19',['tournament'=>$tid]) && Rights::allows($account,'J05',['tournament'=>$tid])) || (($event->discipline??'')==='960' && Rights::allows($account,'E18',['tournament'=>$tid])) || Rights::allows($account,'E08',['tournament'=>$tid]) || Rights::allows($account,'C03',['tournament'=>$tid]) || Rights::allows($account,'D13',['tournament'=>$tid]) || Rights::allows($account,'D02',['tournament'=>$tid]);
+        $available=static fn($tid,$event)=>!Rights::configured() || (($event->discipline??'')==='opening' && Rights::allows($account,'E19',['tournament'=>$tid]) && Rights::allows($account,'J01') && Rights::allows($account,'J05',['tournament'=>$tid])) || (($event->discipline??'')==='960' && Rights::allows($account,'E18',['tournament'=>$tid])) || Rights::allows($account,'E08',['tournament'=>$tid]) || Rights::allows($account,'C03',['tournament'=>$tid]) || Rights::allows($account,'D13',['tournament'=>$tid]) || Rights::allows($account,'D02',['tournament'=>$tid]);
         if ($id && !$available($id,S::tournament($id))) throw new \RuntimeException('Keine Berechtigung.',403);
         $this->frontend=true;
         Factory::getApplication()->getDocument()->getWebAssetManager()->registerAndUseScript(
@@ -336,7 +336,7 @@ class AdminRenderer
         $user=Factory::getApplication()->getIdentity();
         if ($t->discipline==='opening') {
             if (Rights::configured()) {
-                foreach ($t->published?['E19','J05']:['E19','J05','C01'] as $code) {
+                foreach ($t->published?['E19','J01','J05']:['E19','J01','J05','C01'] as $code) {
                     if (!Rights::allows($user,$code,['tournament'=>$id])) return '';
                 }
             } elseif (!$this->canEdit()) return '';
@@ -369,7 +369,7 @@ class AdminRenderer
             $html .= '<details class="mb-3"'.($t->discipline==='opening'?' open':'').'><summary>'.Text::_('COM_MATEMATE_COMMENT_EDIT').'</summary><form method="post">'
                 .$this->form('change_comment','tournaments',$id).'<input type="hidden" name="tournament_id" value="'.$id.'">'
                 .OpeningBook::commentField($t).
-                    ((!Rights::configured() || (Rights::allows($user,'E19',['tournament'=>$id]) && Rights::allows($user,'J05',['tournament'=>$id])))
+                    ((!Rights::configured() || (Rights::allows($user,'E19',['tournament'=>$id]) && Rights::allows($user,'J01') && Rights::allows($user,'J05',['tournament'=>$id])))
                     ?OpeningBook::planFields($t,count(S::rounds($id))):'')
                 .'<button class="btn btn-primary my-2">'.Text::_('JSAVE').'</button></form></details>';
         }
@@ -712,7 +712,7 @@ class AdminRenderer
             }
             $html.='</select></label><small>'.Text::_('COM_MATEMATE_SEED_HELP').'</small>';
             $html.=\MateMate\Component\MateMate\Administrator\Shared\KnockoutDuelRenderer::fields();
-            if (!Rights::configured() || (Rights::allows($user,'E19') && Rights::allows($user,'J05'))) {
+            if (!Rights::configured() || (Rights::allows($user,'E19') && Rights::allows($user,'J01') && Rights::allows($user,'J05'))) {
                 self::planAssets();
                 $html.=OpeningPlan::fields();
             }

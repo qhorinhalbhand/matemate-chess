@@ -168,13 +168,13 @@ trait CalendarListing
             .'<h3><a href="'.$link.'">'.S::h($e['title']).'</a></h3><p>'.S::h($when).' · '.S::h($e['caption']).'</p>'
             .'<p>'.S::h(implode(' · ',array_filter([$e['location'],...$e['names']]))).'</p>';
         $html.='<p>'.nl2br(S::h($e['description'])).'</p>';
-            foreach (['organiser','directions','meeting','meettime','deadline'] as $key)
-                if ($e[$key]) $html.='<p><b>'.self::tr($key).'</b> '.S::h(in_array($key,['meettime','deadline'])?DisplayDate::full($e[$key]).' '.substr($e[$key],11,5):$e[$key]).'</p>';
-            if ($e['origin']) $html.='<a href="'.S::h(Route::_($e['origin'],false)).'">'.self::tr($e['kind']).'</a> ';
-            if ($e['map']) $e['links'][]=['url'=>$e['map'],'label'=>self::tr('map')];
-            foreach ($e['links'] as $link) if (preg_match('~^https?://~i',$link['url']))
-                $html.='<a rel="noreferrer" href="'.S::h($link['url']).'">'.S::h($link['label']).'</a> ';
-            if ($ics) $html.='<a href="'.self::feedUrl($query).'">ICS</a>';
+        foreach (['organiser','directions','meeting','meettime','deadline'] as $key)
+            if ($e[$key]) $html.='<p><b>'.self::tr($key).'</b> '.S::h(in_array($key,['meettime','deadline'])?DisplayDate::full($e[$key]).' '.substr($e[$key],11,5):$e[$key]).'</p>';
+        if ($e['origin']) $html.='<a href="'.S::h(Route::_($e['origin'],false)).'">'.self::tr($e['kind']).'</a> ';
+        if ($e['map']) $e['links'][]=['url'=>$e['map'],'label'=>self::tr('map')];
+        foreach ($e['links'] as $link) if (preg_match('~^https?://~i',$link['url']))
+            $html.='<a rel="noreferrer" href="'.S::h($link['url']).'">'.S::h($link['label']).'</a> ';
+        if ($ics) $html.='<a href="'.self::feedUrl($query).'">ICS</a>';
         return $html.'</div></details></article>';
     }
 
