@@ -5,6 +5,7 @@ namespace MateMate\Component\MateMate\Administrator\Shared;
 
 use Joomla\CMS\Component\ComponentHelper;
 use Joomla\CMS\Factory;
+use Joomla\CMS\Language\Text;
 
 /** Presentation only. Never convert the timezone of a calendar date. */
 final class DisplayDate
@@ -26,7 +27,18 @@ final class DisplayDate
     {
         $app=class_exists(Factory::class)?Factory::getApplication():null;
         $locale=$app && method_exists($app,'getLanguage')?$app->getLanguage()->getTag():'de-DE';
-        return \IntlDateFormatter::formatObject($day,$pattern,$locale);
+        if (class_exists(\IntlDateFormatter::class)) {
+            return \IntlDateFormatter::formatObject($day,$pattern,$locale);
+        }
+        // Joomla core ships month and weekday keys even when PHP intl is unavailable.
+        $name=static fn($format)=>Text::_(strtoupper($day->format($format)));
+        return match ($pattern) {
+            'EEE'=>$name('D').(str_starts_with($locale,'de')?'.':''),
+            'EEEEEE'=>$name('D'),
+            'EEEE'=>$name('l'),
+            'MMMM yyyy'=>$name('F').' '.$day->format('Y'),
+            default=>$name('l').', '.$day->format('d').(str_contains($pattern,'dd.')?'. ':' ').$name('F').' '.$day->format('Y'),
+        };
     }
 
     public static function compact(string $iso,bool $weekday=false): string

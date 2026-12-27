@@ -247,7 +247,7 @@ trait SquadForms
         }
         foreach ($e['leaders']??[] as $index=>$l) {
             if (!empty($l['revoked'])) continue;
-            $html.='<p>'.S::h($l['start'].' – '.$l['end'].' · '.$l['names']).'</p>';
+            $html.='<p>'.S::h(DisplayDate::compact($l['start']).' – '.DisplayDate::compact($l['end']).' · '.$l['names']).'</p>';
             if (!$this->readonly && $this->can('O02',$e)) {
                 foreach ($l['accounts']??[] as $key=>$account) {
                     $html.='<p>'.($key==='captain'?$this->t('Führung','Captain'):$this->t('Vertretung','Deputy')).' · '
@@ -296,7 +296,7 @@ trait SquadForms
                 $this->t('Zuordnen','Assign')).'</details>';
         }
         foreach ($this->rows['fixture']??[] as $m) foreach ($m['requests']??[] as $pid=>$r) if ($r['entry']===$e['id']) {
-            $html.='<p>'.S::h($m['date'].' · '.$this->get('entry',$m['entry'])['title'].' · '.($e['roster'][$pid]['name']??'–').' · '.$this->message($r['state'])).'</p>';
+            $html.='<p>'.S::h(DisplayDate::compact($m['date']).' · '.$this->get('entry',$m['entry'])['title'].' · '.($e['roster'][$pid]['name']??'–').' · '.$this->message($r['state'])).'</p>';
             if ($r['state']==='pending' && $this->can('O20',$e)) $html.=$this->form('answer',$this->field('accept',$this->t('Ersatz','Substitute'),0,[$this->t('Ablehnen','Reject'),$this->t('Freigeben','Release')]),$this->t('Antworten','Reply'),$m['id'],$pid);
         }
         return $html;
@@ -381,7 +381,7 @@ trait SquadForms
             $summary=' ✓ '.($n[1]??0).' / '.$e['boards'].' · × '.($n[2]??0).' · ≈ '.($n[3]??0).' · ? '.($n[0]??0);
             if (($n[1]??0)<$e['boards']) $summary.=$this->t(' Unterbesetzt',' Understaffed');
             $days[$id]=$pool;
-            $head.='<th>'.S::h($m['date'].' '.$m['title'].' · '.$this->message($m['state']).$summary).'</th>';
+            $head.='<th>'.S::h(DisplayDate::compact($m['date']).' '.$m['title'].' · '.$this->message($m['state']).$summary).'</th>';
         }
         if (!$matches || !$names) return $this->t('Zuerst Spieler und Spieltage anlegen.','Add players and matches first.');
         $html=($e['stage']==='draft'||$e['stage']==='submitted'?$this->t('Vorläufig · keine Nominierung','Provisional · no nomination'):'').'<div class="mm-team-scroll"><table class="table"><thead><tr><th>'.$this->t('Spieler','Player').'</th>'.$head.'</tr></thead><tbody>';
@@ -432,7 +432,7 @@ trait SquadForms
         $plan=!$this->readonly && $this->can('O08',$e);
         $html=($plan?$this->editMatch($e):'').(!$matches?$this->t('Noch keine Spieltage.','No matches yet.'):'');
         foreach ($matches as $id=>$m) {
-            $html.='<article><h4>'.(!empty($m['away'])?$this->t('Auswärts','Away'):$this->t('Heim','Home')).' · '.S::h($m['date'].' '.$m['time'].' · '.$m['round'].' · '.$m['title'].' · '.$this->message($m['state'])).'</h4>'.
+            $html.='<article><h4>'.(!empty($m['away'])?$this->t('Auswärts','Away'):$this->t('Heim','Home')).' · '.S::h(DisplayDate::compact($m['date']).' '.$m['time'].' · '.$m['round'].' · '.$m['title'].' · '.$this->message($m['state'])).'</h4>'.
                 S::h(implode(' · ',array_filter(array_intersect_key($m,array_flip(['location','room','meeting','meetTime','travel','notes']))))).
                 $this->linksView(($m['links']??[])+($e['links']??[]));
             if (!empty($m['snapshot'])) $html.='<p>'.S::h(implode(' · ',array_filter(json_decode($m['snapshot'],true)))).'</p>';
@@ -510,7 +510,7 @@ trait SquadForms
         $all=array_merge([$e],array_values($matches));
         foreach ($this->rows['external']??[] as $id=>$x) if ($x['entry']===$e['id'] && $this->can('O21',$e)) {
             $all[]=$x;
-            $html.='<p>'.S::h($x['date'].' · '.$x['title'].' · '.($x['name']??'–')).($x['void']?' ×':'').'</p>';
+            $html.='<p>'.S::h(DisplayDate::compact($x['date']).' · '.$x['title'].' · '.($x['name']??'–')).($x['void']?' ×':'').'</p>';
             if (!$x['void'] && !$this->readonly && $this->can('O23',$e)) $html.=$this->form('void','<input type="hidden" name="external" value="'.$id.'">'.$this->reason(),$this->t('Stornieren','Revoke'));
         }
         if (!$this->readonly && $this->can('O23',$e)) {
@@ -523,7 +523,7 @@ trait SquadForms
         foreach ($all as $row) {
             $html.='<h4>'.S::h($row['title']).'</h4>';
             foreach ($row['previous']??[] as $prior) {
-                $html.='<details><summary>'.S::h($prior['date'].' · '.$this->message($prior['state'])).'</summary>'.
+                $html.='<details><summary>'.S::h(DisplayDate::compact($prior['date']).' · '.$this->message($prior['state'])).'</summary>'.
                     S::h(implode(', ',array_column($prior['sheet']??[],'name'))).'</details>';
             }
             if ($this->can('O26',$e)) foreach ($row['exceptions']??[] as $exception)

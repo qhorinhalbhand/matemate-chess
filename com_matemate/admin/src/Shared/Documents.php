@@ -110,7 +110,7 @@ thead{display:table-header-group}tr,.board{break-inside:avoid}
 @media print{nav{display:none}}</style><body><nav>'.($de?'Drucken / Als PDF speichern':'Print / Save as PDF').' · Ctrl+P</nav>'
             .'<script defer src="'.S::h(\Joomla\CMS\Uri\Uri::root().'media/com_matemate/js/diagram.js?v='.ReleaseInfo::VERSION).'"></script>'
             .Branding::frontend('header').'<h1>'.$title.' · '.$label.'</h1>'.Venues::html($t)
-            .'<p>'.S::h($t->event_date.' · '.$t->discipline.' · '.$t->time_control).' · '.gmdate('Y-m-d H:i').' UTC</p>';
+            .'<p>'.S::h(DisplayDate::compact($t->event_date).' · '.$t->discipline.' · '.$t->time_control).' · '.gmdate(DisplayDate::format().' H:i').' UTC</p>';
         if($all || $key==='K11') $html.=OpeningBook::commentHtml($t).PlayingDays::summary($t);
         if($all || in_array($key,['K02','K03'],true)){
             $order=json_decode($t->rr_start_order??'[]',true) ?: array_keys($players);

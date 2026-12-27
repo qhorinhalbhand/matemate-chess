@@ -92,6 +92,7 @@
             pool = rows.filter(row => range ? codes.some(([a,b=a])=>a && a<=row.eco && row.eco<=b)
                 : !select || selected.has(row.id));
             const ids = new Map(pool.map(row=>[row.id,row]));
+            if (!current || (!ids.has(current.id) && !select)) current = pool[0] || (select && rows[0]);
             const distinct = new Set(pool.map(key)).size;
             let error = !pool.length || (unique && distinct<slots) ? labels.shortage : '';
             const used = new Set(), settings = {};
@@ -119,7 +120,7 @@
                 frequency:frequency.value, method:method.value, release:value('release'), manual:settings,
                 unique, limit:+value('limit'), limits:Object.fromEntries([...limits].filter(([id])=>ids.has(id)))});
             if (refresh) list();
-            preview(current && (ids.has(current.id)||select) ? current : pool[0] || (select && rows[0]));
+            preview(current);
         }
         async function load() {
             const revision = ++request;

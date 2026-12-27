@@ -87,6 +87,7 @@ with sync_playwright() as pw:
     plan.locator('[data-filter]').fill('D06')
     expect(plan.locator('[data-list] input').first).to_be_visible()
     plan.locator('[data-list] input').first.check()
+    assert 'COM_MATEMATE_' not in plan.inner_text()
     capture(plan,'pool')
     tid=sys.argv[2]
     manage=site+view+'manage&id='+tid

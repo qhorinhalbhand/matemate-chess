@@ -31,7 +31,7 @@ final class TaskRights
             'rename_event','change_nickname_only'=>'C03',
             'change_position'=>'E18',
             'change_opening'=>'E19 J01 J05',
-            'change_comment'=>'C03 E19 J01 J05',
+            'change_comment'=>(array)$post->get('opening_plan',[],'array')?'C03 E19 J01 J05':'C03 E19 J05',
             'toggle_published','toggle_archived'=>'C05',
             'delete_tournament'=>MateMateService::tournament($tid)?->status==='planned'?'C06':'C07',
             'change_format'=>'C09','change_round_count'=>'C10',

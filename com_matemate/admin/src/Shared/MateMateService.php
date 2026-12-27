@@ -41,6 +41,7 @@ require_once __DIR__ . '/RankingView.php';
 require_once __DIR__ . '/RankingTemplates.php';
 require_once __DIR__ . '/SingleRenderer.php';
 require_once __DIR__ . '/EventDetails.php';
+require_once __DIR__ . '/DisplayDate.php';
 require_once __DIR__ . '/OpeningBook.php';
 require_once __DIR__.'/Venues.php';
 require_once __DIR__ . '/AgeClass.php';

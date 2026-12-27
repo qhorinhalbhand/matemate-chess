@@ -531,7 +531,7 @@ class AdminRenderer
             $html .= '<li><form method="post" class="d-flex flex-wrap gap-2 align-items-center mb-2">'
                 .$this->form('series_unlink', 'series', $id).$identity
                 .'<input type="hidden" name="event_id" value="'.(int) $event->id.'">'
-                .'<span>'.S::h($event->event_date.' · '.$event->title).' · '
+                .'<span>'.S::h(\MateMate\Component\MateMate\Administrator\Shared\DisplayDate::compact($event->event_date).' · '.$event->title).' · '
                 .$text($event->published ? 'PUBLISHED' : 'UNPUBLISHED').' · '
                 .$text($event->status === 'completed' ? 'FINALIZED' : 'PENDING').'</span>'
                 .'<button class="btn btn-secondary btn-sm">'.$text('UNLINK').'</button></form></li>';
@@ -543,7 +543,7 @@ class AdminRenderer
         $options = '';
         foreach (S::tournaments() as $event) {
             if (!isset($linked[$event->id])) {
-                $options .= '<option value="'.(int) $event->id.'">'.S::h($event->event_date.' · '.$event->title).'</option>';
+                $options .= '<option value="'.(int) $event->id.'">'.S::h(\MateMate\Component\MateMate\Administrator\Shared\DisplayDate::compact($event->event_date).' · '.$event->title).'</option>';
             }
         }
         if ($options === '') {

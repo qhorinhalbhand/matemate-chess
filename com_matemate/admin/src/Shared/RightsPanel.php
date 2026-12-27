@@ -71,7 +71,7 @@ final class RightsPanel
         foreach ([
             'group'=>"SELECT g.id, CONCAT_WS(' / ', p.title,g.title) AS label FROM #__usergroups g LEFT JOIN #__usergroups p ON p.id=g.parent_id",
             'user'=>"SELECT id, CONCAT(name,' (',username,')') AS label FROM #__users",
-            'tournament'=>"SELECT id, CONCAT(title,' · ',event_date) AS label FROM #__matemate_tournaments",
+            'tournament'=>"SELECT id, title AS label,event_date FROM #__matemate_tournaments",
             'series'=>'SELECT id,title AS label FROM #__matemate_series',
             'venue'=>"SELECT id,CONCAT_WS(' · ',name,city,room) AS label FROM #__matemate_venues",
             'player'=>"SELECT id,CONCAT_WS(' ',last_name,first_name,club) AS label FROM #__matemate_players",
@@ -81,8 +81,9 @@ final class RightsPanel
         ] as $key=>$query) {
             $choices[$key]=[];
             $seen=[];
-            foreach ($db->setQuery($query.' ORDER BY label,1')->loadObjectList() as $row) {
+            foreach ($db->setQuery($query.' ORDER BY label,'.($key==='tournament'?'event_date,':'').'1')->loadObjectList() as $row) {
                 $label=(string)$row->label;
+                if ($key==='tournament' && isset($row->event_date)) $label.=' · '.DisplayDate::compact($row->event_date);
                 $seen[$label]=($seen[$label]??0)+1;
                 $choices[$key][(int)$row->id]=$label.($seen[$label]>1?' ('.$seen[$label].')':'');
             }
@@ -634,6 +635,6 @@ final class RightsPanel
             ];
             $tasks=array_combine(array_keys(Rights::matrix()),explode('|',implode('|',$english)));
         }
-        return self::t(Rights::matrix()[$code]['name'],$tasks[$code]);
+        return self::t($code==='F06'?'Ausgangsstellung anzeigen':Rights::matrix()[$code]['name'],$tasks[$code]);
     }
 }
