@@ -170,7 +170,7 @@ trait CalendarEditor
             if ($id && !isset($sections[$c['section']])) continue;
             $html.='<details><summary>'.($id?S::h($sections[$c['section']].' · '.$c['title']):self::tr('new_category')).'</summary>'
                 .self::form('category',$c).($id?'':self::select('section',$sections).self::field('custom'))
-                .self::field('title',$c).self::field('color',$c+['color'=>self::colour()],'color').self::field('position',$c,'number').self::field('disabled',$c,'checkbox')
+                .self::field('title',$c).self::field('color',$c+['color'=>self::colour('')],'color').self::field('position',$c,'number').self::field('disabled',$c,'checkbox')
                 .(self::can('H19')?self::linkFields($c):'').($id?'<button name="cc[remove]" value="1" class="btn btn-danger" data-cc-confirm="'.S::h($c['title']).'">'.self::tr('delete').'</button>':'')
                 .self::submit().'</details>';
         }
