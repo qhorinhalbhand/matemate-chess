@@ -1,5 +1,9 @@
 # MateMate Chess
 
+## [1.1.0-rc.6](docs/releases/1.1.0-rc.6.md) · Testversion
+
+[Kalender](docs/kalender116.md) mit kompakten Monats- und Listenansichten, Kurzbezeichnungen und Terminen über Mitternacht. [Eröffnungsvorgaben](docs/eroeffnungsplan-rc6.md) mit [3.865 lokalen ECO-Varianten](docs/eco.md), gespeicherten Stellungen und Beamerfreigabe. [Installation und Vereinsabnahme](docs/abnahme-116.md) · [Prüfprotokoll](docs/tests-1.1.0-rc.6.md). Stable bleibt 1.0.7.
+
 ## [1.1.0-rc.5](docs/releases/1.1.0-rc.5.md) · Release Candidate
 
 - Automatische oder manuelle Freigabe der Chess960-Stellung, Wiederholungsschutz, Beamer mit Paarungen und Diagramm, lokale SVG-Figuren und kontrastreiche Bedienung.

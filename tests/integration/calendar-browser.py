@@ -62,7 +62,7 @@ with sync_playwright() as pw:
         expect(form("parts][0][time")).to_be_hidden()
         form("repeat").select_option("fortnight")
         form("count").fill("2")
-        expect(page.locator("[data-cc-preview]")).to_contain_text("2091-06-19")
+        expect(page.locator("[data-cc-preview]")).to_contain_text("19-06-91")
         save()
         row = page.locator(".mm-cc article").filter(has_text=marker + visibility)
         expect(row).to_have_count(1)
@@ -72,8 +72,8 @@ with sync_playwright() as pw:
     guest.goto(site)
     cards = guest.locator(".matemate-public [data-cc-item]").filter(has_text=marker)
     expect(cards).to_have_count(2)
-    expect(cards.first).to_contain_text("2091-06-05")
-    expect(cards.last).to_contain_text("2091-06-19")
+    expect(cards.first).to_contain_text("05-06-91")
+    expect(cards.last).to_contain_text("19-06-91")
     for secret in ("contact", "draft", "groups"):
         assert marker + secret not in guest.content()
     search = guest.locator(".matemate-public [data-cc-search]")
@@ -94,6 +94,7 @@ with sync_playwright() as pw:
     for secret in (draft, private):
         for suffix in ("", "&format=raw&ics=1"):
             assert marker not in guest.request.get(site + "&event=" + secret + suffix).text()
+    cards.last.locator("summary").click()
     cards.last.locator("h3 a").click()
     expect(cards).to_have_count(1)
     guest.goto(site + "&ccmode=month&month=2091-06")
@@ -109,6 +110,7 @@ with sync_playwright() as pw:
     page.goto(calendar + "&ccmode=edit&event=" + visible)
     assert before == values()
     page.locator('[data-cc-panel="more_parts"] > summary').click()
+    page.locator("[data-cc-occurrence] > summary").first.click()
     page.locator('[data-cc-panel="more_parts"] [data-cc-panel="exceptions"] > summary').first.click()
     form("parts][1][venue").select_option("custom")
     form("parts][1][place").fill("Hall B")
@@ -166,7 +168,7 @@ with sync_playwright() as pw:
             form("repeat").select_option("monthly")
             form("limit_mode").select_option("through")
             form("through").fill("2091-09-04")
-            expect(page.locator("[data-cc-preview]")).to_have_text("2091-07-04 · 2091-08-04 · 2091-09-04")
+            expect(page.locator("[data-cc-preview]")).to_have_text("04-07-91 · 04-08-91 · 04-09-91")
         if kind == "external":
             form("external").check()
             form("venue").select_option("custom")

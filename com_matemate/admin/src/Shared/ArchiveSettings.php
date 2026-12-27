@@ -11,7 +11,7 @@ final class ArchiveSettings
 
     private static function fields(): array
     {
-        $fields=['calendar_tab'=>true];
+        $fields=['calendar_tab'=>true,'date_format'=>true,'calendar_timezone'=>true];
         $xml=simplexml_load_file(__DIR__.'/../../config.xml');
         if (!$xml) throw new \RuntimeException('config.xml');
         foreach ($xml->fieldset as $group) {

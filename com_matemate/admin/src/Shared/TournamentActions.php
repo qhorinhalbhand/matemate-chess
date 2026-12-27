@@ -106,6 +106,11 @@ final class TournamentActions
                 Service::changeFormat($input->post->getInt('tournament_id'),$input->post->getString('target_format'),
                     $input->post->getString('event_revision'),$input->post->getInt('confirm_format')===1,$userId);
                 break;
+            case 'change_opening':
+                $post=$input->post;
+                Service::setOpening($post->getInt('tournament_id'),$post->getInt('plan_revision',-1),$post->getInt('plan_round'),
+                    $post->getCmd('plan_op'),$post->getString('plan_id',''),OpeningPlan::input($post));
+                break;
             case 'change_position':
                 if ($input->post->getInt('confirm960')!==1) throw new \DomainException('Chess960');
                 Service::set960($input->post->getInt('tournament_id'),$input->post->getInt('revision960',-1),
@@ -126,6 +131,7 @@ final class TournamentActions
                 if ($sid && !TournamentRules::canManageSeries($user)) throw new \DomainException('COM_MATEMATE_VENUE_INVALID');
                 if ($input->post->getString('ranking_template','')!=='') TaskRights::demand($user,'J06');
                 $id = Service::createTournament([
+                    'opening_config'=>$input->post->getCmd('discipline')==='opening'?OpeningPlan::input($input->post):null,
                     'mode960'=>$input->post->getCmd('mode960','round'),'position960'=>self::positionNumber($input->post),'confirm960'=>$input->post->getInt('confirm960')===1,
                     'publish960'=>$input->post->getCmd('publish960','pairs'),
                     'unique960'=>$input->post->getInt('unique960',1)===1,'exclude518'=>$input->post->getInt('exclude518')===1,

@@ -171,14 +171,20 @@
             figure.style.width = side + 'px';
             const {number, position, pending} = data.board;
             const label = settings.boardNumber === 0 ? 'Chess960' : 'Chess960 #' + number;
-            figure.append(node('figcaption', pending || label));
+            const opening = 'moves' in data.board;
+            if (opening) {
+                figure.classList.add('mm-screen-opening');
+                const caption = node('figcaption', data.board.title);
+                caption.append(node('strong', data.board.turn));
+                figure.append(caption, node('div', data.board.moves));
+            } else figure.append(node('figcaption', pending || label));
             if (position) {
                 const board = node('div', '');
                 board.dataset.diagram = '';
                 board.dataset.position = position;
                 board.setAttribute('role','img');
                 const size = Math.max(70, Math.min(100, Number(settings.boardSize) || 100));
-                board.style.width = Math.max(0, Math.min(side, space - 2 * em)) * size / 100 + 'px';
+                board.style.width = Math.max(0, Math.min(side, space - (opening ? 6 : 2) * em)) * size / 100 + 'px';
                 board.classList.toggle('mm-no-axes', settings.axes === 0);
                 window.mmDrawPosition(board, position);
                 figure.append(board);

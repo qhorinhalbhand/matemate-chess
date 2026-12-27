@@ -43,6 +43,10 @@ class DisplayController extends BaseController
                     \MateMate\Component\MateMate\Administrator\Shared\RegistrationDesk::respond($app,$task,$input->post);
                     return $this;
                 }
+                if ($task==='plan_preview') {
+                    \MateMate\Component\MateMate\Administrator\Shared\OpeningPlan::preview($app,$input->post);
+                    return $this;
+                }
                 if ($task==='event_document') {
                     $tid=$input->post->getInt('return_id');
                     $event=Service::tournament($tid);

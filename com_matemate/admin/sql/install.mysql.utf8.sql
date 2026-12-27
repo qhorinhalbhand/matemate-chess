@@ -38,7 +38,7 @@ CREATE TABLE IF NOT EXISTS `#__matemate_tournaments` (
   `ko_plan` MEDIUMTEXT NULL,
   `event_comment` TEXT NULL,
   `venue_snapshot` TEXT NULL,
-  `opening_plan` TEXT NULL,
+  `opening_plan` LONGTEXT NULL,
   `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
   `title` VARCHAR(190) NOT NULL,
   `event_date` DATE NOT NULL,

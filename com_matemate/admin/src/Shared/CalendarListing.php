@@ -94,6 +94,8 @@ trait CalendarListing
             $e=self::projection($row,$linked);
             if (!$e) continue;
             $names=[];
+            $color=self::eventColour($cats,$ids);
+            $short=$e['short_title']??'';
             $links=$e['links'];
             foreach ($ids as $cat) {
                 if (!isset($cats[$cat]) || !empty($cats[$cat]['disabled'])) continue;
@@ -108,8 +110,8 @@ trait CalendarListing
                 $location=implode(' · ',array_filter([$location?:$e['location'],$e['room']]));
                 $title=implode(' · ',array_filter([$e['title'],$p['label']??'']));
                 $description=implode("\n",array_filter([$e['description'],$p['note']??'']));
-                if ($search!=='' && mb_stripos(implode(' ',[$title,$description,$location,...$names]),$search)===false) continue;
-                $results[]=['isPublic'=>$e['visibility']==='public']+compact('id','status','title','description','location','links','names','ids','kind')
+                if ($search!=='' && mb_stripos(implode(' ',[$title,$short,$description,$location,...$names]),$search)===false) continue;
+                $results[]=['isPublic'=>$e['visibility']==='public']+compact('id','color','short','status','title','description','location','links','names','ids','kind')
                     +['revision'=>(int)$e['revision']+($p['modified']??0),'caption'=>self::tr($status),'origin'=>$e['origin']??'']
                     +array_intersect_key($p,array_flip(['start','end','time','until','uid']))
                     +array_intersect_key($e,array_flip(self::META));
@@ -133,24 +135,87 @@ trait CalendarListing
         return S::h(Uri::root().'index.php?option=com_matemate&view=calendar&format=raw&ics=1'.($item?'&Itemid='.$item:'').'&'.http_build_query($query));
     }
 
-    private static function card(array $e,bool $details,bool $ics): string
+    private static function attributes(array $e): string
+    {
+        $text=implode(' ',[$e['title'],$e['short'],$e['description'],$e['location'],...$e['names']]);
+        return ' data-cc-item data-cc-ids="'.implode(',',array_map('intval',$e['ids'])).'" data-cc-kind="'.S::h($e['kind'])
+            .'" data-cc-text="'.S::h($text).'" data-cc-status="'.S::h($e['status']).'" style="--cc-color:'.$e['color'].'"';
+    }
+
+    private static function card(array $e,bool $details,bool $ics,bool $open=false): string
     {
         $query=['event'=>$e['id'],'part'=>$e['uid']];
-        $when=$e['start'].' '.$e['time'].($e['end']!==$e['start']?' – '.$e['end']:'').($e['until']?' – '.$e['until']:'');
-        $html='<article data-cc-item data-cc-ids="'.implode(',',array_map('intval',$e['ids'])).'" data-cc-kind="'.S::h($e['kind']).'">'
-            .'<strong>'.S::h($when).' · '.S::h($e['caption']).'</strong><h3><a href="'.self::link($query).'">'.S::h($e['title']).'</a></h3>'
-            .'<p>'.S::h(implode(' · ',array_filter([$e['location'],...$e['names']]))).'</p>';
-        if ($details) {
-            $html.='<p>'.nl2br(S::h($e['description'])).'</p>';
-            foreach (['organiser','directions','meeting','meettime','deadline'] as $key)
-                if ($e[$key]) $html.='<p><b>'.self::tr($key).'</b> '.S::h(in_array($key,['meettime','deadline'])?str_replace('T',' ',$e[$key]):$e[$key]).'</p>';
-            if ($e['origin']) $html.='<a href="'.S::h(Route::_($e['origin'],false)).'">'.self::tr($e['kind']).'</a> ';
-            if ($e['map']) $e['links'][]=['url'=>$e['map'],'label'=>self::tr('map')];
-            foreach ($e['links'] as $link) if (preg_match('~^https?://~i',$link['url']))
-                $html.='<a rel="noreferrer" href="'.S::h($link['url']).'">'.S::h($link['label']).'</a> ';
-            if ($ics) $html.='<a href="'.self::feedUrl($query).'">ICS</a>';
+        $link=self::link($query);
+        $days=D::local($e['start'])->diff(D::local($e['end']))->days;
+        $date=DisplayDate::compact($e['start'],true);
+        $time=$e['time']?:self::tr('all_day');
+        if ($e['until']) $time.='–'.$e['until'];
+        if ($days===1 && $e['until']) $time.=' (+1)';
+        elseif ($days) $date.=' '.self::tr('to').' '.DisplayDate::compact($e['end']);
+        $summary='<time datetime="'.$e['start'].'">'.S::h($date).'</time><span>'.S::h($time).'</span>'
+            .'<strong>'.S::h($e['short']?:$e['title']).'</strong><span>'.S::h(explode(',',explode(' · ',$e['location'])[0])[0]).'</span>'
+            .($e['status']==='confirmed'?'':'<b>'.S::h($e['caption']).'</b>');
+        $html='<article class="mm-cc-row"'.self::attributes($e).(!empty($e['next'])?' data-cc-next':'').'>';
+        if (!$details) return $html.'<a class="mm-cc-line" href="'.$link.'">'.$summary.'</a></article>';
+        $when=DisplayDate::full($e['start']).' '.($e['time']?:self::tr('all_day'));
+        if ($days || $e['until']) $when.=' – '.($days?DisplayDate::full($e['end']).' ':'').$e['until'];
+        if ($e['time']) $when.=self::tr('clock');
+        if ($e['until']) {
+            $minutes=D::minutes($e);
+            $when.=' · '.self::tr('duration').' '.intdiv($minutes,60).' h '.($minutes%60?($minutes%60).' min':'');
         }
-        return $html.'</article>';
+        $html.='<details'.($open?' open':'').'><summary class="mm-cc-line">'.$summary.'</summary><div class="mm-cc-body">'
+            .'<h3><a href="'.$link.'">'.S::h($e['title']).'</a></h3><p>'.S::h($when).' · '.S::h($e['caption']).'</p>'
+            .'<p>'.S::h(implode(' · ',array_filter([$e['location'],...$e['names']]))).'</p>';
+        $html.='<p>'.nl2br(S::h($e['description'])).'</p>';
+        foreach (['organiser','directions','meeting','meettime','deadline'] as $key)
+            if ($e[$key]) $html.='<p><b>'.self::tr($key).'</b> '.S::h(in_array($key,['meettime','deadline'])?DisplayDate::full($e[$key]).' '.substr($e[$key],11,5):$e[$key]).'</p>';
+        if ($e['origin']) $html.='<a href="'.S::h(Route::_($e['origin'],false)).'">'.self::tr($e['kind']).'</a> ';
+        if ($e['map']) $e['links'][]=['url'=>$e['map'],'label'=>self::tr('map')];
+        foreach ($e['links'] as $link) if (preg_match('~^https?://~i',$link['url']))
+            $html.='<a rel="noreferrer" href="'.S::h($link['url']).'">'.S::h($link['label']).'</a> ';
+        if ($ics) $html.='<a href="'.self::feedUrl($query).'">ICS</a>';
+        return $html.'</div></details></article>';
+    }
+
+    private static function monthGrid(string $month,array $events,string $today,bool $feeds): string
+    {
+        $first=D::local($month.'-01');
+        $url=fn($value)=>self::link(['ccmode'=>'month','month'=>$value]);
+        $html='<div data-cc-month-view><nav class="mm-cc-nav"><a data-cc-prev aria-label="'.self::tr('prev').'" href="'.$url($first->modify('-1 month')->format('Y-m')).'">←</a>'
+            .'<h3>'.S::h(DisplayDate::month($month)).'</h3><a data-cc-forward aria-label="'.self::tr('forward').'" href="'.$url($first->modify('+1 month')->format('Y-m')).'">→</a>'
+            .'<a data-cc-today href="'.$url(substr($today,0,7)).'">'.self::tr('today').'</a>'
+            .'<select data-cc-month aria-label="'.self::tr('month').'">';
+        for ($i=1;$i<=12;$i++) {
+            $value=sprintf('%02d',$i);
+            $html.='<option value="'.$value.'"'.($value===$first->format('m')?' selected':'').'>'.$value.'</option>';
+        }
+        $html.='</select><input data-cc-year aria-label="'.self::tr('year').'" type="number" min="1000" max="9999" value="'.$first->format('Y').'">'
+            .'<button type="button" data-cc-jump="'.self::link(['ccmode'=>'month']).'">'.self::tr('go').'</button></nav><div class="mm-cc-month">';
+        for ($n=1;$n<=7;$n++) {
+            $monday='2024-01-0'.$n;
+            $html.='<strong><span>'.DisplayDate::weekday($monday).'</span><abbr>'.DisplayDate::weekday($monday,true).'</abbr></strong>';
+        }
+        $offset=(int)$first->format('N')-1;
+        $html.=str_repeat('<div class="mm-cc-gap"></div>',$offset);
+        $days='';
+        $count=(int)$first->format('t');
+        for ($n=1;$n<=$count;$n++) {
+            $day=$month.'-'.sprintf('%02d',$n);
+            $label=DisplayDate::full($day);
+            $items=array_filter($events,fn($e)=>D::overlaps($e,$day,$day));
+            $html.='<div class="mm-cc-cell" data-cc-day="'.$day.'"'.($day===$today?' aria-current="date"':($day<$today?' data-cc-past':'')).'>'
+                .'<button type="button" aria-label="'.S::h($label).'" data-cc-select><time datetime="'.$day.'">'.$n.'</time></button>';
+            $days.='<section hidden data-cc-date="'.$day.'"><h3 tabindex="-1">'.S::h($label).'</h3>';
+            foreach ($items as $e) {
+                $title=($e['status']==='confirmed'?'':$e['caption'].' · ').($e['start']===$day?$e['time']:'↪').' '.($e['short']?:$e['title']);
+                $html.='<article'.self::attributes($e).'><a href="'.self::link(['event'=>$e['id'],'part'=>$e['uid']]).'" title="'.S::h($title).'">'.S::h($title).'</a></article>';
+                $days.=self::card($e,true,$feeds && $e['isPublic']);
+            }
+            $days.='<p data-cc-day-empty>'.self::tr('empty').'</p></section>';
+            $html.='<button type="button" hidden data-cc-more="'.self::tr('more').'"></button></div>';
+        }
+        return $html.str_repeat('<div class="mm-cc-gap"></div>',(7-($offset+$count)%7)%7).'</div><div data-cc-day-list>'.$days.'</div></div>';
     }
 
     public static function site(?object $module=null,bool $feed=false): string
@@ -159,7 +224,7 @@ trait CalendarListing
         $input=$app->getInput();
         $params=$module??$app->getParams();
         $opts=self::options();
-        $now=new \DateTimeImmutable('now',new \DateTimeZone('Europe/Berlin'));
+        $now=new \DateTimeImmutable('now',D::zone());
         $archive=$opts['archive'] && $params->get('cc_archive',1);
         $event=$module?0:$input->getInt('event',0);
         $part=$event?$input->getCmd('part',''):'';
@@ -174,7 +239,12 @@ trait CalendarListing
         $wa=$app->getDocument()->getWebAssetManager();
         $wa->registerAndUseStyle('com_matemate.calendar','com_matemate/calendar.css',['version'=>'auto']);
         $wa->registerAndUseScript('com_matemate.calendar','com_matemate/calendar.js',['version'=>'auto'],['defer'=>true]);
-        $html='<section class="mm-cc">';
+        $html='<section class="mm-cc"'.($module?'':' data-cc-public').'>';
+        foreach ($events as &$candidate) if ($current($candidate) && $candidate['status']!=='cancelled') {
+            $candidate['next']=true;
+            break;
+        }
+        unset($candidate);
         if ($module) {
             foreach (array_slice($events,0,max(1,min(100,(int)$params->get('cc_count',5)))) as $e) $html.=self::card($e,(bool)$params->get('cc_details',0),false);
             if (!$events) $html.=self::tr('empty');
@@ -188,7 +258,8 @@ trait CalendarListing
         foreach ($modes as $tab) $html.='<a href="'.self::link(['ccmode'=>$tab]).'"'.($mode===$tab?' aria-current="page"':'').'>'.self::tr($tab).'</a>';
         $html.='</nav>';
         if ($filterable && !$event) {
-            $html.='<div class="mm-cc-form"><label>'.self::tr('search').' <input type="search" data-cc-search value="'.S::h($search).'"></label>';
+            $html.='<div class="mm-cc-form mm-cc-tools"><label>'.self::tr('search').' <input type="search" data-cc-search value="'.S::h($search).'"></label>';
+            $html.='<button hidden type="button" data-cc-toggle aria-expanded="false">'.self::tr('filter_toggle').'</button><div data-cc-filters>';
             $sections=[];
             foreach (self::categories(true) as $id=>$c) $sections[$c['section']][$id]=$c['title'];
             foreach ($sections as $section=>$choices) {
@@ -196,26 +267,27 @@ trait CalendarListing
                 foreach ($choices as $key=>$name) $html.='<label><input type="checkbox" data-cc-group="'.S::h($section).'" value="'.$key.'"'.(in_array($key,$filters)?' checked':'').'> '.S::h($name).'</label>';
                 $html.='</details>';
             }
-            $html.='</div>';
+            $html.='</div><button type="button" data-cc-reset>'.self::tr('reset').'</button><div data-cc-active></div></div>';
         }
         if ($mode==='month') {
             $month=$input->getString('month','');
             if (!preg_match('/^[1-9]\d{3}-(0[1-9]|1[0-2])$/D',$month)) $month=$now->format('Y-m');
-            $first=D::local($month.'-01');
-            $html.='<nav>';
-            foreach ([-1=>'←',0=>$month,1=>'→'] as $i=>$text) $html.='<a href="'.self::link(['ccmode'=>'month','month'=>$first->modify("$i month")->format('Y-m')]).'">'.$text.'</a> ';
-            $html.='</nav><div class="mm-cc-month">';
-            for ($n=1;$n<=$first->format('t');$n++) {
-                $day=$month.'-'.sprintf('%02d',$n);
-                $html.='<div><time datetime="'.$day.'">'.$n.'</time>';
-                foreach ($events as $e) if (D::overlaps($e,$day,$day)) $html.=self::card($e,false,false);
-                $html.='</div>';
-            }
-            $html.='</div>';
+            $html.=self::monthGrid($month,$events,$now->format('Y-m-d'),(bool)$opts['feeds']);
         } else {
             if (!$event) $events=array_filter($events,fn($e)=>$current($e)===($mode==='list'));
             if ($mode==='archive') $events=array_reverse($events);
-            foreach ($events as $e) $html.=self::card($e,true,$opts['feeds'] && $e['isPublic']);
+            $month='';
+            if (!$event) $html.='<button type="button" data-cc-sort aria-pressed="'.($mode==='archive'?'true':'false').'">'.self::tr('sort').' ↕</button>';
+            $html.='<div data-cc-list>';
+            foreach ($events as $e) {
+                if ($month!==substr($e['start'],0,7)) {
+                    if ($month) $html.='</section>';
+                    $month=substr($e['start'],0,7);
+                    $html.='<section data-cc-period>'.($event?'':'<h3>'.S::h(DisplayDate::month($month)).'</h3>');
+                }
+                $html.=self::card($e,true,$opts['feeds'] && $e['isPublic'],(bool)$event);
+            }
+            $html.=($month?'</section>':'').'</div>';
             $html.='<p data-cc-empty'.($events?' hidden':'').'>'.self::tr('empty').'</p>';
         }
         if ($opts['feeds'] && !$event) $html.='<label>'.self::tr('subscribe').' <input data-cc-feed readonly value="'.self::feedUrl().'"></label> <button type="button" data-cc-copy>'.self::tr('copy_link').'</button> <a data-cc-download href="'.self::feedUrl().'">ICS</a>';

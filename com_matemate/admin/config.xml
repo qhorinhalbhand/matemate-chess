@@ -1,5 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <config>
+  <fieldset name="dates" label="COM_MATEMATE_CC_FORMAT">
+    <field name="date_format" type="list" label="COM_MATEMATE_CC_FORMAT" default="d-m-y" filter="string" validate="options">
+      <option value="d-m-y">01-01-27</option>
+      <option value="d-m-Y">01-01-2027</option>
+      <option value="d.m.y">01.01.27</option>
+      <option value="d.m.Y">01.01.2027</option>
+    </field>
+    <field name="calendar_timezone" type="timezone" label="COM_MATEMATE_CC_ZONE" default="Europe/Berlin" filter="string" />
+  </fieldset>
   <fieldset name="age_classes" label="COM_MATEMATE_AGE_SETTINGS">
     <field name="age_group" type="number" label="COM_MATEMATE_AGE_GROUP" description="COM_MATEMATE_AGE_GLOBAL_HINT" default="0" min="0" max="120" step="1" filter="integer" validate="number" />
   </fieldset>

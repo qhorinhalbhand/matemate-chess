@@ -151,8 +151,9 @@ final class SingleRenderer
                     : Knockout::roundName($number-$offset,(int)$t->rounds-$offset,$fieldSize)) : 'Runde '.$number);
             $html.=$admin&&!$management?'<div class="matemate-round"><h4>'.$title.'</h4>':'<details class="matemate-round"'.((!$management&&BergerSchedule::fixed($t))||(int)$round->round_no===$reportRound?' open':'').'><summary>'.$title.'</summary>';
             $html.=Chess960::diagram($t,(int)$round->round_no);
-            if (!empty($round->opening_text)) {
-                $html.='<p class="matemate-event-comment"><strong>'.Text::_('COM_MATEMATE_OPENING').'</strong> '.MateMateService::h($round->opening_text).'</p>';
+            if (($t->discipline??'')==='opening') {
+                $board=OpeningDisplay::data(OpeningPlan::snapshot($t,$round));
+                if ($board) $html.=OpeningDisplay::figure($board);
             }
             if(($round->phase??'')!=='confirmed'&&!$qualification&&$admin&&!$closed&&$canCorrect&&!BergerSchedule::fixed($t)){$roundGames=array_values(array_filter($games,static fn($g)=>(int)$g->round_id===(int)$round->id));if($roundGames)$html.=self::correctionForm($round,$roundGames,MateMateService::individualByes((int)$round->id),$name,$tid,$action,MateMateService::isSingleDoubleSwiss($t),MateMateService::isSingleKnockout($t),!empty($t->ko_plan));}
             $rest=BergerSchedule::rest($t,(int)$round->round_no);

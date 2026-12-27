@@ -1,5 +1,11 @@
 # Datenverwaltung im Teststand 1.1.0-rc.2
 
+## Sicherungsinventar RC6
+
+Die Installation erweitert die TEXT-Spalte opening_plan der Turniertabelle auf LONGTEXT, wenn sie noch den alten Typ hat. Vorhandene Texte, manuelle RC5-Pläne und Chess960-JSON bleiben bestehen. Die Komponentensicherung erfasst den ganzen Turnierplan einschließlich eingefrorener Varianten, Herkunft, Zuordnungen, Zuggrenzen, FEN und Freigaben. Der historische Austausch beschränkt die Auslosungsdaten auf bereits freigegebene Zuordnungen und deren verwendete Stellungen. Bei alten Textplänen bleibt die gespielte Vorgabe in opening_text. Der mitgelieferte ECO-Bestand wird als Teil des Installationspakets wiederhergestellt.
+
+Keine neuen Kalendertabellen. Die vorhandenen JSON-Daten speichern Farben, Kurztitel, lokale Abschnitte über Mitternacht und Serieninformationen. Die Einstellungssicherung umfasst date_format und calendar_timezone. Nach Wiederherstellung Kategorien, IDs und ICS-UIDs prüfen. Bestehende Regeln zur Versions- und Schlüsselbindung von Sicherungen gelten weiter. Für ein Downgrade Dateien und Datenbank gemeinsam aus der Sicherung vor dem Update wiederherstellen.
+
 Vor dem ersten Update von 1.0.7 extern alle Joomla-Dateien einschließlich Konfiguration, Medien und Datenbank sichern und die Rücksicherung auf einer isolierten Installation prüfen. 1.0.7 besitzt noch keine eingebauten Sicherungspunkte. Die lokalen Kopien liegen in derselben Datenbank wie die Originale. Bei Datenbankverlust helfen nur getrennt aufbewahrte Kopien.
 
 ## Lokale Rücksicherung

@@ -55,14 +55,14 @@ def store(archive, name, data):
     info = zipfile.ZipInfo(name)
     info.external_attr = 0o100644 << 16
     info.create_system = 3
-    archive.writestr(info, data, compress_type=zipfile.ZIP_DEFLATED)
+    archive.writestr(info, data, compress_type=zipfile.ZIP_DEFLATED, compresslevel=9)
 
 with zipfile.ZipFile(target, 'w') as archive:
     for path in sorted(root.rglob('*'), key=lambda p: p.relative_to(root).as_posix()):
         if path.is_symlink() or path.name.startswith('.'):
             raise ValueError(path)
         if path.is_file():
-            if path.suffix not in {'.php','.xml','.ini','.sql','.png','.css','.js','.txt'} and path not in {root/'release.json',root/'admin/src/Shared/rights-1.1.tsv'}:
+            if path.suffix not in {'.php','.xml','.ini','.sql','.png','.css','.js','.txt'} and not (path.parent==root/'admin/src/Shared/Eco' and path.suffix=='.tsv') and path not in {root/'release.json',root/'admin/src/Shared/rights-1.1.tsv'}:
                 raise ValueError(path)
             name, data = path.relative_to(root).as_posix(), path.read_bytes()
             inventory[name] = hashlib.sha256(data).hexdigest()

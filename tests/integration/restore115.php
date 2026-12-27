@@ -37,12 +37,24 @@ $id=(int)$event['id'];
 $plan=json_decode($event['opening_plan'],true,32,JSON_THROW_ON_ERROR);
 verify(count($plan['numbers'])===5 && $plan['numbers'][1]===869 && count($plan['released'])===5,'Five released positions');
 verify(str_contains($event['decisions_json'],'"out"'),'Withdrawal stored');
+$opening=array_filter($rows['tournaments'],static fn($t)=>$t['discipline']==='opening' && str_starts_with($t['title'],'Opening116 '));
+if ($opening) {
+    $tid=(int)end($opening)['id'];
+    $snapshot=static function()use($tid) {
+        $t=S::tournament($tid);
+        return array_map(static fn($r)=>\MateMate\Component\MateMate\Administrator\Shared\OpeningPlan::snapshot($t,$r),S::rounds($tid));
+    };
+    $before=$snapshot();
+    verify(count(array_unique(array_column($before,'fen')))===5,'Five different openings');
+}
 Archive::checkpoint($db);
 $bytes=Archive::load($db,array_key_first(Archive::history($db)));
 $copy=Archive::inspect($db,$bytes);
 $db->setQuery("UPDATE #__matemate_tournaments SET title='QA115 changed' WHERE id=".$id)->execute();
+if ($opening) $db->setQuery('UPDATE #__matemate_tournaments SET opening_plan=NULL WHERE id='.$tid)->execute();
 $changed=Archive::rows($db);
 verify($changed!==$rows,'Different state');
 Archive::restore($db,$copy,hash('sha256',serialize($changed)));
 verify($rows===Archive::rows($db),'All records restored without duplicate scoring or predictions');
+if ($opening) verify($before===$snapshot(),'Restored all five opening snapshots');
 echo 'Restored '.json_encode($plan['numbers']).PHP_EOL;

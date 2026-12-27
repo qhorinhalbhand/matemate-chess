@@ -55,3 +55,7 @@ body:has(.mm-screen) { overflow:hidden }
 .mm-screen .mm-narrow .mm-value { white-space:normal }
 .mm-screen .mm-narrow th.mm-value { width:auto }
 .mm-screen .mm-layout { max-height:72vh; overflow:auto; min-width:0; box-sizing:border-box }
+
+.mm-columns > figure.mm-screen-opening figcaption { font-size:1em; line-height:1.15; max-height:2.4em; overflow:auto }
+.mm-screen-opening strong { margin-inline-start:.6em; color:var(--ink) }
+.mm-screen-opening > div:not([data-diagram]) { font-size:.88em; line-height:1.2; max-height:3.6em; overflow:auto; overflow-wrap:anywhere; margin:.16em auto }

@@ -10,7 +10,7 @@ namespace Joomla\CMS {
 }
 namespace Joomla\CMS\Language {
     class Text {
-        public static function _($key){return $key;}
+        public static function _($key){return ['FRI'=>'Fr','FRIDAY'=>'Freitag','JANUARY'=>'Januar'][$key]??$key;}
     }
 }
 namespace MateMate\Component\MateMate\Administrator\Shared {

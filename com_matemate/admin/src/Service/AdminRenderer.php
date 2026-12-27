@@ -29,6 +29,7 @@ use Joomla\CMS\HTML\HTMLHelper;
 use Joomla\CMS\Language\Text;
 use MateMate\Component\MateMate\Administrator\Shared\OpeningBook;
 use MateMate\Component\MateMate\Administrator\Shared\Chess960;
+use MateMate\Component\MateMate\Administrator\Shared\OpeningPlan;
 use MateMate\Component\MateMate\Administrator\Shared\Venues;
 use MateMate\Component\MateMate\Administrator\Shared\VenueView;
 require_once __DIR__.'/../Shared/VenueView.php';
@@ -110,7 +111,7 @@ class AdminRenderer
     {
         if (!Rules::canFrontendManage(Factory::getApplication()->getIdentity())) throw new \RuntimeException('Keine Berechtigung zur Turnierleitung.',403);
         $account=Factory::getApplication()->getIdentity();
-        $available=static fn($tid,$event)=>!Rights::configured() || (($event->discipline??'')==='960' && Rights::allows($account,'E18',['tournament'=>$tid])) || Rights::allows($account,'E08',['tournament'=>$tid]) || Rights::allows($account,'C03',['tournament'=>$tid]) || Rights::allows($account,'D13',['tournament'=>$tid]) || Rights::allows($account,'D02',['tournament'=>$tid]);
+        $available=static fn($tid,$event)=>!Rights::configured() || (($event->discipline??'')==='opening' && Rights::allows($account,'E19',['tournament'=>$tid]) && Rights::allows($account,'J01') && Rights::allows($account,'J05',['tournament'=>$tid])) || (($event->discipline??'')==='960' && Rights::allows($account,'E18',['tournament'=>$tid])) || Rights::allows($account,'E08',['tournament'=>$tid]) || Rights::allows($account,'C03',['tournament'=>$tid]) || Rights::allows($account,'D13',['tournament'=>$tid]) || Rights::allows($account,'D02',['tournament'=>$tid]);
         if ($id && !$available($id,S::tournament($id))) throw new \RuntimeException('Keine Berechtigung.',403);
         $this->frontend=true;
         Factory::getApplication()->getDocument()->getWebAssetManager()->registerAndUseScript(
@@ -320,11 +321,28 @@ class AdminRenderer
             .'<div><button class="btn btn-primary">'.Text::_('JSAVE').'</button></div></form></details>';
     }
 
+    private static function planAssets():void
+    {
+        Chess960::assets();
+        $wa=Factory::getApplication()->getDocument()->getWebAssetManager();
+        $wa->registerAndUseStyle('com_matemate.plan','com_matemate/plan.css',['version'=>'auto']);
+        $wa->registerAndUseScript('com_matemate.plan','com_matemate/plan.js',['version'=>'auto'],['defer'=>true]);
+    }
+
     private function positionControls(object $t,array $rounds):string
     {
-        if ($t->discipline!=='960' || $t->archived || $t->status==='completed') return '';
+        if (!in_array($t->discipline,['960','opening'],true) || $t->archived || $t->status==='completed') return '';
         $id=(int)$t->id;
         $user=Factory::getApplication()->getIdentity();
+        if ($t->discipline==='opening') {
+            if (Rights::configured()) {
+                foreach ($t->published?['E19','J01','J05']:['E19','J01','J05','C01'] as $code) {
+                    if (!Rights::allows($user,$code,['tournament'=>$id])) return '';
+                }
+            } elseif (!$this->canEdit()) return '';
+            self::planAssets();
+            return OpeningPlan::management($t,$rounds,$this->form('change_opening','tournaments',$id));
+        }
         if (Rights::configured() ? !Rights::allows($user,'E18',['tournament'=>$id]) : !$this->canEdit()) return '';
         return Chess960::editor($t,$this->form('change_position','tournaments',$id),$rounds);
     }
@@ -350,7 +368,9 @@ class AdminRenderer
         if (!$this->frontend && $t->status !== 'completed' && $this->canEdit()) {
             $html .= '<details class="mb-3"'.($t->discipline==='opening'?' open':'').'><summary>'.Text::_('COM_MATEMATE_COMMENT_EDIT').'</summary><form method="post">'
                 .$this->form('change_comment','tournaments',$id).'<input type="hidden" name="tournament_id" value="'.$id.'">'
-                .OpeningBook::commentField($t).OpeningBook::planFields($t,count(S::rounds($id)))
+                .OpeningBook::commentField($t).
+                    ((!Rights::configured() || (Rights::allows($user,'E19',['tournament'=>$id]) && Rights::allows($user,'J01') && Rights::allows($user,'J05',['tournament'=>$id])))
+                    ?OpeningBook::planFields($t,count(S::rounds($id))):'')
                 .'<button class="btn btn-primary my-2">'.Text::_('JSAVE').'</button></form></details>';
         }
         $scope=['tournament'=>$id];
@@ -511,7 +531,7 @@ class AdminRenderer
             $html .= '<li><form method="post" class="d-flex flex-wrap gap-2 align-items-center mb-2">'
                 .$this->form('series_unlink', 'series', $id).$identity
                 .'<input type="hidden" name="event_id" value="'.(int) $event->id.'">'
-                .'<span>'.S::h($event->event_date.' · '.$event->title).' · '
+                .'<span>'.S::h(\MateMate\Component\MateMate\Administrator\Shared\DisplayDate::compact($event->event_date).' · '.$event->title).' · '
                 .$text($event->published ? 'PUBLISHED' : 'UNPUBLISHED').' · '
                 .$text($event->status === 'completed' ? 'FINALIZED' : 'PENDING').'</span>'
                 .'<button class="btn btn-secondary btn-sm">'.$text('UNLINK').'</button></form></li>';
@@ -523,7 +543,7 @@ class AdminRenderer
         $options = '';
         foreach (S::tournaments() as $event) {
             if (!isset($linked[$event->id])) {
-                $options .= '<option value="'.(int) $event->id.'">'.S::h($event->event_date.' · '.$event->title).'</option>';
+                $options .= '<option value="'.(int) $event->id.'">'.S::h(\MateMate\Component\MateMate\Administrator\Shared\DisplayDate::compact($event->event_date).' · '.$event->title).'</option>';
             }
         }
         if ($options === '') {
@@ -692,7 +712,11 @@ class AdminRenderer
             }
             $html.='</select></label><small>'.Text::_('COM_MATEMATE_SEED_HELP').'</small>';
             $html.=\MateMate\Component\MateMate\Administrator\Shared\KnockoutDuelRenderer::fields();
-            $html.=Chess960::fields().'<p hidden data-opening-hint>'.Text::_('COM_MATEMATE_OPENING_CREATE').'</p><p hidden data-960>'.Text::_('COM_MATEMATE_ONLY_960').'</p>';
+            if (!Rights::configured() || (Rights::allows($user,'E19') && Rights::allows($user,'J01') && Rights::allows($user,'J05'))) {
+                self::planAssets();
+                $html.=OpeningPlan::fields();
+            }
+            $html.=Chess960::fields().'<p hidden data-960>'.Text::_('COM_MATEMATE_ONLY_960').'</p>';
         }else{
             $html.='<div class="mb-3"><label class="form-label">'.$l('PAIR').'</label><select class="form-select" name="format" aria-label="'.$l('PAIR').'">';
             $html.=\MateMate\Component\MateMate\Administrator\Shared\RotationView::options();

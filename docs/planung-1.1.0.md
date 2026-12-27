@@ -1,5 +1,9 @@
 # 1.1.0 · Datenverwaltung und Vereinsorganisation
 
+## 1.1.0-rc.6
+
+[Installation, Sicherung und Abnahme](abnahme-116.md) · [Kalender und Wiederholungen](kalender116.md) · [ECO-Suche und eigene Varianten](eco.md) · [Eröffnungspools und Doppelpartien](eroeffnungsplan-rc6.md) · [Beamer](screen106.md). Die Vereinsprüfung läuft unter #94. Produktiv bleibt 1.0.7.
+
 [Roadmap](roadmap.md) · [Offene Abnahmepunkte](restarbeiten.md)
 
 **Ziel** Ein Verein kann Turniere und Serien einschließlich zugehöriger Termine sichern, zwischen Installationen übertragen und für die Durchführung ausdrucken. Die Kalenderansicht bündelt Schachveranstaltungen, ohne ein zweites Turnierverwaltungssystem aufzubauen.

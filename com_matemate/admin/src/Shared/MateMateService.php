@@ -41,6 +41,7 @@ require_once __DIR__ . '/RankingView.php';
 require_once __DIR__ . '/RankingTemplates.php';
 require_once __DIR__ . '/SingleRenderer.php';
 require_once __DIR__ . '/EventDetails.php';
+require_once __DIR__ . '/DisplayDate.php';
 require_once __DIR__ . '/OpeningBook.php';
 require_once __DIR__.'/Venues.php';
 require_once __DIR__ . '/AgeClass.php';
@@ -630,7 +631,8 @@ final class MateMateService
         return self::insert('tournaments', (object) ($ages+[
             'venue_snapshot'=>$snapshot,
             'opening_plan'=>$discipline==='960'?Chess960::create($data['mode960']??'round',$data['position960']??-1,!empty($data['confirm960']),
-                $data['publish960']??'pairs',$data['unique960']??true,$data['exclude518']??false):null,
+                $data['publish960']??'pairs',$data['unique960']??true,$data['exclude518']??false):
+                ($discipline==='opening' && isset($data['opening_config'])?OpeningPlan::create($data['opening_config'],$rounds):null),
             'event_comment'=>OpeningBook::comment($data['event_comment']??''),
             'ko_rules'=>self::isSingleKnockout((object)['format'=>$format])
                 ? json_encode(KnockoutDuel::config((array)($data['ko_rules']??[]),self::koLegs((object)['format'=>$format]),$discipline),JSON_THROW_ON_ERROR)
@@ -689,13 +691,49 @@ final class MateMateService
         });
     }
 
+    /** Always write the compatibility text and the frozen plan in the pairing transaction. */
+    private static function storeOpening(object $t,object $round,string $json):void
+    {
+        $t->opening_plan=$json;
+        self::update('tournaments',(object)['id'=>$t->id,'opening_plan'=>$json]);
+        $snapshot=OpeningPlan::snapshot($t,$round);
+        if (!$snapshot) return;
+        $targets=OpeningPlan::read($t)['frequency']==='fixed'?self::visibleRounds((int)$t->id):[$round];
+        foreach ($targets as $target) {
+            if (empty($target->opening_text)) {
+                self::update('rounds',(object)['id'=>$target->id,'opening_text'=>$snapshot['name'].' · '.$snapshot['moves']]);
+            }
+        }
+    }
+
+    public static function setOpening(int $tid,int $revision,int $rid,string $op,string $id,array $config=[]):void
+    {
+        self::transactional(static function () use ($tid,$revision,$rid,$op,$id,$config) {
+            $t=self::lockTournament($tid);
+            $plan=OpeningPlan::read($t);
+            if ($t->discipline!=='opening' || $t->status==='completed' || $t->archived || ($plan['revision']??0)!==$revision) {
+                throw new \DomainException(\Joomla\CMS\Language\Text::_('COM_MATEMATE_PLAN_LOCKED'));
+            }
+            $rounds=self::rounds($tid);
+            if (!$rounds && $op==='configure' && empty($plan['released']) && ($plan || !json_decode($t->opening_plan??'null',true))) {
+                $next=json_decode(OpeningPlan::create($config,(int)$t->rounds),true,32,JSON_THROW_ON_ERROR);
+                $next['revision']=$revision+1;
+                self::update('tournaments',(object)['id'=>$tid,'opening_plan'=>json_encode($next,JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE)]);
+                return;
+            }
+            $round=array_column($rounds,null,'id')[$rid]??null;
+            if (!$round || !$plan) throw new \DomainException(\Joomla\CMS\Language\Text::_('COM_MATEMATE_PLAN_LOCKED'));
+            self::storeOpening($t,$round,OpeningPlan::change($t,$round,$op,$id));
+        });
+    }
+
     public static function setComment(int $tid, string $comment, array $plan, int $drawn): void
     {
         self::transactional(static function () use ($tid,$comment,$plan,$drawn) {
             $t = self::lockTournament($tid);
             if ($t->status==='completed') throw new \RuntimeException('Turnier abgeschlossen.');
             $row = ['id'=>$tid,'event_comment'=>OpeningBook::comment($comment)];
-            if ($t->discipline==='opening') {
+            if ($t->discipline==='opening' && !OpeningPlan::read($t)) {
                 $rounds=self::rounds($tid);
                 if (count($rounds)!==$drawn) throw new \RuntimeException('Rundenstand geändert. Bitte neu laden.');
                 $entries=json_decode($t->opening_plan??'[]',true,512,JSON_THROW_ON_ERROR);
@@ -1227,6 +1265,7 @@ final class MateMateService
             if ($t->format==='monster_whist' || !TournamentRules::canChangeRoundCount($newCount, count(self::rounds($tournamentId)), $t->status === 'completed', self::isRoundRobin($t)||self::isSingleRoundRobin($t)||self::isSingleKnockout($t)||$t->format==='team_ko')) {
                 throw new \RuntimeException('Die Rundenzahl kann nur bei offenen Schweizer oder MonsterDYP-Turnieren geändert werden, zwischen der bereits erzeugten Rundenzahl (mindestens 1) und 30.');
             }
+            if ($plan=OpeningPlan::read($t)) OpeningPlan::capacity($plan,$newCount);
             self::update('tournaments', (object)['id'=>$tournamentId,'rounds'=>$newCount,'modified'=>Factory::getDate()->toSql()]);
         });
     }
@@ -1340,10 +1379,20 @@ final class MateMateService
             $before=count(self::rounds($tournamentId));
             self::roundGuard(count(self::visibleRounds($tournamentId))===$before);
             if ($draft) self::roundGuard(!self::isSingleKnockout($t) && $t->format!=='team_ko');
+            // Blank plans from templates or a format change get the same preflight as creation.
+            // Historical rounds and manual RC5 entries always retain their original format.
+            if (!$before && $t->discipline==='opening' && in_array($t->opening_plan??null,[null,'','[]','{}'],true)) {
+                $t->opening_plan=OpeningPlan::create([],(int)$t->rounds);
+                self::update('tournaments',(object)['id'=>$tournamentId,'opening_plan'=>$t->opening_plan]);
+            }
             $id=self::buildNextRound($tournamentId,$publicOnly,$expectedRounds,$mode,$manual,$manualBye,$confirmSchedule);
             $newRounds=array_slice(self::rounds($tournamentId),$before);
             foreach ($newRounds as $round) {
-                self::update('rounds',(object)['id'=>$round->id,'phase'=>$draft?'draft':'published']);
+                $round->phase=$draft?'draft':'published';
+                self::update('rounds',(object)['id'=>$round->id,'phase'=>$round->phase]);
+                if (OpeningPlan::read($t)) {
+                    self::storeOpening($t,$round,OpeningPlan::draw($t,(int)$round->round_no,!$draft));
+                }
             }
             if (($t->discipline??'')==='960') {
                 self::release960($t,Chess960::prepare($t,array_column($newRounds,'round_no')));
@@ -1705,7 +1754,7 @@ final class MateMateService
         if(self::isSingleDoubleSwiss($t)){
             $double=[];foreach($draw['pairs'] as $pair){$double[]=$pair;$double[]=array_reverse($pair);}$draw['pairs']=$double;
         }
-        $opening=$t->discipline==='opening' ? OpeningBook::draw($t,$rounds) : null;
+        $opening=$t->discipline==='opening' && !OpeningPlan::read($t) ? OpeningBook::draw($t,$rounds) : null;
         $rid=self::insert('rounds',(object)['opening_text'=>$opening,'draw_scores'=>json_encode($scores,JSON_THROW_ON_ERROR),'tournament_id'=>$tid,'round_no'=>$n,'status'=>'open','created'=>Factory::getDate()->toSql()]);
         if ($plan) {
             $draws=[1=>$draw['pairs']];

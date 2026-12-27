@@ -1,5 +1,9 @@
 # MateMate Chess · Vereinshandbuch / User guide
 
+## 1.1.0-rc.6
+
+[Installation, Sicherung und Abnahme](abnahme-116.md) · [Kalender und Wiederholungen](kalender116.md) · [ECO-Suche und eigene Varianten](eco.md) · [Eröffnungspools und Doppelpartien](eroeffnungsplan-rc6.md) · [Beamer](screen106.md). Die Vereinsprüfung läuft unter #94. Produktiv bleibt 1.0.7.
+
 [RC4 · Schritt für Schritt](praxis-114.md) · [Abnahme](abnahme-114.md)
 
 ## RC3 · Arbeitsabläufe

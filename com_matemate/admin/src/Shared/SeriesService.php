@@ -72,6 +72,12 @@ final class SeriesService
         )->loadObjectList();
         foreach ($events as $event) {
             $event->positions=Chess960::releases($event);
+            if ($public && ($event->discipline??'')==='opening') {
+                foreach (MateMateService::rounds((int)$event->id) as $round) {
+                    $board=OpeningDisplay::data(OpeningPlan::snapshot($event,$round));
+                    if ($board) $event->openings[(int)$round->round_no]=$board;
+                }
+            }
             unset($event->opening_plan);
         }
         return $events;

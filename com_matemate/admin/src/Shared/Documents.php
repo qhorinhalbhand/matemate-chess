@@ -18,6 +18,7 @@ final class Documents
             'K05'=>$de?'Zwischenstand':'Standings','K08'=>$de?'Ergebniszettel':'Result slips',
             'K11'=>$de?'Turnierausschreibung und Zeitplan':'Announcement and schedule',
             'K14'=>$de?'Notfallunterlagen erstellen':'Create emergency papers'];
+        if($t->discipline==='opening') $labels['K12']=$de?'Eröffnungsstellungen':'Opening positions';
         if($t->discipline==='960') $labels['K12']='Chess960';
         if($t->status==='completed'){
             unset($labels['K05']);
@@ -109,7 +110,7 @@ thead{display:table-header-group}tr,.board{break-inside:avoid}
 @media print{nav{display:none}}</style><body><nav>'.($de?'Drucken / Als PDF speichern':'Print / Save as PDF').' · Ctrl+P</nav>'
             .'<script defer src="'.S::h(\Joomla\CMS\Uri\Uri::root().'media/com_matemate/js/diagram.js?v='.ReleaseInfo::VERSION).'"></script>'
             .Branding::frontend('header').'<h1>'.$title.' · '.$label.'</h1>'.Venues::html($t)
-            .'<p>'.S::h($t->event_date.' · '.$t->discipline.' · '.$t->time_control).' · '.gmdate('Y-m-d H:i').' UTC</p>';
+            .'<p>'.S::h(DisplayDate::compact($t->event_date).' · '.$t->discipline.' · '.$t->time_control).' · '.gmdate(DisplayDate::format().' H:i').' UTC</p>';
         if($all || $key==='K11') $html.=OpeningBook::commentHtml($t).PlayingDays::summary($t);
         if($all || in_array($key,['K02','K03'],true)){
             $order=json_decode($t->rr_start_order??'[]',true) ?: array_keys($players);
@@ -140,13 +141,11 @@ thead{display:table-header-group}tr,.board{break-inside:avoid}
                 $html.='<h2>'.($de?'Runde ':'Round ').$no.'</h2>';
                 $number=Chess960::published($t,$no);
                 if($number!==null) $html.='<h3>Chess960 #'.$number.'</h3>'.self::board(Chess960::board($number));
-                if($key==='K12') continue;
-                if(!empty($r->opening_text)){
-                    $html.='<p>'.S::h($r->opening_text).'</p>';
-                    $moves=explode(' · ',$r->opening_text,2);
-                    $pos=OpeningPosition::parse(end($moves));
-                    if(empty($pos['error'])) $html.=self::board($pos['fen']);
+                if ($t->discipline==='opening') {
+                    $board=OpeningDisplay::data(OpeningPlan::snapshot($t,$r));
+                    if ($board) $html.=OpeningDisplay::figure($board,true);
                 }
+                if($key==='K12') continue;
                 $html.='<table><thead><tr><th>#</th><th>'.($single?($de?'Weiß':'White'):'A').'</th><th>'.($single?($de?'Schwarz':'Black'):'B').'</th><th>'.($de?'Ergebnis':'Result').'</th></tr></thead><tbody>';
                 foreach($games as $g){
                     if($g->round_id!=$r->id) continue;

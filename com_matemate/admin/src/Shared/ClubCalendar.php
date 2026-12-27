@@ -11,6 +11,7 @@ use Joomla\CMS\Uri\Uri;
 use MateMate\Component\MateMate\Administrator\Shared\MateMateService as S;
 use MateMate\Component\MateMate\Administrator\Shared\CalendarDates as D;
 
+require_once __DIR__.'/DisplayDate.php';
 require_once __DIR__.'/CalendarDates.php';
 require_once __DIR__.'/CalendarEditor.php';
 require_once __DIR__.'/CalendarListing.php';
@@ -59,7 +60,7 @@ final class ClubCalendar
 
     private static function tr(string $label): string
     {
-        return Text::_('COM_MATEMATE_CC_'.strtoupper($label));
+        return Text::_('COM_MATEMATE_CC_'.strtoupper($label==='date'?'date_check':$label));
     }
 
     private static function check(bool $valid,string $label='invalid'): void
@@ -74,11 +75,30 @@ final class ClubCalendar
             $data=json_decode($row['payload'],true,32,JSON_THROW_ON_ERROR);
             unset($row['payload']);
             $row['id']=(int)$row['id'];
+            if ($cats) $data['color']=self::colour($data['color']??'',!empty($data['translate'])?$row['title']:'');
             if ($cats && !empty($data['translate'])) $row['title']=self::tr($row['title']);
             $rows[$row['id']]=$row+$data;
         }
         if ($cats) uasort($rows,static fn($a,$b)=>($a['position']??0)<=>($b['position']??0));
         return $rows;
+    }
+
+    private static function colour(string $value,string $key=''): string
+    {
+        if (preg_match('/^#[a-fA-F0-9]{6}$/D',$value)) return strtolower($value);
+        return match ($key) {
+            'training','youth'=>'#218453','evening'=>'#2a69b9','tournament'=>'#ce640c','match'=>'#8050b5',
+            'international','federal'=>'#ba343e','board'=>'#90553a',default=>'#697480'
+        };
+    }
+
+    /** Explicit sort position wins. Prefer the type of activity when positions tie. */
+    private static function eventColour(array $cats,array $ids): string
+    {
+        $choices=array_filter(array_intersect_key($cats,array_flip($ids)),fn($c)=>empty($c['disabled']));
+        $rank=fn($c)=>[(int)($c['position']??0),$c['section']==='kind'?0:1,$c['id']];
+        uasort($choices,fn($a,$b)=>$rank($a)<=>$rank($b));
+        return reset($choices)['color']??self::colour('');
     }
 
     private static function categories(bool $active=false): array
@@ -180,6 +200,7 @@ final class ClubCalendar
     {
         $old=array_column($e['parts']??[],null,'uid');
         $parts=[];
+        $batch=null;
         foreach ($data['parts']??[] as $raw) {
             $uid=$raw['uid']??'';
             self::check(!$uid || (isset($old[$uid]) && !isset($parts[$uid])));
@@ -187,20 +208,36 @@ final class ClubCalendar
             $part=['uid'=>$uid];
             foreach (['start','end','time','until','label','place','status','note'] as $key) $part[$key]=self::clean($raw[$key]??'',2000);
             if (!empty($raw['all_day'])) $part['time']=$part['until']='';
-            $part['end']=$part['end']?:$part['start'];
+            $automatic=!$part['end'] || !empty($raw['auto_end']);
+            if ($automatic) {
+                $part['end']=$part['start'];
+                if ($part['until']!=='' && $part['until']<$part['time'])
+                    $part['end']=D::local($part['start'])->modify('+1 day')->format('Y-m-d');
+            }
             $start=D::local($part['start'],$part['time']);
             $end=D::local($part['end'],$part['until']);
             self::check($part['until'] ? ($part['time']!=='' && $end>$start) : $part['end']>=$part['start'],'date');
+            $timing=['start'=>true,'end'=>true,'time'=>true,'until'=>true];
+            $changed=!isset($old[$uid]) || array_intersect_key($part,$timing)!==array_intersect_key($old[$uid],$timing);
+            if ($changed && $automatic && $part['until'] && D::minutes($part)>16*60)
+                self::check(!empty($raw['confirm_long']),'long');
             self::check(!$part['status'] || in_array($part['status'],self::STATES,true));
             if (isset($raw['venue']) && !in_array($raw['venue'],['custom','keep'],true)) $part['place']='';
             $part['snapshot']=self::snapshot($raw['venue']??'keep',$old[$uid]['snapshot']??'');
+            if ($changed || isset($old[$uid]['auto_end'])) $part['auto_end']=$automatic;
             if ($part!==($old[$uid]??null)) {
-                if ($old && (!isset($old[$uid]) || array_intersect_key($part,array_flip(['start','end','time','until']))!==array_intersect_key($old[$uid],array_flip(['start','end','time','until'])))) self::check(self::can('H08',$e));
+                if (($old && $changed) || $part['status']==='moved' || ($old[$uid]['status']??'')==='moved') self::check(self::can('H08',$e));
                 if (!empty($e['recurring'])) self::check(self::can('H12',$e));
                 if ($part['status']==='cancelled' || ($old[$uid]['status']??'')==='cancelled') self::check(self::can('H09',$e));
             }
+            if (!empty($raw['scope'])) {
+                self::check(!$batch && isset($old[$uid]) && !empty($e['recurring']) && !empty($raw['confirm_scope'])
+                    && in_array($raw['scope'],['all','following'],true) && self::can('H13',$e) && self::can('H08',$e) && self::can('H12',$e));
+                $batch=[$uid,$raw['scope']];
+            }
             $parts[$uid]=$part;
         }
+        if ($batch) self::applyTimes($parts,$old,...$batch);
         if (array_diff_key($old,$parts)) self::check(self::can('H09',$e) && empty($e['recurring']));
         self::check((bool)$parts,'date');
         if (!empty($data['repeat'])) {
@@ -210,6 +247,33 @@ final class ClubCalendar
                 ($data['limit_mode']??'')==='through'?($data['through']??''):'');
         }
         return array_values($parts);
+    }
+
+    /** Keep overrides, explicit edits, past dates and subscription UIDs intact. */
+    private static function applyTimes(array &$parts,array $old,string $uid,string $scope): void
+    {
+        $from=$old[$uid];
+        $to=$parts[$uid];
+        $today=(new \DateTimeImmutable('now',D::zone()))->format('Y-m-d H:i');
+        self::check($from['start'].' '.($from['time']?:'00:00')>$today && $from['start']===$to['start']);
+        self::check($to['start'].' '.($to['time']?:'00:00')>$today,'date');
+        $days=fn($p)=>D::local($p['start'])->diff(D::local($p['end']))->days;
+        $reference=$days($from);
+        $duration=$days($to);
+        foreach ($old as $key=>$part) {
+            if ($key===$uid || $part['start'].' '.($part['time']?:'00:00')<=$today
+                || ($scope==='following' && $part['start']<$from['start']) || $part!==($parts[$key]??null)
+                || $part['status'] || $part['place'] || $part['snapshot'] || $part['note'] || $part['label']
+                || $part['time']!==$from['time'] || $part['until']!==$from['until'] || $days($part)!==$reference) continue;
+            $part['time']=$to['time'];
+            $part['until']=$to['until'];
+            $part['auto_end']=$to['auto_end']??false;
+            $part['end']=D::local($part['start'])->modify("+$duration days")->format('Y-m-d');
+            self::check($part['start'].' '.($part['time']?:'00:00')>$today,'date');
+            D::local($part['start'],$part['time']);
+            D::local($part['end'],$part['until']);
+            $parts[$key]=$part;
+        }
     }
 
     private static function category(array $data,int $id): void
@@ -228,7 +292,9 @@ final class ClubCalendar
         self::check($title!=='');
         $links=$old['links']??[];
         if (self::can('H19')) $links=self::links($data['links']??[]);
-        $extra=['links'=>$links,'position'=>(int)($data['position']??0),'disabled'=>!empty($data['disabled'])];
+        $color=self::clean($data['color']??$old['color']??self::colour(''));
+        self::check((bool)preg_match('/^#[a-fA-F0-9]{6}$/D',$color));
+        $extra=['color'=>$color,'links'=>$links,'position'=>(int)($data['position']??0),'disabled'=>!empty($data['disabled'])];
         if (!empty($old['translate']) && $title===$old['title']) {
             $title=$db->setQuery('SELECT title FROM #__matemate_categories WHERE id='.$id)->loadResult();
             $extra['translate']=true;
@@ -256,7 +322,7 @@ final class ClubCalendar
     {
         $out=[];
         foreach (self::rows() as $id=>$e) {
-            if (self::matchCandidate($e)) $out[$id]=$e['title'].' · '.$e['parts'][0]['start'];
+            if (self::matchCandidate($e)) $out[$id]=$e['title'].' · '.DisplayDate::compact($e['parts'][0]['start']);
         }
         return $out;
     }
@@ -323,6 +389,12 @@ final class ClubCalendar
         $db=S::db();
         $id=$post->getInt('calendar_id');
         $data=$post->get('cc',[],'raw');
+        if (isset($data['parts_json'])) {
+            self::check(is_string($data['parts_json']) && !isset($data['parts']));
+            $data['parts']=json_decode($data['parts_json'],true,5);
+            self::check(is_array($data['parts']) && count($data['parts'])<=366);
+            foreach ($data['parts'] as $raw) self::check(is_array($raw) && !array_filter($raw,fn($v)=>!is_string($v)));
+        }
         self::check(is_array($data) && !empty($data['complete']));
         foreach (['groups','categories','parts','links'] as $field) if (isset($data[$field])) self::check(is_array($data[$field]));
         if ($task==='calendar_category') {
@@ -343,7 +415,17 @@ final class ClubCalendar
         }
         $old=self::rows()[$id]??[];
         self::check(!$id || ($old && self::editable($old) && (int)$old['revision']===$post->getInt('revision')),'stale');
-        self::check(!str_starts_with($old['source_key']??'','match:'));
+        if (str_starts_with($old['source_key']??'','match:')) {
+            // The match controls its own projection. Only its local display label is editable here.
+            self::check($task==='calendar_short' && self::can('H15',$old)
+                && ($old['visibility']==='draft' || self::can('H06',$old)));
+            $old['short_title']=self::clean($data['short_title']??'');
+            $row=(object)['id'=>$id,'title'=>$old['title'],'source_key'=>$old['source_key'],'revision'=>(int)$old['revision']+1];
+            unset($old['uuid'],$old['title'],$old['source_key'],$old['revision'],$old['id']);
+            $row->payload=json_encode($old,JSON_THROW_ON_ERROR);
+            $db->updateObject(self::TABLE,$row,'id',true);
+            return;
+        }
         if ($task==='calendar_delete') {
             self::check($id && self::can('H10',$old) && ($old['visibility']==='draft' || self::can('H07',$old)));
             $db->setQuery('DELETE FROM #__matemate_calendar WHERE id='.$id)->execute();
@@ -362,6 +444,8 @@ final class ClubCalendar
             'visibility'=>'draft','groups'=>[],'links'=>[],'contact'=>'','template'=>0,'source_key'=>null,'snapshot'=>'','parts'=>[]];
         self::check($id || self::can('H04',$e));
         $e['title']=self::clean($data['title']??'');
+        $short=self::clean($data['short_title']??'');
+        if ($short!=='' || isset($e['short_title'])) $e['short_title']=$short;
         foreach (self::META as $key) $e[$key]=self::clean($data[$key]??'',5000);
         if ($e['map']) self::url($e['map']);
         $e['season']=self::clean($data['season']??'');

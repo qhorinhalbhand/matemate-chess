@@ -64,6 +64,7 @@ php tests/integration/joomla-filters.php "$site" --synthetic-local-test > "$site
 python tests/integration/filters-browser.py http://127.0.0.1:18080 "$site.filters"
 python tests/integration/masters-browser.py http://127.0.0.1:18080 "$site"
 python tests/integration/calendar-browser.py http://127.0.0.1:18080
+python tests/integration/calendar116.py http://127.0.0.1:18080
 python tests/integration/tournament-browser.py http://127.0.0.1:18080
 python tests/integration/squads-browser.py http://127.0.0.1:18080
 php tests/integration/squad-restore.php "$site" --synthetic-local-test
@@ -82,7 +83,7 @@ wait "$server" || true
 trap - EXIT
 
 # Every released 1.1 RC must also become an upgrade base for the next candidate.
-for scenario in 1.0.7 1.1.0-rc.1 1.1.0-rc.2 1.1.0-rc.3 1.1.0-rc.4 active; do
+for scenario in 1.0.7 1.1.0-rc.1 1.1.0-rc.2 1.1.0-rc.3 1.1.0-rc.4 1.1.0-rc.5 active; do
   base=$scenario
   if [[ "$scenario" == active ]]; then base=1.1.0-rc.2; fi
   port=18081
@@ -93,6 +94,11 @@ for scenario in 1.0.7 1.1.0-rc.1 1.1.0-rc.2 1.1.0-rc.3 1.1.0-rc.4 active; do
     upgrade=$(mktemp -d)
     unzip -q "$site.zip" -d "$upgrade"
     prefix=rc1_
+  elif [[ "$base" == 1.1.0-rc.5 ]]; then
+    checksum=65f909da2022f493767182aeb747c85aae7ce3eaabe40a2f490f8a123df480d5
+    upgrade=$(mktemp -d)
+    unzip -q "$site.zip" -d "$upgrade"
+    prefix=rc5_
   elif [[ "$base" == 1.1.0-rc.4 ]]; then
     checksum=dd8f70b3fbe74ae05c280c3620781715d88b850044b35b49c97136189a40a88c
     upgrade=$(mktemp -d)
@@ -151,7 +157,7 @@ php -S 127.0.0.1:$port -t "$chain" >"$chain.server.log" 2>&1 &
 server=$!
 trap 'kill "$server" 2>/dev/null || true' EXIT
 sleep 1
-for path in "$site".1.1.0-rc.{1,2,3,4}.base.zip dist/*.zip; do
+for path in "$site".1.1.0-rc.{1,2,3,4,5}.base.zip dist/*.zip; do
   php tests/integration/platform-ci.php "$chain" "$1" "$2" snapshot > "$chain.before"
   MM_QA_EMPTY=1 MM_QA_FROM="$old" python tests/integration/upgrade-browser.py http://127.0.0.1:$port "$path" --synthetic-local-test
   php tests/integration/platform-ci.php "$chain" "$1" "$2" compare > "$chain.after"
@@ -163,6 +169,9 @@ for account in role7qa projectorqa; do
 done
 php tests/integration/rc5-users.php "$chain" --synthetic-local-test
 python tests/integration/screen115-browser.py "http://127.0.0.1:$port"
+opening=$(php tests/integration/opening116-seed.php "$chain" --synthetic-local-test)
+python tests/integration/opening116-browser.py "http://127.0.0.1:$port" "$opening"
+php tests/integration/plan116.php "$chain" --synthetic-local-test
 php tests/integration/restore115.php "$chain" --synthetic-local-test
 kill "$server"
 wait "$server" || true

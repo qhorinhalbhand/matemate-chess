@@ -103,6 +103,10 @@ trait RoundOperations
                 if ((int)$item->id!==$rid && !($op==='publish' && ($item->phase??'')==='draft')) continue;
                 self::update('rounds',(object)['id'=>$item->id,'phase'=>$next,'edit_no'=>(int)($item->edit_no??0)+1]);
             }
+            if ($op==='publish' && OpeningPlan::read($t)) {
+                $r->phase=$next;
+                if ($json=OpeningPlan::automatic($t,$r)) self::storeOpening($t,$r,$json);
+            }
             if ($op==='publish' || $op==='start') self::release960($t);
         });
     }
