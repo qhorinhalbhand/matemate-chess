@@ -76,6 +76,9 @@ with sync_playwright() as pw:
             expect(form("parts][0][end")).to_have_value(start)
             form("parts][0][until").fill(until)
             expect(page.locator("[data-cc-duration]").first).to_contain_text("7")
+            if shots:
+                form("parts][0][until").scroll_into_view_if_needed()
+                page.screenshot(path=str(Path(shots)/'overnight.png'))
         elif end:
             form("parts][0][end").fill(end)
         if repeat:
@@ -176,6 +179,7 @@ with sync_playwright() as pw:
     assert raw.count("BEGIN:VEVENT") == 52 and "Vertraulich" not in raw
     assert "DTEND:20270102T010000Z" in raw
     cards.first.locator("summary").click()
+    screen("details", cards.first)
     url = cards.first.locator("a", has_text="ICS").first.get_attribute("href")
     assert guest.request.get(url).text().count("BEGIN:VEVENT") == 1
     guest.goto(site + "&ccmode=archive")
@@ -185,6 +189,8 @@ with sync_playwright() as pw:
     page.locator('[data-cc-panel="more_parts"] > summary').click()
     rows = page.locator("[data-cc-occurrence]")
     expect(rows).to_have_count(51)
+    rows.first.scroll_into_view_if_needed()
+    if shots: page.screenshot(path=str(Path(shots)/'repeats.png'))
     assert rows.first.bounding_box()["height"] < 72
     rows.first.locator(":scope > summary").click()
     form("parts][1][until").fill("00:00")

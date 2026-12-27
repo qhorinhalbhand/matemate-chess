@@ -1,5 +1,9 @@
 # Beamer-Ansicht · Presentation view
 
+## Ausgangsstellungen ab RC6
+
+Mit F06 das zugeordnete Turnier öffnen und die Beameransicht starten. Bei freigegebenen Paarungen zeigt die Automatik im laufenden Spiel auch die vorgegebene Stellung. Für die Erläuterung vor Beginn **Ausgangsstellung** wählen. **Paarungen und Stellung** hält das Diagramm bei genügend Breite neben der wechselnden Tabelle. Bei manueller Freigabe zuerst in der Leitung veröffentlichen. Bei D06 nach 1. d4 d5 2. c4 müssen c4 und d4 weiß, d5 schwarz und Schwarz am Zug sein. Bei langer Zugfolge Lesbarkeit vor Ort prüfen.
+
 ## Deutsch
 
 1. Im Frontend mit Turnierleitungsrechten anmelden, die Turnierleitung aufrufen und das Turnier auswählen. **Beamer-Ansicht öffnen** öffnet einen eigenen Tab. Diesen auf den zweiten Bildschirm ziehen und **Vollbild** wählen. Esc beendet das Vollbild.

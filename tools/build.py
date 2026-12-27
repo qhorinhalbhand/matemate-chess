@@ -55,7 +55,7 @@ def store(archive, name, data):
     info = zipfile.ZipInfo(name)
     info.external_attr = 0o100644 << 16
     info.create_system = 3
-    archive.writestr(info, data, compress_type=zipfile.ZIP_DEFLATED)
+    archive.writestr(info, data, compress_type=zipfile.ZIP_DEFLATED, compresslevel=9)
 
 with zipfile.ZipFile(target, 'w') as archive:
     for path in sorted(root.rglob('*'), key=lambda p: p.relative_to(root).as_posix()):

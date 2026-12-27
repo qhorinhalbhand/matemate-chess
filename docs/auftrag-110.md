@@ -1,5 +1,9 @@
 # MateMate Chess · Abnahmekriterien für 1.1.0
 
+## 1.1.0-rc.6
+
+[Installation, Sicherung und Abnahme](abnahme-116.md) · [Kalender und Wiederholungen](kalender116.md) · [ECO-Suche und eigene Varianten](eco.md) · [Eröffnungspools und Doppelpartien](eroeffnungsplan-rc6.md) · [Beamer](screen106.md). Die Vereinsprüfung läuft unter #94. Produktiv bleibt 1.0.7.
+
 ## RC1 · Was jetzt funktionsfähig sein muss
 
 ### 1. Navigation und Bedienung

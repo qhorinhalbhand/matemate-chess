@@ -1,5 +1,12 @@
 # MateMate Chess
 
+## [1.1.0-rc.6](docs/releases/1.1.0-rc.6.md) · Release Candidate
+
+- Kalenderliste nach Monaten, Montag als erste Spalte, dynamische Tagesansicht, Filter, Datumsformate, Farben und Kurztitel. Kompakte Wiederholungen und Ende am Folgetag einschließlich 00:00.
+- Lokaler ECO-Katalog, Halbzugvorschau, Auswahl nach Bereichen oder Vereinsliste, feste oder wechselnde Vorgaben und Wiederholungsschutz.
+- Freigegebene Stellungen für Serie, Turnier, Beamer und Unterlagen. Schutz unveröffentlichter Vorgaben beim Historientransfer.
+- Bestehendes Planfeld auf LONGTEXT erweitert. Keine Neuberechnung sportlicher Ergebnisse.
+
 ## [1.1.0-rc.5](docs/releases/1.1.0-rc.5.md) · Release Candidate
 
 - Automatische oder manuelle Freigabe der Chess960-Stellung, Wiederholungsschutz, Beamer mit Paarungen und Diagramm, lokale SVG-Figuren und kontrastreiche Bedienung.

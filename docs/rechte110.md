@@ -1,4 +1,8 @@
-# Rechte und Einstellungen in MateMate Chess 1.1.0 RC5
+# Rechte und Einstellungen in MateMate Chess 1.1.0 RC6
+
+## Kalender und Vorgaben ab RC6
+
+Die 15 Rollen und die Zuordnungen der Rechtematrix bleiben erhalten. F06 umfasst die Anzeige freigegebener Ausgangsstellungen für Chess960 und Eröffnungen. E18 bleibt für Chess960 zuständig. Für die Eröffnungswahl am Turnier gelten E19 und J05 im erlaubten Bereich mit Leserecht J01. Die Stammdatenrechte J02 bis J04 für Anlage, Änderung und Löschung werden dadurch nicht vergeben. Für unveröffentlichte Turniere C01 prüfen. Kalenderfarben folgen der Kategorienverwaltung, Serienänderungen den bestehenden Bearbeitungsrechten inklusive Jugendbereich. Die Hinweise im Backend erklären D13/B03 für die externe Suche und zusätzlich D14/D02 für die kombinierte Übernahme und Anmeldung.
 
 ## Schnelleinrichtung
 

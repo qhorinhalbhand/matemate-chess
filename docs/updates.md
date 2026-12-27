@@ -1,5 +1,9 @@
 # MateMate Chess aktualisieren
 
+## 1.1.0-rc.6
+
+[Installation, Sicherung und Abnahme](abnahme-116.md) · [Kalender und Wiederholungen](kalender116.md) · [ECO-Suche und eigene Varianten](eco.md) · [Eröffnungspools und Doppelpartien](eroeffnungsplan-rc6.md) · [Beamer](screen106.md). Die Vereinsprüfung läuft unter #94. Produktiv bleibt 1.0.7.
+
 ## Testkanal 1.1.0-rc.2
 
 [Installationshinweise](releases/1.1.0-rc.2.md) vor dem direkten Update von 1.0.7 oder RC1 beachten. Gewünschte Joomla-Sprachpakete vor der Komponente installieren, damit Joomla auch die entsprechenden Übersetzungen kopiert. Das Modul wird mit der Komponente installiert. Sichtbarkeit und Menüzuordnung entscheidet die Administration. Stable bleibt bei 1.0.7.

@@ -1,6 +1,6 @@
 # MateMate Chess · Roadmap bis 2.0.0
 
-## 1.1.0 · Fünf Prüfschritte
+## 1.1.0 · Sechs Prüfschritte
 
 [Abnahmekriterien und Folgeplanung](auftrag-110.md) · [Fortschritt #94](https://github.com/qhorinhalbhand/matemate-chess/issues/94) · [Rollen](rechte110.md)
 
@@ -9,6 +9,7 @@
 3. [RC3](tests-1.1.0-rc.3.md) ergänzt die [interne Mannschaftsorganisation](mannschaften-113.md), Saisonlinks und die überarbeiteten Kalender- und Turnierformulare (#38, #44, #94, #97, #98). Mannschaftsturniere bleiben bei 1.2.0, Ligen bei 1.3.0.
 4. [RC4](praxis-114.md) ergänzt Chess960-Stellungen, Rücktritt, PDF und TRF (#40–42) sowie die RC3-Korrekturen an Formularen, Rechten und Mannschaftsplanung (#97, #98).
 5. [RC5](abnahme-115.md) integriert automatische Chess960-Freigaben, Beamer, Vor-Ort-Anmeldung und die [Gesamtprüfung](tests-1.1.0-rc.5.md) einschließlich Upgradefolge, Datenintegrität, Berechtigungen und Last (#40–42, #44, #94). Die praktische Freigabe für Stable steht aus.
+6. [RC6](abnahme-116.md) ergänzt Kalender- und Eröffnungspraxis aus der RC5-Abnahme (#36–38, #43, #44, #106). [Tests](tests-1.1.0-rc.6.md) und Betreiberfreigabe bleiben getrennt.
 
 Der direkte Upgradepfad von 1.0.7 bleibt bis 1.1.0 Stable verpflichtend. Frühere Abschnittsangaben werden durch diese Reihenfolge konkretisiert.
 

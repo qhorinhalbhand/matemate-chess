@@ -87,6 +87,14 @@ with sync_playwright() as pw:
             field("rounds").fill(rounds)
         else:
             expect(field("rounds")).to_be_disabled()
+        if discipline=="opening":
+            # Other fixtures deliberately seed many names with one identical position.
+            plan=form.locator('[data-plan]')
+            expect(plan.locator('[data-unique]')).to_be_checked()
+            plan.locator('[data-source]').select_option('catalog')
+            plan.locator('[data-ranges]').fill('B20-B24, D06')
+            expect(plan.locator('[data-list] button').first).to_be_visible(timeout=30000)
+            assert plan.locator('[data-filter]').evaluate('el=>el.checkValidity()'),plan.inner_text()[:250]
         if discipline=="blitz":
             field("age_group").fill("18")
         if discipline=="rapid":
