@@ -1,4 +1,4 @@
-# Rechte und Einstellungen in MateMate Chess 1.1.0 RC4
+# Rechte und Einstellungen in MateMate Chess 1.1.0 RC5
 
 ## Schnelleinrichtung
 

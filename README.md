@@ -1,5 +1,12 @@
 # MateMate Chess
 
+## [1.1.0-rc.5](docs/releases/1.1.0-rc.5.md) · Release Candidate
+
+- Automatische oder manuelle Freigabe der Chess960-Stellung, Wiederholungsschutz, Beamer mit Paarungen und Diagramm, lokale SVG-Figuren und kontrastreiche Bedienung.
+- Gemeinsame [Anmeldung](docs/registration115.md) mit lokaler DSB- und FIDE-Suche, Gastprofilen und getrennten Rechten D13 und D14.
+- Schnellere erste Schweizer Runde und zusätzliche Browser-, Wiederherstellungs- und Upgradeprüfungen. Keine neuen Tabellen. Stable bleibt 1.0.7.
+- [Update und Abnahme](docs/abnahme-115.md) · [Prüfprotokoll](docs/tests-1.1.0-rc.5.md) · [Messwerte](docs/performance-115.md)
+
 ## [1.1.0-rc.4](docs/releases/1.1.0-rc.4.md) · Teststand
 
 - Separate Turniererstellung, korrigierte Sprachressourcen und rollenabhängige Rechteverwaltung.

@@ -48,3 +48,20 @@ Das Update ergänzt die InnoDB-Tabelle club_records mit stabiler UUID, Typ, Revi
 Spielerexporte und historische Turnier- bzw. Serienarchive enthalten keine privaten Aufstellungen, Anfragen, Kontaktfreigaben, Rollen oder Einsatzkontingente. Sie dienen dem Austausch von Spielerstammdaten bzw. isolierten historischen Ergebnissen. Eine Übernahme von Mannschaftsaufträgen anhand lokaler Nummern wäre unsicher. Für diese Daten ausschließlich die lokale Gesamtsicherung verwenden.
 
 [RC4 · Datenmodell und Übertragung](praxis-114.md) · [Vereinsabnahme](abnahme-114.md)
+
+## RC5 · Sicherungs- und Transferinventar
+
+Keine Schemaänderung. Bei Chess960 speichert das bestehende JSON-Feld `tournaments.opening_plan` zusätzlich publication, unique und exclude518. Fehlende Freigabepolitik bleibt manuell. D13 und D14 erweitern die Rechteauswertung. Gaststatus und Verknüpfungen verwenden die bestehenden Spieler- und Katalogtabellen.
+
+| Daten | Lokales Archiv und Rücksicherung | Portabler Austausch |
+|---|---|---|
+| players, catalog_links, external_history | Spieler mit lokaler Identität und Historie, Kontobindungen separat prüfen | Spielertransfer nach Feldfreigaben. Historienauszüge übernehmen nur benötigte Personen und Referenzen. |
+| tournaments, tournament_players, rounds, teams, matches, byes, individual_byes, single_games | Einschließlich Startwerten, Auslosungen, Freigaben, Rücktritten und Ergebnissen | Turnier und Serie als unveränderliche Historie. Interne Entscheidungsgründe und unveröffentlichte Stellungen bleiben lokal. PDF und TRF sind Ausgaben, keine Rücksicherungen. |
+| series, series_events, series_archive | Zuordnungen und abgeschlossene Wertungen | Serienhistorie mit zugehörigen Turnieren |
+| rating_starts, rating_history, model_history, predictions, ratings | Ausgangswerte, Verläufe, Prognosen und aktueller Zustand | Historische Werte im Ereigniskontext. Keine Buchung im laufenden Rating durch Historienimport. |
+| venues, openings, ranking_templates, event_templates, club_records, calendar, categories | Einschließlich Mannschaften, Kader, Spieltage, Verfügbarkeiten und Freigaben | Lokale Organisationsdaten. ICS beschränkt sich auf zulässige Termine. Keine Übernahme der lokalen Rechte durch ICS oder Historien. |
+| migrations, history_imports, settings | Lokaler Installationsstand, importierte Dokumente und unterstützte Konfiguration. Rechte nur mit bewusster Auswahl und Prüfung. | Keine Verteilung lokaler Administrationsrechte. |
+| catalog, catalog_status, catalog_clubs | Ausgeschlossen. Erneut aus Originalquellen laden. | Kein Katalogexport. Dauerhafte Spielerkennungen sind gesondert gesichert. |
+| maintenance_log, archives, archive_log, archive_policy | Lokale Betriebsdaten außerhalb der fachlichen Rücksicherung. Keine rekursiven Archive. | Kein Export als Vereinsdaten. |
+
+Die Signatur bindet Sicherungen an Joomla-Geheimnis und Tabellenpräfix. Nur ein geeignetes Ziel verwenden. Für eine vorhandene UUID bleibt der lokale Ersteller maßgebend. Auf leerem Ziel ist created_by ohne passende lokale Zuordnung 0. Das vermeidet die Übertragung fremder Zugriffsrechte. Für einen Serverwechsel oder Versionsrücksprung alle Joomla-Dateien und die zugehörige vollständige Datenbank gemeinsam sichern und wiederherstellen.
