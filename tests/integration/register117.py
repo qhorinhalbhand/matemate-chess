@@ -7,6 +7,11 @@ def exercise(page, directory):
     expect(listing.locator('tbody a').first).to_be_visible(timeout=60000)
     assert not listing.locator('tbody tr').first.inner_text().strip().endswith(('\tactive','\tinactive'))
     assert 'COM_MATEMATE_REG_' not in listing.inner_text()
+    for width in (375, 768, 1366, 1920):
+        page.set_viewport_size({"width":width,"height":920})
+        page.wait_for_function("document.documentElement.scrollWidth <= innerWidth+1",timeout=3000)
+        bounds=listing.bounding_box()
+        assert bounds["x"]+bounds["width"] <= width+1
     listing.locator('tbody a').first.click()
     form = listing.locator('form')
     reg = lambda field: form.locator('[name="record['+field+']"]')
