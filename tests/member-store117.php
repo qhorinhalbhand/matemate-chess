@@ -9,8 +9,8 @@ final class MemberStoreFixture
     private string $q;
     public function __construct() {
         $this->db=new PDO('sqlite::memory:');
-        $this->db->exec('CREATE TABLE players(id INTEGER PRIMARY KEY,uuid TEXT,membership_status TEXT,joined_on TEXT,eligible_from TEXT)');
-        $this->db->exec("INSERT INTO players VALUES (1,'q','guest',null,null),(2,'s','unknown',null,null)");
+        $this->db->exec('CREATE TABLE players(id INTEGER PRIMARY KEY,uuid TEXT,membership_status TEXT,joined_on TEXT,eligible_from TEXT,permit_status TEXT)');
+        $this->db->exec("INSERT INTO players VALUES (1,'q','guest',null,null,null),(2,'s','unknown',null,null,null)");
         $this->db->exec('CREATE TABLE members(id INTEGER PRIMARY KEY,member_no TEXT UNIQUE,revision TEXT,sport TEXT,details TEXT)');
         $this->db->exec('CREATE TABLE member_log(id INTEGER PRIMARY KEY,subject_id INT,created TEXT,actor INT,operation TEXT)');
     }

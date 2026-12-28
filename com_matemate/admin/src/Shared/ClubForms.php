@@ -6,9 +6,16 @@ use Joomla\CMS\Factory;
 use Joomla\CMS\HTML\HTMLHelper;
 use MateMate\Component\MateMate\Administrator\Shared\MateMateService as S;
 
+require_once __DIR__.'/RankForms.php';
+
 /** Private, season-specific workspace. No league registration is required. */
+require_once __DIR__.'/CalendarPalette.php';
+require_once __DIR__.'/FixtureClock.php';
+
 trait ClubForms
 {
+    use RankForms;
+
     private function caption(string $key): string
     {
         $labels=[
@@ -16,7 +23,7 @@ trait ClubForms
             'seasons'=>'Saisons|Seasons','roster'=>'Spieler|Players','availability'=>'Verfügbarkeit|Availability',
             'edit'=>'Bearbeiten|Edit','title'=>'Mannschaft|Team','season'=>'Saison|Season','competition'=>'Liga oder Wettbewerb|League or competition',
             'captain'=>'Mannschaftsführer|Captain','deputy'=>'Stellvertretung|Deputy','venue'=>'Heimspielort|Home venue',
-            'clock'=>'Bedenkzeit|Time control','time'=>'Üblicher Spielbeginn|Usual start','colour'=>'Kalenderfarbe (#RRGGBB)|Calendar colour (#RRGGBB)',
+            'clock'=>'Bedenkzeit|Time control','time'=>'Üblicher Spielbeginn|Usual start','colour'=>'Kalenderfarbe|Calendar colour',
             'visibility'=>'Kalenderveröffentlichung|Calendar visibility','category'=>'Kategorie|Category','boards'=>'Bretter|Boards',
             'description'=>'Beschreibung|Description','links'=>'Links|Links','save'=>'Speichern|Save','active'=>'Aktiv|Active',
             'archive'=>'Archivieren|Archive','restore'=>'Wiederherstellen|Restore','delete'=>'Endgültig löschen|Delete permanently',
@@ -71,7 +78,7 @@ trait ClubForms
         $create=$this->can('O29') || $this->youthGrant('O29');
         $out='<section data-squads data-entry="'.(int)$id.'"><h2><a href="'.$this->url(0).'">'
             .($app->isClient('site')?$this->t('Meine Mannschaften','My teams'):$this->t('Vereinsmannschaften','Club teams')).'</a></h2>';
-        if ($id) $out.='<h3>'.S::h($e['title'].' · '.$seasons[$e['season']]).'</h3>';
+        if ($id) $out.='<h3>'.S::h(TeamOrder::title($e).' · '.$seasons[$e['season']]).'</h3>';
         $tabs=$id?['overview','roster','fixtures','availability']:['overview','teams','fixtures'];
         if ($id && !$this->can('O10',$e)) $tabs=array_diff($tabs,['availability']);
         if (!$id && $seasonAdmin) $tabs[]='seasons';
@@ -105,14 +112,14 @@ trait ClubForms
                 default=>$this->clubOverview($e,$matches),
             };
         }
-        return $out.'<datalist id="club-clocks"><option value="90 min + 30 s"><option value="90 min + 30 s + 30 min"><option value="15+10"><option value="5+3"></datalist></section>';
+        return $out.FixtureClock::suggestions().'</section>';
     }
 
     private function clubList(array $entries,array $seasons,bool $all): string
     {
         $teams=$leaders=$rows=[];
         foreach ($entries as $e) {
-            $teams[$e['team']]=$e['title'];
+            $teams[$e['team']]=TeamOrder::title($e);
             if (!empty($e['captain'])) $leaders[$e['captain']]=$this->leaderName($e);
             $matches=$this->clubMatches($e);
             if (!$all) $matches=array_filter($matches,fn($v)=>$v['date']>=Membership::today() && $v['state']!=='cancelled');
@@ -129,9 +136,9 @@ trait ClubForms
         $out.='</tr></thead><tbody>';
         usort($rows,fn($a,$b)=>$a[0]<=>$b[0]);
         foreach ($rows as [, $e,$m]) {
-            $out.='<tr data-team-row="'.implode(',',array_map('intval',[$e['season'],$e['team'],$e['captain']??0,empty($e['archived'])?1:2])).'"><td><a href="'.$this->url($e['id']).'">'.S::h($e['title']).'</a></td><td>'
+            $out.='<tr data-team-row="'.implode(',',array_map('intval',[$e['season'],$e['team'],$e['captain']??0,empty($e['archived'])?1:2])).'"><td><a href="'.$this->url($e['id']).'">'.S::h(TeamOrder::title($e)).'</a></td><td>'
                 .S::h($seasons[$e['season']]).'</td><td>'.S::h($e['competition']??'').'</td><td>'.S::h($leaders[$e['captain']??0]??'–').'</td><td>'
-                .($m?'<a href="'.$this->url($e['id'],'fixtures').'">'.S::h($m['date'].' '.$m['time'].' · '.$m['title']).'</a>':'–').'</td></tr>';
+                .($m?'<a href="'.$this->url($e['id'],'fixtures').'">'.S::h($m['date'].' '.$m['time'].' · '.TeamOrder::title($e,$m)).'</a>'.$this->boardStatus($e,$m):'–').'</td></tr>';
         }
         return $out.'</tbody></table></div>';
     }
@@ -154,15 +161,20 @@ trait ClubForms
                 if ($this->youthGrant('O01') && $this->youthGrant('O29')) $body.=$this->can('O29')?$this->field('youth',$this->t('Jugendbereich','Youth'),false,'check'):'<input type="hidden" name="youth" value="1">';
             }
             $body.=$this->field('competition',$this->caption('competition'),$e['competition']??'');
+            $ages=[0=>$this->t('Keine / aus Kategorie','None / from category')];
+            foreach (TeamOrder::AGES as $age) $ages[$age]='U'.$age;
+            $body.=$this->field('age',$this->t('Altersklasse (Pflicht bei Jugend)','Age group (required for youth)'),$e['age']??0,$ages)
+                .$this->field('rankGroup',$this->t('Ranggruppe (leer = Open oder U-Klasse)','Rank group (blank = Open or age group)'),$e['rankGroup']??'')
+                .$this->field('rankIndex',$this->t('Teamreihenfolge (leer = hinten)','Team position (blank = append)'),$e['rankIndex']??'','number');
             if ($canAssign) {
                 $users=[0=>'–']+$this->leaders();
                 foreach (['captain','deputy'] as $key) $body.=$this->field($key,$this->caption($key),$e[$key]??0,$users);
             }
             $body.=$this->field('venue',$this->caption('venue'),$e['venue']??0,$this->venues())
-                .$this->field('boards',$this->caption('boards'),($e['boards']??0)?:'','number')
+                .$this->field('boards',$this->caption('boards'),($e['boards']??0)?:8,'number')
                 .$this->clockField('clock',$e['clock']??'')
                 .$this->field('time',$this->caption('time'),$e['time']??'','time')
-                .$this->field('colour',$this->caption('colour'),$e['colour']??'')
+                .CalendarPalette::render('colour',$this->caption('colour'),$e['colour']??'',$this->de)
                 .$this->field('category',$this->caption('category'),$e['category']??0,[0=>'–']+ClubCalendar::teamCategories());
             if ($canPublish) $body.=$this->field('visibility',$this->caption('visibility'),$e['visibility']??'none',$this->visibility());
             $body.=$this->field('description',$this->caption('description'),$e['description']??'','textarea')
@@ -203,57 +215,57 @@ trait ClubForms
         if ($m=reset($next)) {
             $venue=$this->venues()[$m['venue']??0]??'';
             $out.='<strong>'.$this->t($m['away']?'Auswärts':'Heim',$m['away']?'Away':'Home').' · '.$this->caption($m['state']).'</strong>';
-            $out.='<p>'.S::h(implode(' · ',array_filter([$m['title'],$m['date'],$m['time'],$m['place']?:$venue,$m['room'],$m['meet'],$m['meettime'],$m['travel'],$m['internal']]))).'</p>'
-                .$this->linksView($m['links']);
+            $out.='<p>'.S::h(implode(' · ',array_filter([TeamOrder::title($e,$m),$m['date'],$m['time'],$m['place']?:$venue,$m['room'],$m['meet'],$m['meettime'],$m['travel'],$m['internal']]))).'</p>'
+                .$this->boardStatus($e,$m).$this->linksView($m['links']);
         } else $out.='<a href="'.$this->url($e['id'],'fixtures').'">'.$this->caption('empty').' '.$this->caption('fixtures').'</a>';
         $out.='<p>'.$this->linksView($e['links']).'</p><h4>'.$this->caption('roster').'</h4>';
         return $out.($e['roster']?S::h(implode(', ',array_column($e['roster'],'name'))):'<a href="'.$this->url($e['id'],'roster').'">'.$this->caption('noPlayers').' '.$this->caption('roster').'</a>');
     }
 
-    private function clubPlayers(array $e): string
-    {
-        if ($this->readonly || !$this->can('O04',$e)) return S::h(implode(', ',array_column($e['roster'],'name')));
-        $body='<label>'.$this->t('Name suchen','Find name').'<input type="search" class="form-control" data-name-query></label>'
-            .'<label>'.$this->t('Sortierung','Order').'<select class="form-select" data-order><option>DWZ</option><option>A–Z</option></select></label>'
-            .'<div class="mm-team-wide mm-team-scroll" data-people>';
-        $choices=$this->choices($e);
-        uasort($choices,fn($a,$b)=>($b['dwz']<=>$a['dwz'])?:strnatcasecmp($a['name'],$b['name']));
-        foreach ($choices as $pid=>$person) {
-            $row=$e['roster'][$pid]??null;
-            $name=$person['name'].' · '.($person['dwz']?:'–');
-            if (!$person['active']) $name.=$this->t(' (inaktiv)',' (inactive)');
-            $body.='<div data-person="'.S::h($person['name']).'" data-dwz="'.(int)$person['dwz'].'"'.(!$person['active']&&!$row?' data-inactive hidden':'').'>'
-                .'<label><input type="checkbox" name="players[]" value="'.(int)$pid.'"'.($row?' checked':'').'> '.S::h($name).'</label>'
-                .$this->field("role[$pid]",$this->t('Rolle','Role'),$row['role']??'',[''=>'–','regular'=>$this->t('Stamm','Regular'),'reserve'=>$this->t('Ersatz','Reserve')])
-                .$this->field("order[$pid]",$this->t('Reihenfolge','Position'),($row['order']??0)?:'','number').'</div>';
-        }
-        if (str_contains($body,'data-inactive')) $body=str_replace('<div class="mm-team-wide mm-team-scroll"','<label><input type="checkbox" data-show-inactive> '.$this->t('Inaktive zeigen','Include inactive').'</label><div class="mm-team-wide mm-team-scroll"',$body);
-        return $this->clubForm('members',$body.'</div>',$this->caption('save'));
-    }
-
     private function clubAvailability(array $e,array $matches): string
     {
-        if (!$matches || !$e['roster']) return $this->clubOverview($e,$matches);
+        $pool=$this->can('O04',$e)?$this->boardPool($e):[];
+        if (!$matches || (!$pool && !$e['roster'])) return $this->clubOverview($e,$matches);
+        $previous=[];
+        $profile=Membership::squad($this->db,array_keys($pool));
         $out='';
         $states=[$this->t('Offen','Open'),$this->t('Verfügbar','Available'),$this->t('Verhindert','Unavailable'),$this->t('Unsicher','Unsure')];
         foreach ($matches as $id=>$m) {
-            $out.='<h4>'.S::h($m['date'].' · '.$m['title']).'</h4>';
+            $out.='<h4>'.S::h($m['date'].' · '.TeamOrder::title($e,$m)).'</h4>'.$this->boardStatus($e,$m);
             $edit=!$this->readonly && $this->can('O10',$e) && $m['state']!=='cancelled';
             $body='';
             foreach ($e['roster'] as $pid=>$p) {
                 $v=$m['available'][$pid]??0;
                 $body.=$edit?str_replace('<select ','<select form="avail'.$id.'" ',$this->field("available[$pid]",$p['name'],$v,$states)):'<p>'.S::h($p['name'].' · '.$states[$v]).'</p>';
             }
-            $out.=$edit?str_replace('<form ','<form id="avail'.$id.'" ',$this->form('availability',$body,$this->caption('save'),$id)):$body;
+            if ($body!=='') $out.=$edit?str_replace('<form ','<form id="avail'.$id.'" ',$this->form('availability',$body,$this->caption('save'),$id)):$body;
+            if ($pool && $edit) {
+                $out.=$this->boardForm($e,$m,$pool,$previous,$profile);
+                $previous=$m['boardIds']??[];
+            }
         }
         return $out;
+    }
+
+    /** Do not send internal club notes or homepages to the captain's browser. */
+    private function opponentHints(array $venues): string
+    {
+        $items=[];
+        foreach ($this->rows['opponent']??[] as $club) {
+            if (empty($club['active'])) continue;
+            $items[$club['title']]='<option value="'.S::h($club['title']).'" data-venues="'
+                .implode(',',array_map('intval',array_intersect($club['venues'],array_keys($venues)))).'">'
+                .S::h(trim($club['short'].' '.$club['zps'])).'</option>';
+        }
+        ksort($items,SORT_NATURAL|SORT_FLAG_CASE);
+        return '<datalist id="club-opponents">'.implode('',$items).'</datalist>';
     }
 
     private function clubSchedule(array $e,array $matches): string
     {
         if ($this->readonly || !$this->can('O33',$e)) {
             $out='';
-            foreach ($matches as $m) $out.='<p>'.S::h($m['date'].' '.$m['time'].' · '.$m['title'].' · '.$m['round']).'</p>';
+            foreach ($matches as $m) $out.='<p>'.S::h($m['date'].' '.$m['time'].' · '.TeamOrder::title($e,$m).' · '.$m['round']).'</p>'.$this->boardStatus($e,$m);
             return $out?:$this->caption('empty');
         }
         $rows='';
@@ -264,24 +276,30 @@ trait ClubForms
         foreach ([...array_values($matches),[]] as $m) {
             $prefix='matches['.$i.']';
             $field=fn($k,$label,$type='text',$default='')=>$this->field($prefix.'['.$k.']',$label,$m[$k]??$default,$type);
-            $row='<div data-day><input type="hidden" name="'.$prefix.'[id]" value="'.(int)($m['id']??0).'">'
+            $row='<div data-day>'.($m?'<div class="mm-team-wide" data-board-title>'.S::h(TeamOrder::title($e,$m)).$this->boardStatus($e,$m).'</div>':'').'<input type="hidden" name="'.$prefix.'[id]" value="'.(int)($m['id']??0).'">'
                 .$field('round',$this->t('Runde','Round'),'number',$i+1).$field('date',$this->t('Datum','Date'),'date')
-                .$field('time',$this->t('Beginn','Time'),'time',$e['time']).$field('title',$this->t('Gegner','Opponent'))
+                .$field('time',$this->t('Beginn','Time'),'time',$e['time']).str_replace('<input ','<input list="club-opponents" autocomplete="off" ',$field('title',$this->t('Gegner','Opponent')))
                 .$field('away',$this->t('H/A','H/A'),[$this->t('Heim','Home'),$this->t('Auswärts','Away')])
                 .$field('venue',$this->t('Spielort','Venue'),$venues,$e['venue'])
                 .'<details class="mm-team-wide"><summary>'.$this->t('Details und Anreise','Details and travel').'</summary><div class="mm-team-grid">';
             if ($this->can('O35',$e)) $row.=$field('newvenue',$this->caption('newvenue'));
-            foreach (['place','room','meet','meettime','travel','clock','duration','colour','public','internal'] as $k)
-                $row.=$field($k,$this->caption($k),match($k){'meettime'=>'time','duration'=>'number','public','internal'=>'textarea',default=>'text'});
+            foreach (['place','room','meet','meettime','travel','public','internal'] as $k)
+                $row.=$field($k,$this->caption($k),match($k){'meettime'=>'time','public','internal'=>'textarea',default=>'text'});
+            $row.=$this->clockField($prefix.'[clock]',$m['clock']??$e['clock'])
+                .'<div>'.$field('duration',$this->caption('duration'),'number',FixtureClock::estimate($e['clock'])?:'')
+                .'<input type="hidden" name="'.$prefix.'[durationMode]" value="'.($m['durationMode']??(!empty($m['duration'])?'manual':'auto')).'">'
+                .'<button type="button" class="btn btn-sm btn-secondary" data-estimate>'.$this->t('Automatisch berechnen','Estimate automatically').'</button>'
+                .'<output class="d-block" data-end></output></div>'
+                .CalendarPalette::render($prefix.'[colour]',$this->caption('colour'),$m['colour']??'',$this->de,$e['colour']);
             if ($this->can('O34',$e)) $row.=$field('visibility',$this->caption('visibility'),[''=>$this->t('Wie Mannschaft','Team default')]+$this->visibility());
-            $row.=$field('state',$this->t('Status','Status'),$states,'planned').'</div>'.$this->linkRows($prefix.'[links]',$m['links']??[]).'</details>'
+            $row.=$field('state',$this->t('Status','Status'),$states,'confirmed').'</div>'.$this->linkRows($prefix.'[links]',$m['links']??[]).'</details>'
                 .'<div class="mm-team-wide"><button class="btn btn-sm btn-secondary" type="button" data-duplicate>'.$this->t('Duplizieren','Duplicate').'</button> '
                 .$field('remove',$this->caption('remove'),'check').'</div></div>';
             if ($m) $rows.=$row;
             else $template=$row;
             $i++;
         }
-        $body='<div class="mm-team-wide" data-days data-home="'.(int)$e['venue'].'">'.$rows.'</div><template data-day-template>'.$template.'</template>'
+        $body=$this->opponentHints($venues).'<div class="mm-team-wide" data-days data-home="'.(int)$e['venue'].'">'.$rows.'</div><template data-day-template>'.$template.'</template>'
             .'<button type="button" class="btn btn-secondary" data-add-day>'.$this->caption('add').'</button>'
             .'<button type="button" class="btn btn-secondary" data-sort-days>'.$this->t('Chronologisch sortieren','Sort by date').'</button>';
         return $this->clubForm('schedule',$body,$this->t('Spielplan speichern','Save schedule'));

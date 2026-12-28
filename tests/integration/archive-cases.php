@@ -18,7 +18,7 @@ $testRecords=static fn()=>Membership::records($db,[MateMateService::player($memb
 $startRecords=$testRecords();
 $memberPatch=[
     'periods'=>[['from'=>'2024-01-01','type'=>'regular']],
-    'permits'=>[['from'=>'2024-04-15','state'=>'active','to'=>'2027-01-31']],
+    'permit'=>'active',
     'fees'=>['state'=>'temporary','from'=>'2026-01-01','to'=>'2026-12-31','extra'=>'1','amount'=>'7,50','start'=>'2026-01-01'],
     'number'=>'SECRET'.$suffix,'address'=>['city'=>'SECRET'],'guardian'=>['name'=>'SECRET'],
     'contact'=>['email'=>'private@example.org'],
@@ -27,7 +27,7 @@ $db->transactionStart();
 Membership::save($db,$member,$startRecords[$member]['revision'],$memberPatch,1);
 $db->transactionCommit();
 $actualRecords=$testRecords();
-verify(Membership::at($actualRecords[$member],'2027-02-01')['permit']==='ended','Official permit expires');
+verify(Membership::at($actualRecords[$member],'2027-02-01')['permit']==='active','Official permit independent of fee expiry');
 verify(CatalogService::compare($otherMember,$member)===null,'Duplicate merge cannot delete a membership');
 $blocked=false;
 try { MateMateService::deletePlayer($member); } catch (DomainException) { $blocked=true; }

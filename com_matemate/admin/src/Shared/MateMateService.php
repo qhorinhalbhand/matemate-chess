@@ -336,7 +336,7 @@ final class MateMateService
     {
         $rows=(array)$post->get('members',[],'array');
         $changes=[];
-        foreach(['membership_status','joined_on','eligible_from'] as $field){
+        foreach(['membership_status','joined_on','permit_status'] as $field){
             $value=$post->getString($field,'');
             if($value!=='') $changes[$field]=$value;
         }
@@ -396,7 +396,7 @@ final class MateMateService
             $old = self::fetchOne('SELECT * FROM ' . $db->quoteName('#__matemate_players') . ' WHERE id = ' . $id . ' FOR UPDATE');
             if (!$old) throw new \RuntimeException('Spieler/-in nicht gefunden.');
             if (defined('JPATH_ROOT') && (Membership::enabled() || Membership::managed($db,$id))) {
-                unset($data['membership_status'],$data['joined_on'],$data['eligible_from']);
+                unset($data['membership_status'],$data['joined_on'],$data['eligible_from'],$data['permit_status']);
             }
             if (!isset($data['active'])) $active=(int)$old->active;
             if (!isset($data['nickname'])) $nick=$old->nickname;

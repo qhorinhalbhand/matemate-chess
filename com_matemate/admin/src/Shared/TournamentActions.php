@@ -54,7 +54,7 @@ final class TournamentActions
                 Service::savePlayer(PlayerProfile::authorize(Factory::getApplication()->getIdentity(),$id,$ratings + [
                     'membership_status'=>$input->post->getCmd('membership_status',null),
                     'joined_on'=>$input->post->getString('joined_on',null),
-                    'eligible_from'=>$input->post->getString('eligible_from',null),
+                    'permit_status'=>$input->post->getCmd('permit_status',null),
                     'first_name' => $input->post->getString('first_name'),
                     'last_name' => $input->post->getString('last_name'),
                     'nickname' => $input->post->getString('nickname'),

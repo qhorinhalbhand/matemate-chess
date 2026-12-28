@@ -28,7 +28,7 @@ trait CatalogReview
         if (count($players)!==2) return null;
         $players=array_column($players,null,'id');
         if (defined('JPATH_ROOT') && (in_array($players[$remove]->membership_status,['member','former','trial'],true)
-            || $players[$remove]->joined_on || $players[$remove]->eligible_from)) return null;
+            || $players[$remove]->joined_on || $players[$remove]->eligible_from || ($players[$remove]->permit_status??'unknown')!=='unknown')) return null;
         $checks=[
             'ratings'=>"player_id=$remove AND (reserved<>0 OR revision<>0)",
             'teams'=>"player1_id=$remove OR player2_id=$remove",

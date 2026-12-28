@@ -11,6 +11,8 @@ use Joomla\CMS\Uri\Uri;
 use MateMate\Component\MateMate\Administrator\Shared\MateMateService as S;
 use MateMate\Component\MateMate\Administrator\Shared\CalendarDates as D;
 
+require_once __DIR__.'/CalendarBoards.php';
+
 trait CalendarListing
 {
     private static function section(string $key): string
@@ -141,6 +143,7 @@ trait CalendarListing
         $rows=self::rows();
         $fixtures=self::teamFilter($params);
         $results=[];
+        $boardSources=[];
         $sources=array_filter((array)$params->get('cc_sources',[]));
         foreach ($rows as $id=>$row) {
             if (($event && $event!==$id) || !self::visible($row,$feed)) continue;
@@ -173,12 +176,15 @@ trait CalendarListing
                 $key=in_array($kind,['series','tournament'],true)?$p['uid']:$id.':'.$p['uid'];
                 if ($kind==='series' && isset($results[$key])) continue;
                 $color=self::colour($p['color']??'')===($p['color']??'')?$p['color']:$fallback;
+                if (!$feed && $kind==='match' && $status!=='cancelled')
+                    $boardSources[(int)substr($row['source_key'],6)]=$key;
                 $results[$key]=['isPublic'=>$e['visibility']==='public']+compact('id','color','short','status','title','description','location','links','names','ids','kind')
                     +['revision'=>(int)$e['revision']+($p['modified']??0),'caption'=>self::tr($status),'origin'=>$e['origin']??'']
                     +array_intersect_key($p,array_flip(['start','end','time','until','uid','end_stamp']))
                     +array_intersect_key($e,array_flip([...self::META,'unknownTime','unknownEnd']));
             }
         }
+        if ($boardSources) CalendarBoards::append($results,$boardSources);
         usort($results,fn($a,$b)=>[$a['start'],$a['time'],$a['title'],$a['id'],$a['uid']]<=>[$b['start'],$b['time'],$b['title'],$b['id'],$b['uid']]);
         return $results;
     }
@@ -267,6 +273,11 @@ trait CalendarListing
         $html.='<p>'.nl2br(S::h($e['description'])).'</p>';
         foreach (['organiser','directions','meeting','meettime','deadline'] as $key)
             if ($e[$key]) $html.='<p><b>'.self::tr($key).'</b> '.S::h(in_array($key,['meettime','deadline'])?DisplayDate::full($e[$key]).' '.substr($e[$key],11,5):$e[$key]).'</p>';
+        if (!empty($e['lineup'])) {
+            $html.='<ol>';
+            foreach ($e['lineup'] as $name) $html.='<li>'.S::h($name).'</li>';
+            $html.='</ol>';
+        }
         if ($e['origin']) $html.='<a href="'.S::h(Route::_($e['origin'],false)).'">'.self::tr($e['kind']).'</a> ';
         if ($e['map']) $e['links'][]=['url'=>$e['map'],'label'=>self::tr('map')];
         foreach ($e['links'] as $link) if (preg_match('~^https?://~i',$link['url']))

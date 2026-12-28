@@ -77,7 +77,7 @@ namespace {
         'model details and escaped history'=>str_contains($html,'42.5') && str_contains($html,'0.06') && str_contains($html,'&lt;Private&gt;') && str_contains($html,'glicko-test'),
         'modern modes labelled'=>str_contains(\MateMate\Component\MateMate\Administrator\Shared\RatingEngine::modeLabel('glicko2'),'Chess960-ELO'),
         'profile status and source filters'=>str_contains($html,'data-filter="membership"') && str_contains($html,'data-dsb="unlinked"')
-            && str_contains($html,'data-filter="fide"') && str_contains($html,'name="eligible_from"') && str_contains($html,'name="joined_on"'),
+            && str_contains($html,'data-filter="fide"') && str_contains($html,'name="permit_status"') && !str_contains($html,'name="eligible_from"') && str_contains($html,'name="joined_on"'),
         'live player filters'=>str_contains($html,'data-picker="players"') && str_contains($html,'data-filter="age"') && str_contains($html,'data-player="1"'),
         'whole-number Elo in player table'=>str_contains($html,'<td>2200</td>'),
         'integer Elo in edit field'=>str_contains($html,'value="2200"'),

@@ -68,7 +68,8 @@ final class PlayerPicker
         $html .= self::select('age', $all + AgeClass::options($year) + $unknown)
             .self::select('gender', $all + ['f'=>self::label('f'),'m'=>self::label('m'),'d'=>self::label('d')] + $unknown)
             .self::select('club', $all + $clubs + $unknown)
-            .($rating===null ? self::select('membership',$all+self::labels(PlayerProfile::STATUS))
+            .($rating===null ? self::select('membership',$all+self::labels([...PlayerProfile::STATUS,'planned']))
+                .self::select('permit',$all+array_combine(Membership::STATES,array_map(static fn($v)=>self::label('permit_'.$v),Membership::STATES)))
                 .self::select('activity',$all+self::labels(['active','inactive']))
                 .self::select('dsb',$all+self::labels(['linked','unlinked','missing','conflict']))
                 .self::select('fide',$all+self::labels(['linked','unlinked','missing','conflict'])) : '')
@@ -97,7 +98,7 @@ final class PlayerPicker
             .'" data-nick="'.S::h($p->nickname ?? '').'" data-club="'.S::h($club !== '' ? 'club:'.$club : 'unknown')
             .'" data-born="'.$born.'" data-gender="'.S::h(($p->gender ?? '') ?: 'unknown')
             .'" data-age="'.S::h(implode(' ', AgeClass::keys($born,$year))).'" data-rating="'.$rating.'"'
-            .(isset($p->linkStatus) ? ' data-membership="'.S::h($p->membership_status).'" data-activity="'.($p->active?'active':'inactive')
+            .(isset($p->linkStatus) ? ' data-permit="'.S::h($p->permissionState??'').'" data-membership="'.S::h($p->membership_status).'" data-activity="'.($p->active?'active':'inactive')
                 .'" data-dsb="'.$p->linkStatus['dsb'].'" data-fide="'.$p->linkStatus['fide'].'"' : '')
             .($states ? ' data-openskill="'.(float)$states['openskill']['rating'].'" data-glicko2="'.(float)$states['glicko2']['rating'].'"' : '').'>';
     }

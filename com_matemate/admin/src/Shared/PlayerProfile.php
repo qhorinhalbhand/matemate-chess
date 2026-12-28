@@ -6,6 +6,8 @@ namespace MateMate\Component\MateMate\Administrator\Shared;
 use Joomla\CMS\Factory;
 use Joomla\CMS\Language\Text;
 
+require_once __DIR__.'/Membership.php';
+
 final class PlayerProfile
 {
     public const STATUS = ['unknown','member','guest','trial','former','other'];
@@ -24,7 +26,8 @@ final class PlayerProfile
         ] as $code=>$fields) {
             if (!$allow($code)) $data=array_diff_key($data,array_flip($fields));
         }
-        if (defined('JPATH_ROOT') && Membership::enabled()) unset($data['membership_status'],$data['joined_on'],$data['eligible_from']);
+        if (defined('JPATH_ROOT') && Membership::enabled()) unset($data['membership_status'],$data['joined_on'],$data['eligible_from'],$data['permit_status']);
+        if (Rights::central() && (!$allow('P05') || !$allow('P06'))) unset($data['permit_status'],$data['eligible_from']);
         // A year change could erase a private full date.
         if (!$allow('B05')) unset($data['birth_year']);
         if (!$id) $data['active'] ??= 1;
@@ -36,6 +39,10 @@ final class PlayerProfile
         if (isset($data['membership_status'])) {
             if (!in_array($data['membership_status'],self::STATUS,true)) throw new \DomainException('COM_MATEMATE_CATALOG_INVALID');
             $record->membership_status = $data['membership_status'];
+        }
+        if (isset($data['permit_status'])) {
+            if (!in_array($data['permit_status'],Membership::STATES,true)) throw new \DomainException('COM_MATEMATE_CATALOG_INVALID');
+            $record->permit_status=$data['permit_status'];
         }
         foreach (['joined_on','eligible_from'] as $field) {
             if (!isset($data[$field])) continue;
@@ -86,17 +93,31 @@ final class PlayerProfile
 
     public static function membershipRevision(object $p):string
     {
-        return hash('sha256',json_encode([(int)$p->id,$p->uuid??null,$p->membership_status??'unknown',$p->joined_on??null,$p->eligible_from??null]));
+        return hash('sha256',json_encode([(int)$p->id,$p->uuid??null,$p->membership_status??'unknown',$p->joined_on??null,$p->eligible_from??null,$p->permit_status??null]));
+    }
+
+    public static function permitSelect(?object $p=null,bool $bulk=false):string
+    {
+        $current=$bulk?'':Membership::legacy($p??(object)[])['permit'];
+        $html='<label>'.self::label('permit').'<select class="form-select" name="permit_status">';
+        if ($bulk) $html.='<option value="">'.Text::_('COM_MATEMATE_MEMBERS_KEEP').'</option>';
+        foreach (Membership::STATES as $v) {
+            $html.='<option value="'.$v.'"'.($current===$v?' selected':'').'>'.self::label('permit_'.$v).'</option>';
+        }
+        return $html.'</select></label>';
     }
 
     public static function membershipForm(array $players,object $user,string $hidden):string
     {
         $items='';
+        $permit=true;
         foreach($players as $p){
             if(!Rights::allows($user,'B07',['player'=>(int)$p->id])) continue;
+            $read=!Rights::central() || Rights::allows($user,'P05',['player'=>(int)$p->id]);
+            $permit=$permit && $read && (!Rights::central() || Rights::allows($user,'P06',['player'=>(int)$p->id]));
             $items.='<label class="d-block"><input type="checkbox" name="members['.(int)$p->id.']" value="'.self::membershipRevision($p).'"> '
                 .MateMateService::h($p->first_name.' '.$p->last_name).' · '.self::label($p->membership_status).' · '
-                .self::label('joined_on').' '.MateMateService::h($p->joined_on??'—').' · '.self::label('eligible_from').' '.MateMateService::h($p->eligible_from??'—').'</label>';
+                .self::label('joined_on').' '.MateMateService::h($p->joined_on??'—').($read?' · '.self::label('permit').' '.self::label('permit_'.Membership::legacy($p)['permit']):'').'</label>';
         }
         if(!$items) return '';
 
@@ -106,7 +127,7 @@ final class PlayerProfile
             .$hidden.'<div style="max-height:18rem;overflow:auto">'.$items.'</div><label>'.self::label('membership')
             .' <select name="membership_status"><option value="">'.Text::_('COM_MATEMATE_MEMBERS_KEEP').'</option>'.$options.'</select></label> '
             .'<label>'.self::label('joined_on').' <input type="date" name="joined_on"></label> '
-            .'<label>'.self::label('eligible_from').' <input type="date" name="eligible_from"></label> '
+            .($permit?self::permitSelect(null,true):'')
             .'<label><input type="checkbox" name="confirmed" required value="1"> '.Text::_('COM_MATEMATE_MEMBERS_CONFIRM').'</label> '
             .'<button class="btn btn-primary">'.Text::_('JSAVE').'</button></form></details>';
     }

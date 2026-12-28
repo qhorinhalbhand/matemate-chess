@@ -185,6 +185,9 @@ final class CatalogPanel
                     return self::download($source, $country);
                 case 'catalog_upload':
                     $upload = $input->files->get('catalog_file');
+                    if (in_array($upload['error']??null,[UPLOAD_ERR_INI_SIZE,UPLOAD_ERR_FORM_SIZE],true)) {
+                        throw new DomainException('COM_MATEMATE_CATALOG_UPLOAD_SIZE');
+                    }
                     $suffix = $source === 'dsb' ? 'csv' : 'xml';
                     if (!is_array($upload) || $upload['error'] !== UPLOAD_ERR_OK || !is_uploaded_file($upload['tmp_name'])
                         || !in_array(strtolower(pathinfo($upload['name'], PATHINFO_EXTENSION)), [$suffix, 'zip'], true)) {
@@ -222,7 +225,7 @@ final class CatalogPanel
             return self::t('OK');
         } catch (\Throwable $e) {
             $key = $e->getMessage();
-            throw new DomainException(in_array($key, ['COM_MATEMATE_CATALOG_INVALID','COM_MATEMATE_CATALOG_CONFLICT','COM_MATEMATE_CATALOG_DENIED',
+            throw new DomainException(in_array($key, ['COM_MATEMATE_CATALOG_UPLOAD_SIZE','COM_MATEMATE_CATALOG_INVALID','COM_MATEMATE_CATALOG_CONFLICT','COM_MATEMATE_CATALOG_DENIED',
                 'COM_MATEMATE_CATALOG_STAGE_COUNTRY','COM_MATEMATE_CATALOG_STAGE_XML','COM_MATEMATE_CATALOG_STAGE_ROWS',
                 'COM_MATEMATE_CATALOG_STAGE_ID','COM_MATEMATE_CATALOG_STAGE_DOWNLOAD','COM_MATEMATE_CATALOG_STAGE_UNPACK','COM_MATEMATE_CATALOG_STAGE_READ','COM_MATEMATE_CATALOG_STAGE_STORE'], true)
                 ? Text::_($key) : self::t('ERROR'));
@@ -350,6 +353,7 @@ final class CatalogPanel
         $html = '<details class="card p-3 mb-3"'.($open ? ' open' : '').'><summary>'.self::t('TITLE').'</summary>'
             .'<p>'.self::t('HELP').'</p>';
         if (Rights::allows($user,'B16')) {
+        $html.='<p>'.self::t('UPLOAD_SIZE').' '.MateMateService::h('upload_max_filesize='.ini_get('upload_max_filesize').', post_max_size='.ini_get('post_max_size')).'</p>';
         foreach (MateMateService::db()->setQuery('SELECT * FROM #__matemate_catalog_status')->loadObjectList() as $status) {
             $html .= '<p>'.MateMateService::h(strtoupper($status->source).' · '.$status->imported.' UTC · '.$status->entries.' '.$status->country)
                 .($status->skipped ? ' · '.self::t('SKIPPED').' '.(int)$status->skipped : '').'</p>';

@@ -1,0 +1,8 @@
+[data-cc-paint] {display:flex;flex-wrap:wrap;gap:.45rem;min-width:0;align-items:end}
+[data-cc-paint] label {min-width:0;flex:1 1 7rem}
+[data-cc-paint] input[type=color] {width:3rem;height:2.6rem;padding:.15rem}
+[data-cc-paint] .mm-swatches {display:flex;flex-wrap:wrap;gap:.5rem;flex-basis:100%;padding:.25rem}
+[data-cc-paint] button[data-preset] {background:var(--swatch);color:inherit;min-width:1.75rem;width:1.75rem;height:1.75rem;border-radius:.32rem;border:1px solid currentColor;padding:0}
+[data-cc-paint] button[data-preset][aria-pressed=true] {outline:2px solid currentColor;outline-offset:2px}
+[data-cc-paint] button[data-preset]:focus-visible {outline:3px dashed currentColor;outline-offset:3px}
+[data-cc-paint] button[data-cc-auto-color][aria-pressed=true] {text-decoration:underline;font-weight:bold}

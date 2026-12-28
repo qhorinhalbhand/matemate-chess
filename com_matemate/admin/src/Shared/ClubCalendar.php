@@ -348,7 +348,7 @@ final class ClubCalendar
         $links=$old['links']??[];
         if (self::can('H19')) $links=self::links($data['links']??[]);
         $color=self::clean($data['color']??$old['color']??self::colour(''));
-        self::check((bool)preg_match('/^#[a-fA-F0-9]{6}$/D',$color));
+        $color=self::customColour($color);
         $extra=['color'=>$color,'links'=>$links,'position'=>(int)($data['position']??0),'disabled'=>!empty($data['disabled'])];
         if (!empty($old['translate']) && $title===$old['title']) {
             $title=$db->setQuery('SELECT title FROM #__matemate_categories WHERE id='.$id)->loadResult();
@@ -393,7 +393,7 @@ final class ClubCalendar
         $team=array_search($teamCategory,$map['team']??[],true);
         if ($team!==false) {
             $ids[]=$teamCategory;
-            if (preg_match('/^u(10|12|14|16|18|20)$/iD',$team)) $ids[]=$map['audience']['youth']??0;
+            if (preg_match('/^u(8|10|12|14|16|18|20)$/iD',$team)) $ids[]=$map['audience']['youth']??0;
         }
         return array_values(array_filter($ids));
     }
