@@ -7,8 +7,11 @@ use Joomla\CMS\Router\Route;
 use Joomla\CMS\HTML\HTMLHelper;
 use MateMate\Component\MateMate\Administrator\Shared\MateMateService as S;
 
+require_once __DIR__.'/ClubForms.php';
+
 trait SquadForms
 {
+    use ClubForms;
     private function message(string $key): string
     {
         $labels=[
@@ -75,7 +78,7 @@ trait SquadForms
         $assets=Factory::getApplication()->getDocument()->getWebAssetManager();
         $assets->registerAndUseStyle('com_matemate.squads','com_matemate/squads.css',['version'=>'auto']);
         $assets->registerAndUseScript('com_matemate.squads','com_matemate/squads.js',['version'=>'auto'],['defer'=>true]);
-        return (new self())->page();
+        return (new self())->clubPage();
     }
 
     private function page(): string

@@ -18,7 +18,7 @@ function attempt114($data,$input,$allow=true){
     $db=new TestStorage();
     foreach (['rows'=>$data,'db'=>$db,'user'=>(object)['id'=>10],'stamp'=>'test','de'=>true] as $key=>$v)
         $ref->getProperty($key)->setValue($s,$v);
-    try {$s->apply($input+['entry'=>'4','stamp'=>'test']);}
+    try {$ref->getMethod('applyLeague')->invoke($s,$input+['entry'=>'4','stamp'=>'test']);}
     catch (\DomainException $ex){if ($allow) throw $ex;return [];}
     expect114($allow,'Unexpected success');
     return $db->saved[4];

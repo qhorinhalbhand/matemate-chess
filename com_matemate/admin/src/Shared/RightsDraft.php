@@ -110,7 +110,6 @@ final class RightsDraft
                 if (in_array($key,['team','season'],true) && $items===['']) continue;
                 if ($items) $row[$key]=$key==='omit'?$items:array_map('intval',$items);
             }
-            if ($base===9 && !isset($row['team'],$row['season'])) throw new \InvalidArgumentException();
             self::validateRow($row,$draft,$choices);
             unset($draft['removeLast']);
             if ($index===-1) $draft['bindings'][]=$row;

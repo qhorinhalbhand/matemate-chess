@@ -1,8 +1,8 @@
-# Rechte und Einstellungen in MateMate Chess 1.1.0 RC7
+# Rechte und Einstellungen in MateMate Chess 1.1.0 RC8
 
 ## Kassenwart und Mitgliederkartei ab RC7
 
-Die [vollständige Matrix](../com_matemate/admin/src/Shared/rights-1.1.tsv) enthält 239 Aufgaben für 16 Standardprofile. Die bisherigen Rollen 01 bis 15 behalten ihre Kennungen. Falls eine lokale Kopie bereits Kennung 16 verwendet, bleibt ihre bisherige Basisrolle in Kraft. Beim nächsten Entwurf verschiebt MateMate diese Kopie zusammen mit ihren Zuordnungen auf die nächste freie Kennung oberhalb von 16. Die Aktivierung erfordert unverändert Prüfung und Bestätigung.
+Die [vollständige Matrix](../com_matemate/admin/src/Shared/rights-1.1.tsv) enthält 246 Kennungen einschließlich zurückgestellter Aufgaben für 16 Standardprofile. Die bisherigen Rollen 01 bis 15 behalten ihre Kennungen. Falls eine lokale Kopie bereits Kennung 16 verwendet, bleibt ihre bisherige Basisrolle in Kraft. Beim nächsten Entwurf verschiebt MateMate diese Kopie zusammen mit ihren Zuordnungen auf die nächste freie Kennung oberhalb von 16. Die Aktivierung erfordert unverändert Prüfung und Bestätigung.
 
 ### Einrichtung und Kontrolle
 
@@ -27,11 +27,11 @@ P15 erlaubt den Export im Rahmen der Leserechte. P16 erlaubt das Entfernen sensi
 |---|---|---|
 | Spielleiter, Stellvertretung, Spielerverwalter | P01, P05, P07 | vereinsweit |
 | Jugendwart | P01, P05, P07, P09, P11 | Jugendbereich und ausdrücklich zugewiesene Spieler im selben Auftrag |
-| Mannschaftsführer | P01, P07 | Mannschaft und Saison aus demselben Auftrag, genehmigter wirksamer Kader. O03, bei Kontakt auch O09 erforderlich |
+| Mannschaftsführer | P01, P07 | Nur bei Altbeständen mit wirksamer Kaderfreigabe für dieselbe Mannschaft und Saison. O03 und bei Kontakt auch O09 erforderlich |
 | Trainer | P07 | ausdrücklich zugewiesene Spieler |
 | übrige Standardprofile | keine | auch keine Freigabe über allgemeine Spielerbearbeitung |
 
-Vorschlagslisten eines Mannschaftsführers erweitern sein Zugriffsrecht nicht. Vor der ersten Kaderfreigabe und nach Abschluss einer Meldung wird kein Kartei-Zugriff daraus abgeleitet. Zur Prüfung im Reiter Effektive Rechte jeweils die betreffende Person auswählen. Erziehungsberechtigte sind ein eigener Datenbereich.
+Die vereinfachte Spielerzuordnung ab RC8 erteilt keine Rechte auf die Mitgliederkartei. Die Auswahl zeigt nur Namen, DWZ und Aktivitätsstatus. Für zusätzliche inaktive Spieler ist B20 notwendig. Zur Prüfung im Reiter Effektive Rechte jeweils die betreffende Person auswählen. Erziehungsberechtigte sind ein eigener Datenbereich.
 
 ### Schutz vollständiger Sicherungen
 
@@ -41,21 +41,20 @@ M02 bis M07 verlangen zusätzlich alle globalen Leserechte P01, P03, P05, P07, P
 
 ## Kalender und Vorgaben ab RC6
 
-Die 15 Rollen und die Zuordnungen der Rechtematrix bleiben erhalten. F06 umfasst die Anzeige freigegebener Ausgangsstellungen für Chess960 und Eröffnungen. E18 bleibt für Chess960 zuständig. Für die Eröffnungswahl am Turnier gelten E19 und J05 im erlaubten Bereich mit Leserecht J01. Die Stammdatenrechte J02 bis J04 für Anlage, Änderung und Löschung werden dadurch nicht vergeben. Für unveröffentlichte Turniere C01 prüfen. Kalenderfarben folgen der Kategorienverwaltung, Serienänderungen den bestehenden Bearbeitungsrechten inklusive Jugendbereich. Die Hinweise im Backend erklären D13/B03 für die externe Suche und zusätzlich D14/D02 für die kombinierte Übernahme und Anmeldung.
+Die bisherigen Rollen und die Zuordnungen der Rechtematrix bleiben erhalten. F06 umfasst die Anzeige freigegebener Ausgangsstellungen für Chess960 und Eröffnungen. E18 bleibt für Chess960 zuständig. Für die Eröffnungswahl am Turnier gelten E19 und J05 im erlaubten Bereich mit Leserecht J01. Die Stammdatenrechte J02 bis J04 für Anlage, Änderung und Löschung werden dadurch nicht vergeben. Für unveröffentlichte Turniere C01 prüfen. Kalenderfarben folgen der Kategorienverwaltung, Serienänderungen den bestehenden Bearbeitungsrechten inklusive Jugendbereich. Die Hinweise im Backend erklären D13/B03 für die externe Suche und zusätzlich D14/D02 für die kombinierte Übernahme und Anmeldung.
 
 ## Schnelleinrichtung
 
 1. Als Komponentenadministrator unter Einstellungen → Benutzer & Rechte → Benutzerzuordnung das Konto suchen. Für eine ganze Joomla-Gruppe die Gruppenzuordnung wählen. Für den Spielleiter die Rolle Spielleiter wählen. Sie gilt vereinsweit. Ausnahmen bei Bedarf unter Erweiterte Einschränkungen wählen.
 2. Vorschau prüfen, Entwurf speichern und Auswirkungen vor Aktivierung prüfen. Änderungen für alle Konten bestätigen. Unter Effektive Rechte mit dem vorgesehenen Konto kontrollieren. Für den Jugendwart den Bereich Jugend bewusst auswählen.
-3. Als Spielleiter die Saisonmeldung der gewünschten Mannschaft öffnen. Unter Mannschaftsführung Spieler und optional das zugehörige Joomla-Konto ausdrücklich auswählen. Namen und Benutzernamen kontrollieren. Bei aktiver MateMate-Verwaltung die automatischen Mannschaftsrechte für jede Person separat anhaken. Kontakt nur mit Freigabe speichern.
-4. Für kürzere Vertretungen eine getrennte Ernennung nur mit Vertretung anlegen. Beginn und Ende gelten einschließlich in UTC innerhalb der Saison. Die ernennende Person braucht O02 und O03. Die Delegation ist auf ihre eigenen Mannschaftsaufgaben und das Profil Mannschaftsführer begrenzt. Ein Joomla-Veto bleibt wirksam. Die Ernennung gilt ohne weiteren Rollenentwurf. Mit dem Konto Mannschaft und Saison unter Effektive Rechte gemeinsam prüfen.
-5. Für Wechsel oder Korrektur die entsprechende Ernennung bestätigen und beenden, dann neu zuordnen. Das beendet beide Funktionen einer gemeinsamen Ernennung. Andere Ernennungen und manuelle Rechte bleiben erhalten. Offene Meldungen erlauben nur eindeutige Spieler-Konto-Paare. Es gibt keine Namensautomatik.
+3. Als Spielleiter bei **Vereinsmannschaften → Saisons** eine Saison anlegen. Unter **Mannschaften** die Saison und einen Namen eingeben, bei Bedarf die Joomla-Konten für Mannschaftsführung und Stellvertretung auswählen. Die Zuordnung gilt nach dem Speichern für diese Mannschaft in dieser Saison. Bei einem Wechsel das bisherige Konto ersetzen oder entfernen. Andere manuelle Aufträge und Gruppenrechte separat prüfen.
+4. Wer zunächst selbst eine Mannschaft anlegen soll, erhält die Rolle Mannschaftsführer mit O29. Dazu können Mannschaft und Saison im Auftrag beide leer bleiben. Den Entwurf aktivieren. Dann im Frontend unter **Meine Mannschaften** mit dem vorgesehenen Konto eine Mannschaft erstellen und die Zuordnung prüfen.
 
 ## Spielerkonten und Rücksicherung
 
-Unter Benutzer & Rechte → Spielerkonten das Joomla-Konto und das interne Profil auswählen, prüfen und bestätigen. Verknüpfungen gelten sofort, unabhängig von Rollenentwürfen. Sie erteilen keine Rechte. Für eine Korrektur die Verbindung lösen und neu anlegen. Die Ansicht zeigt Zeitpunkt und Bearbeiter für beide Schritte. Eine Person und ein Konto können jeweils nur einen Partner haben. Bei Konflikten auch die Ernennungen in offenen Saisonmeldungen prüfen. Deren Zuordnungen bleiben beim Lösen des allgemeinen Kontolinks erhalten.
+Unter Benutzer & Rechte → Spielerkonten das Joomla-Konto und das interne Profil auswählen, prüfen und bestätigen. Verknüpfungen gelten sofort, unabhängig von Rollenentwürfen. Sie erteilen keine Verwaltungsrechte. Kalendertermine mit „Nur Mannschaft“ setzen eine eindeutige aktive Verbindung in beide Richtungen, eine Zuordnung zur Mannschaft und das Leserecht für interne Termine voraus. Eine Führungsrolle allein genügt dafür nicht. Für eine Korrektur die Verbindung lösen und neu anlegen. Die Ansicht zeigt Zeitpunkt und Bearbeiter für beide Schritte. Eine Person und ein Konto können jeweils nur einen Partner haben. Bei Konflikten auch die Ernennungen in offenen Saisonmeldungen prüfen. Deren Zuordnungen bleiben beim Lösen des allgemeinen Kontolinks erhalten.
 
-Lokale Sicherungen enthalten die Verknüpfung samt Protokoll (`club_records`, Typ `account`) und die Ernennung in den Mannschaftsdaten (Meldung, `leaders`) mit Konten, Freigaben, Einschränkungen und Protokoll. Die Rücksicherung prüft die Kontoidentität aktiver Verknüpfungen und offener Ernennungen. Bei Änderungen verlangt sie die ausdrückliche Wiederherstellung von Einstellungen und Rechten durch den Komponentenadministrator. Dabei können ältere Ernennungen erneut gelten. Vorher und nachher prüfen. Kein portabler Transfer.
+Lokale Sicherungen enthalten die Verknüpfung samt Protokoll (`club_records`, Typ `account`) und die Ernennung in den Mannschaftsdaten (`entry` mit `captain`, `deputy` und `selfManaged`, bei früheren Ernennungen `leaders`) mit Konten, Freigaben, Einschränkungen und Protokoll. Die Rücksicherung prüft die Kontoidentität aktiver Verknüpfungen und offener Ernennungen. Bei Änderungen verlangt sie die ausdrückliche Wiederherstellung von Einstellungen und Rechten durch den Komponentenadministrator. Dabei können ältere Ernennungen erneut gelten. Vorher und nachher prüfen. Kein portabler Transfer.
 
 ## Abnahme vor dem Wechsel
 
@@ -86,20 +85,36 @@ Ein unter Jugendbereich neu angelegtes Turnier erhält die Vorgaben, sofern kein
 
 Die Prüfung der Matrix mit Testdoubles und die tatsächliche Abnahme mit getrennten Konten sind unterschiedliche Nachweise. Insbesondere externe Anmelderegeln und die fachlichen Voraussetzungen einer einzelnen Aktion separat prüfen.
 
-## Mannschaftsaufträge ab RC3
+## Mannschaftsaufträge ab RC8
 
-Die 28 Aufgaben O01 bis O28 sind in der unveränderten Werksmatrix wirksam. Im bisherigen Joomla-Modus bleiben sie Komponentenadministratoren vorbehalten. Ein vorhandener aktiver zentraler Rechtebestand verwendet die Aufgaben der jeweiligen Vorlage. Eine ausdrückliche Joomla-Verweigerung für die Organisation bleibt bei zentraler Verwaltung wirksam. Frontend-Aufträge brauchen keinen Backendzugang.
+| Aufgabe | Vorstand, Spielleitung und Stellvertretung | Mannschaftsführung |
+|---|---|---|
+| O01 Saison anlegen | Ja | Nein |
+| O02 Führung und Stellvertretung zuweisen | Alle | Nein |
+| O03 Mannschaft ansehen, O04 Spieler zuordnen | Alle | Eigene |
+| O09 freigegebene Kontakte aus Altbeständen, zusätzlich P07 | Alle | Eigene mit bisheriger Freigabe |
+| O10 Verfügbarkeit einsehen und erfassen | Alle | Eigene |
+| O29 Mannschaft anlegen | Ja | Ja, automatische Eigenzuordnung |
+| O30 Mannschaft bearbeiten und in andere Saison übernehmen | Alle | Eigene |
+| O31 Archivieren und wiederherstellen | Alle | Eigene |
+| O32 Archivierte Mannschaft nach Bestätigung endgültig löschen | Alle | Nein |
+| O33 Spieltermine anlegen, bearbeiten und entfernen | Alle | Eigene |
+| O34 Kalenderveröffentlichung festlegen | Alle | Eigene |
+| O35 Neuen Spielort beim Spieltermin speichern | Ja | Eigene Termine |
 
-1. Mannschaft und Saison anlegen. Unter Einstellungen → Benutzer & Rechte die Rolle Mannschaftsführer verwenden oder als eigene Vorlage kopieren. Eine Kopie übernimmt die beim Kopieren geltenden Abweichungen. Änderungen der gewählten Vorlage wirken nach Aktivierung für ihre Aufträge. Zum Beispiel O09 in der Vorlage abschalten, wenn alle Vertretungen ohne Kontakte arbeiten.
-2. Unter Benutzer- oder Gruppenzuordnung Namen suchen und die Vorlage auswählen. Genau eine Mannschaft und eine Saison je Auftrag wählen. Für eine zweite Mannschaft oder Saison einen weiteren Auftrag anlegen. Unter Ausnahmen einzelne Aufgaben zusätzlich sperren, etwa O28 für eine Vertretung ohne Druckrecht. Die Angabe eines Namens in den Mannschaftsdaten erteilt keine Rechte.
-3. Unter Effektive Rechte Konto, Mannschaft und Saison gemeinsam prüfen. Die Jugendzuordnung ergibt sich aus der Mannschaft. Die Auswahl Jugend allein dient zur Bereichsprüfung. Ein Jugendwart braucht den Auftrag für Jugend. Vorstand, Spielleiter und dessen Stellvertretung arbeiten vereinsweit. Der Vorstand darf O27 nicht ausüben.
-4. Auswirkungen prüfen und den Entwurf bestätigen. Im Frontend mit getrennten Konten testen. Bei einer anderen Mannschaft darf ein Auftrag weder O03 noch O09 freigeben. Vorgänge für Ersatzspieler immer aus dem eigenen Auftrag starten.
-5. Zum Entzug den Auftrag entfernen, Auswirkungen prüfen und aktivieren. Auch der letzte Auftrag kann ausdrücklich entfernt werden. Andere direkte oder über Gruppen geerbte Aufträge separat prüfen. Bei externem Entzug einer Gruppenmitgliedschaft die bereits geöffnete Seite erneut abrufen und das alte Formular absenden. Die erste Rechteprüfung je HTTP-Anfrage erneuert den Joomla-Rechtecache der Identität.
+Die Komponentenadministration erhält alle aktiven Aufgaben. Ohne aktivierte zentrale Rechteverwaltung bleiben Mannschaftsaufgaben ihr vorbehalten. Der Jugendwart benötigt den Bereich Jugend und arbeitet dort mit den Rechten der Spielleitung. Eine ausdrücklich verweigerte Joomla-Berechtigung für die Organisation bleibt wirksam. O35 erlaubt weder die Änderung noch die Löschung zentraler Spielorte.
+
+1. Für einen konkreten manuellen Auftrag Mannschaft und Saison gemeinsam wählen. Für eine zweite Mannschaft oder Saison einen weiteren Auftrag anlegen. Ohne beide Angaben entsteht kein Zugriff auf fremde Mannschaften. Eine Ausnahme wie O31 sperrt die betreffende Aufgabe in diesem Auftrag. Die automatisch erteilten Rechte bei Eigenanlage folgen dem wirksamen Auftrag. Die Spielleitung kann Konten auch direkt an der Mannschaft benennen.
+2. Unter Effektive Rechte Konto, Mannschaft und Saison gemeinsam prüfen. Die Jugendzuordnung ergibt sich aus der Mannschaft. Mit getrennten Frontendkonten kontrollieren, dass die eigene Mannschaft sichtbar ist und fremde Mannschaften geschützt sind. Ein Backendzugang ist dafür entbehrlich.
+3. Zum Entzug den Auftrag entfernen, Auswirkungen prüfen und aktivieren. Zusätzlich direkte Ernennungen, Gruppenmitgliedschaften und andere aktive Aufträge prüfen. Nach einem externen Gruppenwechsel muss auch ein zuvor geladenes Formular beim erneuten Absenden die aktuelle Berechtigung prüfen.
+
+Die früheren Ligaaufgaben O05 bis O08 und O11 bis O28 sind gesperrt. Die ursprünglichen Kennungen und Daten bleiben für Altbestände erhalten. Auch ein Rollenentwurf kann diese Funktionen nicht aktivieren.
 
 ### Prüffälle
 
-- `tests/team-rights.php` prüft die 16 Profile über 28 Aufgaben, fremde Bereiche, fehlende Geltungsbereiche, Gastzugriff, getrennte Aufträge und Widerruf. `tests/rights-panel.php` prüft Kopie, Aktivierung und letzten Widerruf mit Testdoubles.
-- `tests/integration/role-scenarios.py` und die zugehörige PHP-Hilfe sind für die isolierte Joomla-Installation in CI vorgesehen. Dort wird eine Mannschaftsführervorlage kopiert, O09 entfernt und O28 im Gruppenauftrag ausgenommen. Ein mobiles Frontendkonto speichert eine Verfügbarkeit. Nach externem Gruppenwechsel muss derselbe Browser beim erneuten Absenden scheitern und die gespeicherte Verfügbarkeit unverändert bleiben. Die Ausführung ist anhand des betreffenden CI-Laufs nachzuweisen.
+- `tests/squads118.php` prüft Eigenanlage, fremde Mannschaften, Spielplan, Sichtbarkeit, Spieler, Verfügbarkeit, Übernahme und Archivierung mit SQLite.
+- `tests/team-rights.php` prüft die 16 Profile über 35 Kennungen, fremde Bereiche, fehlende Geltungsbereiche, Gastzugriff, getrennte Aufträge und Widerruf. `tests/rights-panel.php` prüft Kopie, Aktivierung und letzten Widerruf mit Testdoubles.
+- `tests/integration/role-scenarios.py` und die zugehörige PHP-Hilfe sind für die isolierte Joomla-Installation in CI vorgesehen. Dort wird eine Mannschaftsführervorlage kopiert, O09 entfernt und O31 im Gruppenauftrag ausgenommen. Ein mobiles Frontendkonto speichert eine Verfügbarkeit. Bei parallelen Änderungen darf nur ein Auftrag auf demselben Datenstand erfolgreich sein. Nach Neuladen können beide Termine bearbeitet werden. Nach externem Gruppenwechsel muss derselbe Browser beim erneuten Absenden scheitern und die gespeicherte Verfügbarkeit unverändert bleiben. Die Ausführung ist anhand des betreffenden CI-Laufs nachzuweisen.
 
 ## Vor-Ort-Anmeldung ab RC5
 

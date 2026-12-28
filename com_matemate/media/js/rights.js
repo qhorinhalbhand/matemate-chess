@@ -14,7 +14,7 @@
                     wrap.hidden = !retained && !(role.value && (key === 'omit' || visible.includes(key)));
                     if (field) {
                         field.disabled = wrap.hidden;
-                        if (['season','team'].includes(key)) field.required = visible.includes(key);
+                        if (['season','team'].includes(key)) field.required = false;
                     }
                 }
             };

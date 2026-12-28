@@ -128,3 +128,12 @@
 .mm-members :is(label,fieldset) {max-width:100%;min-width:0;overflow-wrap:anywhere}
 .mm-members fieldset {border:1px solid var(--border-color,#888);border-radius:.5rem;padding:1rem}
 .mm-members legend {float:none;width:auto;font-size:1.1rem;font-weight:bold}
+
+.matemate-tournament-overview .mm-tournament-scroll {max-width:100%; overflow-x:auto}
+.matemate-tournament-overview .mm-tournament-list {table-layout:auto; min-width:44rem}
+.matemate-tournament-overview .mm-tournament-list :is(td,th):first-child {min-width:9rem; overflow-wrap:anywhere}
+.matemate-tournament-overview .mm-tournament-list :is(td,th):nth-child(2) {min-width:7rem}
+.matemate-tournament-overview .mm-tournament-list :is(td,th):nth-child(3) {min-width:9rem}
+.matemate-tournament-overview .mm-tournament-list :is(td,th):nth-child(n+4),
+.matemate-tournament-overview .mm-tournament-list .btn {white-space:nowrap; word-break:normal; overflow-wrap:normal}
+.matemate-tournament-overview .mm-tournament-list :is(td,th):last-child {min-width:5.5rem}

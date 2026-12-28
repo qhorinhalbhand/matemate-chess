@@ -8,11 +8,24 @@ namespace Joomla\CMS\Language {
         }
     }
 }
+namespace Joomla\CMS\Router {
+    class Route {public static function _($url,$xhtml=false) {return $url;}}
+}
 namespace {
     use MateMate\Component\MateMate\Administrator\Shared\PlayingDays as Plan;
     use MateMate\Component\MateMate\Administrator\Shared\Schedule as Editor;
     define('_JEXEC',1);
     require __DIR__.'/../com_matemate/admin/src/Shared/MateMateService.php';
+    if (($argv[1]??'')==='overview') {
+        require __DIR__.'/../com_matemate/admin/src/Service/AdminRenderer.php';
+        $renderer=new MateMate\Component\MateMate\Administrator\Service\AdminRenderer();
+        $row=['id'=>1,'event_date'=>'2027-01-08','format'=>'single_swiss','rating_mode'=>'unrated','archived'=>0,'title'=>str_repeat('GrandPrix',16)];
+        echo (new ReflectionMethod($renderer,'tournamentTable'))->invoke($renderer,[
+            (object)($row+['status'=>'completed','published'=>1]),
+            (object)($row+['status'=>'planned','published'=>0])
+        ]);
+        exit;
+    }
     if (($argv[1]??'')==='prizes') {
         require __DIR__.'/../com_matemate/admin/src/Service/AdminRenderer.php';
         $renderer=new MateMate\Component\MateMate\Administrator\Service\AdminRenderer();
@@ -25,6 +38,45 @@ namespace {
         try {$fn();} catch (InvalidArgumentException $expected) {return;}
         throw new RuntimeException('Invalid schedule accepted');
     }
+    if (($argv[1]??'')==='roundtrip') {
+        $record=Plan::validate('2027-01-08',stream_get_contents(STDIN));
+        echo Plan::fields((object)($record+['format'=>'single_swiss','status'=>'planned','rounds'=>6]));
+        exit;
+    }
+    foreach ([
+        ['2027-01-08','19:15',270,'2027-01-08 23:45'],
+        ['2027-01-08','19:15',285,'2027-01-09 00:00'],
+        ['2027-01-08','19:15',300,'2027-01-09 00:15'],
+        ['2027-01-08','19:00',420,'2027-01-09 02:00'],
+        ['2027-12-31','23:30',90,'2028-01-01 01:00'],
+        ['2027-03-28','01:30',90,'2027-03-28 04:00'],
+        ['2027-10-31','01:30',150,'2027-10-31 03:00']
+    ] as [$date,$time,$minutes,$expected]) {
+        $input=['date'=>$date,'times'=>[$time],'durations'=>[$minutes]];
+        $record=(object)(Plan::validate($date,json_encode(['days'=>[$input]]))+['id'=>9,'status'=>'planned','format'=>'single_swiss','rounds'=>1,'title'=>'Night']);
+        $day=Editor::read($record)[0];
+        verify(($day['durations']??[])===[$minutes],'persist round duration');
+        $end=Editor::roundEnd($day,0);
+        verify($end->format('Y-m-d H:i')===$expected,'calendar end '.$expected);
+        verify(str_contains(Plan::summary($record),substr($expected,11)),'summary end');
+        $ics=Editor::calendar($record,1,fn($n)=>'Round '.$n,'Europe/Berlin');
+        verify(str_contains($ics,'DTEND:'.gmdate('Ymd\THis\Z',$end->getTimestamp())),'ICS end');
+        $copy=$day;
+        $copy['durations'][0]++;
+        reject(fn()=>Editor::protect([$day],[$copy],[1=>'started']));
+    }
+    $registration=(object)['event_date'=>'2027-03-28','event_time'=>'01:30','registration_minutes'=>90];
+    verify(\MateMate\Component\MateMate\Administrator\Shared\EventDetails::start($registration)->format('H:i')==='04:00','registration DST');
+    foreach (['2027-03-28','2027-10-31'] as $date) {
+        reject(fn()=>Plan::validate($date,json_encode(['days'=>[['date'=>$date,'times'=>['02:15']]]])));
+    }
+    foreach ([-1,0,1441,'90',true,1.5] as $len) {
+        reject(fn()=>Plan::validate($date,json_encode(['days'=>[['date'=>$date,'times'=>['10:00'],'durations'=>[$len]]]])));
+    }
+    reject(fn()=>Plan::validate('2027-01-08',json_encode(['days'=>[
+        ['date'=>'2027-01-08','times'=>['19:15'],'durations'=>[300]],
+        ['date'=>'2027-01-09','times'=>['00:05']]
+    ]])));
     $start='2027-01-15';
     $rc2="15-01-2027 2 09:00 -\n16-01-2027 3 10:00\n17-01-2027 2";
     $t=(object)(['status'=>'planned','format'=>'single_swiss','rounds'=>6,'event_date'=>$start]+Plan::validate($start,$rc2));

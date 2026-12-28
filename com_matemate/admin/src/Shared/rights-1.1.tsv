@@ -221,6 +221,13 @@ O25	Mannschaften	Nachmeldungen genehmigen	+	+	+	+	J	-	-	-	-	-	-	-	-	-	-	-
 O26	Mannschaften	Einsatzberechtigungen prüfen	+	+	+	+	J	-	-	-	T	-	-	-	-	-	-	-
 O27	Mannschaften	Regelkonflikte administrativ freigeben	+	-	+	+	J	-	-	-	-	-	-	-	-	-	-	-
 O28	Mannschaften	Mannschaftsunterlagen drucken	+	+	+	+	J	-	-	-	T	-	-	-	-	-	-	-
+O29	Mannschaften	Mannschaft anlegen	+	+	+	+	J	-	-	-	+	-	-	-	-	-	-	-
+O30	Mannschaften	Mannschaft bearbeiten und übernehmen	+	+	+	+	J	-	-	-	T	-	-	-	-	-	-	-
+O31	Mannschaften	Archivieren und wiederherstellen	+	+	+	+	J	-	-	-	T	-	-	-	-	-	-	-
+O32	Mannschaften	Mannschaft löschen	+	+	+	+	J	-	-	-	-	-	-	-	-	-	-	-
+O33	Mannschaften	Spieltermine verwalten	+	+	+	+	J	-	-	-	T	-	-	-	-	-	-	-
+O34	Mannschaften	Kalenderveröffentlichung	+	+	+	+	J	-	-	-	T	-	-	-	-	-	-	-
+O35	Mannschaften	Spielort hinzufügen	+	+	+	+	J	-	-	-	T	-	-	-	-	-	-	-
 P01	Mitglieder	Mitgliedschaft lesen	+	+	+	+	J	-	-	-	T	-	-	-	+	-	-	+
 P02	Mitglieder	Mitgliedschaft bearbeiten	+	+	-	-	-	-	-	-	-	-	-	-	-	-	-	+
 P03	Mitglieder	Mitgliedschaftshistorie lesen	+	+	-	-	-	-	-	-	-	-	-	-	-	-	-	+

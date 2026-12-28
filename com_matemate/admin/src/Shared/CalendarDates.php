@@ -27,7 +27,7 @@ final class CalendarDates
 
     public static function zone(): Zone
     {
-        $zone=class_exists(ComponentHelper::class)?ComponentHelper::getParams('com_matemate')->get('calendar_timezone'):'';
+        $zone=class_exists(ComponentHelper::class)?ComponentHelper::getParams('com_matemate')->get('calendar_timezone','Europe/Berlin'):'';
         static $zones;
         $zones??=Zone::listIdentifiers(Zone::ALL_WITH_BC);
         return new Zone(in_array($zone,$zones,true)?$zone:'Europe/Berlin');
@@ -104,14 +104,19 @@ final class CalendarDates
             $lines[]='STATUS:'.match($status){'cancelled'=>'CANCELLED','tentative'=>'TENTATIVE',default=>'CONFIRMED'};
             $lines[]='SUMMARY:'.self::escape(($status==='moved'?($e['caption']??'').' · ':'').$e['title']);
             $lines[]='LOCATION:'.self::escape($e['location']);
-            $lines[]='DESCRIPTION:'.self::escape($e['description']);
+            $description=$e['description'];
+            if (($e['kind']??'')==='match') {
+                if (!empty($e['unknownTime'])) $description.="\n".\Joomla\CMS\Language\Text::_('COM_MATEMATE_CC_TIME_OPEN');
+                foreach ($e['links'] as $link) $description.="\n".$link['label'].' '.$link['url'];
+            }
+            $lines[]='DESCRIPTION:'.self::escape($description);
             if ($e['time']==='') {
                 $lines[]='DTSTART;VALUE=DATE:'.str_replace('-','',$e['start']);
                 $lines[]='DTEND;VALUE=DATE:'.self::local($e['end'])->modify('+1 day')->format('Ymd');
             } else {
                 $lines[]='DTSTART:'.self::local($e['start'],$e['time'])->setTimezone($utc)->format('Ymd\THis\Z');
                 if ($e['until'] || $e['end']!==$e['start']) {
-                    $end=self::local($e['end'],$e['until']);
+                    $end=isset($e['end_stamp'])?new Date('@'.$e['end_stamp']):self::local($e['end'],$e['until']);
                     if (!$e['until']) $end=$end->modify('+1 day');
                     $lines[]='DTEND:'.$end->setTimezone($utc)->format('Ymd\THis\Z');
                 }

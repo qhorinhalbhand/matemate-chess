@@ -1,0 +1,360 @@
+<?php
+namespace MateMate\Component\MateMate\Administrator\Shared;
+\defined('_JEXEC') or die;
+
+/** The public club workflow. League operations have no route from this dispatcher. */
+trait SquadWorkspace
+{
+    private function value(array $data,string $key,int $limit=190,string $default=''): string
+    {
+        $raw=$data[$key]??$default;
+        $this->check(is_string($raw) || is_int($raw));
+        $s=trim((string)$raw);
+        $this->check(mb_strlen($s)<=$limit && !preg_match('/[\x00-\x08\x0b\x0c\x0e-\x1f<>]/',$s));
+        return $s;
+    }
+
+    private function number(array $data,string $key,int $max=2147483647): int
+    {
+        $v=$this->value($data,$key,10);
+        $this->check($v==='' || (ctype_digit($v) && (int)$v<=$max));
+        return (int)$v;
+    }
+
+    private function webLinks(mixed $links): array
+    {
+        $this->check(is_array($links));
+        $out=[];
+        foreach ($links as $item) {
+            $this->check(is_array($item));
+            $label=$this->value($item,'label');
+            $url=$this->value($item,'url',2048);
+            if ($url==='' && $label==='') continue;
+            $this->check($label!=='' && preg_match('~^https://~i',$url) && filter_var($url,FILTER_VALIDATE_URL)
+                && !isset(parse_url($url)['user']),'link');
+            $out[]=compact('label','url')+['season'=>''];
+        }
+        return $out;
+    }
+
+    private function canPublishNew(): bool
+    {
+        if ($this->can('O34') || $this->youthGrant('O34')) return true;
+        if (!$this->can('O29')) return false;
+        // Preview the same restricted appointment that is checked again after insertion.
+        $scope=['team'=>PHP_INT_MAX,'season'=>PHP_INT_MAX];
+        $bindings=Rights::bindings()??[];
+        $bindings[]=['role'=>9,'user'=>(int)$this->user->id,'selfManaged'=>true,'automatic'=>true,
+            'team'=>[PHP_INT_MAX],'season'=>[PHP_INT_MAX]];
+        return (bool)Rights::sources($this->user,'O34',$scope,$bindings);
+    }
+
+    private function leaders(): array
+    {
+        return array_column($this->db->setQuery('SELECT id,name FROM #__users WHERE block=0 ORDER BY name,id')->loadAssocList(),'name','id');
+    }
+
+    private function choices(array $e): array
+    {
+        $this->demand('O04',$e);
+        $inactive=$this->can('B20');
+        $list=[];
+        $sql='SELECT id,first_name,last_name,dwz,active FROM #__matemate_players ORDER BY dwz DESC,last_name,first_name,id';
+        foreach ($this->db->setQuery($sql)->loadAssocList() as $p) {
+            $id=(int)$p['id'];
+            if (!$p['active'] && !$inactive && !isset($e['roster'][$id])) continue;
+            $list[$id]=['name'=>trim($p['first_name'].' '.$p['last_name']),'active'=>(bool)$p['active'],'dwz'=>(int)$p['dwz']];
+        }
+        return $list;
+    }
+
+    private function clubEntries(): array
+    {
+        $entries=[];
+        foreach ($this->rows['entry']??[] as $id=>$row) {
+            if (!$this->can('O03',$row)) continue;
+            $team=$this->get('team',$row['team']);
+            if (empty($row['simple'])) {
+                $row['title']=$row['clubTitle']??$team['title'];
+                foreach ($row['leaders']??[] as $l) {
+                    if (!empty($l['revoked']) || $l['start']>gmdate('Y-m-d') || $l['end']<gmdate('Y-m-d')) continue;
+                    foreach (['captain','deputy'] as $role) $row[$role]=$l['accounts'][$role]??0;
+                }
+            }
+            $row+=['youth'=>(int)$team['youth'],'archived'=>$row['stage']==='closed','captain'=>0,'deputy'=>0,
+                'competition'=>'','clock'=>'','time'=>'','boards'=>0,'venue'=>0,'category'=>0,'description'=>'',
+                'visibility'=>'none','colour'=>'','links'=>[],'roster'=>[]];
+            foreach ($row['roster'] as &$player) $player+=['role'=>'','order'=>0,'dwz'=>0,'name'=>''];
+            unset($player);
+            $entries[$id]=$row;
+        }
+        return $entries;
+    }
+
+    private function clubMatches(array $e): array
+    {
+        $out=[];
+        foreach ($this->rows['fixture']??[] as $id=>$m) {
+            if ($m['entry']!==$e['id']) continue;
+            if (($m['visibility']??'')==='draft') $m['visibility']='none';
+            $m['state']=match($m['state']){'draft'=>'planned','nominated'=>'confirmed',default=>$m['state']};
+            $out[$id]=$m+['meet'=>$m['meeting']??'','meettime'=>$m['meetTime']??'','place'=>$m['location']??'',
+                'internal'=>$m['notes']??'','public'=>'','calendar'=>0,'clock'=>'','colour'=>'','room'=>'','round'=>'',
+                'time'=>'','travel'=>'','visibility'=>'','duration'=>0,'away'=>0,'venue'=>0,'links'=>[],'snapshot'=>'','available'=>[]];
+        }
+        uasort($out,fn($a,$b)=>[$a['date'],$a['time'],$a['id']]<=>[$b['date'],$b['time'],$b['id']]);
+        return $out;
+    }
+
+    public function apply(array $in): int
+    {
+        $this->check(hash_equals($this->stamp,$this->value($in,'stamp')),'stale');
+        $op=$this->value($in,'action113');
+        $id=$this->number($in,'entry');
+        if ($op==='season') {
+            $data=['action113'=>'season','stamp'=>$this->stamp];
+            foreach (['title','year','start','end','edit'] as $key) $data[$key]=$this->value($in,$key);
+            return $this->applyLeague($data);
+        }
+        $this->check(in_array($op,['squad','members','schedule','availability','archive','restore','delete','copy'],true),'denied');
+        if (in_array($op,['squad','members','schedule'],true)) $this->check($this->number($in,'complete')===1);
+        $e=$id?($this->clubEntries()[$id]??[]):[];
+        $this->check($e || (!$id && $op==='squad'),'denied');
+        if ($op==='copy') return $this->carry($e,$in);
+        if ($op==='delete') {
+            $this->demand('O32',$e);
+            $this->check($e['archived'] && $this->number($in,'confirm')===1 && $e['stage']!=='closed');
+            foreach ($this->clubMatches($e) as $m) $this->removeFixture($m);
+            $this->db->setQuery('DELETE FROM '.self::TABLE." WHERE kind='entry' AND id=".$id)->execute();
+            return 0;
+        }
+        if ($op==='archive' || $op==='restore') {
+            $this->demand('O31',$e);
+            $this->check($e['archived']===($op==='restore') && $e['stage']!=='closed');
+            $e['archived']=$op==='archive';
+        } else {
+            $this->check(empty($e['archived']),'closed');
+            if ($op==='squad') $e=$this->settings118($e,$in);
+            if ($op==='members') return $this->members118($e,$in);
+            if ($op==='schedule') return $this->schedule118($e,$in);
+            if ($op==='availability') {
+                $this->demand('O10',$e);
+                $mid=$this->number($in,'fixture');
+                $m=$this->get('fixture',$mid);
+                $this->check($m['entry']===$id && $m['state']!=='cancelled' && is_array($in['available']??null));
+                foreach ($in['available'] as $pid=>$value) {
+                    $this->check(isset($e['roster'][$pid]) && in_array($value,[0,1,2,3,'0','1','2','3'],true));
+                    $m['available'][$pid]=(int)$value;
+                }
+                $this->save('fixture',$m,$op);
+                return $id;
+            }
+        }
+        $result=$this->save('entry',$e,$op);
+        if ($id) foreach ($this->clubMatches($e) as $m) $this->publishMatch($e,$m);
+        return $result;
+    }
+
+    private function checkFields(array $data,bool $match): void
+    {
+        foreach ($match?['time','meettime']:['time'] as $key) {
+            $this->check($data[$key]==='' || preg_match('/^(?:[01]\d|2[0-3]):[0-5]\d$/D',$data[$key]));
+        }
+        $this->check($data['colour']==='' || preg_match('/^#[a-fA-F0-9]{6}$/D',$data['colour']));
+        $this->check(($match && $data['visibility']==='') || in_array($data['visibility'],['public','registered','team','none'],true));
+    }
+
+    private function settings118(array $old,array $in): array
+    {
+        $season=$old['season']??$this->number($in,'season');
+        $this->get('season',$season);
+        $youth=$old['youth']??$this->number($in,'youth',1);
+        if ($old) {
+            $this->demand('O30',$old);
+            $this->check(!isset($in['season']) || $this->number($in,'season')===$season);
+            $this->check(!isset($in['youth']) || $this->number($in,'youth')===$youth);
+        } else {
+            $this->check($youth?($this->youthGrant('O29') && $this->youthGrant('O01')):$this->can('O29'),'denied');
+        }
+        $e=compact('season','youth')+$old+['stage'=>'active','versions'=>[],'roster'=>[],'archived'=>false,
+            'simple'=>true,'captain'=>0,'deputy'=>0,'category'=>0,'venue'=>0,'visibility'=>'none'];
+        foreach (['title','competition','clock','time','colour'] as $key) $e[$key]=$this->value($in,$key);
+        $this->check($e['title']!=='');
+        if (empty($e['simple'])) $e['clubTitle']=$e['title'];
+        $e['description']=$this->value($in,'description',5000);
+        $e['boards']=$this->number($in,'boards',100);
+        $e['links']=$this->webLinks($in['links']??[]);
+        $e['venue']=$this->number($in,'venue');
+        if ($e['venue'] && $e['venue']!==($old['venue']??0)) {
+            $this->demand('I01');
+            Venues::resolve(['mode'=>'saved','id'=>$e['venue']]);
+        }
+        $e['category']=$this->number($in,'category');
+        if ($e['category'] && $e['category']!==($old['category']??0)) $this->check(isset(ClubCalendar::teamCategories()[$e['category']]));
+        $e['visibility']=$this->value($in,'visibility',12,$e['visibility']);
+        $this->checkFields($e,false);
+        $manager=$old?$this->can('O02',$old):($youth?$this->youthGrant('O02'):$this->can('O02'));
+        foreach (['captain','deputy'] as $role) {
+            if (!isset($in[$role])) continue;
+            $uid=$this->number($in,$role);
+            if ($uid===$e[$role]) continue;
+            $this->check($manager && (!$uid || isset($this->leaders()[$uid])),'denied');
+            $e[$role]=$uid;
+            $e['simple']=true;
+            $e['selfManaged']=false;
+        }
+        if (!$old) {
+            if (!$manager) {
+                $e['captain']=(int)$this->user->id;
+                $e['selfManaged']=true;
+            }
+            $e['team']=$this->save('team',['title'=>$e['title'],'youth'=>$youth,'number'=>1,'age'=>0,'links'=>[]],'squad');
+            if (!$manager) $this->refreshGrants($e);
+        }
+        $this->check(!$e['captain'] || $e['captain']!==$e['deputy']);
+        if ($e['visibility']!==($old['visibility']??'none')) $this->demand('O34',$e);
+        return $e;
+    }
+
+    /** Test derived permissions against the pending appointment under the same write lock. */
+    private function refreshGrants(array $e): void
+    {
+        $rows=[];
+        foreach ([...array_values($this->rows['entry']??[]),$e] as $entry)
+            $rows[]=['kind'=>'entry','payload'=>json_encode($entry,JSON_THROW_ON_ERROR)];
+        Rights::clearAppointments($rows);
+    }
+
+    private function members118(array $e,array $in): int
+    {
+        $choices=$this->choices($e);
+        foreach (['players','role','order'] as $key) $this->check(is_array($in[$key]??[]));
+        $roster=[];
+        foreach ($in['players']??[] as $pid) {
+            $this->check((is_string($pid) || is_int($pid)) && isset($choices[$pid]) && !isset($roster[$pid]));
+            $role=$this->value($in['role']??[],(string)$pid);
+            $this->check(in_array($role,['','regular','reserve'],true));
+            $order=$this->number($in['order']??[],(string)$pid);
+            $roster[$pid]=compact('role','order')+$choices[$pid];
+        }
+        uasort($roster,fn($a,$b)=>($a['order']?:PHP_INT_MAX)<=>($b['order']?:PHP_INT_MAX));
+        $e['roster']=$roster;
+        return $this->save('entry',$e,'members');
+    }
+
+    private function carry(array $old,array $in): int
+    {
+        $this->demand('O30',$old);
+        $this->demand('O29',$old);
+        $season=$this->number($in,'season');
+        $this->get('season',$season);
+        foreach ($this->rows['entry'] as $row) $this->check($row['team']!==$old['team'] || $row['season']!==$season,'duplicate');
+        $copy=$in['copy']??[];
+        $this->check(is_array($copy));
+        $e=['team'=>$old['team'],'season'=>$season,'youth'=>$old['youth'],'stage'=>'active','simple'=>true,
+            'archived'=>false,'versions'=>[],'category'=>$old['category'],'boards'=>$old['boards']];
+        foreach (['title'=>'','captain'=>0,'deputy'=>0,'venue'=>0,'clock'=>'','time'=>'','competition'=>'','colour'=>'',
+            'roster'=>[],'links'=>[],'description'=>'','visibility'=>'none'] as $key=>$default) {
+            $e[$key]=!empty($copy[$key])?$old[$key]:$default;
+        }
+        if (!$this->can('O02',$old)) {
+            $e['captain']=(int)$this->user->id;
+            $e['deputy']=0;
+            $e['selfManaged']=true;
+        }
+        if ($e['roster']) $this->demand('O04',$old);
+        if ($e['visibility']!=='none') $this->demand('O34',$old);
+        $e['title']=$this->value($in,'title')?:$e['title'];
+        $this->check($e['title']!=='');
+        return $this->save('entry',$e,'copy');
+    }
+
+    private function schedule118(array $e,array $in): int
+    {
+        $this->demand('O33',$e);
+        $this->check(is_array($in['matches']??[]));
+        $existing=$this->clubMatches($e);
+        foreach ($in['matches']??[] as $row) {
+            $this->check(is_array($row));
+            $id=$this->number($row,'id');
+            $this->check(!$id || isset($existing[$id]));
+            $old=$existing[$id]??[];
+            unset($existing[$id]);
+            if (!empty($row['remove'])) {
+                if ($id) $this->removeFixture($old);
+                continue;
+            }
+            $m=['entry'=>$e['id']]+$old+['available'=>[],'calendar'=>0];
+            foreach (['title','round','date','meet','meettime','room','place','clock','colour'] as $key) $m[$key]=$this->value($row,$key);
+            if (!$id && !$m['title'] && !$m['date']) continue;
+            $this->check($m['title']!=='');
+            $this->day($m['date']);
+            $m['time']=$this->value($row,'time',5,$old['time']??$e['time']);
+            $m['state']=$this->value($row,'state',16,$old['state']??'planned');
+            $this->check(in_array($m['state'],['planned','confirmed','postponed','cancelled'],true));
+            $m['visibility']=$this->value($row,'visibility',12,$old['visibility']??'');
+            if ($m['visibility']!==($old['visibility']??'')) $this->demand('O34',$e);
+            $this->checkFields($m,true);
+            $m['duration']=$this->number($row,'duration',1440);
+            $m['away']=$this->number($row,'away',1);
+            $m['links']=$this->webLinks($row['links']??[]);
+            foreach (['travel','internal','public'] as $key) $m[$key]=$this->value($row,$key,4000);
+            $venue=$this->number($row,'venue');
+            if ($name=$this->value($row,'newvenue')) {
+                $this->demand('O35',$e);
+                $venue=Venues::save(0,['name'=>$name,'active'=>'1']);
+            }
+            if ($m['place']!=='') $venue=0;
+            elseif (!$venue && !$m['away'] && !$id) $venue=$e['venue'];
+            if ($venue) $this->demand('I01');
+            $m['venue']=$venue;
+            $m['snapshot']=!$venue?'':($venue===($old['venue']??0)?$old['snapshot']:Venues::resolve(['mode'=>'saved','id'=>$venue]));
+            if ($id && ($old['date']!==$m['date'] || $old['time']!==$m['time'])) {
+                $m['previous'][]=array_intersect_key($old,array_flip(['date','time','available']));
+                $m['available']=[];
+            }
+            $m['id']=$this->save('fixture',$m,'schedule');
+            $this->publishMatch($e,$m);
+        }
+        return $e['id'];
+    }
+
+    private function removeFixture(array $m): void
+    {
+        $id=(int)$m['id'];
+        $this->db->setQuery("DELETE FROM #__matemate_calendar WHERE source_key='match:$id'")->execute();
+        $this->db->setQuery('DELETE FROM '.self::TABLE." WHERE kind='fixture' AND id=$id")->execute();
+    }
+
+    private array $fixtureCategories=[];
+
+    private function publishMatch(array $e,array $m): void
+    {
+        $visibility=$e['archived']?'none':($m['visibility']?:$e['visibility']);
+        if ($visibility==='none' && !$m['calendar']) return;
+        $date=$m['date'];
+        $end=$date;
+        $until='';
+        if ($m['time']!=='' && $m['duration']) {
+            $finish=CalendarDates::local($date,$m['time'])->add(new \DateInterval('PT'.$m['duration'].'M'));
+            $end=$finish->format('Y-m-d');
+            $until=$finish->format('H:i');
+        }
+        $info=implode(' · ',array_filter([$e['competition'],$m['round']!==''?$this->t('Runde ','Round ').$m['round']:'',
+            $m['away']?$this->t('Auswärtsspiel','Away'):$this->t('Heimspiel','Home')]));
+        $categories=$this->fixtureCategories[$e['category']]??=ClubCalendar::fixtureCategories($e['category']);
+        $calendar=ClubCalendar::projectFixture($m['id'],$m['calendar'],$categories,[
+            'title'=>$e['title'].' – '.$m['title'],'description'=>trim($info."\n".$m['public']),
+            'visibility'=>$visibility==='none'?'draft':$visibility,'season'=>$this->get('season',$e['season'])['title'],
+            'links'=>[...array_values($e['links']),...array_values($m['links'])],
+            'location'=>$m['place'],'room'=>$m['room'],'snapshot'=>$m['snapshot'],'youth'=>(bool)$e['youth'],
+            'status'=>match($m['state']){'planned'=>'tentative','postponed'=>'moved',default=>$m['state']},
+            'color'=>$m['colour']?:$e['colour'],'start'=>$date,'end'=>$end,'time'=>$m['time'],'until'=>$until
+        ]);
+        if ($m['calendar']!==$calendar) {
+            $m['calendar']=$calendar;
+            $m['rev']=($m['rev']??0)+1;
+            $this->save('fixture',$m,'calendar');
+        }
+    }
+}

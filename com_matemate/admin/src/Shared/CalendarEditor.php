@@ -13,14 +13,30 @@ use MateMate\Component\MateMate\Administrator\Shared\CalendarDates as D;
 
 trait CalendarEditor
 {
-    private static function sources(): array
+    private static function sources(string $keep=''): array
     {
-        $items=[];
-        foreach (S::db()->setQuery('SELECT id,title,event_date FROM #__matemate_tournaments WHERE published=1 ORDER BY event_date DESC')->loadObjectList() as $t)
-            $items['tournament:'.$t->id]=self::tr('tournament').' · '.$t->title.' · '.DisplayDate::compact($t->event_date??'');
-        foreach (S::db()->setQuery('SELECT id,title FROM #__matemate_series WHERE published=1')->loadObjectList() as $s)
-            $items['series:'.$s->id]=self::tr('series').' · '.$s->title;
-        return $items;
+        $items=$dates=[];
+        $now=(new \DateTimeImmutable('now',D::zone()))->format('Y-m-d H:i');
+        $db=S::db();
+        $add=static function(string $kind,int $id,string $title,string $when) use (&$items,$keep) {
+            $key=$kind.':'.$id;
+            if ($when==='' && $key!==$keep) return;
+            $items[$key]=[$when?:'9999-12-31',self::tr($kind).' · '.$title.($when?' · '.DisplayDate::compact(substr($when,0,10)):'')];
+        };
+        $sql='SELECT id,title,event_date,event_time,registration_minutes,round_days,round_times FROM #__matemate_tournaments WHERE published=1';
+        foreach ($db->setQuery($sql)->loadObjectList() as $t) {
+            [$day,$time,$count]=self::calendarPeriod(self::schedule($t),$now);
+            $dates[$t->id]=$count?$day.' '.$time:'';
+            $add('tournament',$t->id,$t->title,$dates[$t->id]);
+        }
+        $series=[];
+        foreach ($db->setQuery('SELECT series_id,tournament_id FROM #__matemate_series_events')->loadObjectList() as $pair) {
+            if (!empty($dates[$pair->tournament_id])) $series[$pair->series_id][]=$dates[$pair->tournament_id];
+        }
+        foreach ($db->setQuery('SELECT id,title FROM #__matemate_series WHERE published=1')->loadObjectList() as $s)
+            $add('series',$s->id,$s->title,isset($series[$s->id])?min($series[$s->id]):'');
+        asort($items);
+        return array_map(fn($item)=>$item[1],$items);
     }
 
     private static function groups(): array
@@ -190,7 +206,7 @@ trait CalendarEditor
     {
         if ($copy) {
             self::check(self::can('H14',$e) && self::can('H04',['youth'=>$e['youth']]));
-            unset($e['id'],$e['owner'],$e['source_key'],$e['recurring'],$e['archived'],$e['custom_title']);
+            unset($e['area_history'],$e['id'],$e['owner'],$e['source_key'],$e['recurring'],$e['archived'],$e['custom_title']);
             foreach ($e['parts'] as &$part) unset($part['uid']);
             unset($part);
             $e['visibility']='draft';
@@ -200,7 +216,15 @@ trait CalendarEditor
         if (!empty($e['source_key'])) $e['title']=$e['custom_title']??'';
         $basic=self::field('title',$e).self::field('short_title',$e).self::paint($e).self::field('organiser',$e).self::select('status',self::labels(self::STATES),$e['status']??'confirmed')
             .self::field('description',$e,'textarea').self::field('external',$e,'checkbox');
-        $basic.=empty($e['id'])?self::field('youth',$e,'checkbox'):'<span>'.self::tr($e['youth']?'youth_scope':'club').'</span>';
+        $area=(int)!empty($e['youth']);
+        $areas=[self::tr('general_area'),self::tr('youth_scope')];
+        if (empty($e['id']) || self::areaChange($e)) {
+            $basic.='<label>'.self::tr('area').'<select name="cc[youth]">';
+            foreach ($areas as $value=>$label) if ($value===$area || self::can('H04',['youth'=>$value]))
+                $basic.='<option value="'.$value.'"'.($value===$area?' selected':'').'>'.$label.'</option>';
+            $basic.='</select></label>';
+            if (!empty($e['id'])) $basic.=self::field('confirm_area',[],'checkbox');
+        } else $basic.='<span>'.self::tr('area').' · '.$areas[$area].'</span>';
         $html.=self::panel('basic',$basic.'<small class="mm-cc-wide">'.self::tr('scope_hint').'</small>');
         $html.='<p data-cc-origin>'.self::tr('origin_hint').'</p>'.self::panel('local_dates','<small>'.S::h(D::zone()->getName()).'</small>'.self::dates($e));
         $groups=[];
@@ -217,7 +241,7 @@ trait CalendarEditor
         $html.=self::panel('publication',$visibility);
         $sources=self::field('season',$e);
         if (self::can('H15',$e)) {
-            $choices=[''=>'—']+self::sources();
+            $choices=[''=>'—']+self::sources($e['source_key']??'');
             if (!empty($e['source_key'])) $choices[$e['source_key']]??=self::tr('unavailable');
             $sources.=self::select('source',$choices,$e['source_key']??'')
                 .'<div class="mm-cc-wide" aria-live="polite" data-cc-preview-source data-failed="'.S::h(self::tr('unavailable')).'"></div>';
@@ -256,7 +280,9 @@ trait CalendarEditor
             if ($mode==='settings') {
                 $opts=self::options();
                 $html.=self::form('options').(self::can('H23')?self::field('feeds',$opts,'checkbox'):'')
-                    .(self::can('H24')?self::field('archive',$opts,'checkbox').self::select('home',self::venues(),$opts['home']):'').self::submit();
+                    .(self::can('H24')?self::field('archive',$opts,'checkbox').self::select('home',self::venues(),$opts['home'])
+                        .self::select('page_size',[6=>6,12=>12,20=>20,25=>25,50=>50,100=>100]+['custom'=>self::tr('custom_size'),'all'=>self::tr('all')],$opts['page_size'])
+                        .self::field('custom_size',$opts,'number'):'').self::submit();
             }
             if ($mode==='list') $html.=self::calendarIndex($input,$rows,$base);
         }

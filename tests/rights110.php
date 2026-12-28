@@ -37,9 +37,9 @@ require __DIR__.'/../com_matemate/admin/src/Shared/Rights.php';
 function verify(bool $ok,string $label){if(!$ok)throw new \RuntimeException($label);}
 // Keep the signed-off 15-column annex intact. Check new rights independently.
 $annex=str_replace("\r\n","\n",file_get_contents(__DIR__.'/../com_matemate/admin/src/Shared/rights-1.1.tsv'));
-$annex=preg_replace('/^(D1[34]|P\d\d)\t.*\n/m','',$annex);
+$annex=preg_replace('/^(D1[34]|O29|O3[0-5]|P\d\d)\t.*\n/m','',$annex);
 verify(hash('sha256',preg_replace('/\t[^\t\n]+$/m','',$annex))==='6058f87710481d71f87dc3d6b91a04d9b951cb12d613a4286537d2e379ea0160','approved annex');
-verify(count(Rights::matrix())===239,'rows');
+verify(count(Rights::matrix())===246,'rows');
 foreach(Rights::matrix() as $code=>$row){
     verify(preg_match('/^[A-P][0-9]{2}$/D',$code) && count($row['roles'])===16,$code);
     foreach($row['roles'] as $scope) verify(in_array($scope,str_split('+-PIAJTES'),true),$code);

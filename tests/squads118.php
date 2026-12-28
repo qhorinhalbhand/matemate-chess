@@ -1,0 +1,157 @@
+<?php
+namespace Joomla\CMS\Component {
+    final class ComponentHelper {
+        public static array $bindings=[['role'=>9,'user'=>5],['role'=>3,'user'=>6]];
+        public static function getParams($component){return new self;}
+        public function get($key,$default=null){return match($key){
+            'rights_policy'=>['version'=>2], 'rights_bindings'=>self::$bindings, default=>$default
+        };}
+    }
+}
+namespace Joomla\CMS {
+    class Factory {
+        public static $app;
+        public static function getApplication(){return self::$app;}
+    }
+}
+namespace Joomla\CMS\Language {
+    class Text {public static function _($key){return $key;}}
+}
+namespace MateMate\Component\MateMate\Administrator\Shared {
+use Joomla\CMS\Component\ComponentHelper;
+define('_JEXEC',1);
+foreach (['SquadForms','Squads','Venues','ClubCalendar'] as $name) require_once __DIR__.'/../com_matemate/admin/src/Shared/'.$name.'.php';
+final class MateMateService {
+    public static object $storage;
+    public static function db(){ return self::$storage; }
+}
+final class Fixture118 {
+    public bool $guest=false;
+    public int $id=5;
+    public string $sql;
+    public \PDO $db;
+    public function __construct(){
+        $this->db=new \PDO('sqlite::memory:');
+        $this->db->exec("CREATE TABLE club_records (id INTEGER PRIMARY KEY,kind,title,payload,revision);
+          CREATE TABLE calendar (id INTEGER PRIMARY KEY,title,payload,source_key UNIQUE,revision);
+          CREATE TABLE categories (id INTEGER PRIMARY KEY,title,section,payload);
+          INSERT INTO categories VALUES (8,'match','kind','{}'),(9,'club','level','{}'),(10,'youth','audience','{}');
+          CREATE TABLE venues (id INTEGER PRIMARY KEY,name,room,street,postal_code,city,country,website,directions,internal_notes,active INTEGER);
+          CREATE TABLE players (id INTEGER PRIMARY KEY,first_name,last_name,dwz,active);
+          CREATE TABLE users (id INTEGER PRIMARY KEY,name,block);
+          INSERT INTO users VALUES (5,'Captain',0),(6,'Manager',0),(7,'Deputy',0);
+          INSERT INTO players VALUES (1,'Ada','Test',NULL,1),(2,'Emil','Example',1300,1),(3,'Other','Inactive',1500,0)");
+    }
+    public function getIdentity(){ return $this; }
+    public function getLanguage(){return $this;}
+    public function getTag(){return 'de-DE';}
+    public function getAuthorisedGroups(){return [5];}
+    public function authorise($action,$asset){return false;}
+    public function setQuery($q){ $this->sql=str_replace(['#__matemate_','#__',' FOR UPDATE'],'',$q);return $this; }
+    public function loadAssocList(){return $this->db->query($this->sql)->fetchAll(\PDO::FETCH_ASSOC);}
+    public function loadColumn(){return $this->db->query($this->sql)->fetchAll(\PDO::FETCH_COLUMN);}
+    public function loadResult(){return $this->db->query($this->sql)->fetchColumn();}
+    public function loadObject(){return $this->db->query($this->sql)->fetchObject();}
+    public function execute(){return $this->db->exec($this->sql);}
+    public function quote($s){return $this->db->quote($s);}
+    public function insertObject($table,$event,$key){
+        $fields=implode(',',array_keys((array)$event));
+        $this->db->prepare($this->setQuery("INSERT INTO $table ($fields) VALUES (:$fields)")->sqlWithParams())->execute((array)$event);
+        $event->id=(int)$this->db->lastInsertId();
+    }
+    private function sqlWithParams(){[$a,$b]=explode('VALUES',$this->sql);return $a.'VALUES'.str_replace(',',',:',$b);}
+    public function updateObject($table,$event,$key,$nulls=false){
+        $fields=implode(',',array_map(fn($k)=>"$k=:$k",array_keys((array)$event)));
+        $this->db->prepare($this->setQuery("UPDATE $table SET $fields WHERE id=:id")->sql)->execute((array)$event);
+    }
+}
+function verify118($ok,string $label){if (!$ok) throw new \LogicException($label);}
+function invoke118($method,...$args){$s=new Squads(true);return (new \ReflectionMethod($s,$method))->invoke($s,...$args);}
+function write118($op,$entry=0,$data=[],$deny=false){
+    $s=new Squads(true);
+    $db=MateMateService::db()->db;
+    $db->beginTransaction();
+    try {
+        $id=$s->apply($data+['entry'=>$entry,'action113'=>$op,'complete'=>1,'stamp'=>(new \ReflectionProperty($s,'stamp'))->getValue($s)]);
+    } catch (\DomainException $e) {
+        $db->rollBack();
+        if ($deny) return;
+        throw $e;
+    }
+    $db->commit();
+    Rights::clearAppointments();
+    verify118(!$deny,"Unauthorized $op");
+    return $id;
+}
+$f=MateMateService::$storage=\Joomla\CMS\Factory::$app=new Fixture118();
+$f->id=6;
+foreach ([2026,2027] as $year) write118('season',0,['title'=>(string)$year,'year'=>$year,'start'=>"$year-01-01",'end'=>"$year-12-31"]);
+$home=Venues::save(0,['name'=>'Hall','active'=>'1']);
+$other=write118('squad',0,['title'=>'Other','season'=>1,'captain'=>7]);
+$f->id=7;
+verify118(isset(invoke118('clubEntries')[$other]),'appointed captain');
+$f->id=5;
+$settings=['season'=>1,'title'=>'Club','time'=>'14:00','venue'=>$home,'visibility'=>'public','links'=>[['label'=>'Table','url'=>'https://example.org/']]];
+write118('squad',$other,$settings,true);
+write118('squad',0,['captain'=>7]+$settings,true);
+write118('squad',0,['links'=>[['label'=>'Bad','url'=>'javascript:bad()']]]+$settings,true);
+$id=write118('squad',0,$settings);
+$get=fn()=>invoke118('clubEntries')[$id];
+$matches=fn()=>invoke118('clubMatches',$get());
+verify118(invoke118('canPublishNew'),'captain can set visibility during creation');
+verify118($get()['captain']===5 && !$get()['roster'] && count(invoke118('clubEntries'))===1,'own only');
+write118('squad',$id,['competition'=>'League']+$settings);
+write118('delete',$id,[],true);
+foreach (['entry','settings','revoke','confirm','nominate','plan','fixture','team'] as $op) write118($op,$id,[],true);
+$rows=[];
+for ($i=1;$i<=9;$i++) $rows[]=['round'=>$i,'date'=>"2026-03-0$i",'title'=>"Opponent $i",'internal'=>'SECRET','duration'=>300];
+$rows[1]+=['away'=>1,'venue'=>$home];
+$rows[2]+=['away'=>1,'newvenue'=>'Away'];
+$rows[3]+=['time'=>'','visibility'=>'registered'];
+$rows[4]+=['visibility'=>'team'];
+write118('schedule',$id,['matches'=>$rows,'complete'=>0],true);
+write118('schedule',$id,['matches'=>$rows]);
+$games=array_values($matches());
+verify118(count($games)===9 && $games[0]['venue']===$home && $games[1]['venue']===$home && $games[2]['venue']!==$home,'batch and venues');
+$event=fn($n)=>json_decode($f->setQuery('SELECT payload FROM calendar WHERE id='.$games[$n]['calendar'])->loadResult(),true);
+$visible=fn($n,$feed)=>(new \ReflectionMethod(ClubCalendar::class,'visible'))->invoke(null,$event($n)+['source_key'=>'match:'.$games[$n]['id']],$feed);
+$uid=$event(0)['parts'][0]['uid'];
+verify118($event(0)['categories']===[8,9],'match and club calendar categories');
+verify118(!str_contains(json_encode($event(0)),'SECRET') && $event(0)['links'][0]['label']==='Table' && $event(0)['parts'][0]['until']==='19:00','safe calendar');
+verify118(!$visible(3,true) && !$visible(4,true) && !$visible(4,false) && $visible(3,false),'private calendar');
+verify118(array_keys(invoke118('choices',$get()))===[2,1],'DWZ');
+write118('members',$id,['players'=>[1,2]]);
+write118('members',$id,['players'=>[1]]);
+verify118(array_keys($get()['roster'])===[1],'optional roster');
+$link=$f->db->prepare("INSERT INTO club_records (kind,title,payload,revision) VALUES ('account','',?,1)");
+$link->execute([json_encode(['player'=>1,'user'=>5])]);
+verify118($visible(4,false) && !$visible(4,true),'verified member');
+$link->execute([json_encode(['player'=>1,'user'=>6])]);
+verify118(!$visible(4,false),'ambiguous account denied');
+write118('availability',$id,['fixture'=>$games[0]['id'],'available'=>[1=>2]]);
+verify118($matches()[$games[0]['id']]['available'][1]===2,'available');
+write118('schedule',$id,['matches'=>[['id'=>$games[0]['id'],'date'=>'2026-03-10','state'=>'postponed']+$rows[0],
+    ['id'=>$games[1]['id'],'state'=>'cancelled']+$rows[1],['id'=>$games[2]['id'],'remove'=>1]]]);
+verify118($event(0)['parts'][0]['uid']===$uid && $event(0)['parts'][0]['start']==='2026-03-10' && $event(1)['status']==='cancelled' && count($matches())===8 && $f->setQuery('SELECT count(*) FROM calendar')->loadResult()===8,'move cancel remove');
+$before=$get();
+$new=write118('copy',$id,['season'=>2,'copy'=>['title'=>1,'roster'=>1,'captain'=>1]]);
+$copy=invoke118('clubEntries')[$new];
+verify118($before===$get() && $before['team']===$copy['team'] && $before['roster']===$copy['roster'] && !invoke118('clubMatches',$copy) && $copy['visibility']==='none','season copy');
+write118('archive',$id);
+verify118($get()['archived'] && !$visible(0,true),'archive');
+write118('restore',$id);
+verify118(!$get()['archived'] && $visible(0,true),'restore');
+write118('copy',$id,['season'=>1,'copy'=>[]],true);
+$f->id=6;
+write118('delete',$other,['confirm'=>1],true);
+write118('archive',$other);
+write118('delete',$other,[],true);
+write118('delete',$other,['confirm'=>1]);
+verify118(!isset(invoke118('clubEntries')[$other]),'confirmed archived deletion');
+$f->id=5;
+ComponentHelper::$bindings[0]['omit']=['O33','O29','O34'];
+verify118(!invoke118('canPublishNew'),'omissions apply during creation');
+write118('squad',0,$settings,true);
+write118('schedule',$id,['matches'=>$rows],true);
+echo "PASS RC8 club teams, appointments, player selection, availability, schedule and calendar\n";
+}

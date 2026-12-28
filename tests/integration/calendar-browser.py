@@ -83,6 +83,7 @@ with sync_playwright() as pw:
     expect(cards.first).to_be_visible()
     guest.locator(".matemate-public .mm-cc details summary").first.click()
     guest.locator(".matemate-public [data-cc-group]").first.check()
+    expect(guest.locator('[data-cc-results][aria-busy]')).to_have_count(0)
     feed = guest.locator("[data-cc-feed]").input_value()
     assert "category" in feed
     response = guest.request.get(feed)
@@ -164,7 +165,7 @@ with sync_playwright() as pw:
                     if os.environ.get("MM_QA_SCREENSHOTS"):
                         editor.screenshot(path=os.environ["MM_QA_SCREENSHOTS"]+f"/calendar-{width}-{theme}.png")
         if kind == "youth":
-            form("youth").check()
+            form("youth").select_option("1")
             form("repeat").select_option("monthly")
             form("limit_mode").select_option("through")
             form("through").fill("2091-09-04")

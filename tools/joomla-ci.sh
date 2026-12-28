@@ -66,7 +66,7 @@ python tests/integration/masters-browser.py http://127.0.0.1:18080 "$site"
 python tests/integration/calendar-browser.py http://127.0.0.1:18080
 python tests/integration/calendar116.py http://127.0.0.1:18080
 python tests/integration/tournament-browser.py http://127.0.0.1:18080
-python tests/integration/squads-browser.py http://127.0.0.1:18080
+python tests/integration/squads-browser.py http://127.0.0.1:18080 "$site"
 php tests/integration/squad-restore.php "$site" --synthetic-local-test
 python tests/integration/desk-browser.py http://127.0.0.1:18080
 read -r assigned foreign < <(php tests/integration/rights-site.php "$site" --synthetic-local-test | tail -1)
@@ -76,6 +76,7 @@ done
 python tests/integration/rights-browser.py "$assigned" "$foreign"
 python tests/integration/role-scenarios.py "$site"
 python tests/integration/member-rights117.py "$site"
+python tests/integration/calendar118.py http://127.0.0.1:18080 "$site"
 [[ $(mysql -uroot -proot "$dbname" -N -e "SELECT result FROM ci_matemate_single_games WHERE tournament_id=$assigned") == white ]]
 check_web_log "$site.server.log"
 php tests/integration/platform-ci.php "$site" "$1" "$2" verify
@@ -151,3 +152,13 @@ kill "$server"
 wait "$server" || true
 trap - EXIT
 check_web_log "$chain.server.log"
+
+# A component uninstall must retain club data on this disposable site.
+php tests/integration/platform-ci.php "$chain" "$1" "$2" snapshot > "$chain.keep"
+cid=$(mysql -uroot -proot "$dbname" -N -e "SELECT extension_id FROM chain_extensions WHERE element='com_matemate' AND type='component'")
+[[ "$cid" =~ ^[0-9]+$ ]]
+php "$chain/cli/joomla.php" extension:remove "$cid" --no-interaction
+[[ ! -e "$chain/administrator/components/com_matemate/matemate.xml" ]]
+php tests/integration/platform-ci.php "$chain" "$1" "$2" compare > "$chain.retained"
+diff -u "$chain.keep" "$chain.retained"
+echo "PASS RC8 uninstall retained component data"

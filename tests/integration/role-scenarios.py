@@ -131,7 +131,7 @@ with sync_playwright() as pw:
     assignment.locator('select[name="team[]"]').select_option(str(team))
     assignment.locator('select[name="season[]"]').select_option(str(season))
     assignment.locator('[data-scope=omit] summary').click()
-    assignment.locator('select[name="omit[]"]').select_option("O28")
+    assignment.locator('select[name="omit[]"]').select_option("O31")
     submit(page, assignment)
     assign(page, "desk115", 7, desk)
     assign(page, "sport113", 3)
@@ -224,12 +224,12 @@ with sync_playwright() as pw:
     import urllib.request
     import time
     sport = login(browser, "sport113", False)
-    fixtures_url = squads.replace("pane=availability","pane=fixtures")
+    fixtures_url = squads
     def claim(client, index):
         client.goto(fixtures_url)
-        f = client.locator("form[data-op=confirm]").nth(index)
+        f = client.locator("form[data-op=availability]").nth(index)
         headers = {"Cookie": "; ".join(c["name"]+"="+c["value"] for c in client.context.cookies())}
-        return fields(f), headers
+        return {**fields(f), key: "3"}, headers
     a, b = claim(captain, 0), claim(sport, 1)
     def submit_claim(port, req):
         data, headers = req
@@ -244,8 +244,11 @@ with sync_playwright() as pw:
         with concurrent.futures.ThreadPoolExecutor(2) as executor:
             list(executor.map(submit_claim,[18080,18084],[a,b]))
         stage("race", *event_ids)
-        submit_claim(18080,claim(sport,0))
+        submit_claim(18080,b)  # Replaying stale data must still fail.
         stage("race", *event_ids)
+        submit_claim(18080,claim(sport,0))
+        submit_claim(18080,claim(sport,1))
+        stage("retry", *event_ids)
     finally:
         worker.terminate()
         worker.wait()

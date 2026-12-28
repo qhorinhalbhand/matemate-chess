@@ -48,7 +48,7 @@ final class ArchiveSettings
 
 
     private const PROTECTED_FIELDS=['rights_bindings','rights_policy','rights_previous','rights_draft','youth_defaults'];
-    private const CALENDAR_FIELDS=['cc_count','cc_categories','cc_level','cc_kind','cc_team','cc_audience','cc_squads','cc_seasons','cc_sections','cc_sources','cc_view','cc_archive','cc_filters','cc_details','cc_link'];
+    private const CALENDAR_FIELDS=['cc_page_size','cc_custom_size','cc_count','cc_categories','cc_level','cc_kind','cc_team','cc_audience','cc_squads','cc_seasons','cc_sections','cc_sources','cc_view','cc_archive','cc_filters','cc_details','cc_link'];
 
     private static function grants(array $params): array
     {
@@ -124,6 +124,12 @@ final class ArchiveSettings
                 $links[$record['uuid']]=[$data,$players[$data['player']]??null];
             }
             if (($record['kind']??'')!=='entry' || ($data['stage']??'')==='closed') continue;
+            if (!empty($data['simple']) && (!empty($data['captain']) || !empty($data['deputy']))) {
+                $links[$record['uuid'].'/club']=[
+                    $data['team'],$records[$data['team']]??null,$data['season'],$records[$data['season']]??null,
+                    $data['captain']??0,$data['deputy']??0,!empty($data['selfManaged'])
+                ];
+            }
             foreach ($data['leaders']??[] as $index=>$leader) {
                 if (!empty($leader['revoked']) || empty($leader['accounts'])) continue;
                 $links[$record['uuid'].'/'.$index]=[
