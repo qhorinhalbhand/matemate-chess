@@ -258,6 +258,17 @@ with sync_playwright() as pw:
     stage("revoked", *event_ids)
     captain.close()
     youth = login(browser, "youth112", True)
+    youth.goto(admin + view + "tournaments&kind=single")
+    box = youth.locator('.mm-youth input[name=youth_event]')
+    expect(box).to_be_checked()
+    assert box.evaluate("el=>el.required")
+    for width in (375, 768, 1366, 1920):
+        youth.set_viewport_size({"width":width, "height":900})
+        expect(box).to_be_visible()
+        rect = box.bounding_box()
+        assert 12 <= rect["width"] <= 40 and rect["x"] + rect["width"] <= width
+        youth.locator('#mm-youth-help').click()
+        expect(box).to_be_checked()
     youth.goto(settings + "events")
     youth_form = youth.locator("form:has(input[name=operation][value=youth])")
     expect(youth_form).to_be_visible()

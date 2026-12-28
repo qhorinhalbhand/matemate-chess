@@ -91,7 +91,7 @@ trait CalendarManagement
         $html='<form method="get" class="mm-cc-form"><input type="hidden" name="option" value="com_matemate">'
             .'<input type="hidden" name="view" value="calendar">';
         foreach ($settings as $key=>$options) {
-            $query[$key]??=$input->getCmd($key);
+            $query[$key]??=(string)$input->getCmd($key, '');
             if (!in_array($key,['limit','period'],true)) $options=[''=>self::tr('all')]+$options;
             if (!isset($options[$query[$key]])) $query[$key]='';
             $html.='<label>'.self::tr($key).'<select name="'.$key.'">';
