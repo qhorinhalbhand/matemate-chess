@@ -12,7 +12,7 @@ Nur isolierte Joomla-Installationen und künstliche Daten. Keine Eingriffe beim 
 
 ## Befunde
 
-Fehlende Übersetzungen im Backend ergänzt. Zwei Browserprüfungen trafen durch den neuen Generator zusätzlich eine zweite Schaltfläche. Die Tests wählen gezielt die absendende Schaltfläche. Kalender-Modulprüfungen laufen vor dem Anlegen früherer Mannschaftstermine, damit die Testdaten des nächsten Szenarios die Reihenfolge nicht beeinflussen. Bei alten Zuweisungen und bisher nicht veröffentlichten Spielterminen wurden zusätzliche Schutzprüfungen ergänzt.
+Fehlende Übersetzungen im Backend ergänzt. Zwei Browserprüfungen trafen durch den neuen Generator zusätzlich eine zweite Schaltfläche. Die Tests wählen gezielt die absendende Schaltfläche. Kalender-Modulprüfungen laufen vor dem Anlegen früherer Mannschaftstermine, damit die Testdaten des nächsten Szenarios die Reihenfolge nicht beeinflussen. Ein separater lokaler Durchlauf mit den großen Kalender-Testdaten vor der Mannschaftssicherung wurde vom Identitätsabgleich abgewiesen. Die Testdaten verwiesen auf die nicht vorhandene Benutzer-ID 1. Mit einem vorhandenen synthetischen Konto bestanden der Neun-Spieltage-Ablauf und der vollständige Datenvergleich nach der Wiederherstellung. Der Identitätsschutz bleibt aktiv. Bei alten Zuweisungen und bisher nicht veröffentlichten Spielterminen wurden zusätzliche Schutzprüfungen ergänzt.
 
 ## Abnahme vor Stable
 

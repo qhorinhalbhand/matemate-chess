@@ -77,14 +77,16 @@ $record=function($kind,$title,$data) use ($db) {
     $db->insertObject('#__matemate_club_records',$row,'id');
     return (int)$row->id;
 };
-$calendar=function($title,$count,$categories,$source=null,$visibility='public',$year=2095) use ($db,$tag,$youth) {
+$owner=(int)$db->setQuery('SELECT MIN(id) FROM #__users WHERE block=0')->loadResult();
+if (!$owner) throw new RuntimeException('Missing synthetic Joomla account');
+$calendar=function($title,$count,$categories,$source=null,$visibility='public',$year=2095) use ($db,$tag,$youth,$owner) {
     $parts=[];
     for ($i=0;$i<$count;$i++) {
         $date=sprintf('%04d-01-%02d',$year,1+intdiv($i,16));
         $parts[]=['uid'=>'slot'.$i,'start'=>$date,'end'=>$date,'time'=>'12:00','until'=>'','label'=>'Slot '.$i,
             'status'=>$i===10?'cancelled':'','place'=>'','note'=>'','snapshot'=>''];
     }
-    $payload=compact('parts','visibility','categories')+['status'=>'confirmed','owner'=>1,'youth'=>in_array($youth,$categories),
+    $payload=compact('parts','visibility','categories')+['status'=>'confirmed','owner'=>$owner,'youth'=>in_array($youth,$categories),
         'external'=>false,'groups'=>[8],'links'=>[],'recurring'=>$count>1,'template'=>0,'season'=>'','contact'=>'','snapshot'=>'',
         'description'=>'','location'=>'','room'=>'','meeting'=>'','directions'=>'','meettime'=>'','deadline'=>'','organiser'=>'','map'=>''];
     $row=(object)['title'=>$tag.$title,'source_key'=>$source,'revision'=>1,'payload'=>json_encode($payload)];
