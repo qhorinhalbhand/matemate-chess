@@ -51,6 +51,7 @@ final class Fixture118 {
     public function loadAssocList(){return $this->db->query($this->sql)->fetchAll(\PDO::FETCH_ASSOC);}
     public function loadColumn(){return $this->db->query($this->sql)->fetchAll(\PDO::FETCH_COLUMN);}
     public function loadResult(){return $this->db->query($this->sql)->fetchColumn();}
+    public function loadObjectList(){return $this->db->query($this->sql)->fetchAll(\PDO::FETCH_OBJ);}
     public function loadObject(){return $this->db->query($this->sql)->fetchObject();}
     public function execute(){return $this->db->exec($this->sql);}
     public function quote($s){return $this->db->quote($s);}
@@ -91,7 +92,7 @@ $other=write118('squad',0,['title'=>'Other','season'=>1,'captain'=>7]);
 $f->id=7;
 verify118(isset(invoke118('clubEntries')[$other]),'appointed captain');
 $f->id=5;
-$settings=['season'=>1,'title'=>'Club','time'=>'14:00','venue'=>$home,'visibility'=>'public','links'=>[['label'=>'Table','url'=>'https://example.org/']]];
+$settings=['season'=>1,'clock'=>'90/40 + 30/Rest + 30 s','colour'=>'#16A34A','title'=>'Club','time'=>'14:00','venue'=>$home,'visibility'=>'public','links'=>[['label'=>'Table','url'=>'https://example.org/']]];
 write118('squad',$other,$settings,true);
 write118('squad',0,['captain'=>7]+$settings,true);
 write118('squad',0,['links'=>[['label'=>'Bad','url'=>'javascript:bad()']]]+$settings,true);
@@ -109,12 +110,17 @@ $rows[1]+=['away'=>1,'venue'=>$home];
 $rows[2]+=['away'=>1,'newvenue'=>'Away'];
 $rows[3]+=['time'=>'','visibility'=>'registered'];
 $rows[4]+=['visibility'=>'team'];
+$rows[5]+=['durationMode'=>'auto','time'=>'19:15','colour'=>'#2563eb'];
+$rows[5]['duration']=120;
 write118('schedule',$id,['matches'=>$rows,'complete'=>0],true);
 write118('schedule',$id,['matches'=>$rows]);
 $games=array_values($matches());
 verify118(count($games)===9 && $games[0]['venue']===$home && $games[1]['venue']===$home && $games[2]['venue']!==$home,'batch and venues');
 $event=fn($n)=>json_decode($f->setQuery('SELECT payload FROM calendar WHERE id='.$games[$n]['calendar'])->loadResult(),true);
 $visible=fn($n,$feed)=>(new \ReflectionMethod(ClubCalendar::class,'visible'))->invoke(null,$event($n)+['source_key'=>'match:'.$games[$n]['id']],$feed);
+verify118($event(0)['color']==='#16a34a' && $event(5)['color']==='#2563eb','Team colour and match override');
+verify118($games[5]['state']==='confirmed' && $games[5]['duration']===300 && $games[5]['clock']===$settings['clock'],'Default time control and authoritative estimate');
+verify118($event(5)['parts'][0]['end']==='2026-03-07' && $event(5)['parts'][0]['until']==='00:15','Fixture crosses midnight');
 $uid=$event(0)['parts'][0]['uid'];
 verify118($event(0)['categories']===[8,9],'match and club calendar categories');
 verify118(!str_contains(json_encode($event(0)),'SECRET') && $event(0)['links'][0]['label']==='Table' && $event(0)['parts'][0]['until']==='19:00','safe calendar');
@@ -130,6 +136,21 @@ write118('availability',$id,['available'=>[2=>1]]+$boards);
 verify118($matches()[$games[0]['id']]['boardIds']===[1,2],'lineup independent');
 write118('lineup',$id,['boards'=>[1]]+$boards);
 verify118($matches()[$games[0]['id']]['available'][2]===1,'original report retained');
+$f->db->exec("ALTER TABLE players ADD COLUMN birth_year INTEGER DEFAULT 1980;
+    ALTER TABLE players ADD COLUMN public_visibility TEXT DEFAULT 'full';
+    UPDATE players SET public_visibility='first' WHERE id=1;
+    UPDATE players SET birth_year=2019 WHERE id=2");
+write118('lineup',$id,['boards'=>[1,2],'lineupView'=>'public']+$boards);
+ComponentHelper::$bindings[0]['omit']=['O34'];
+write118('lineup',$id,['boards'=>[]]+$boards,true);
+unset(ComponentHelper::$bindings[0]['omit']);
+$public=[['id'=>$games[0]['calendar']]];
+CalendarBoards::append($public,[$games[0]['id']=>0]);
+verify118($public[0]['lineup']===['Ada','–'],'adult restricted name, minor suppressed');
+write118('lineup',$id,['boards'=>[1,2],'lineupView'=>'scheduled','lineupAt'=>'2095-07-07T12:15']+$boards);
+$public=[['id'=>$games[0]['calendar']]];
+CalendarBoards::append($public,[$games[0]['id']=>0]);
+verify118(!isset($public[0]['lineup']),'release time enforced');
 write118('lineup',$id,['boards'=>[]]+$boards);
 write118('members',$id,['players'=>[1,2]]);
 write118('members',$id,['players'=>[1]]);

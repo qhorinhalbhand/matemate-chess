@@ -262,6 +262,11 @@ for (const root of document.querySelectorAll('[data-squads]')) {
         }
         return minutes<=720 ? 2*minutes : '';
     }
+    // Calculate in the club's local calendar time, even when the browser is abroad.
+    const calendar=days && new Intl.DateTimeFormat('sv-SE',{
+        timeZone:days.dataset.zone,year:'numeric',month:'2-digit',day:'2-digit',
+        hourCycle:'h23',hour:'2-digit',minute:'2-digit'
+    });
     function preview(row) {
         const auto=control(row,'durationMode').value==='auto';
         const minutes=control(row,'duration');
@@ -274,7 +279,14 @@ for (const root of document.querySelectorAll('[data-squads]')) {
         if (!time || !date || !(+minutes.value>0 && +minutes.value<=1440)) return;
         const start=Date.parse(date+'T'+time+'Z');
         if (!Number.isFinite(start)) return;
-        const end=new Date(start+minutes.value*60000).toISOString();
+        let instant=start;
+        for (let i=0;i<3;i++) {
+            const local=Date.parse(calendar.format(instant).replace(' ','T')+'Z');
+            if (local===start) break;
+            if (i===2 || !Number.isFinite(local)) return;
+            instant+=start-local;
+        }
+        const end=calendar.format(instant+minutes.value*60000);
         output.value=label+(de?' · Ende ':' · End ')+end.slice(11,16)+(end.slice(0,10)!==date?(de?' am Folgetag':' next day'):'');
     }
     function suggestVenue(row) {

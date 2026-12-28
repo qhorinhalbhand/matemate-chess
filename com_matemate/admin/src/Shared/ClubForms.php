@@ -8,10 +8,10 @@ use MateMate\Component\MateMate\Administrator\Shared\MateMateService as S;
 
 require_once __DIR__.'/RankForms.php';
 
-/** Private, season-specific workspace. No league registration is required. */
 require_once __DIR__.'/CalendarPalette.php';
 require_once __DIR__.'/FixtureClock.php';
 
+/** Private, season-specific workspace. No league registration is required. */
 trait ClubForms
 {
     use RankForms;
@@ -117,10 +117,11 @@ trait ClubForms
 
     private function clubList(array $entries,array $seasons,bool $all): string
     {
-        $teams=$leaders=$rows=[];
+        $teams=$rows=[];
+        $ids=array_unique(array_filter(array_map('intval',array_column($entries,'captain'))));
+        $leaders=$ids?array_column($this->db->setQuery('SELECT id,name FROM #__users WHERE id IN ('.implode(',',$ids).')')->loadAssocList(),'name','id'):[];
         foreach ($entries as $e) {
             $teams[$e['team']]=TeamOrder::title($e);
-            if (!empty($e['captain'])) $leaders[$e['captain']]=$this->leaderName($e);
             $matches=$this->clubMatches($e);
             if (!$all) $matches=array_filter($matches,fn($v)=>$v['date']>=Membership::today() && $v['state']!=='cancelled');
             uasort($matches,fn($a,$b)=>[$a['date'],$a['time']]<=>[$b['date'],$b['time']]);
@@ -141,11 +142,6 @@ trait ClubForms
                 .($m?'<a href="'.$this->url($e['id'],'fixtures').'">'.S::h($m['date'].' '.$m['time'].' · '.TeamOrder::title($e,$m)).'</a>'.$this->boardStatus($e,$m):'–').'</td></tr>';
         }
         return $out.'</tbody></table></div>';
-    }
-
-    private function leaderName(array $e): string
-    {
-        return (string)$this->db->setQuery('SELECT name FROM #__users WHERE id='.(int)$e['captain'])->loadResult();
     }
 
     private function clubEdit(array $e,array $seasons): string
@@ -170,7 +166,7 @@ trait ClubForms
                 $users=[0=>'–']+$this->leaders();
                 foreach (['captain','deputy'] as $key) $body.=$this->field($key,$this->caption($key),$e[$key]??0,$users);
             }
-            $body.=$this->field('venue',$this->caption('venue'),$e['venue']??0,$this->venues())
+            $body.=$this->field('venue',$this->caption('venue'),$e['venue']??0,$this->venues()+[($e['venue']??0)=>$this->t('Bisheriger Ort','Previous venue')])
                 .$this->field('boards',$this->caption('boards'),($e['boards']??0)?:8,'number')
                 .$this->clockField('clock',$e['clock']??'')
                 .$this->field('time',$this->caption('time'),$e['time']??'','time')
@@ -280,7 +276,7 @@ trait ClubForms
                 .$field('round',$this->t('Runde','Round'),'number',$i+1).$field('date',$this->t('Datum','Date'),'date')
                 .$field('time',$this->t('Beginn','Time'),'time',$e['time']).str_replace('<input ','<input list="club-opponents" autocomplete="off" ',$field('title',$this->t('Gegner','Opponent')))
                 .$field('away',$this->t('H/A','H/A'),[$this->t('Heim','Home'),$this->t('Auswärts','Away')])
-                .$field('venue',$this->t('Spielort','Venue'),$venues,$e['venue'])
+                .$field('venue',$this->t('Spielort','Venue'),$venues+[($m['venue']??0)=>$this->t('Bisheriger Ort','Previous venue')],$e['venue'])
                 .'<details class="mm-team-wide"><summary>'.$this->t('Details und Anreise','Details and travel').'</summary><div class="mm-team-grid">';
             if ($this->can('O35',$e)) $row.=$field('newvenue',$this->caption('newvenue'));
             foreach (['place','room','meet','meettime','travel','public','internal'] as $k)
@@ -299,7 +295,7 @@ trait ClubForms
             else $template=$row;
             $i++;
         }
-        $body=$this->opponentHints($venues).'<div class="mm-team-wide" data-days data-home="'.(int)$e['venue'].'">'.$rows.'</div><template data-day-template>'.$template.'</template>'
+        $body=$this->opponentHints($venues).'<div class="mm-team-wide" data-days data-zone="'.S::h(CalendarDates::zone()->getName()).'" data-home="'.(int)$e['venue'].'">'.$rows.'</div><template data-day-template>'.$template.'</template>'
             .'<button type="button" class="btn btn-secondary" data-add-day>'.$this->caption('add').'</button>'
             .'<button type="button" class="btn btn-secondary" data-sort-days>'.$this->t('Chronologisch sortieren','Sort by date').'</button>';
         return $this->clubForm('schedule',$body,$this->t('Spielplan speichern','Save schedule'));

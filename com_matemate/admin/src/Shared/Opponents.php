@@ -69,7 +69,10 @@ final class Opponents
                     self::check($action==='save' && self::allowed($id?'I04':'I03'));
                     $input=$post->get('opponent',[],'raw');
                     self::check(is_array($input));
-                    if (!self::allowed('I08') || !self::allowed('I09')) $input['notes']=$data['notes']??'';
+                    if (!self::allowed('I08') || !self::allowed('I09')) {
+                        self::check(!array_key_exists('notes',$input));
+                        $input['notes']=$data['notes']??'';
+                    }
                     $venues=self::allowed('I01')?array_map('intval',array_column(Venues::active(),'id')):[];
                     $new=self::parse($input,$venues);
                     if (!self::allowed('I01')) $new['venues']=$data['venues']??[];
@@ -138,7 +141,7 @@ final class Opponents
             }
         }
         if (self::allowed('I08')) $html.='<label class="d-block mb-2">'.$tr('Interne Bemerkungen','Internal notes')
-            .'<textarea class="form-control" name="opponent[notes]"'.(self::allowed('I09')?'':' readonly').'>'.S::h($data['notes']??'').'</textarea></label>';
+            .'<textarea class="form-control" name="opponent[notes]"'.(self::allowed('I09')?'':' disabled').'>'.S::h($data['notes']??'').'</textarea></label>';
         return $html.'</fieldset>'.$back.($edit?' <button class="btn btn-primary" name="operation" value="save">'.$tr('Speichern','Save').'</button>':'').'</form>';
     }
 }

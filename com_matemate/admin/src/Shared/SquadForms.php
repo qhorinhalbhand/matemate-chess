@@ -127,9 +127,12 @@ trait SquadForms
 
     private bool $readonly=false;
 
+    private ?array $venueLabels=null;
+
     private function venues(): array
     {
-        return [0=>'–']+array_column(Venues::active(),'name','id');
+        if (!$this->can('I01')) return [0=>'–'];
+        return $this->venueLabels??=[0=>'–']+array_column(Venues::active(),'name','id');
     }
 
     private function linkField(array $links=[]): string

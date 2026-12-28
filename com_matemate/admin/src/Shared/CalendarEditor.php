@@ -145,11 +145,15 @@ trait CalendarEditor
         return $options;
     }
 
+    // One lookup for a form even when it contains a year of weekly occurrences.
+    private static ?array $editorVenues=null;
+    private static ?int $editorHome=null;
+
     private static function venue(array $e,string $prefix='cc'): string
     {
-        $options=self::venues();
+        $options=self::$editorVenues??=self::venues();
         if (!empty($e['snapshot'])) $options=['keep'=>self::address($e['snapshot'])]+$options;
-        if ($home=self::options()['home']) if (isset($options[$home])) $options=['home'=>self::tr('home').' · '.$options[$home]]+$options;
+        if ($home=self::$editorHome??=(int)self::options()['home']) if (isset($options[$home])) $options=['home'=>self::tr('home').' · '.$options[$home]]+$options;
         $part=$prefix!=='cc';
         $options[0]=self::tr($part?'inherit_location':'no_location');
         $options['custom']=self::tr('custom_address');
@@ -266,6 +270,8 @@ trait CalendarEditor
     public static function admin(): string
     {
         $input=Factory::getApplication()->getInput();
+        self::$editorVenues=null;
+        self::$editorHome=null;
         CalendarPalette::assets(Factory::getApplication()->getDocument()->getWebAssetManager());
         $mode=$input->getCmd('ccmode','list');
         $base='index.php?option=com_matemate&amp;view=calendar&amp;ccmode=';
