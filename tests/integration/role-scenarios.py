@@ -278,7 +278,9 @@ with sync_playwright() as pw:
     expect(youth.locator('input[name="settings[age_group]"]')).to_have_count(0)
     youth_form.locator('input[name="group_name"]').fill("U18 proposal")
     youth_form.locator('input[name="age_group"]').fill("18")
-    youth_form.locator('input[name="private"]').check()
+    youth_private = youth_form.locator('input[name="private"]')
+    original_private = youth_private.is_checked()
+    youth_private.check()
     submit(youth, youth_form)
     youth.goto(roles + "users")
     expect(youth.locator('select[name=subject]')).to_have_count(0)
@@ -308,6 +310,13 @@ with sync_playwright() as pw:
         for _ in range(2):
             lead.request.post(manage + str(event), form=data, max_redirects=0)
     stage("played", *event_ids)
+    # Restore the synthetic site's youth visibility before the public menu tests.
+    youth.goto(settings + "events")
+    expect(youth_private).to_be_checked()
+    youth_private.set_checked(original_private)
+    submit(youth, youth_form)
+    youth.goto(settings + "events")
+    assert youth_private.is_checked() == original_private
     page.goto(roles + "roles")
     restore = panel.locator("form:has(input[name=operation][value=restore])")
     restore.locator("input[name=confirm]").check()
