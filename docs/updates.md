@@ -1,5 +1,11 @@
 # MateMate Chess aktualisieren
 
+## 1.1.0-rc.7 · Nur für isolierte Tests
+
+Vorher Dateien und Datenbank zusammen sichern und Rückweg prüfen. Auf Joomla 6 ab 6.2.2 mit MySQL/InnoDB und PHP 8.5 direkt aus 1.0.7 aktualisieren. Für eine neue RC7-Installation ist auch PHP 8.4 möglich. Laufende Turniere vorher abschließen. Keine Zwischen-RCs und keine Deinstallation nötig.
+
+Das [Release](https://github.com/qhorinhalbhand/matemate-chess/releases/tag/v1.1.0-rc.7) enthält das Installations-ZIP und SHA-256. Im Web-PHP upload_max_filesize und post_max_size prüfen, empfohlen 16M und 32M. Auch Proxy und Webserver beachten. Bei zu kleiner Grenze das geprüfte Paket in einen privaten temporären Ordner auf dem Testserver entpacken und in Joomla aus Verzeichnis installieren, danach den temporären Inhalt entfernen. MateMate ändert keine Serverlimits. Für eine Reparatur exakt dasselbe Paket verwenden. [Prüfschritte](abnahme-117.md).
+
 ## 1.1.0-rc.6
 
 [Installation, Sicherung und Abnahme](abnahme-116.md) · [Kalender und Wiederholungen](kalender116.md) · [ECO-Suche und eigene Varianten](eco.md) · [Eröffnungspools und Doppelpartien](eroeffnungsplan-rc6.md) · [Beamer](screen106.md). Die Vereinsprüfung läuft unter #94. Produktiv bleibt 1.0.7.

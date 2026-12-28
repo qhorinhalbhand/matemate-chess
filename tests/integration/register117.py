@@ -5,7 +5,8 @@ from playwright.sync_api import expect
 def exercise(page, directory):
     listing = page.locator('.mm-members')
     expect(listing.locator('tbody a').first).to_be_visible(timeout=60000)
-    link = listing.locator('tbody a').first.get_attribute('href')
+    assert not listing.locator('tbody tr').first.inner_text().strip().endswith(('\tactive','\tinactive'))
+    assert 'COM_MATEMATE_REG_' not in listing.inner_text()
     listing.locator('tbody a').first.click()
     form = listing.locator('form')
     reg = lambda field: form.locator('[name="record['+field+']"]')

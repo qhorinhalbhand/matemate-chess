@@ -50,3 +50,10 @@ foreach ([['periods'=>$periods],['permits'=>[$next['permits'][0],$next['permits'
     reject117(fn()=>M::apply($next,$bad));
 }
 echo "PASS RC7 membership, re-entry, permit, contribution and privacy data boundaries\n";
+
+foreach (['de-DE','en-GB'] as $lang) {
+    $labels = file(__DIR__."/../com_matemate/admin/language/$lang/com_matemate.ini");
+    $register = array_filter($labels, static fn($line)=>str_starts_with($line,'COM_MATEMATE_REG_'));
+    $keys = array_map(static fn($line)=>explode('=',$line,2)[0],$register);
+    check117(count($keys)===count(array_unique($keys)), 'Unique labels in '.$lang);
+}

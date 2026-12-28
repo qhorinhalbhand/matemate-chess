@@ -234,6 +234,7 @@ final class MemberPanel
 
     private static function present(string $key,mixed $v): string
     {
+        if ($key==='activity' && $v!=='') return Text::_($v==='active'?'COM_MATEMATE_REG_ACTIVE':'COM_MATEMATE_REG_PLAYER_INACTIVE');
         if ($v!=='' && isset(self::OPTIONS[$key])) return Text::_('COM_MATEMATE_REG_'.strtoupper((string)$v));
         return (string)$v;
     }
