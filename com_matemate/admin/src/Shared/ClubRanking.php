@@ -64,12 +64,13 @@ trait ClubRanking
         $m=$this->get('fixture',$this->number($in,'fixture'));
         $this->check($m['entry']===$e['id'] && $m['state']!=='cancelled','denied');
         $pool=$this->boardPool($e);
+        $this->check(!array_diff($m['boardIds']??[],array_keys($pool)),'denied');
         $this->check(is_array($in['boards']??[]),'lineup');
         $ids=TeamOrder::lineup($pool,$in['boards']??[],$e['boards']?:8);
         $this->check($ids!==null,'lineup');
         $view=$this->value($in,'lineupView')?:'none';
         $at=$this->value($in,'lineupAt');
-        if ($view!=='none' || isset($in['lineupView']) || $at!=='') $this->demand('O34',$e);
+        if (($m['lineupView']??'none')!=='none' || isset($in['lineupView']) || $at!=='') $this->demand('O34',$e);
         $this->check(in_array($view,['none','team','public','start','scheduled'],true));
         if ($view==='scheduled') {
             $this->check((bool)preg_match('/^\d{4}-\d\d-\d\dT\d\d:\d\d$/D',$at),'date');

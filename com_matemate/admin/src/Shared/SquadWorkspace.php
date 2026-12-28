@@ -165,6 +165,7 @@ trait SquadWorkspace
             $this->demand('O31',$e);
             $this->check($e['archived']===($op==='restore') && $e['stage']!=='closed');
             $e['archived']=$op==='archive';
+            $this->guardBoards($e);
         } else {
             $this->check(empty($e['archived']),'closed');
             if ($op==='squad') $e=$this->settings118($e,$in);
@@ -375,7 +376,7 @@ trait SquadWorkspace
             $m['venue']=$venue;
             $m['snapshot']=!$venue?'':($venue===($old['venue']??0)?$old['snapshot']:Venues::resolve(['mode'=>'saved','id'=>$venue]));
             if ($id && ($old['date']!==$m['date'] || $old['time']!==$m['time'])) {
-                $m['previous'][]=array_intersect_key($old,array_flip(['date','time','available']));
+                $m['previous'][]=array_intersect_key($old,array_flip(['date','time','available','boardIds','lineupView','lineupAt']));
                 $m['available']=[];
                 unset($m['boardIds'],$m['lineupView'],$m['lineupAt']);
             }

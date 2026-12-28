@@ -75,6 +75,12 @@ with sync_playwright() as pw:
     season=form('squad').locator('select[name=season] option').last.get_attribute('value')
     send('squad',title=name+' Foreign',season=season)
     foreign=page.url
+    visit(root+'&entry='+page.locator('[data-entry]').get_attribute('data-entry')+'&pane=roster')
+    assert page.locator('[name=rankStatus]').input_value()=='member'
+    assert not page.locator('[data-person]:visible:not([data-status=member])').count()
+    page.locator('[name=rankStatus]').select_option('')
+    assert page.locator('[name=rankAge],[name=rankPermit]').count()==2
+    visit(foreign)
     assert page.locator('[data-entry]').get_attribute('data-entry')!='0'
     shot('club')
     import subprocess
@@ -163,9 +169,8 @@ with sync_playwright() as pw:
         assert rows.count()>=2
         scores=rows.evaluate_all('rs=>rs.map(r=>+r.dataset.dwz)')
         assert scores==sorted(scores,reverse=True)
-        assert page.locator('[name=rankStatus]').input_value()=='member'
-        assert not page.locator('[name=rankPermit], [data-person]:visible:not([data-status=member])').count()
-        page.locator('[name=rankStatus]').select_option('')
+        assert not page.locator('[name=rankStatus],[name=rankAge],[name=rankPermit]').count()
+        assert not page.locator('[data-person][data-status], [data-person][data-ages], [data-person][data-permit]').count()
         assert rows.first.locator('input[type=number]').is_disabled()
         for i in range(2):
             rows.nth(i).locator('input[type=checkbox]').check()

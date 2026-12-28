@@ -15,8 +15,13 @@ trait RankForms
         $choices=$this->choices($e,true);
         $profiles=Membership::squad($this->db,array_keys($choices));
         $born=$this->can('B04');
-        $permits=[];
-        foreach ($profiles as $pid=>$p) if (Rights::allows($this->user,'P05',['player'=>(int)$pid])) $permits[$pid]=$p['permit'];
+        $gender=$this->can('B03');
+        $permits=$members=[];
+        foreach ($profiles as $pid=>$p) {
+            $scope=['player'=>(int)$pid];
+            if (Rights::allows($this->user,'P05',$scope)) $permits[$pid]=$p['permit'];
+            if (Rights::allows($this->user,'P01',$scope)) $members[$pid]=$p['status'];
+        }
         $entries=$this->clubEntries();
         $ranked=TeamOrder::pool($entries,$e,true);
         $range=TeamOrder::range($this->rows['entry'],$e);
@@ -33,13 +38,14 @@ trait RankForms
         $labels=['active'=>$this->t('Spielberechtigt','Eligible'),'none'=>$this->t('Nicht spielberechtigt','Ineligible'),
             'paused'=>$this->t('Ruhend','Suspended'),'unknown'=>$this->t('Keine Angaben','Unknown')];
         $roles=['regular'=>$this->t('Stamm','Regular'),'reserve'=>$this->t('Ersatz','Reserve')];
+        \Joomla\CMS\Factory::getApplication()->getLanguage()->load('com_matemate',JPATH_ADMINISTRATOR);
         $ages=AgeClass::options($year)+['adult'=>$this->t('Erwachsene','Adults'),'unknown'=>$this->t('Unbekannt','Unknown')];
         $custom=AgeClass::group((object)[]);
         if ($custom) $ages['custom']='U'.$custom.' · '.$this->t('Vereinsvorgabe','Club setting');
         $body=$this->field('rankSearch',$this->t('Name suchen','Find name'),'','search')
-            .$this->field('rankStatus',$this->t('Verein','Club'),'member',$status)
-            .$this->field('rankAge',$this->t('Altersklasse','Age group').' · '.$year,$age?'u'.$age:'',$all+$ages)
-            .$this->field('rankGender',$this->t('Geschlecht','Gender'),'',$all+['f'=>$this->t('Weiblich','Female'),'m'=>$this->t('Männlich','Male'),'d'=>$this->t('Divers','Other')])
+            .($members?$this->field('rankStatus',$this->t('Verein','Club'),'member',$status):'')
+            .($born?$this->field('rankAge',$this->t('Altersklasse','Age group').' · '.$year,$age?'u'.$age:'',$all+$ages):'')
+            .($gender?$this->field('rankGender',$this->t('Geschlecht','Gender'),'',$all+['f'=>$this->t('Weiblich','Female'),'m'=>$this->t('Männlich','Male'),'d'=>$this->t('Divers','Other')]):'')
             .$this->field('rankRole',$this->t('Rolle','Role'),'',$all+$roles)
             .($permits?$this->field('rankPermit',$this->t('Spielberechtigung','Eligibility'),'',$all+$labels):'')
             .$this->field('rankSort',$this->t('Sortierung','Order'),'dwz',['dwz'=>'DWZ','name'=>'A–Z','rank'=>$title])
@@ -58,11 +64,15 @@ trait RankForms
             $r=$e['roster'][$pid]??null;
             $keys=AgeClass::keys($p['year'],$year);
             if ($custom && AgeClass::youth($p['year'],$year,$custom)) $keys[]='custom';
-            $member=$profiles[$pid]['status']??'';
+            $member=$members[$pid]??'';
             if (!in_array($member,['member','guest','former'],true)) $member='';
             $name=$p['name'].($p['active']?'':$this->t(' (inaktiv)',' (inactive)'));
-            $body.='<tr data-person="'.S::h($name).'" data-dwz="'.$p['dwz'].'" data-status="'.$member.'" data-ages="'.implode(' ',$keys)
-                .'" data-gender="'.S::h($p['gender']).'" data-permit="'.S::h($permits[$pid]??'').'"'.(isset($ranked[$pid])?' data-assigned':'')
+            $body.='<tr data-person="'.S::h($name).'" data-dwz="'.$p['dwz'].'"'
+                .(isset($members[$pid])?' data-status="'.$member.'"':'')
+                .($born?' data-ages="'.implode(' ',$keys).'"':'')
+                .($gender?' data-gender="'.S::h($p['gender']).'"':'')
+                .(isset($permits[$pid])?' data-permit="'.S::h($permits[$pid]).'"':'')
+                .(isset($ranked[$pid])?' data-assigned':'')
                 .(!$p['active']?' data-inactive':'').'><td><label><input type="checkbox" name="players[]" value="'.$pid.'"'.($r?' checked':'').'> '.S::h($name).'</label></td>'
                 .($born?'<td>'.($p['year']?:'–').'</td>':'').'<td>'.($p['dwz']?:'–').'</td>'
                 .($permits?'<td>'.($labels[$permits[$pid]??'']??'–').'</td>':'')
@@ -94,6 +104,10 @@ trait RankForms
         $limit=$e['boards']?:8;
         $line=$m['boardIds']??[];
         $view=$m['lineupView']??'none';
+        if (array_diff($line,array_keys($pool)))
+            return '<p>'.$this->t('Aufstellung mit weiteren Mannschaften. Bitte Spielleitung kontaktieren.','Lineup includes additional teams. Contact the director.').'</p>';
+        if ($view!=='none' && !$this->can('O34',$e))
+            return '<p>'.$this->t('Veröffentlichte Aufstellung. Änderungen erfordern Kalenderfreigabe.','Published lineup. Calendar permission required for changes.').'</p>';
         $body='<div class="mm-team-wide" data-board-list data-limit="'.$limit.'">';
         if ($previous) $body.='<button type="button" class="btn btn-secondary" data-repeat-line>'.$this->t('Vorige Aufstellung übernehmen','Copy previous lineup').'</button>';
         $body.='<div class="mm-team-grid">';

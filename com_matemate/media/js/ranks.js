@@ -11,7 +11,7 @@
             : key === 'dwz' ? b.dataset.dwz-a.dataset.dwz : 0) || a.dataset.person.localeCompare(b.dataset.person);
         function update() {
             const words = field.rankSearch.value.toLocaleLowerCase().trim().split(/\s+/);
-            const status=field.rankStatus.value;
+            const status=field.rankStatus?.value;
             let found=0, count=0;
             for (const row of rows) {
                 const data=row.dataset, picked=selected(row), role=row.querySelector('select');
@@ -21,8 +21,8 @@
                     (!field.selectedOnly.checked && (
                         (row.hasAttribute('data-inactive') && !field.inactiveAlso?.checked) ||
                         (status==='licensed' ? data.status!=='member' || data.permit!=='active' : status && data.status!==status) ||
-                        (field.rankAge.value && !data.ages.split(' ').includes(field.rankAge.value)) ||
-                        (field.rankGender.value && data.gender!==field.rankGender.value) ||
+                        (field.rankAge?.value && !data.ages.split(' ').includes(field.rankAge.value)) ||
+                        (field.rankGender?.value && data.gender!==field.rankGender.value) ||
                         (field.rankPermit?.value && data.permit!==field.rankPermit.value) ||
                         (field.rankRole.value && role.value!==field.rankRole.value) ||
                         (field.unassignedOnly.checked && row.hasAttribute('data-assigned'))

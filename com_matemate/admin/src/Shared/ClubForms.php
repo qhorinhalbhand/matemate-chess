@@ -295,7 +295,7 @@ trait ClubForms
             else $template=$row;
             $i++;
         }
-        $body=$this->opponentHints($venues).'<div class="mm-team-wide" data-days data-zone="'.S::h(CalendarDates::zone()->getName()).'" data-home="'.(int)$e['venue'].'">'.$rows.'</div><template data-day-template>'.$template.'</template>'
+        $body='<p class="mm-team-wide">'.$this->t('Bei Terminänderung werden Aufstellung und Verfügbarkeit historisch gesichert und für den neuen Termin zurückgesetzt.','Rescheduling saves the previous lineup and availability in the history and resets both for the new date.').'</p>'.$this->opponentHints($venues).'<div class="mm-team-wide" data-days data-zone="'.S::h(CalendarDates::zone()->getName()).'" data-home="'.(int)$e['venue'].'">'.$rows.'</div><template data-day-template>'.$template.'</template>'
             .'<button type="button" class="btn btn-secondary" data-add-day>'.$this->caption('add').'</button>'
             .'<button type="button" class="btn btn-secondary" data-sort-days>'.$this->t('Chronologisch sortieren','Sort by date').'</button>';
         return $this->clubForm('schedule',$body,$this->t('Spielplan speichern','Save schedule'));

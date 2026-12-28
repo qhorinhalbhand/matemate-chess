@@ -32,6 +32,8 @@ namespace MateMate\Component\MateMate\Administrator\Shared {
         public static function db(){ return self::$db; }
     }
     class CalendarFixture {
+        public function getLanguage(){return $this;}
+        public function getTag(){return 'de-DE';}
         public bool $guest=false;
         public int $id=5;
         public array $events=[];

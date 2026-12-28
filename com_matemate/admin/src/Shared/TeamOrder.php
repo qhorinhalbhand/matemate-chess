@@ -62,10 +62,12 @@ final class TeamOrder
             if ($end>999 && count($group)>1) return false;
             $used=[];
             foreach ($x['roster']??[] as $id=>$p) {
+                if (isset($players[$id])) return false;
+                $players[$id]=true;
                 $number=$p['order']??0;
                 if (!$number) continue;
-                if (isset($players[$id]) || isset($used[$number])) return false;
-                $used[$number]=$players[$id]=true;
+                if (isset($used[$number])) return false;
+                $used[$number]=true;
                 $regular=$number>=$start && $number<=($last?999:$end);
                 $reserve=!$last && $number>$block && $number<$block+1000;
                 if (!$regular && !$reserve) return false;

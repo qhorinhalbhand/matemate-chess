@@ -20,7 +20,7 @@ namespace Joomla\CMS\Language {
 namespace MateMate\Component\MateMate\Administrator\Shared {
 use Joomla\CMS\Component\ComponentHelper;
 define('_JEXEC',1);
-foreach (['SquadForms','Squads','Venues','ClubCalendar'] as $name) require_once __DIR__.'/../com_matemate/admin/src/Shared/'.$name.'.php';
+foreach (['Membership','SquadForms','Squads','Venues','ClubCalendar'] as $name) require_once __DIR__.'/../com_matemate/admin/src/Shared/'.$name.'.php';
 final class MateMateService {
     public static object $storage;
     public static function db(){ return self::$storage; }
@@ -42,6 +42,7 @@ final class Fixture118 {
           INSERT INTO users VALUES (5,'Captain',0),(6,'Manager',0),(7,'Deputy',0);
           INSERT INTO players VALUES (1,'Ada','Test',NULL,1),(2,'Emil','Example',1300,1),(3,'Other','Inactive',1500,0)");
     }
+    public function get($key,$default=null){ return $default; }
     public function getIdentity(){ return $this; }
     public function getLanguage(){return $this;}
     public function getTag(){return 'de-DE';}
@@ -182,6 +183,21 @@ $otherTeam=invoke118('clubEntries')[$other]['team'];
 write118('delete',$other,['confirm'=>1]);
 verify118(!$f->setQuery("SELECT id FROM club_records WHERE id=$otherTeam")->loadResult(),'delete last season identity');
 verify118(!isset(invoke118('clubEntries')[$other]),'confirmed archived deletion');
+// A second captain may not silently discard a reserve from a team outside their scope.
+$first=write118('squad',0,['title'=>'First','season'=>1,'rankGroup'=>'Example','captain'=>7]);
+$second=write118('squad',0,['title'=>'Second','season'=>1,'rankGroup'=>'Example']);
+write118('members',$first,['players'=>[1],'order'=>[1=>1]]);
+write118('members',$second,['players'=>[2],'order'=>[2=>9]]);
+write118('schedule',$first,['matches'=>[['date'=>'2099-01-03','title'=>'Visitors']]]);
+$firstGame=array_key_first(invoke118('clubMatches',invoke118('clubEntries')[$first]));
+write118('lineup',$first,['boards'=>[1,2],'fixture'=>$firstGame]);
+$f->id=7;
+write118('lineup',$first,['boards'=>[1],'fixture'=>$firstGame],true);
+$f->id=6;
+write118('archive',$second,[],true);
+write118('lineup',$first,['boards'=>[1],'fixture'=>$firstGame]);
+write118('archive',$second);
+write118('restore',$second);
 $f->id=5;
 ComponentHelper::$bindings[0]['omit']=['O33','O29','O34'];
 verify118(!invoke118('canPublishNew'),'omissions apply during creation');
