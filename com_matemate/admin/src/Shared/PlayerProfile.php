@@ -27,6 +27,7 @@ final class PlayerProfile
             if (!$allow($code)) $data=array_diff_key($data,array_flip($fields));
         }
         if (defined('JPATH_ROOT') && Membership::enabled()) unset($data['membership_status'],$data['joined_on'],$data['eligible_from'],$data['permit_status']);
+        if (Rights::central() && (!$allow('P01') || !$allow('P02'))) unset($data['membership_status'],$data['joined_on']);
         if (Rights::central() && (!$allow('P05') || !$allow('P06'))) unset($data['permit_status'],$data['eligible_from']);
         // A year change could erase a private full date.
         if (!$allow('B05')) unset($data['birth_year']);
@@ -112,6 +113,7 @@ final class PlayerProfile
         $items='';
         $permit=true;
         foreach($players as $p){
+            if ($p->membership_status==='' || (Rights::central() && !Rights::allows($user,'P02',['player'=>(int)$p->id]))) continue;
             if(!Rights::allows($user,'B07',['player'=>(int)$p->id])) continue;
             $read=!Rights::central() || Rights::allows($user,'P05',['player'=>(int)$p->id]);
             $permit=$permit && $read && (!Rights::central() || Rights::allows($user,'P06',['player'=>(int)$p->id]));

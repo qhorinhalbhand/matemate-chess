@@ -184,7 +184,8 @@ trait CalendarListing
                     +array_intersect_key($e,array_flip([...self::META,'unknownTime','unknownEnd']));
             }
         }
-        if ($boardSources) CalendarBoards::append($results,$boardSources);
+        if ($boardSources) CalendarBoards::append($results,$boardSources,
+            static fn(int $id)=>self::can('H02',['visibility'=>'team']+$rows[$id]));
         usort($results,fn($a,$b)=>[$a['start'],$a['time'],$a['title'],$a['id'],$a['uid']]<=>[$b['start'],$b['time'],$b['title'],$b['id'],$b['uid']]);
         return $results;
     }

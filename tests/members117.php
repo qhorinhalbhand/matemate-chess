@@ -24,6 +24,12 @@ $periods=[
     ['type'=>'honorary','from'=>'2022-07-01','to'=>''],
 ];
 $record=M::apply($guest,['periods'=>$periods]);
+$blank=['from'=>'   ','to'=>' ','type'=>''];
+reject117(fn()=>M::editedPeriods([$periods[0]],[$blank],false));
+reject117(fn()=>M::editedPeriods([$periods[0]],[['remove'=>1]],false));
+reject117(fn()=>M::editedPeriods([$periods[0]],[],false));
+check117(M::editedPeriods([$periods[0]],[['remove'=>1]],true)===[],'Explicit deletion');
+check117(M::editedPeriods([$periods[0]],[$periods[0],$blank],false)==[$periods[0]],'Blank new row permitted');
 check117(M::at($record,'2004-01-01')['status']==='planned','Future');
 check117(M::at($record,'2015-12-31')['type']==='passive' && M::at($record,'2015-12-31')['joined']==='2005-04-01','Inclusive exit, no false rejoin');
 check117(M::at($record,'2016-01-01')['status']==='former','Former during gap');

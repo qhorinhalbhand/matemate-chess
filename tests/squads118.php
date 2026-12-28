@@ -159,13 +159,28 @@ verify118(array_keys($get()['roster'])===[1],'optional roster');
 $link=$f->db->prepare("INSERT INTO club_records (kind,title,payload,revision) VALUES ('account','',?,1)");
 $link->execute([json_encode(['player'=>1,'user'=>5])]);
 verify118($visible(4,false) && !$visible(4,true),'verified member');
+write118('lineup',$id,['boards'=>[1],'lineupView'=>'team']+$boards);
+$canView=fn($id)=>(new \ReflectionMethod(ClubCalendar::class,'can'))->invoke(null,'H02',['visibility'=>'team','id'=>$id]+$event(0));
+$public=[['id'=>$games[0]['calendar']]];
+CalendarBoards::append($public,[$games[0]['id']=>0],$canView);
+verify118($public[0]['lineup']===['Ada'],'team on public match');
+ComponentHelper::$bindings[0]['omit']=['H02'];
+$public=[['id'=>$games[0]['calendar']]];
+CalendarBoards::append($public,[$games[0]['id']=>0],$canView);
+verify118(!isset($public[0]['lineup']),'team on public match still requires H02');
+unset(ComponentHelper::$bindings[0]['omit']);
 $link->execute([json_encode(['player'=>1,'user'=>6])]);
 verify118(!$visible(4,false),'ambiguous account denied');
 write118('availability',$id,['fixture'=>$games[0]['id'],'available'=>[1=>2]]);
 verify118($matches()[$games[0]['id']]['available'][1]===2,'available');
+write118('lineup',$id,['boards'=>[1],'lineupView'=>'public','fixture'=>$games[1]['id']]);
 write118('schedule',$id,['matches'=>[['id'=>$games[0]['id'],'date'=>'2026-03-10','state'=>'postponed']+$rows[0],
     ['id'=>$games[1]['id'],'state'=>'cancelled']+$rows[1],['id'=>$games[2]['id'],'remove'=>1]]]);
 verify118($event(0)['parts'][0]['uid']===$uid && $event(0)['parts'][0]['start']==='2026-03-10' && $event(1)['status']==='cancelled' && count($matches())===8 && $f->setQuery('SELECT count(*) FROM calendar')->loadResult()===8,'move cancel remove');
+foreach ([0,1] as $idx) {
+    $changed=$matches()[$games[$idx]['id']];
+    verify118(!isset($changed['boardIds']) && !isset($changed['lineupView']) && $changed['previous'][0]['boardIds']===[1],'moved/cancelled lineup history');
+}
 $before=$get();
 $new=write118('copy',$id,['season'=>2,'copy'=>['title'=>1,'roster'=>1,'captain'=>1]]);
 $copy=invoke118('clubEntries')[$new];

@@ -1,7 +1,7 @@
 <?php
 /**
  * MateMate Chess - shared persistence and tournament logic.
- * Joomla 6 / PHP 8.5+; deliberately dependency-free apart from Joomla DB.
+ * Joomla 6 / PHP 8.4+; deliberately dependency-free apart from Joomla DB.
  */
 namespace MateMate\Component\MateMate\Administrator\Shared;
 
@@ -468,15 +468,8 @@ final class MateMateService
             if ((int) $db->loadResult() > 0) throw new \RuntimeException('Diese Person hat Turnierhistorie und kann deshalb nicht gelöscht werden. Bitte stattdessen deaktivieren.');
             if (defined('JPATH_ROOT')) {
                 if (Membership::managed($db,$id)) throw new \DomainException('COM_MATEMATE_CATALOG_CONFLICT');
-                foreach ($db->setQuery("SELECT payload FROM #__matemate_club_records WHERE kind IN ('entry','account')")->loadColumn() as $raw) {
-                    $entry=json_decode($raw,true,64,JSON_THROW_ON_ERROR);
-                    if (isset($entry['user'],$entry['player'])) {
-                        if ($entry['player']===$id && empty($entry['revoked'])) throw new \RuntimeException(\Joomla\CMS\Language\Text::_('COM_MATEMATE_SQUAD_HISTORY'));
-                        continue;
-                    }
-                    foreach ([$entry,...$entry['versions'],...($entry['revoked']??[])] as $v) if (isset($v['roster'][$id])) throw new \RuntimeException(\Joomla\CMS\Language\Text::_('COM_MATEMATE_SQUAD_HISTORY'));
-                    foreach ($entry['leaders']??[] as $l) if (in_array($id,[$l['captain'],$l['deputy']],true)) throw new \RuntimeException(\Joomla\CMS\Language\Text::_('COM_MATEMATE_SQUAD_HISTORY'));
-                }
+                require_once __DIR__.'/ClubHistory.php';
+                if (ClubHistory::inUse($db,$id,true)) throw new \RuntimeException(\Joomla\CMS\Language\Text::_('COM_MATEMATE_SQUAD_HISTORY'));
             }
             $db->setQuery('DELETE FROM #__matemate_model_history WHERE player_id='.$id)->execute();
             $db->setQuery('DELETE FROM #__matemate_ratings WHERE player_id='.$id)->execute();

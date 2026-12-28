@@ -619,18 +619,23 @@ class AdminRenderer
                 $player->permissionState=Rights::member($user,'P05',$pid)?($sport[$pid]['permit']??'unknown'):'';
             }
         } else {
-            foreach ($list as $pid=>$player) $player->permissionState=(!Rights::central() || $can('P05',$pid))?Membership::legacy($player)['permit']:'';
+            // Dormant files remain authoritative. Do not fall back to stale player fields or send them to filters.
+            $protected=defined('JPATH_ROOT')?array_fill_keys(S::db()->setQuery('SELECT id FROM #__matemate_members')->loadColumn(),true):[];
+            foreach ($list as $pid=>$player) {
+                if (isset($protected[$pid]) || (Rights::central() && !$can('P01',$pid))) $player->membership_status='';
+                $player->permissionState=!isset($protected[$pid]) && (!Rights::central() || $can('P05',$pid))?Membership::legacy($player)['permit']:'';
+            }
         }
         $p=$list[$editId] ?? null;
-        $managed=$members || ($p && defined('JPATH_ROOT') && Membership::managed(S::db(),$editId));
+        $managed=$members || isset($protected[$editId]);
         if ($editId && !$p) return '';
         $allow=static fn($code)=>$can($code,$editId);
         $states = ModernRatings::states(array_column($list, 'id'));
         $current = $p ? $states[$p->id] : null;
         $html='';
         if ($allow($p?'B07':'B06') && $allow('B03')) {
-        $html='<details class="matemate-player-editor"'.($p?' open':'').'><summary>'.($p?'Spieler/-in bearbeiten':'Spieler/-in anlegen').'</summary><div class="card-body"><form method="post">'.$this->form('save_player','players').'<input type="hidden" name="id" value="'.(int)($p->id??0).'"><div class="matemate-player-fields">'.$this->field('Vorname','first_name',$p->first_name??'','text',true).$this->field('Nachname','last_name',$p->last_name??'','text',true).($allow('B10')?$this->field('Kampfname','nickname',$p->nickname??''):'').$this->field(Text::_('COM_MATEMATE_CATALOG_CLUB'),'club',$p->club??'','text',false,'maxlength="190"').($managed?'':PlayerProfile::editor($p)
-            .$this->field(PlayerProfile::label('joined_on'),'joined_on',$p->joined_on??'','date')
+        $html='<details class="matemate-player-editor"'.($p?' open':'').'><summary>'.($p?'Spieler/-in bearbeiten':'Spieler/-in anlegen').'</summary><div class="card-body"><form method="post">'.$this->form('save_player','players').'<input type="hidden" name="id" value="'.(int)($p->id??0).'"><div class="matemate-player-fields">'.$this->field('Vorname','first_name',$p->first_name??'','text',true).$this->field('Nachname','last_name',$p->last_name??'','text',true).($allow('B10')?$this->field('Kampfname','nickname',$p->nickname??''):'').$this->field(Text::_('COM_MATEMATE_CATALOG_CLUB'),'club',$p->club??'','text',false,'maxlength="190"').($managed?'':((!Rights::central() || ($allow('P01') && $allow('P02')))?PlayerProfile::editor($p)
+            .$this->field(PlayerProfile::label('joined_on'),'joined_on',$p->joined_on??'','date'):'')
             .((!Rights::central() || ($allow('P05') && $allow('P06')))?PlayerProfile::permitSelect($p):''))
             .($allow('B05') && $allow('B04')?$this->field('Geburtsdatum (optional)','birth_date',$p->birth_date??'','date',false,'min="1900-01-01" max="'.date('Y-m-d').'"').$this->field('Geburtsjahr (falls Datum unbekannt)','birth_year',((int)($p->birth_year??0)?:''),'number',false,'min="1900" max="'.date('Y').'"'):'').$this->genderField((string)($p->gender??'')).($allow('B11')?$this->field('DWZ','dwz',$p->dwz??0,'number').$this->field('ELO klassisch','elo',$p->elo??0,'number',false,'min="0" max="5000"').$this->field('Rapid-ELO','rapid_elo',$p->rapid_elo??0,'number',false,'min="0" max="5000"').$this->field('Blitz-ELO','blitz_elo',$p->blitz_elo??0,'number',false,'min="0" max="5000"'):'').($allow('B12')?$this->ratingFields($current):'').'</div>'
             .($allow('B10')?$this->visibilityField($p->public_visibility ?? 'full'):'')

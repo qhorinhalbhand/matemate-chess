@@ -125,17 +125,7 @@ final class MemberPanel
                     foreach ($patch as $key=>$values) {
                         self::check($this->write($id,$key));
                         if ($key==='periods') {
-                            self::check(is_array($values) && !array_diff_key($record[$key],$values));
-                            $rows=[];
-                            foreach ($values as $i=>$row) {
-                                if (isset($row['remove'])) { self::check($this->can($id,16)); continue; }
-                                if (empty($row['type']) && empty($row['from']) && empty($row['to'])) {
-                                    self::check(!isset($record[$key][$i]));
-                                    continue;
-                                }
-                                $rows[]=$row;
-                            }
-                            $patch[$key]=$rows;
+                            $patch[$key]=Membership::editedPeriods($record[$key],$values,$this->can($id,16));
                         }
                     }
                     self::check(!empty($patch));

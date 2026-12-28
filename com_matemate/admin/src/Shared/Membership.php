@@ -47,6 +47,24 @@ final class Membership
         self::check($to==='' || $from<=$to);
     }
 
+    /** Apply explicit removals before normalising and sorting the complete timeline. */
+    public static function editedPeriods(array $stored,mixed $posted,bool $canRemove):array
+    {
+        self::check(is_array($posted) && count($posted)<=500 && !array_diff_key($stored,$posted));
+        $rows=[];
+        foreach ($posted as $index=>$row) {
+            self::check(is_array($row));
+            if (isset($row['remove'])) {
+                self::check($canRemove && isset($stored[$index]) && in_array($row['remove'],[1,'1'],true));
+                continue;
+            }
+            $parsed=self::periods([$row]);
+            self::check($parsed || !isset($stored[$index]));
+            if ($parsed) $rows[]=$parsed[0];
+        }
+        return $rows;
+    }
+
     private static function periods(mixed $rows):array
     {
         self::check(is_array($rows) && count($rows)<=500);

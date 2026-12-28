@@ -375,7 +375,9 @@ trait SquadWorkspace
             if ($venue && $venue!==($old['venue']??0)) $this->demand('I01');
             $m['venue']=$venue;
             $m['snapshot']=!$venue?'':($venue===($old['venue']??0)?$old['snapshot']:Venues::resolve(['mode'=>'saved','id'=>$venue]));
-            if ($id && ($old['date']!==$m['date'] || $old['time']!==$m['time'])) {
+            if ($id && ($old['date']!==$m['date'] || $old['time']!==$m['time']
+                || ($old['state']!=='cancelled' && $m['state']==='cancelled'))) {
+                if (($old['lineupView']??'none')!=='none') $this->demand('O34',$e);
                 $m['previous'][]=array_intersect_key($old,array_flip(['date','time','available','boardIds','lineupView','lineupAt']));
                 $m['available']=[];
                 unset($m['boardIds'],$m['lineupView'],$m['lineupAt']);

@@ -37,7 +37,7 @@ final class CalendarBoards
         return count($links)===1 && count($owners[$links[0]])===1?(int)$links[0]:0;
     }
 
-    public static function append(array &$events,array $sources):void
+    public static function append(array &$events,array $sources,?callable $internal=null):void
     {
         $fixtures=array_filter(self::load(array_keys($sources),'fixture'),fn($m)=>!empty($m['boardIds']) && ($m['lineupView']??'none')!=='none');
         if (!$fixtures) return;
@@ -49,7 +49,7 @@ final class CalendarBoards
             $team=$entries[$m['entry']]??[];
             if (!$team || !empty($team['archived']) || $m['state']==='cancelled' || (int)$m['calendar']!==$events[$key]['id']) continue;
             $allowed=match($m['lineupView']) {
-                'team'=>isset($team['roster'][$linked??=self::linkedPlayer()]),
+                'team'=>$internal && $internal($events[$key]['id']) && isset($team['roster'][$linked??=self::linkedPlayer()]),
                 'public'=>true,
                 'start'=>!empty($m['time']) && CalendarDates::local($m['date'],$m['time'])<=$now,
                 'scheduled'=>!empty($m['lineupAt']) && $m['lineupAt']<=$now->format('Y-m-d\TH:i'),

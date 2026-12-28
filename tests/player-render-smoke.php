@@ -39,6 +39,7 @@ namespace MateMate\Component\MateMate\Administrator\Shared {
         public static function db(){return new class {
             private string $sql;
             public function setQuery($sql){$this->sql=$sql;return $this;}
+            public function loadColumn(){if ($this->sql==='SELECT id FROM #__matemate_members') return [1]; throw new \LogicException($this->sql);}
             public function loadObjectList(){
                 if (str_contains($this->sql,'FROM #__matemate_players')) return MateMateService::players();
                 if (str_contains($this->sql,'FROM #__matemate_catalog_links') || str_contains($this->sql,'FROM #__matemate_external_history')) return [];
@@ -86,6 +87,10 @@ namespace {
         'player list uses full width and collapsible form'=>str_contains($html,'matemate-player-fields') && str_contains($html,'matemate-player-list') && str_contains($html,'<details class="matemate-player-editor" open>') && str_contains($renderer->render('players'),'<details class="matemate-player-editor">'),
         'primary actions use solid buttons'=>!str_contains($html,'btn-outline-primary') && str_contains($html,'btn-primary'),
     ];
+    define('JPATH_ROOT',__DIR__);
+    $protected=$renderer->render('players');
+    $checks['dormant membership respects protection even with register off']=str_contains($protected,'data-permit="" data-membership=""')
+        && !str_contains($protected,'name="members[1]"') && !str_contains($renderer->render('players',1),'name="permit_status"');
     foreach($checks as $name=>$ok) echo ($ok?'PASS: ':'FAIL: ').$name."\n";
     exit(in_array(false,$checks,true)?1:0);
 }
