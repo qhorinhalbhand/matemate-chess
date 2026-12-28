@@ -1,4 +1,8 @@
-# Vereinskalender in 1.1.0-rc.8
+# Vereinskalender in 1.1.0
+
+## Kalender in 1.1.0
+
+[Farben und Spielorte](vereine110.md) und [Sichtbarkeit von Aufstellungen](aufstellung110.md) sind für alle Mannschaftstermine relevant. Jugendspiele tragen die strukturierte Altersklasse vor dem Heimteam. Persönliche Verfügbarkeit und interne Besetzungshinweise sind kein Kalenderinhalt.
 
 ## Liste und Archiv
 

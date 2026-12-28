@@ -1,89 +1,12 @@
 # MateMate Chess · Roadmap bis 2.0.0
 
-## 1.1.0-rc.8 · Vereinsmannschaften und Terminplanung
+## 1.1.0 Stable · Funktionsumfang abgeschlossen
 
-[Meine Mannschaften](mannschaften118.md) ermöglicht die Erfassung eines Saisonspielplans direkt im Frontend. Der [Vereinskalender](kalender118.md) trennt den allgemeinen Kalender von gefilterten Joomla-Menüs und blättert standardmäßig nach zwölf Terminen. Die [Planungshilfe](spielplan118.md) unterstützt Runden über Mitternacht.
+[Neuerungen gegenüber 1.0.7](releases/1.1.0.de.md) · [Abnahme](abnahme-110.md) · [Tests](tests-1.1.0.md) · [Planungsarchiv](planung-1.1.0.md)
 
-[Installation](updates.md) · [Praktische Prüfung](abnahme-118.md) · [Prüfprotokoll](tests-1.1.0-rc.8.md) · [Rechte](rechte110.md). Ausschließlich Vorabversion. Produktiv bleibt 1.0.7.
+Veröffentlicht sind die optionale Kartei, Rollen, interne Mannschaftsplanung, Vereinskalender, Chess960, Turnierwerkzeuge und Datenaustausch. Grenzen einzelner Formate siehe [Datenmatrix](datenverwaltung-110.md). Die Vereinsprüfung [#94](https://github.com/qhorinhalbhand/matemate-chess/issues/94) bleibt vom technischen Abschluss getrennt. Künftige Patches dienen Fehlerkorrekturen und Stabilisierung.
 
-Die Vereinsorganisation ersetzt in 1.1.0 den erweiterten Ligabetrieb. Verbandsmeldungen, NRW-Ranglisten, Kaderregeln, Nominierungen, Einsatzprüfung und interne Freigaben sind deaktiviert. Code und historische Daten bleiben erhalten. Die Reaktivierung hat keinen verbindlichen Meilenstein. Mannschaftsturniere als eigenes Turnierformat bleiben in der Planung. RC8 schließt die funktionale Entwicklung für 1.1.0 ab. RC9 kommt nur zur Stabilisierung und Abnahme infrage.
-
-## 1.1.0-rc.7 · Bisheriger Stand
-
-[Mitgliederkartei](mitgliederdaten117.md) mit zeitbezogener Spielberechtigung, [Kassenwart und P01–P17](rechte110.md), [Kalenderfilter, Farben und Quellenprüfung](kalender117.md) sowie überarbeitete Turniererstellung. [Abnahme](abnahme-117.md) und [Prüfprotokoll](tests-1.1.0-rc.7.md) gehören zu #94 und #108. Die praktische Freigabe steht aus. Produktiv bleibt 1.0.7.
-
-Ab RC8 keine neuen Funktionen für 1.1.0. RC9 bleibt Korrekturen, Sicherheit, Datenintegrität, Performance, Migration und Abnahme vorbehalten. Vor Stable die Vereinsprüfung einschließlich #104 und #106 abschließen. Die Arbeiten #24, #26 und #28–33 folgen nach Stable, kritische Fehler sofort behandeln.
-
-Für 1.1.1 Rückmeldungen zur Kartei auswerten und Fehler beheben. Für eine spätere Minor-Version zentrale Beitragssätze mit Gültigkeitsintervallen vor Prognosen und aggregierten Jahresübersichten prüfen. Mitgliederentwicklung und Jubiläen benötigen verlässliche Eintritts- und Unterbrechungsdaten. Keine Bankdaten, Buchhaltung, Zahlungsabwicklung oder Mahnungen.
-
-## 1.1.0 · Sechs Prüfschritte
-
-[Abnahmekriterien und Folgeplanung](auftrag-110.md) · [Fortschritt #94](https://github.com/qhorinhalbhand/matemate-chess/issues/94) · [Rollen](rechte110.md)
-
-1. RC1 umfasst Rechte, Stammdaten, Kataloge, Sicherung und Transfer (#34, #35).
-2. [RC2](tests-1.1.0-rc.2.md) korrigiert RC1-Befunde und ergänzt Wertungs- und Turniervorlagen, Kalender, Modul und ICS (#51, #36–38, #43).
-3. [RC3](tests-1.1.0-rc.3.md) ergänzt die [interne Mannschaftsorganisation](mannschaften-113.md), Saisonlinks und die überarbeiteten Kalender- und Turnierformulare (#38, #44, #94, #97, #98). Mannschaftsturniere bleiben bei 1.2.0, Ligen bei 1.3.0.
-4. [RC4](praxis-114.md) ergänzt Chess960-Stellungen, Rücktritt, PDF und TRF (#40–42) sowie die RC3-Korrekturen an Formularen, Rechten und Mannschaftsplanung (#97, #98).
-5. [RC5](abnahme-115.md) integriert automatische Chess960-Freigaben, Beamer, Vor-Ort-Anmeldung und die [Gesamtprüfung](tests-1.1.0-rc.5.md) einschließlich Upgradefolge, Datenintegrität, Berechtigungen und Last (#40–42, #44, #94). Die praktische Freigabe für Stable steht aus.
-6. [RC6](abnahme-116.md) ergänzt Kalender- und Eröffnungspraxis aus der RC5-Abnahme (#36–38, #43, #44, #106). [Tests](tests-1.1.0-rc.6.md) und Betreiberfreigabe bleiben getrennt.
-
-Der direkte Upgradepfad von 1.0.7 bleibt bis 1.1.0 Stable verpflichtend. Frühere Abschnittsangaben werden durch diese Reihenfolge konkretisiert.
-
-## [1.0.7 Stable](releases/1.0.7.md) · Praxisoptimierungen
-
-[Meilenstein 12](https://github.com/qhorinhalbhand/matemate-chess/milestone/12) umfasst die Beameroptimierung, Organisation und Turnierkorrekturen sowie die Chess960-Startwerte. Die [Veranstaltungsorte](venues107.md) aus Abschnitt C von 1.1.0 stehen bereits für Turniere und Serien zur Verfügung.
-
-Für 1.1.0 in A/B und F Verzeichnis, interne Notizen mit Zugriffsschutz, Adresskopien und Migrationsstatus bei Sicherung, Wiederherstellung und Datenaustausch berücksichtigen. Abschnitt C verwendet dieselben Stammdaten und die vorhandene Adressvalidierung. [#37](https://github.com/qhorinhalbhand/matemate-chess/issues/37) bleibt für Kategorien, Heimvorgabe, Treffpunkte, Kartenlink und Kalenderintegration offen. Später auch für Mannschaften, Spieltage, Ausschreibungen und Kalenderexport nutzen. Keine zweite Ortsverwaltung anlegen.
-
-## 1.0.6 Stable · Turnierpraxis und Saalanzeige
-
-Der [Meilenstein 1.0.6](https://github.com/qhorinhalbhand/matemate-chess/milestone/11) umfasst auch [Anfangswertungen](initial106.md), [Zeitplanung und Preise](planner106.md) sowie die Siegerehrung. [Ab Stable gilt ausschließlich MySQL](platform.md). Die Zwischenversion folgt dem gewünschten Schema 1.0.x und ist wegen des erweiterten Funktionsumfangs eine Ausnahme von der bisherigen Patch-Planung. Die übrigen Meilensteine behalten ihre Nummern.
-
-- [#86](https://github.com/qhorinhalbhand/matemate-chess/issues/86) Runden und Besetzungen, [#87](https://github.com/qhorinhalbhand/matemate-chess/issues/87) manuelle Punkte.
-- [#88](https://github.com/qhorinhalbhand/matemate-chess/issues/88) Schweizer Brettvergabe und historische Punkte, [#89](https://github.com/qhorinhalbhand/matemate-chess/issues/89) Beamer, [#90](https://github.com/qhorinhalbhand/matemate-chess/issues/90) Ersatzwertungen.
-
-Abnahme anhand des [Prüfprotokolls](tests-1.0.6.md). Die spätere Datensicherung muss auch die neuen Felder erhalten. Strenges Schweizer System mitsamt dem Ausnahmeverfahren nach C.04.2 § 4.4 bleibt Teil der späteren Regelentwicklung (#61 und #62).
-
-## [1.0.5](releases/1.0.5.md) · Layoutkorrektur
-
-Responsive Teilnehmerfilter und Breitenprüfung des Spielerbestands. Die [Geometrieprüfungen](tests-1.0.5.md) ergänzen die bestehenden Funktionstests. Die weitere Versionsplanung bleibt unverändert.
-
-## [1.0.4 Stable](releases/1.0.4.md) · Spielerfilter und Altersklassen
-
-[Aufgabe #39](https://github.com/qhorinhalbhand/matemate-chess/issues/39) · [Meilenstein](https://github.com/qhorinhalbhand/matemate-chess/milestone/10)
-
-Aus 1.1.0 vorgezogen sind die Teilnehmerauswahl mit dauerhafter Mehrfachauswahl innerhalb der Ansicht, Live-Filter und einheitliche Altersklassen. Die Datenübernahme bleibt in 1.1.0.
-
-## [1.0.3 Stable](releases/1.0.3.md) · Plattform und Kompatibilität
-
-[Plattformfreigabe #81](https://github.com/qhorinhalbhand/matemate-chess/issues/81) · [Meilenstein](https://github.com/qhorinhalbhand/matemate-chess/milestone/9). Die [neue Plattform](platform.md) gilt ab 1.0.3. Wartung in #33 und #66, Perspektive Joomla 7 und spätere PHP-Versionen in #65. Die Funktionsplanung bis 2.0.0 bleibt erhalten.
-
-## 1.0.2 · SQL-Kompatibilitäts-Hotfix
-
-Ab [1.0.2](releases/1.0.2.md) gilt für die weitere Entwicklung ausschließlich Joomla 6 ab 6.2.2. Die [Profilprüfung](tests-1.0.2.md) auf MySQL bleibt Teil der CI. Alle bisherigen Planungen ab 1.1.0 und offenen Abnahmen aus 1.0.1 bleiben erhalten.
-
-[Milestone 1.0.2](https://github.com/qhorinhalbhand/matemate-chess/milestone/8) · [Issue #79](https://github.com/qhorinhalbhand/matemate-chess/issues/79)
-
-Vorgänger · [1.0.1 Stable](releases/1.0.1.md) · [Prüfprotokoll und offene Abnahmen](tests-1.0.1.md). Weitere Ziele ohne feste Termine.
-
-[Plan für 1.0.1 und Backend-Anzeige](planung-1.0.1.md) · [Offene Punkte aus RC4 und 1.0.0](restarbeiten.md)
-
-[Detailplan 1.1.0](planung-1.1.0.md) · [OpenSkill-Datenprüfung](planung-openskill.md) · [Aufwand, Abhängigkeiten, Profilbilder und Daueraufgaben](planung-aufwand.md)
-
-Sicherheitsprobleme, Risiken für die Datenintegrität und kritische Funktionsfehler haben versionsübergreifend Vorrang. Die Entwicklung konzentriert sich auf den Schachbetrieb. Beitragsverwaltung und Buchhaltung bleiben außerhalb des Projekts.
-
-## 1.0.1 · Stabilisierung und Praxiserfahrungen
-
-Profile, Sortierung, Vereinsimport, Offizielle, Voranmeldung, Korrekturen, Notfalllöschung, Vorabprognosen und rollierende Anzeige sind enthalten. Praxiserfahrungen, standortbezogene Freigabe und breitere Abnahme bleiben gesondert nachzuweisen. Historische Verweise gelöschter Turniere nach 2.0.0 prüfen ([#77](https://github.com/qhorinhalbhand/matemate-chess/issues/77)).
-
-## 1.1.0 · Datenverwaltung und Vereinsorganisation
-
-[Anforderungen an Datenübernahme, Vereinskalender und Chess960](planung-1.1.0.md)
-
-- Spieler, vollständige Turniere und Turnierserien jeweils exportieren und wieder importieren. Komponentendaten sichern und wiederherstellen.
-- Teilnehmerlisten, Setzlisten, Paarungen, Ranglisten, Abschlusstabellen und Preisvergaben als PDF mit Vereinsbranding ausgeben. TRF-Export ergänzen.
-- Vereinskalender und Terminverwaltung einführen. ICS-Export erweitern und Änderungen in externen Kalendern praktisch überprüfen.
-- Chess960 um zufällige Ausgangsstellungen erweitern.
+Für spätere Versionen Rückmeldungen zur Kartei, Beitragssätze mit Gültigkeit und aggregierte Jahresübersichten prüfen. Keine Buchhaltung oder Bankdaten. Vollständiger Ligabetrieb, Verbandsmeldungen, Festspielregeln und Protestverfahren sind ohne feste Zielversion zurückgestellt. Die Produktentscheidung bleibt offen. Mannschaftsturniere sind davon unabhängig.
 
 ## 1.2.0 · Turnierformate
 

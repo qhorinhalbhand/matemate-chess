@@ -1,5 +1,13 @@
 # MateMate Chess
 
+## 1.1.0 Stable
+
+- [Alle Neuerungen seit 1.0.7](docs/releases/1.1.0.de.md) · [English](docs/releases/1.1.0.md)
+- Saisonranglisten, getrennte Verfügbarkeit und Aufstellung, Ersatzspieler, Konflikthinweise, Jugendtitel und geschützte Kalenderdetails.
+- Gegnerstammdaten und zentrale Orte, wiederverwendbare Farbauswahl und Dauer aus der Bedenkzeit.
+- Einfache Spielberechtigung, dynamische Mitgliedschaftszeiträume und eindeutige Filteranzeige. Geschützte Historie beim Löschen und Zusammenführen.
+- Gemeinsames SQL-Update, Vergleich mit Neuinstallation, Joomla- und Browserregressionen. Keine Reaktivierung des Ligabetriebs.
+
 ## 1.1.0-rc.8 · Vereinsmannschaften und Terminplanung
 
 [Meine Mannschaften](docs/mannschaften118.md) ermöglicht die Erfassung eines Saisonspielplans direkt im Frontend. Der [Vereinskalender](docs/kalender118.md) trennt den allgemeinen Kalender von gefilterten Joomla-Menüs und blättert standardmäßig nach zwölf Terminen. Die [Planungshilfe](docs/spielplan118.md) unterstützt Runden über Mitternacht.

@@ -1,61 +1,19 @@
 # MateMate Chess · Vereinshandbuch / User guide
 
-## 1.1.0-rc.8 · Vereinsmannschaften und Terminplanung
+## Schnellstart für 1.1.0
 
-[Meine Mannschaften](mannschaften118.md) ermöglicht die Erfassung eines Saisonspielplans direkt im Frontend. Der [Vereinskalender](kalender118.md) trennt den allgemeinen Kalender von gefilterten Joomla-Menüs und blättert standardmäßig nach zwölf Terminen. Die [Planungshilfe](spielplan118.md) unterstützt Runden über Mitternacht.
+1. [Installieren oder direkt aktualisieren](updates.md). Zeitzone, Vereinsbranding und [Rechte](rechte110.md) einrichten. Auftrag mit einem zweiten Konto prüfen. Öffentliche Menüeinträge als Gast testen.
+2. Spieler anlegen oder über DSB und FIDE zuordnen. Für das Turnier reicht die einfache Spielerverwaltung. Die [Mitgliederkartei](mitgliederdaten117.md) ist eine getrennte Option für den Verein. Kontakt- und Beitragsdaten gehören nicht in öffentliche Kommentare.
+3. [Saisons und Mannschaften](mannschaften118.md) anlegen. [Gegner und Spielorte](vereine110.md) wiederverwenden. [Ranglisten und Aufstellung](aufstellung110.md) sind optional.
+4. [Kalendermenüs](kalender118.md) nach Bereich konfigurieren. Ein bestätigter Termin ist nicht automatisch öffentlich. ICS als Gast kontrollieren.
+5. Turnierform, Teilnehmer, [Spieltage](spielplan118.md) und Veröffentlichung festlegen. Bei Chess960 die Stellung, bei Vorgabe die Eröffnung kontrollieren. Für die Saalanzeige nur freigegebene Runden zeigen. Bei Anmeldeproblemen das zugeordnete Turnier und die Rolle prüfen.
+6. Vor dem Abschluss Ergebnisse und Preise prüfen. Spielertransfer, historische Turnierarchive und vollständige [Datensicherung](datenverwaltung-110.md) unterscheiden.
 
-[Installation](updates.md) · [Praktische Prüfung](abnahme-118.md) · [Prüfprotokoll](tests-1.1.0-rc.8.md) · [Rechte](rechte110.md). Ausschließlich Vorabversion. Produktiv bleibt 1.0.7.
+## English
 
-Die Vereinsorganisation ersetzt in 1.1.0 den erweiterten Ligabetrieb. Verbandsmeldungen, NRW-Ranglisten, Kaderregeln, Nominierungen, Einsatzprüfung und interne Freigaben sind deaktiviert. Code und historische Daten bleiben erhalten. Die Reaktivierung hat keinen verbindlichen Meilenstein. Mannschaftsturniere als eigenes Turnierformat bleiben in der Planung. RC8 schließt die funktionale Entwicklung für 1.1.0 ab. RC9 kommt nur zur Stabilisierung und Abnahme infrage.
+[English overview](https://github.com/qhorinhalbhand/matemate-chess/blob/v1.1.0/README.md) · [Installation and changes](releases/1.1.0.md). Set the club timezone, menu access and roles first. Test as a guest and with separate accounts. Keep the optional membership register private. Verify the calendar feed and projector before announcing a tournament. Back up files and database together.
 
-## 1.1.0-rc.7 · Bisheriger Stand
-
-[Mitgliederkartei](mitgliederdaten117.md) mit zeitbezogener Spielberechtigung, [Kassenwart und P01–P17](rechte110.md), [Kalenderfilter, Farben und Quellenprüfung](kalender117.md) sowie überarbeitete Turniererstellung. [Abnahme](abnahme-117.md) und [Prüfprotokoll](tests-1.1.0-rc.7.md) gehören zu #94 und #108. Die praktische Freigabe steht aus. Produktiv bleibt 1.0.7.
-
-## 1.1.0-rc.6
-
-[Installation, Sicherung und Abnahme](abnahme-116.md) · [Kalender und Wiederholungen](kalender116.md) · [ECO-Suche und eigene Varianten](eco.md) · [Eröffnungspools und Doppelpartien](eroeffnungsplan-rc6.md) · [Beamer](screen106.md). Die Vereinsprüfung läuft unter #94. Produktiv bleibt 1.0.7.
-
-[RC4 · Schritt für Schritt](praxis-114.md) · [Abnahme](abnahme-114.md)
-
-## RC3 · Arbeitsabläufe
-
-[Vereinsmannschaften und Regelprofile](mannschaften-113.md) · [Vereinskalender](kalender-1.1.0-rc3.md) · [Turniere](turniere-113.md) · [Konten und Rechte](rechte110.md) · [Abnahme](abnahme-113.md)
-
-**Club teams**. Create a team and season, register teams from top to bottom, select a roster, submit it and approve an effective date. Assign separate team and season permissions. A substitute release is independent of confirmation and actual nomination. Check the tournament rules before recording a real nomination. Keep contacts private. Print from the dedicated team view. Back up files and database before upgrading.
-
-## 1.1.0-rc.2 · Abnahme auf dem Testserver
-
-1. Vor dem Update extern sichern. [Berechtigungen](rechte110.md) zuerst mit einer zweiten Sitzung prüfen. Änderungen als Entwurf speichern und erst nach Kontrolle aktivieren. Bei einer Abweichung die vorige Zuordnung wiederherstellen.
-2. Unter Stammdaten Spielorte deaktivieren, bevor sie entfernt werden. Bei Eröffnungen Züge eingeben, Diagramm und Zugrecht prüfen und erst dann speichern. Alte Freitexte bleiben beim Anzeigen erhalten. Unter Wertungsvorlagen Formate wählen, Kriterien aktivieren und mit Auf/Ab ordnen. Standards an einem neuen Turnier testen.
-3. Unter Turniervorlagen ein Namensmuster wie „Vereinsabend {Monat} {Jahr}“ speichern. Unter Turniere eine Vorlage aufklappen, Vorschau, Datum und Zeit prüfen. Einen Entwurf vor Veröffentlichung auf Preise, Wertung, Leitung und Beginn prüfen. Teilnehmer nur beim einmaligen Duplizieren ausdrücklich auswählen.
-4. Im Vereinskalender Kategorien und Heimort festlegen. Einen Termin zunächst als Entwurf mit getrennten Abschnitten anlegen. Wiederholungen beim Anlegen wählen und danach einzelne Abschnitte verändern. Für vorhandene Turniere die Quelle verknüpfen. Die Veröffentlichung des Turniers getrennt prüfen. Interne Kontaktangaben bleiben intern.
-5. Unter Joomla → Site-Module „Kommende Veranstaltungen“ je Position hinzufügen, Anzahl, Filter, Zugriff, Menüzuordnung und Veröffentlichung wählen. Für die Jugendseite eine weitere Instanz mit eigenem Filter anlegen. Die Installation veröffentlicht keine Instanz. Im Gastfenster zusätzlich das Menü und die Abo-Adresse prüfen.
-
-### Kalenderdatei und Abonnement
-
-Eine heruntergeladene ICS-Datei übernimmt den aktuellen Stand einmalig. Für laufende Änderungen den öffentlichen Link nach Auswahl der Filter kopieren. Der Client bestimmt das Abrufintervall. Bereits heruntergeladene Kopien bleiben auch nach einem Entzug der Freigabe auf dem Endgerät.
-
-| Anwendung | Einmalig | Laufende Aktualisierung |
-| --- | --- | --- |
-| Outlook | Kalender hinzufügen, Datei hochladen | Kalender hinzufügen, aus dem Internet abonnieren |
-| Google Kalender im Browser | Einstellungen, Importieren | Weitere Kalender, per URL |
-| Apple Kalender auf macOS | Ablage, Importieren | Ablage, neues Kalenderabonnement |
-| Thunderbird | Kalender, importieren | Neuer Kalender im Netzwerk, iCalendar-Adresse |
-
-Die Bezeichnungen können je nach Version abweichen. Diese Wege sind Abnahmehinweise. Sommer- und Wintertermine mit Europe/Berlin, verschobene Termine und Absagen nach dem nächsten Abruf prüfen.
-
-### English quick start
-
-Back up Joomla files and the database before upgrading. Keep the existing access mode until the [role assignments](rechte110.md) have been tested with separate accounts. Check the opening diagram and side to move before saving. Create a scoring template, order the criteria and verify a tournament draft before publication. In the club calendar choose categories, venue, time slots and visibility. Publish each Upcoming events module instance explicitly with its own position and menu assignments. Download an ICS file for a one-time import or subscribe to the public filtered URL for changes. Private contacts must stay out of public calendars.
-
-## Release Candidate 1.0.6-rc.1
-
-Für das Testturnier zuerst die [Setzwertung](seed106.md) prüfen. Anschließend die [Rundenverwaltung](rounds106.md) nutzen und die [Brettverteilung](boards106.md) und die [Beameransicht](screen106.md) kontrollieren. Die Anzeige im Saal wird mit einem zweiten Tab desselben Browserprofils gesteuert. Auf dem Testserver vor dem ersten Start die [Abnahmeliste](tests-1.0.6-rc.1.md) lesen.
-
-For test events check the seed source first. Draw privately to review board numbers and points before release. See [round management](rounds106.md) and [presentation controls](screen106.md).
-
-## Spieler auswählen · 1.0.4
+## Spieler auswählen
 
 Öffne als Turnierleitung die Teilnehmerauswahl. Suche etwa nach einem Kampfnamen oder gib „Zizek“ für „Žižek“ ein. Kombiniere Jahrgang, Altersklasse, Verein und Geschlecht. Sortiere etwa nach der für das Turnier maßgeblichen Wertung. Die Schreibweise im Spielerbestand bleibt erhalten.
 
@@ -97,36 +55,7 @@ Gelöschte Partien, Prognosen und Ergebnisdetails gehen dauerhaft verloren. Tabe
 
 [English below](#english). MateMate verwaltet Schachturniere und Serien als Joomla-Komponente. Für die Durchführung vor Ort sind weder Python noch ein GitHub-Konto erforderlich.
 
-## Inbetriebnahme
 
-1. Auf einer eigenen Joomla-Installation mit eigener leerer Datenbank beginnen. Ab 1.0.2 wird ausschließlich Joomla 6 ab 6.2.2 unterstützt. Ab 1.0.6 gelten PHP 8.5.0, MySQL 8.0.13 mit InnoDB. Zusätzlich die Anforderungen der Joomla-Version beachten. Für Kataloge ZIP, XMLReader, Zeichensatzunterstützung, temporären Speicher und HTTPS prüfen.
-2. Installations-ZIP und zugehörige .sha256-Datei aus derselben vertrauenswürdigen Veröffentlichung beziehen. Unter Windows Get-FileHash mit SHA256 verwenden und alle 64 Stellen vergleichen. Keine Beta darüberinstallieren. In Joomla unter System → Installieren → Erweiterungen das ZIP hochladen. Unter Komponenten → MateMate Chess die Version prüfen.
-3. In Optionen → Berechtigungen den effektiven Zugriff mit getrennten Konten testen. Die Schaltfläche für Benutzergruppen erstellt Rollen, weist niemanden automatisch zu. Backend-Zugriff erfordert zusätzlich Joomla-Administratoranmeldung und Komponentenverwaltung. Spielleiter erhalten je nach Aufgabe Pflege- und Organisationsrechte. Jugendwarte benötigen für Turniere keine generellen Schreibrechte am Spielerbestand. Turnierleiter können über das Recht zur Durchführung im Frontend arbeiten. Melden, Paaren und Korrigieren getrennt prüfen. Löschen und Konfiguration nur bei Bedarf freigeben.
-4. Über Menüs → Neuer Eintrag die Turnierübersicht wählen, Zugriffsgruppe zuweisen und veröffentlichen. Unveröffentlichte Turniere mit einem Gastkonto kontrollieren. Für reine Vereinsnutzung die Joomla-Zugriffsrechte der Komponente und direkte URLs prüfen. Ein versteckter Menüpunkt ist kein Zugriffsschutz.
-5. Unter Darstellung & Branding eigenes Logo aus der lokalen Medienverwaltung und Vereinsnamen einrichten, Vereinsbranding einschalten. Das Softwarelogo kann oben oder unten, klein, vollständig oder gar nicht erscheinen. Für eine neutrale Darstellung auch „Powered by“ abwählen.
-
-## RC3 installieren und einrichten
-
-Vor dem Update von RC2 eine vollständige Sicherung anlegen und die Wiederherstellung auf einer getrennten Installation prüfen. Bei vorhandenen K.-o.-Turnieren anhalten. RC3 kann diese Daten nicht übernehmen. Auch eine erzwungene Aktualisierung kann diese Sperre nicht umgehen. Die Entscheidung über entbehrliche Testturniere liegt beim Betreiber. Die Komponente nicht zum Aktualisieren deinstallieren.
-
-1. In der Turnierverwaltung Einzel oder Tandem wählen. Für K.-o. beim Anlegen die [Duellregeln](duels-rc3.md) festlegen, gegebenenfalls [Qualifikation oder Doppel-K.-o.](knockout.md) wählen. Bei Tandem zuerst die festen Teams bilden.
-2. Unter Spieltage Kalender und Ortszeiten eintragen oder einen Vorschlag erzeugen. Vorschau, Reserve und fehlende Zeitfenster prüfen. [Spielplan und Kalenderexport](schedule-rc3.md).
-3. Für Tabellen vor der ersten Runde die [Wertungskriterien](rankings-rc3.md) ordnen. Die Schweizer Paarungen bleiben davon unabhängig. Vor einem Phasenwechsel alle Ergebnisse kontrollieren. Für ausgeschiedene Spieler kann die Leitung ein [Trostturnier](trostrunden.md) anlegen.
-4. Vor Abschluss offene Partien, geteilte Plätze und Preisentscheidungen prüfen. Der Abschluss sperrt Ergebnisse und veröffentlicht gegebenenfalls interne Wertungen.
-
-## Von RC1 auf RC2 aktualisieren
-
-Vor dem Update die [Sicherung und Wiederherstellung](updates.md) testen. Im Wartungsfenster das geprüfte RC2-Paket über Joomla installieren. Bestehende Konten behalten ihre bisherige Namensdarstellung. Joomla-Seitencache und zwischengeschaltete Caches leeren und anschließend eingeschränkte Konten als Gast prüfen. Auf dem Testserver für künftige Vorabversionen den RC-Kanal wählen. Bis Stable keine Tests auf dem Produktivserver.
-
-## Neue Bedienung ab RC2
-
-- **Spieler bearbeiten** · Die öffentliche Namensanzeige pro Spieler wählen. Bei „nur Vorname“ bleibt der Vorname in den Listen. Bei „ausgeblendet“ entfällt der Eintrag in Spielerübersicht und allgemeiner Rangliste. Für Turniere, Paarungen und Serien bleibt dort die Initiale. Beide Einstellungen sperren öffentliche Detailprofile. Die berechtigte Turnierleitung sieht die vollständigen Daten. Freitexte, Kommentare und Titel vor Veröffentlichung auf Namen prüfen. Auch eine Initiale kann in einem kleinen Verein erkennbar sein.
-- **Turniere → Eröffnungsliste** · Name und Zugfolge eintragen. Im Einzelturnier „Vorgabeturnier“ mit einfachem oder doppeltem Schweizer System auswählen. Unter „Kommentar und Rundenvorgaben“ je ungespielter Runde eine Vorgabe samt Zugfolge eintragen oder leer lassen. Das Los zieht beim Erzeugen der Runde aus noch verfügbaren Einträgen. Eine gezogene Vorgabe bleibt für alle Bretter und beide Farben erhalten. Ist keine passende Eröffnung übrig, eine weitere erfassen oder die Runde manuell vorgeben. Die Software prüft keine Schachnotation.
-- **Kommentar** · Der allgemeine Turnierkommentar ist auf der öffentlichen Turnierseite sichtbar. Nach dem Abschluss bleibt er gesperrt.
-- **Turnierleitung** · Frühere Runden aufklappen, um Ergebnisse zu prüfen. Beim Tauschen zweier Personen zunächst beide Plätze über „–“ freigeben. Nur freie Personen stehen zur Neuzuordnung bereit. Vor dem Bestätigen die Zuordnung der Ergebnisse zu Brett und Farbe prüfen.
-- **K.-o.** · [Setzung und Turnierbaum](knockout.md) vor dem Start kontrollieren. Bei Gleichstand wird einmal gelost. Fehlt die Wertung, erfolgt die Setzung nach den gewerteten Spielern. Wer eine bestimmte Reihenfolge benötigt, verwendet die manuelle Setzung.
-- **Spieltage** · [Zeitplan](turnierangaben.md) mit erwarteter Feldgröße vorbereiten. Nicht benötigte Termine bleiben gespeichert. Offene Termine oder Zeiten beim ersten Auslosen ausdrücklich bestätigen.
-- **Menüs → Neuer Eintrag → MateMate Chess → Laufende Turnierserien** · Die Liste zeigt nur begonnene, veröffentlichte und noch offene Serien. Das bestehende Menü für eine einzelne Serie bleibt verfügbar.
 
 ## Ein Turnier durchführen
 
@@ -151,21 +80,7 @@ Test und Produktion immer mit unterschiedlichen Datenbanken, Benutzern, Sitzunge
 
 Fehler mit Version, Modus und anonymisiertem Ablauf über Issues melden. Keine echten Personendaten, Logs mit Zugangsdaten oder Datenbankkopien einstellen. [Sicherheit vertraulich melden](../SECURITY.md). [Lizenz](../LICENSE.txt) und [Beiträge](../CONTRIBUTING.md).
 
-## English
-
-For RC2 upgrades, back up RC1, install during a maintenance window, clear page and proxy caches and test as a guest. Profiles can show the full name, first name only or be hidden from directories. Hidden players appear by initial in competitions. Neither restricted option exposes a public profile. Check free text for identifying details.
-
-Choose thematic Swiss for a shared opening per round, with optional reversed colours. Enter round instructions separately from the public comment. Blank entries draw from the opening library without replacement. Add an opening if the library runs out. Seeded knockout resolves equal ratings by lot and places unrated players last. Manual order, random seeding and reseeding are optional. Schedule dates in advance and confirm incomplete plans at the first draw. The ongoing series menu excludes future and finished series.
-
-MateMate Chess is an open source tournament manager for clubs. Start with a separate empty Joomla installation. Starting with 1.0.2, only Joomla 6.x from 6.2.2 is supported. From 1.0.6 the component requires PHP 8.5.0+, MySQL 8.0.13+ with InnoDB. Verify the SHA-256 digest and upload the release ZIP in System → Install → Extensions. Beta databases are separate. Add a public menu item and check component permissions using a guest and a restricted director account. Grant backend access, organisation, results, pairing and correction rights by task. Review Appearance & Branding to select local club artwork or hide both the software logo and attribution.
-
-Create player records and verify federation IDs before importing ratings. A FIDE federation filter replaces the entire FIDE catalogue. Minimise personal data and review public names, series and histories, especially for children. Age prizes are optional per player. Select a tournament type, publication, rating mode, local start, time control and prizes. For multiple days enter one line per day, for example 09-01-2027 2 09:00 11:30. Use a dash for unknown times.
-
-Add players, verify seeds and choose club Swiss, round robin, knockout or tandem. Round robin locks the roster and draws all rounds at once. Monster-DYP rotates partners. Record unplayed games separately. Review results before finalising. Finalisation publishes applicable OpenSkill or Glicko-2 changes. A question mark denotes uncertainty. External ratings are maintained separately. Link completed events to a series, choose counting results and participation bonus, check totals and archive as needed.
-
-Keep production on Stable and testing on RC. Install manually after approval. Before maintenance stop writes and back up the entire site and database together. Practise restoring both into a separate environment and verify access, results, histories and media before reopening. Uninstallation retains tables. Use anonymised examples in Issues and private security reporting for vulnerabilities.
-
-## RC4 im Verein
+## Beispiele aus dem Verein
 
 Für das Rapid-Beispiel Einzel → Rapid → Schweizer System im Vereinsmodus wählen. Sieben Runden, 10+3 und die Reihenfolge Punkte, Buchholz, Sonneborn-Berger bestätigen. Vor der nächsten Auslosung die Ergebnisse kontrollieren. Nach der Schlusskontrolle abschließen und archivieren. Der Abschluss sperrt Änderungen.
 
@@ -175,10 +90,10 @@ Bei der Tabellenkonfiguration die gewünschten Kriterien aktivieren und ordnen, 
 
 [Berger-Profil und Veranstaltercheckliste](strict-rc4.md) · [Abnahme](tests-rc4.md)
 
-[RC4 · Datenmodell und Übertragung](praxis-114.md) · [Vereinsabnahme](abnahme-114.md)
+[Datenmodell und Übertragung](praxis-114.md) · [Vereinsabnahme](abnahme-110.md)
 
-## 1.1.0-rc.5 · Vereinsabnahme
+## Beamer und Anmeldung
 
-[Installation, Update und offene Prüfungen](abnahme-115.md) · [Chess960](chess960-114.md) · [Beamer](screen106.md) · [Spieler anmelden](registration115.md) · [Rechte](rechte110.md) · [Datensicherung](datenverwaltung-110.md)
+[Installation und Update](updates.md) · [Chess960](chess960-114.md) · [Beamer](screen106.md) · [Spieler anmelden](registration115.md) · [Rechte](rechte110.md) · [Datensicherung](datenverwaltung-110.md)
 
 Die Gesamtrangliste bleibt nach der Meldung unabhängig von späteren DWZ-Änderungen. Vor Freigabe einer Saison die tatsächliche Besetzung, Stellvertretung und zeitliche Überschneidungen getrennt prüfen. Neu angemeldete Gäste erhalten keine automatische Vereinsmitgliedschaft.

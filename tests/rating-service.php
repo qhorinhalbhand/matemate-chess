@@ -44,7 +44,14 @@ namespace Joomla\CMS\Form {
 namespace Joomla\CMS\MVC\Controller { class BaseController {} }
 namespace Joomla\CMS\Session { class Session {public static bool $valid=true; public static function checkToken($method){return self::$valid;}} }
 namespace Joomla\CMS\HTML { class HTMLHelper {public static function _($name){return '<input type="hidden" name="test-token" value="1">';}} }
-namespace Joomla\CMS\Language { class Text {public static function _($key){return $key;} public static function sprintf($key,...$args){return $key.' '.implode(' ', $args);}} }
+namespace Joomla\CMS\Language { class Text {public static function _($key){
+        if (str_starts_with($key,'COM_MATEMATE_NAV_')) {
+            static $strings;
+            $strings??=parse_ini_file(__DIR__.'/../com_matemate/language/de-DE/com_matemate.ini',false,INI_SCANNER_RAW);
+            return $strings[$key]??$key;
+        }
+        return $key;
+    } public static function sprintf($key,...$args){return $key.' '.implode(' ', $args);}} }
 namespace Joomla\CMS\Router { class Route {public static function _($url,$x=true){return $url;}} }
 namespace Joomla\CMS\Uri { class Uri {public static function root($x=false){return '';}} }
 namespace {

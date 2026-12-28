@@ -1,4 +1,4 @@
-# Individuelle Turnierspieltage ab 1.1.0-rc.8
+# Individuelle Turnierspieltage ab 1.1.0
 
 ## Sechs Freitage planen
 

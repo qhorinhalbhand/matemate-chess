@@ -1,5 +1,11 @@
 # 1.1.0 · Datenverwaltung und Vereinsorganisation
 
+## Abschluss der Planung
+
+Der [Stable-Umfang](releases/1.1.0.de.md) löst die folgenden historischen Planstände ab. Keine weitere Funktionsentwicklung für 1.1.0.
+
+## Archiv der Vorabversionen
+
 ## 1.1.0-rc.8 · Vereinsmannschaften und Terminplanung
 
 [Meine Mannschaften](mannschaften118.md) ermöglicht die Erfassung eines Saisonspielplans direkt im Frontend. Der [Vereinskalender](kalender118.md) trennt den allgemeinen Kalender von gefilterten Joomla-Menüs und blättert standardmäßig nach zwölf Terminen. Die [Planungshilfe](spielplan118.md) unterstützt Runden über Mitternacht.

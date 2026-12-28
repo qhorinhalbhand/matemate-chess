@@ -1,6 +1,10 @@
-# Rechte und Einstellungen in MateMate Chess 1.1.0 RC8
+# Rechte und Einstellungen in MateMate Chess 1.1.0
 
-## Kassenwart und Mitgliederkartei ab RC7
+## Rechte in 1.1.0 Stable
+
+[Aufstellungen](aufstellung110.md) benötigen O04 und O10. Für die Veröffentlichung und Änderungen einer freigegebenen Aufstellung kommt O34 hinzu. Auch bei öffentlichen Terminen gilt für eine mannschaftsinterne Aufstellung H02 mit eindeutiger Kontozuordnung. Status und Spielberechtigung sind mit P01 und P05 einzeln geschützt, Änderungen mit P02 und P06. Ein Spieltermin erteilt keine Einsicht in die Kartei. [Gegnerstammdaten](vereine110.md) nutzen die bestehenden Stammdatenrechte.
+
+## Kassenwart und Mitgliederkartei
 
 Die [vollständige Matrix](../com_matemate/admin/src/Shared/rights-1.1.tsv) enthält 246 Kennungen einschließlich zurückgestellter Aufgaben für 16 Standardprofile. Die bisherigen Rollen 01 bis 15 behalten ihre Kennungen. Falls eine lokale Kopie bereits Kennung 16 verwendet, bleibt ihre bisherige Basisrolle in Kraft. Beim nächsten Entwurf verschiebt MateMate diese Kopie zusammen mit ihren Zuordnungen auf die nächste freie Kennung oberhalb von 16. Die Aktivierung erfordert unverändert Prüfung und Bestätigung.
 
@@ -31,7 +35,7 @@ P15 erlaubt den Export im Rahmen der Leserechte. P16 erlaubt das Entfernen sensi
 | Trainer | P07 | ausdrücklich zugewiesene Spieler |
 | übrige Standardprofile | keine | auch keine Freigabe über allgemeine Spielerbearbeitung |
 
-Die vereinfachte Spielerzuordnung ab RC8 erteilt keine Rechte auf die Mitgliederkartei. Die Auswahl zeigt nur Namen, DWZ und Aktivitätsstatus. Für zusätzliche inaktive Spieler ist B20 notwendig. Zur Prüfung im Reiter Effektive Rechte jeweils die betreffende Person auswählen. Erziehungsberechtigte sind ein eigener Datenbereich.
+Die vereinfachte Spielerzuordnung erteilt keine Rechte auf die Mitgliederkartei. Weitere Felder und Filter werden nur mit eigenen Leserechten angezeigt. Für zusätzliche inaktive Spieler ist B20 notwendig. Zur Prüfung im Reiter Effektive Rechte jeweils die betreffende Person auswählen. Erziehungsberechtigte sind ein eigener Datenbereich.
 
 ### Schutz vollständiger Sicherungen
 
@@ -39,7 +43,7 @@ M02 bis M07 verlangen zusätzlich alle globalen Leserechte P01, P03, P05, P07, P
 
 `php tests/member-rights117.php` prüft unter anderem die Grenzen nach Spieler, Saison, Rolle, aktiver Freigabe und Datenbereich sowie den Erhalt bisheriger Rollenkopien. `tests/integration/member-rights117.py` setzt auf den isolierten Joomla-Testkonten aus der Rollenprüfung auf. Die Abnahme mit den tatsächlich vorgesehenen Konten im Verein bleibt separat erforderlich.
 
-## Kalender und Vorgaben ab RC6
+## Kalender und Vorgaben
 
 Die bisherigen Rollen und die Zuordnungen der Rechtematrix bleiben erhalten. F06 umfasst die Anzeige freigegebener Ausgangsstellungen für Chess960 und Eröffnungen. E18 bleibt für Chess960 zuständig. Für die Eröffnungswahl am Turnier gelten E19 und J05 im erlaubten Bereich mit Leserecht J01. Die Stammdatenrechte J02 bis J04 für Anlage, Änderung und Löschung werden dadurch nicht vergeben. Für unveröffentlichte Turniere C01 prüfen. Kalenderfarben folgen der Kategorienverwaltung, Serienänderungen den bestehenden Bearbeitungsrechten inklusive Jugendbereich. Die Hinweise im Backend erklären D13/B03 für die externe Suche und zusätzlich D14/D02 für die kombinierte Übernahme und Anmeldung.
 
@@ -85,7 +89,7 @@ Ein unter Jugendbereich neu angelegtes Turnier erhält die Vorgaben, sofern kein
 
 Die Prüfung der Matrix mit Testdoubles und die tatsächliche Abnahme mit getrennten Konten sind unterschiedliche Nachweise. Insbesondere externe Anmelderegeln und die fachlichen Voraussetzungen einer einzelnen Aktion separat prüfen.
 
-## Mannschaftsaufträge ab RC8
+## Mannschaftsaufträge
 
 | Aufgabe | Vorstand, Spielleitung und Stellvertretung | Mannschaftsführung |
 |---|---|---|
@@ -116,7 +120,7 @@ Die früheren Ligaaufgaben O05 bis O08 und O11 bis O28 sind gesperrt. Die urspr�
 - `tests/team-rights.php` prüft die 16 Profile über 35 Kennungen, fremde Bereiche, fehlende Geltungsbereiche, Gastzugriff, getrennte Aufträge und Widerruf. `tests/rights-panel.php` prüft Kopie, Aktivierung und letzten Widerruf mit Testdoubles.
 - `tests/integration/role-scenarios.py` und die zugehörige PHP-Hilfe sind für die isolierte Joomla-Installation in CI vorgesehen. Dort wird eine Mannschaftsführervorlage kopiert, O09 entfernt und O31 im Gruppenauftrag ausgenommen. Ein mobiles Frontendkonto speichert eine Verfügbarkeit. Bei parallelen Änderungen darf nur ein Auftrag auf demselben Datenstand erfolgreich sein. Nach Neuladen können beide Termine bearbeitet werden. Nach externem Gruppenwechsel muss derselbe Browser beim erneuten Absenden scheitern und die gespeicherte Verfügbarkeit unverändert bleiben. Die Ausführung ist anhand des betreffenden CI-Laufs nachzuweisen.
 
-## Vor-Ort-Anmeldung ab RC5
+## Vor-Ort-Anmeldung
 
 D13 und D14 ergänzten die ursprüngliche Matrix in RC5 auf 222 Aufgaben für die damaligen 15 Standardprofile. Der Kassenwart erhält keine automatische Turnierzuordnung.
 

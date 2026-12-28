@@ -1,5 +1,9 @@
 # MateMate Chess · Technik und Datenhaltung
 
+## 1.1.0 Stable
+
+Die idempotente Migration 1.1.0.sql fasst Vereins- und Mitgliedstabellen zusammen. Der Installer ergänzt permit_status bei Spielern. Altdaten bleiben lesbar. Einträge, Ranggruppen und Spieltermine bleiben in club_records, Besetzung und Verfügbarkeit getrennt. Die Ausgabe der autorisierten Brettliste erfolgt nur im HTML. Die Vollsicherung enthält private Daten. [Datenmatrix](datenverwaltung-110.md).
+
 ## Änderungen in 1.0.6-rc.1
 
 Die Neuinstallation und die wiederholbare Spaltenergänzung in script.php verwenden dieselben Felder. Neue Runden erhalten phase, edit_no und draw_scores. Der bisherige Status open/completed bleibt für Ergebnisvollständigkeit und Paarungslogik erhalten. Ohne Phase werden offene Altdaten vor Rücknahme geschützt. Bei alten Punkteständen bleibt die Anzeige neutral. Die Turnierkonfiguration nutzt rating_policy, die Anmeldung zusätzlich seed_rating, seed_source, seed_manual, seed_internal und seed_audit. Das Spielerfeld automatic_960 kennzeichnet neue automatische Startwerte.
