@@ -119,7 +119,7 @@ with sync_playwright() as pw:
     clone.locator("select[name=role]").select_option("9")
     clone.locator("input[name=name]").fill("CaptainTemplate113")
     submit(page, clone)
-    page.goto(roles + "matrix&role=16")
+    page.goto(roles + "matrix&role=17")
     matrix = panel.locator("form:has(input[name=operation][value=matrix])")
     expect(matrix.locator('select[name="grant[O09]"]')).to_have_value("T")
     matrix.locator('select[name="grant[O09]"]').select_option("-")

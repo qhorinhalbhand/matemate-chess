@@ -36,6 +36,7 @@ final class SquadRules
         $up=$to['level']<$from['level'];
         $free=$to['system']==='free';
         if (!$free) {
+            if (in_array($p['permitState']??'', ['paused','ended','pending','none'],true)) $block[]='licence';
             if ($to['level']>$from['level'] || $to['number']>$from['number']) $block[]='down';
             if ($to['system']==='squad' && $to['team']!==$from['team']) $block[]='squad';
             if (empty($p['joined']) || empty($p['permit']) || empty($p['member']) || empty($p['active'])) $review[]='unknown';

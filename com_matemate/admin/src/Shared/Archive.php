@@ -16,7 +16,7 @@ final class Archive
         'players','venues','openings','ranking_templates','tournaments','series',
         'series_events','series_archive','tournament_players','rounds','teams','matches',
         'byes','individual_byes','single_games','ratings','rating_starts','rating_history',
-        'model_history','predictions','catalog_links','external_history','migrations','history_imports','event_templates','calendar','categories','club_records',
+        'model_history','predictions','catalog_links','external_history','migrations','history_imports','event_templates','calendar','categories','club_records','members','member_log',
     ];
     public const EXCLUDED = ['catalog','catalog_status','catalog_clubs','maintenance_log','archives','archive_log','archive_policy'];
     public const TRIGGERS = ['update','purge','club','final','round'];
@@ -115,6 +115,7 @@ final class Archive
         foreach ($data as $table=>$rows) {
             if ($table==='settings') continue;
             foreach ($rows as $row) {
+                if ($table==='members') ArchiveZip::check(isset($ids['players'][$row['id']]));
                 foreach ($refs as $field=>$target) {
                     if (empty($row[$field])) continue;
                     if ($field==='tournament_id' && !empty($row['deleted_title'])) continue;

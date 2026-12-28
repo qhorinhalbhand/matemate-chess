@@ -11,7 +11,7 @@ final class ArchiveSettings
 
     private static function fields(): array
     {
-        $fields=['calendar_tab'=>true,'date_format'=>true,'calendar_timezone'=>true];
+        $fields=['members_enabled'=>true,'calendar_tab'=>true,'date_format'=>true,'calendar_timezone'=>true];
         $xml=simplexml_load_file(__DIR__.'/../../config.xml');
         if (!$xml) throw new \RuntimeException('config.xml');
         foreach ($xml->fieldset as $group) {
@@ -48,7 +48,7 @@ final class ArchiveSettings
 
 
     private const PROTECTED_FIELDS=['rights_bindings','rights_policy','rights_previous','rights_draft','youth_defaults'];
-    private const CALENDAR_FIELDS=['cc_count','cc_categories','cc_sections','cc_sources','cc_view','cc_archive','cc_filters','cc_details','cc_link'];
+    private const CALENDAR_FIELDS=['cc_count','cc_categories','cc_level','cc_kind','cc_team','cc_audience','cc_squads','cc_seasons','cc_sections','cc_sources','cc_view','cc_archive','cc_filters','cc_details','cc_link'];
 
     private static function grants(array $params): array
     {
@@ -171,7 +171,7 @@ final class ArchiveSettings
         $old=array_column($current['categories']??[],'uuid','id');
         $new=array_column($copy['categories']??[],'uuid','id');
         foreach ($before['placements']??[] as $rows) foreach ($rows as $item) {
-            foreach ((array)($item['values']['cc_categories']??[]) as $id) {
+            foreach (['cc_categories','cc_level','cc_kind','cc_team','cc_audience'] as $name) foreach ((array)($item['values'][$name]??[]) as $id) {
                 if ($id) ArchiveZip::check(isset($old[$id]) && $old[$id]===($new[$id]??null));
             }
         }

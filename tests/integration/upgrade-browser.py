@@ -15,7 +15,8 @@ dashboard = admin + "?option=com_matemate&view=dashboard"
 old = os.environ.get('MM_QA_FROM','1.0.7')
 with zipfile.ZipFile(path) as source:
     new = json.loads(source.read('release.json'))['version']
-    assert new != old
+    repair = os.getenv('MM_QA_REPAIR')=='1'
+    assert (new == old) == repair
     assert source.testzip() is None
 package=Path(path).read_bytes()
 
@@ -49,6 +50,11 @@ with sync_playwright() as pw:
         assert heading.startswith(f'Version {old} '), (old,heading)
     verify_original()
     upload()
+    if repair:
+        verify_original()
+        print('Reinstalled',old)
+        browser.close()
+        sys.exit(0)
     if os.environ.get('MM_QA_EMPTY')=='1':
         assert new in page.locator('.matemate-release summary').inner_text()
         assert page.locator('select[name=channel]').input_value()=='rc'

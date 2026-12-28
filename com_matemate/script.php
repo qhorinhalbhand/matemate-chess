@@ -93,7 +93,11 @@ return new class implements InstallerScriptInterface {
             }
             if ($installed) {
                 $from = json_decode($installed->manifest_cache, true)['version'] ?? '';
-                if (!Guard::upgrade($from, $to)) throw new DomainException('VERSION');
+                // A manual repair must carry precisely the previously installed inventory.
+                $receipt = JPATH_ADMINISTRATOR.'/components/com_matemate/package.sha256';
+                $repair = $from === $to && is_file($receipt)
+                    && hash_equals(trim(file_get_contents($receipt)), hash_file('sha256', $source.'/SHA256SUMS.json'));
+                if (!$repair && !Guard::upgrade($from, $to)) throw new DomainException('VERSION');
                 // Even a forced update must never reinterpret an old bracket.
                 if (version_compare($from, '1.0.0-rc.3', '<')
                     && $db->setQuery("SELECT 1 FROM #__matemate_tournaments WHERE format IN ('single_ko','single_ko_double') LIMIT 1")->loadResult()) {
@@ -257,6 +261,11 @@ return new class implements InstallerScriptInterface {
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4')->execute();
         require_once JPATH_ADMINISTRATOR.'/components/com_matemate/src/Shared/Chess960Migration.php';
         $counts = \MateMate\Component\MateMate\Administrator\Shared\Chess960Migration::run($db);
+        // Reinstallations may retain older tables without a matching Joomla schema cursor.
+        $memberSchema = JPATH_ADMINISTRATOR.'/components/com_matemate/sql/updates/mysql/1.1.0-rc.7.sql';
+        foreach (explode(';',file_get_contents($memberSchema)) as $ddl) {
+            if (trim($ddl)!=='') $db->setQuery(trim($ddl))->execute();
+        }
         require_once JPATH_ADMINISTRATOR.'/components/com_matemate/src/Shared/Archive.php';
         \MateMate\Component\MateMate\Administrator\Shared\Archive::migrate($db);
         require_once JPATH_ADMINISTRATOR.'/components/com_matemate/src/Shared/ClubCalendar.php';
@@ -283,6 +292,10 @@ return new class implements InstallerScriptInterface {
     public function postflight(string $type, InstallerAdapter $adapter): bool
     {
         if (in_array($type,['install','update'],true)) {
+            $inventory = $adapter->getParent()->getPath('source').'/SHA256SUMS.json';
+            if (is_file($inventory) && !file_put_contents(JPATH_ADMINISTRATOR.'/components/com_matemate/package.sha256',hash_file('sha256',$inventory),LOCK_EX)) {
+                throw new \RuntimeException('Package receipt');
+            }
             $module=new \Joomla\CMS\Installer\Installer();
             $module->setDatabase(Factory::getContainer()->get(DatabaseInterface::class));
             if (!$module->install(JPATH_ADMINISTRATOR.'/components/com_matemate/mod_matemate_calendar')) {

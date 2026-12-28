@@ -77,12 +77,12 @@ if ((json_decode(MateMateService::$params,true)['rights_bindings'][0]['omit']??[
 perform('restore',['confirm'=>1]);
 if (isset(json_decode(MateMateService::$params,true)['rights_bindings'])) throw new \LogicException('restore');
 perform('clone',['role'=>9,'name'=>'Captain example']);
-perform('assign',['complete'=>1,'pane'=>'groups','subject'=>5,'role'=>16,'team'=>['1'],'season'=>['5'],'omit'=>['O09']]);
+perform('assign',['complete'=>1,'pane'=>'groups','subject'=>5,'role'=>17,'team'=>['1'],'season'=>['5'],'omit'=>['O09']]);
 Factory::$data=['review'=>1];
 RightsPanel::render($user);
 perform('activate',['confirm'=>1]);
 $binding=json_decode(MateMateService::$params,true)['rights_bindings'][0];
-if ($binding['role']!==16 || $binding['team']!==[1] || $binding['season']!==[5]) throw new \LogicException('captain pair');
+if ($binding['role']!==17 || $binding['team']!==[1] || $binding['season']!==[5]) throw new \LogicException('captain pair');
 perform('remove',['assignment'=>0,'confirm'=>1]);
 Factory::$data=['review'=>1];
 RightsPanel::render($user);

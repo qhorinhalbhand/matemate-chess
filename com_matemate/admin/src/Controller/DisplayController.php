@@ -31,7 +31,10 @@ class DisplayController extends BaseController
         if (!$app->getIdentity()->authorise('core.manage', 'com_matemate')) {
             throw new \RuntimeException('Keine Berechtigung zur Verwaltung von MateMate Chess.', 403);
         }
-        if (Rights::configured()) TaskRights::demand($app->getIdentity(),'A04');
+        $directory=$task==='' && $input->getCmd('view')==='players' && $input->getInt('members')===1;
+        if ($directory) {
+            if (!Rights::memberAccess($app->getIdentity())) throw new \RuntimeException(Text::_('JERROR_ALERTNOAUTHOR'),403);
+        } elseif (Rights::configured()) TaskRights::demand($app->getIdentity(),'A04');
         if ($task==='squads_save') {\MateMate\Component\MateMate\Administrator\Shared\Squads::submit();return $this;}
         if ($task !== '') {
             $seriesAction = in_array($task, ['series_save', 'series_link', 'series_unlink', 'series_archive', 'series_unarchive'], true);
@@ -44,6 +47,10 @@ class DisplayController extends BaseController
                 }
                 if ($task==='event_document') {
                     \MateMate\Component\MateMate\Administrator\Shared\Documents::send($app,$input->post);
+                    return $this;
+                }
+                if ($task==='calendar_preview') {
+                    \MateMate\Component\MateMate\Administrator\Shared\ClubCalendar::sourcePreview($app,$input->post);
                     return $this;
                 }
                 if ($task==='plan_preview') {
@@ -195,7 +202,7 @@ class DisplayController extends BaseController
         if ($view==='series' && !Rules::canManageSeries($app->getIdentity())) {
             throw new \RuntimeException(Text::_('COM_MATEMATE_SERIES_FORBIDDEN'), 403);
         }
-        if ($view === 'players' && !Rules::canManagePlayers($app->getIdentity())) throw new \RuntimeException('Keine Berechtigung zur Spielerverwaltung.', 403);
+        if ($view === 'players' && !$directory && !Rules::canManagePlayers($app->getIdentity())) throw new \RuntimeException('Keine Berechtigung zur Spielerverwaltung.', 403);
         $id = $input->getInt('id', 0);
         $app->getDocument()->setTitle(Text::_('COM_MATEMATE'));
         $renderer = new \MateMate\Component\MateMate\Administrator\Service\AdminRenderer();

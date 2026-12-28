@@ -1,5 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <config>
+  <fieldset name="members" label="COM_MATEMATE_MEMBERS_TITLE">
+    <field name="members_enabled" type="radio" layout="joomla.form.field.radio.switcher" label="COM_MATEMATE_MEMBERS_ENABLED" default="0" filter="integer" validate="options">
+      <option value="0">JNO</option><option value="1">JYES</option>
+    </field>
+  </fieldset>
   <fieldset name="dates" label="COM_MATEMATE_CC_FORMAT">
     <field name="date_format" type="list" label="COM_MATEMATE_CC_FORMAT" default="d-m-y" filter="string" validate="options">
       <option value="d-m-y">01-01-27</option>

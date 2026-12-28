@@ -13,7 +13,7 @@ final class CalendarCategoryField extends ListField
     protected function getOptions()
     {
         $items=[];
-        foreach (ClubCalendar::filterOptions((bool)(int)$this->element['sections']) as $key=>$name)
+        foreach (ClubCalendar::filterOptions((bool)(int)$this->element['sections'],(string)$this->element['dimension']) as $key=>$name)
             $items[]=HTMLHelper::_('select.option',$key,$name);
         return $items;
     }

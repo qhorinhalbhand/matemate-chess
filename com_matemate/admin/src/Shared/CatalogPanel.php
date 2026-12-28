@@ -52,8 +52,7 @@ final class CatalogPanel
         foreach ([$keep,$remove] as $id) {
             $player=$pair['players'][$id];
             $values=[];
-            foreach (['first_name','last_name','nickname','club','birth_date','birth_year','membership_status','joined_on',
-                'eligible_from','active','public_visibility','gender','age_prizes','dwz','elo','rapid_elo','blitz_elo','tandem_elo','chess960_elo'] as $key) {
+            foreach (['first_name','last_name','nickname','club','birth_date','birth_year','active','public_visibility','gender','age_prizes','dwz','elo','rapid_elo','blitz_elo','tandem_elo','chess960_elo'] as $key) {
                 $values[]=$key.'='.($player->$key ?? '–');
             }
             foreach ($pair['links'] as $link) if ((int)$link->player_id===$id) $values[]=$link->source.'='.$link->external_id;

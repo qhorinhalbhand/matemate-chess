@@ -127,6 +127,19 @@
             const [year, month, date] = day.split('-');
             return [date, month, root.dataset.ccFormat.endsWith('Y') ? year : year.slice(-2)].join(root.dataset.ccFormat[1]);
         }
+        root.addEventListener('input',event=>{
+            const paint=event.target.closest('[data-cc-paint]');
+            if (!paint) return;
+            if (event.target.type==='color') paint.querySelector('[type=text]').value=event.target.value;
+            else if (/^#[0-9a-f]{6}$/i.test(event.target.value)) paint.querySelector('[type=color]').value=event.target.value;
+        });
+        root.addEventListener('click',event=>{
+            const button=event.target.closest('[data-cc-auto-color]');
+            if (!button) return;
+            const field=button.closest('[data-cc-paint]').querySelector('[type=text]');
+            field.value='';
+            field.dispatchEvent(new Event('input',{bubbles:true}));
+        });
         const form = root.querySelector('[data-cc-editor]');
         function preview(output, first, rule, interval, count, through) {
             output.textContent = '';
@@ -221,6 +234,7 @@
                         if (parent === part) return true;
                         return candidate(field) > root.dataset.ccNow
                             && (scope.value === 'all' || field('start').value >= start.defaultValue)
+                            && field('color').value===field('color').defaultValue
                             && ['time','until'].every(key => field(key).value === get(key).defaultValue)
                             && ['time','until','start','end'].every(key => field(key).value === field(key).defaultValue)
                             && offset(field) === offset(get)
@@ -236,7 +250,7 @@
         }
         // Keep large series below PHP's form variable limit, leaving CSRF and revision fields intact.
         if (form) form.addEventListener('formdata', event => {
-            if (form.querySelectorAll('[name$="[start]"]').length <= 50) return;
+            if (form.querySelectorAll('[name$="[start]"]').length <= 40) return;
             const parts = {};
             const data = event.formData;
             for (const [key,value] of [...data]) {
@@ -247,6 +261,52 @@
             }
             data.set('cc[parts_json]', JSON.stringify(Object.values(parts)));
         });
+        let lastSource, previewRequest;
+        async function previewSource(field) {
+            const output=form.querySelector('[data-cc-preview-source]');
+            if (!output) return;
+            const key=field('source').value;
+            const youth=field('youth')?.checked?'1':'0';
+            const token=key+'/'+youth;
+            if (token===lastSource) return;
+            lastSource=token;
+            previewRequest?.abort();
+            previewRequest=new AbortController();
+            output.replaceChildren();
+            const detach=form.querySelector('[data-cc-detach]');
+            if (detach) {
+                detach.hidden=key!==detach.dataset.ccDetach;
+                if (detach.hidden) field('detach').checked=false;
+            }
+            field('title').placeholder='';
+            if (!key) return;
+            try {
+                const data=new FormData();
+                for (const hidden of form.querySelectorAll('input[type=hidden]')) {
+                    if (hidden.name==='calendar_id' || /^[a-f0-9]{32}$/i.test(hidden.name)) data.set(hidden.name,hidden.value);
+                }
+                data.set('matemate_task','calendar_preview');
+                data.set('source',key);
+                data.set('youth',youth);
+                const result=await fetch(form.action,{method:'POST',body:data,signal:previewRequest.signal});
+                const live=await result.json();
+                if (token!==lastSource) return;
+                field('title').placeholder=live.title;
+                for (const text of [live.title,...live.days,live.sync]) {
+                    const line=document.createElement('p');
+                    line.textContent=text;
+                    output.append(line);
+                }
+                if (live.link) {
+                    const edit=document.createElement('a');
+                    edit.href=live.link;
+                    edit.textContent=live.label;
+                    output.append(edit);
+                }
+            } catch (error) {
+                if (error.name!=='AbortError' && token===lastSource) output.textContent=output.dataset.failed;
+            }
+        }
         function edit(event) {
             if (!form) return;
             const field = key => form.elements.namedItem('cc[' + key + ']');
@@ -254,6 +314,7 @@
             const source = Boolean(field('source')?.value);
             form.querySelector('[data-cc-origin]').hidden = !source;
             panel('local_dates').hidden = source;
+            previewSource(field);
             if (field('visibility')) panel('publication').querySelector('fieldset').hidden = field('visibility').value !== 'groups';
             for (const picker of form.querySelectorAll('.mm-cc-picker')) {
                 const query = picker.querySelector('input[type=search]').value.toLocaleLowerCase().trim();

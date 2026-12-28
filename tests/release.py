@@ -95,7 +95,7 @@ class Release(unittest.TestCase):
                 feeds['order'](invalid)
         versions = ['1.0.0-rc.2', '1.0.0-rc.10', '1.0.0', '1.0.1', '1.1.0-rc.1']
         metadata = json.loads((ROOT / 'com_matemate/release.json').read_bytes())
-        records = [dict(metadata, version=v, sha256='a'*64, summary='A & B', security=3) for v in reversed(versions)]
+        records = [dict(metadata, version=v, php='8.5.0', sha256='a'*64, summary='A & B', security=3) for v in reversed(versions)]
         with tempfile.TemporaryDirectory() as tmp:
             out = Path(tmp)
             feeds['write'](out, [records[-1]])

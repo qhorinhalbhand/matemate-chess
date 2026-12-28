@@ -180,7 +180,7 @@ final class RightsPanel
                     self::changeAccount($user,$post,self::choices($draft));
                 } elseif ($op==='activate' || $op==='restore') {
                     if (!$post->getInt('confirm')) throw new \InvalidArgumentException();
-                    $state=$params[$op==='restore'?'rights_previous':'rights_draft']??null;
+                    $state=$op==='activate' && isset($params['rights_draft']) ? $draft : ($op==='restore'?($params['rights_previous']??null):null);
                     if (!$state) throw new \InvalidArgumentException();
                     if ($op==='activate') {
                         RightsDraft::validate($state,self::choices($state));
@@ -548,6 +548,10 @@ final class RightsPanel
             'Vor-Ort-Anmeldung im zugewiesenen Turnier: D13 und B03 erlauben die Katalogsuche. Für Übernahme und Anmeldung werden zusätzlich D14 und D02 benötigt.',
             'On-site registration in an assigned tournament: D13 and B03 allow catalogue searches. Import and registration also require D14 and D02.'
         ).'</p>';
+        $html.='<p class="form-text">'.self::t(
+            'Mitgliederkartei P01–P17. Für Jugendwart Jugendbereich und Personen zuordnen, für Trainer die Personen. Mannschaftsführer benötigen die richtige Saison und den freigegebenen Kader. Für Sicherungen gelten zusätzliche Leserechte.',
+            'Member directory P01–P17. Assign youth officers to the youth area and specific players, and coaches to specific players. Captains require the correct season and an approved roster. Backups also require read permissions.'
+        ).'</p>';
         $pending=false;
         $preview=$input->post->getInt('rights_preview');
         if ($preview) {
@@ -603,13 +607,13 @@ final class RightsPanel
         $names=RightsDraft::roles($draft);
         if (self::t('de','en')==='de') return $names;
         return [1=>'Administrator','Club board','Competition manager','Deputy','Youth officer','Youth representative','Tournament director',
-            'Arbiter','Team captain','Coach','Result assistant','Calendar editor','Player manager','Club member','Guest']+$names;
+            'Arbiter','Team captain','Coach','Result assistant','Calendar editor','Player manager','Club member','Guest','Treasurer']+$names;
     }
     private static function area(string $name): string
     {
         $areas=['Zugriff'=>'Access','Spieler'=>'Players','Turniere'=>'Tournaments','Teilnehmer'=>'Participants','Durchführung'=>'Play',
             'Beamer'=>'Presentation','Serien'=>'Series','Kalender'=>'Calendar','Orte'=>'Venues','Eröffnungen und Wertungen'=>'Openings and rankings',
-            'Dokumente'=>'Documents','Transfer'=>'Transfer','Sicherung'=>'Backup','System'=>'System','Mannschaften'=>'Teams'];
+            'Dokumente'=>'Documents','Transfer'=>'Transfer','Sicherung'=>'Backup','System'=>'System','Mannschaften'=>'Teams','Mitglieder'=>'Members'];
         return self::t($name,$areas[$name]);
     }
     private static function task(string $code): string
@@ -632,6 +636,7 @@ final class RightsPanel
                 'View status|Create backup|Download|Verify|Upload|Restore|Delete|Configure automation|Configure retention|View logs',
                 'General settings|Club details|Club branding|Tournament defaults|Rating defaults|Privacy defaults|Prepare groups|Manage permissions|Change logs|Diagnostics|Change update channel|Check readiness|Approve update during tournament|Maintenance',
                 'Assign season and team|Assign team lead|Read internal squad|Propose squad|Prepare line-up|Approve internal line-up|Confirm changes after approval|Plan travel|See shared team contacts|Record availability|View club rankings|Create club rankings|Edit ranking numbers|Set rule profiles|Approve season entry|Create match line-up|Confirm match line-up|See eligible substitutes|Request substitutes|Release players as substitutes|See substitute quotas|Record nominations|Correct substitute appearances|Prepare late entries|Approve late entries|Check eligibility|Approve rule exceptions|Print team documents',
+                'Read membership|Edit membership|Read membership history|Correct membership history|Read playing eligibility|Edit playing eligibility|Read contact details|Edit contact details|Read address|Edit address|Read guardians|Edit guardians|Read dues|Edit dues|Export member data|Erase sensitive member data|Bulk edit members',
             ];
             $tasks=array_combine(array_keys(Rights::matrix()),explode('|',implode('|',$english)));
         }

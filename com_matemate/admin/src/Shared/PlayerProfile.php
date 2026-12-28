@@ -24,6 +24,7 @@ final class PlayerProfile
         ] as $code=>$fields) {
             if (!$allow($code)) $data=array_diff_key($data,array_flip($fields));
         }
+        if (defined('JPATH_ROOT') && Membership::enabled()) unset($data['membership_status'],$data['joined_on'],$data['eligible_from']);
         // A year change could erase a private full date.
         if (!$allow('B05')) unset($data['birth_year']);
         if (!$id) $data['active'] ??= 1;

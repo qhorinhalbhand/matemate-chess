@@ -24,28 +24,47 @@ trait CalendarListing
         return implode(', ',array_filter(array_map(fn($k)=>$v[$k]??'',['name','room','street','postal_code','city','country','directions'])));
     }
 
-    /** Only dated days with rounds or public activities may be projected. */
+    /** A reserved, undated slot is not a public playing day. Keep local ISO dates. */
     private static function schedule(object $t): array
     {
         $parts=[];
-        $days=Schedule::read($t);
-        if (!$days && $t->event_date) $days=[['date'=>$t->event_date,'uid'=>'event','times'=>[substr($t->event_time??'',0,5)]]];
-        foreach ($days as $day) {
+        $days=[];
+        foreach (Schedule::read($t) as $day) {
             if (!$day['date']) continue;
-            $times=$day['times'];
-            foreach ($day['events']??[] as $activity)
-                if (empty($activity['internal']) && ($activity['state']??'')!=='cancelled') $times[]=$activity['time'];
-            if (!$times) continue;
+            $day['events']=array_filter($day['events']??[],fn($a)=>empty($a['internal']) && ($a['state']??'')!=='cancelled');
+            if ($day['times'] || $day['events']) $days[]=$day;
+        }
+        if (!$days && !empty($t->event_date)) $days[]=['date'=>$t->event_date,'uid'=>'event','times'=>[],'events'=>[]];
+        foreach ($days as $day) {
+            $times=array_values(array_filter($day['times']));
+            $notes=[$day['note']??''];
+            if ($day['date']===($t->event_date??'') && !empty($t->event_time)) {
+                $time=substr($t->event_time,0,5);
+                $times[]=$time;
+                if (!empty($t->registration_minutes)) $notes[]=self::tr('registration').' '.$time;
+                $begin=EventDetails::start($t);
+                $notes[]=self::tr('begin').' '.$begin->format($begin->format('Y-m-d')===$day['date']?'H:i':'d.m.Y H:i');
+            }
+            $rounds=array_filter($day['times']);
+            if ($rounds) $notes[]=self::tr('round_times').' '.implode(', ',$rounds);
+            $until='';
+            foreach ($day['events'] as $a) {
+                if (!empty($a['time'])) $times[]=$a['time'];
+                if (!empty($a['end'])) $until=max($until,$a['end']);
+                $notes[]=trim(($a['name']??'').' '.($a['time']??'').(!empty($a['end'])?'–'.$a['end']:''));
+            }
             sort($times);
+            // A break ending before the final round is not the end of the event.
+            if (!$times || $until<=end($times)) $until='';
             $parts[]=['uid'=>'t'.(int)$t->id.'-'.$day['uid'],'start'=>$day['date'],'end'=>$day['date'],
-                'time'=>array_values(array_filter($times))[0]??'','until'=>'','label'=>$day['name']??'','note'=>$day['note']??'',
+                'time'=>$times[0]??'','until'=>$until,'label'=>$day['name']??'','note'=>implode("\n",array_filter($notes)),
                 'status'=>!empty($day['tentative'])?'tentative':'','snapshot'=>$t->venue_snapshot??'','place'=>$t->location??'',
                 'modified'=>max(0,(int)strtotime(($t->modified??$t->created??'2000-01-01').' UTC')-946684800)];
         }
         return $parts;
     }
 
-    private static function projection(array $e,array $linked): ?array
+    private static function projection(array $e): ?array
     {
         if (!$e['source_key'] || str_starts_with($e['source_key'],'match:')) return $e;
         [$kind,$id]=explode(':',$e['source_key']);
@@ -55,7 +74,6 @@ trait CalendarListing
             $source=SeriesService::find($id,true);
             if (!$source) return null;
             foreach (SeriesService::events($id,true) as $item) {
-                if (isset($linked['tournament:'.$item->id])) continue;
                 $t=S::tournament((int)$item->id);
                 if (!$t || !$t->published) continue;
                 foreach (self::schedule($t) as $p) {
@@ -68,10 +86,41 @@ trait CalendarListing
             if (!$source || !$source->published) return null;
             $e['parts']=self::schedule($source);
         }
-        $e['title']=$source->title;
-        $e['snapshot']=($source->venue_snapshot??'')?:$e['snapshot'];
+        $e['title']=($e['custom_title']??'')?:$source->title;
+        $e['snapshot']=$source->venue_snapshot??'';
+        $e['location']=$source->location??'';
+        $e['room']='';
         $e['origin']='index.php?option=com_matemate&view='.$kind.'&id='.$id;
         return $e;
+    }
+
+    private static function matchesMenu(object $params,array $ids,array $sections): bool
+    {
+        $required=array_filter((array)$params->get('cc_sections',[]));
+        if (array_diff($required,array_intersect_key($sections,array_flip($ids)))) return false;
+        foreach (array_keys(self::DEFAULTS) as $group) {
+            $choice=array_filter((array)$params->get('cc_'.$group,[]));
+            if ($choice && !array_intersect($ids,$choice,array_keys($sections,$group,true))) return false;
+        }
+        return D::matches($ids,array_filter((array)$params->get('cc_categories',[])),$sections);
+    }
+
+    /** Resolve immutable team/season UUIDs through season entries, including older links. */
+    private static function teamFilter(object $params): ?array
+    {
+        $teams=array_filter((array)$params->get('cc_squads',[]));
+        $seasons=array_filter((array)$params->get('cc_seasons',[]));
+        if (!$teams && !$seasons) return null;
+        $matches=[];
+        $sql="SELECT f.id,t.uuid AS team_uuid,s.uuid AS season_uuid FROM #__matemate_club_records f
+            JOIN #__matemate_club_records e ON e.id=JSON_EXTRACT(f.payload,'$.entry') AND e.kind='entry'
+            JOIN #__matemate_club_records t ON t.id=JSON_EXTRACT(e.payload,'$.team') AND t.kind='team'
+            JOIN #__matemate_club_records s ON s.id=JSON_EXTRACT(e.payload,'$.season') AND s.kind='season'
+            WHERE f.kind='fixture'";
+        foreach (S::db()->setQuery($sql)->loadAssocList() as $row)
+            if ((!$teams || in_array($row['team_uuid'],$teams,true)) && (!$seasons || in_array($row['season_uuid'],$seasons,true)))
+                $matches['match:'.$row['id']]=true;
+        return $matches;
     }
 
     private static function events(object $params,bool $feed,array $filters,string $search,int $event,string $part): array
@@ -79,22 +128,20 @@ trait CalendarListing
         $cats=self::categories();
         $sections=array_column($cats,'section','id');
         $rows=self::rows();
-        $linked=array_column(array_filter($rows,fn($row)=>!empty($row['source_key'])),'id','source_key');
+        $fixtures=self::teamFilter($params);
         $results=[];
         $sources=array_filter((array)$params->get('cc_sources',[]));
-        $mandatory=array_filter((array)$params->get('cc_categories',[]));
-        $requiredGroups=array_filter((array)$params->get('cc_sections',[]));
         foreach ($rows as $id=>$row) {
             if (($event && $event!==$id) || !self::visible($row,$feed)) continue;
             $kind=$row['source_key']?explode(':',$row['source_key'])[0]:($row['external']?'external':'manual');
             if ($sources && !in_array($kind,$sources,true)) continue;
+            if ($fixtures!==null && !isset($fixtures[$row['source_key']])) continue;
             $ids=$row['categories'];
-            if (array_diff($requiredGroups,array_intersect_key($sections,array_flip($ids)))) continue;
-            if (!D::matches($ids,$mandatory,$sections) || !D::matches($ids,$filters,$sections)) continue;
-            $e=self::projection($row,$linked);
+            if (!self::matchesMenu($params,$ids,$sections) || !D::matches($ids,$filters,$sections)) continue;
+            $e=self::projection($row);
             if (!$e) continue;
             $names=[];
-            $color=self::eventColour($cats,$ids);
+            $fallback=self::colour($e['color']??'')===($e['color']??'')?$e['color']:self::eventColour($cats,$ids);
             $short=$e['short_title']??'';
             $links=$e['links'];
             foreach ($ids as $cat) {
@@ -111,7 +158,11 @@ trait CalendarListing
                 $title=implode(' · ',array_filter([$e['title'],$p['label']??'']));
                 $description=implode("\n",array_filter([$e['description'],$p['note']??'']));
                 if ($search!=='' && mb_stripos(implode(' ',[$title,$short,$description,$location,...$names]),$search)===false) continue;
-                $results[]=['isPublic'=>$e['visibility']==='public']+compact('id','color','short','status','title','description','location','links','names','ids','kind')
+                // Only deduplicate visible, matching candidates. Prefer a direct link over a series.
+                $key=in_array($kind,['series','tournament'],true)?$p['uid']:$id.':'.$p['uid'];
+                if ($kind==='series' && isset($results[$key])) continue;
+                $color=self::colour($p['color']??'')===($p['color']??'')?$p['color']:$fallback;
+                $results[$key]=['isPublic'=>$e['visibility']==='public']+compact('id','color','short','status','title','description','location','links','names','ids','kind')
                     +['revision'=>(int)$e['revision']+($p['modified']??0),'caption'=>self::tr($status),'origin'=>$e['origin']??'']
                     +array_intersect_key($p,array_flip(['start','end','time','until','uid']))
                     +array_intersect_key($e,array_flip(self::META));

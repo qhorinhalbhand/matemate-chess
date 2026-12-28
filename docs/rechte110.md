@@ -1,4 +1,43 @@
-# Rechte und Einstellungen in MateMate Chess 1.1.0 RC6
+# Rechte und Einstellungen in MateMate Chess 1.1.0 RC7
+
+## Kassenwart und Mitgliederkartei ab RC7
+
+Die [vollständige Matrix](../com_matemate/admin/src/Shared/rights-1.1.tsv) enthält 239 Aufgaben für 16 Standardprofile. Die bisherigen Rollen 01 bis 15 behalten ihre Kennungen. Falls eine lokale Kopie bereits Kennung 16 verwendet, bleibt ihre bisherige Basisrolle in Kraft. Beim nächsten Entwurf verschiebt MateMate diese Kopie zusammen mit ihren Zuordnungen auf die nächste freie Kennung oberhalb von 16. Die Aktivierung erfordert unverändert Prüfung und Bestätigung.
+
+### Einrichtung und Kontrolle
+
+1. In Joomla für das vorgesehene Konto die Backend-Anmeldung (`core.login.admin`) und den Verwaltungszugriff auf die Komponente (`core.manage`) erlauben. Die Anmeldung alleine genügt nicht. Keine globale Administration oder Super-User-Rechte erteilen. Explizite Joomla-Verbote für Anlegen, Bearbeiten und Löschen beachten.
+2. In den Komponentenoptionen die Mitgliederkartei einschalten. In Einstellungen → Benutzer & Rechte bei Benutzer- oder Gruppenzuordnung **Kassenwart** wählen. Änderungen vor Aktivierung im Entwurf und anschließend unter Effektive Rechte mit dem richtigen Konto kontrollieren. Auch geerbte Gruppen prüfen. Berechtigungen aus mehreren wirksamen Zuordnungen addieren sich.
+3. Mit separater Sitzung **Spieler** öffnen. Spielerpflege, externe Kataloge und Mitgliederkartei prüfen. Der Kassenwart erhält A04, B01 bis B20 einschließlich inaktiver Spieler, L03 für Spielerimport, L09 und L12 im Spielerimport sowie P01 bis P17. Eine Turnierleitung, Rechteverwaltung oder Vollsicherung wird damit nicht vergeben.
+4. Bei rein personenbezogenem Leserecht und bestehendem Joomla-Backendzugang ist die direkte Adresse `administrator/index.php?option=com_matemate&view=players&members=1` verwendbar. Jede Person und jeder Datenbereich werden getrennt geprüft. Das Einschalten der Kartei alleine erteilt keine Berechtigung.
+
+| Gegenstand | Lesen | Ändern |
+|---|---|---|
+| Mitgliedschaft | P01 | P02 |
+| Historie | P03 | P04 |
+| Spielberechtigung | P05 | P06 |
+| Kontakt | P07 | P08 |
+| Anschrift | P09 | P10 |
+| Ansprechpartner | P11 | P12 |
+| Beitrag | P13 | P14 |
+
+P15 erlaubt den Export im Rahmen der Leserechte. P16 erlaubt das Entfernen sensibler Daten, P17 die Sammelbearbeitung. Die Rechte der Vereinsvorstände und Kassenwarte umfassen standardmäßig alle 17 Aufgaben. Bei ausgeschalteter zentraler Rechteverwaltung bleibt der Zugriff auf die vertraulichen Daten auf die Joomla-Komponentenadministration mit `core.admin` beschränkt. Bei deaktivierter Kartei bleiben gespeicherte Daten einschließlich ihrer Sicherung geschützt.
+
+| Weitere Rolle | Leserechte ab Werk | Begrenzung |
+|---|---|---|
+| Spielleiter, Stellvertretung, Spielerverwalter | P01, P05, P07 | vereinsweit |
+| Jugendwart | P01, P05, P07, P09, P11 | Jugendbereich und ausdrücklich zugewiesene Spieler im selben Auftrag |
+| Mannschaftsführer | P01, P07 | Mannschaft und Saison aus demselben Auftrag, genehmigter wirksamer Kader. O03, bei Kontakt auch O09 erforderlich |
+| Trainer | P07 | ausdrücklich zugewiesene Spieler |
+| übrige Standardprofile | keine | auch keine Freigabe über allgemeine Spielerbearbeitung |
+
+Vorschlagslisten eines Mannschaftsführers erweitern sein Zugriffsrecht nicht. Vor der ersten Kaderfreigabe und nach Abschluss einer Meldung wird kein Kartei-Zugriff daraus abgeleitet. Zur Prüfung im Reiter Effektive Rechte jeweils die betreffende Person auswählen. Erziehungsberechtigte sind ein eigener Datenbereich.
+
+### Schutz vollständiger Sicherungen
+
+M02 bis M07 verlangen zusätzlich alle globalen Leserechte P01, P03, P05, P07, P09, P11, P13 und P15. M06 verlangt darüber hinaus die verbleibenden P-Rechte. Das gilt auch bei deaktivierter Kartei. Somit genügt beispielsweise eine alleinige Spielleiterzuordnung nicht für den Download eines lokalen Vollbackups. Statusinformationen unter M01 enthalten keine vollständigen Datensätze. Bei einer Rücksicherung von Rollenzuordnungen sind die bestehenden zusätzlichen Administratorprüfungen einzuhalten.
+
+`php tests/member-rights117.php` prüft unter anderem die Grenzen nach Spieler, Saison, Rolle, aktiver Freigabe und Datenbereich sowie den Erhalt bisheriger Rollenkopien. `tests/integration/member-rights117.py` setzt auf den isolierten Joomla-Testkonten aus der Rollenprüfung auf. Die Abnahme mit den tatsächlich vorgesehenen Konten im Verein bleibt separat erforderlich.
 
 ## Kalender und Vorgaben ab RC6
 
@@ -59,12 +98,12 @@ Die 28 Aufgaben O01 bis O28 sind in der unveränderten Werksmatrix wirksam. Im b
 
 ### Prüffälle
 
-- `tests/team-rights.php` prüft die 15 Profile über 28 Aufgaben, fremde Bereiche, fehlende Geltungsbereiche, Gastzugriff, getrennte Aufträge und Widerruf. `tests/rights-panel.php` prüft Kopie, Aktivierung und letzten Widerruf mit Testdoubles.
+- `tests/team-rights.php` prüft die 16 Profile über 28 Aufgaben, fremde Bereiche, fehlende Geltungsbereiche, Gastzugriff, getrennte Aufträge und Widerruf. `tests/rights-panel.php` prüft Kopie, Aktivierung und letzten Widerruf mit Testdoubles.
 - `tests/integration/role-scenarios.py` und die zugehörige PHP-Hilfe sind für die isolierte Joomla-Installation in CI vorgesehen. Dort wird eine Mannschaftsführervorlage kopiert, O09 entfernt und O28 im Gruppenauftrag ausgenommen. Ein mobiles Frontendkonto speichert eine Verfügbarkeit. Nach externem Gruppenwechsel muss derselbe Browser beim erneuten Absenden scheitern und die gespeicherte Verfügbarkeit unverändert bleiben. Die Ausführung ist anhand des betreffenden CI-Laufs nachzuweisen.
 
 ## Vor-Ort-Anmeldung ab RC5
 
-Die 220 ursprünglichen Aufgaben bleiben erhalten. D13 und D14 ergänzen die Matrix auf 222 Aufgaben für die 15 Standardprofile.
+D13 und D14 ergänzten die ursprüngliche Matrix in RC5 auf 222 Aufgaben für die damaligen 15 Standardprofile. Der Kassenwart erhält keine automatische Turnierzuordnung.
 
 | Profil | D13 für lokale Katalogsuche | D14 für Übernahme | D02 für Turnieranmeldung |
 |---|---|---|---|

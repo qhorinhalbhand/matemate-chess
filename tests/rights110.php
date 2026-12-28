@@ -35,10 +35,13 @@ class Account {
 }
 require __DIR__.'/../com_matemate/admin/src/Shared/Rights.php';
 function verify(bool $ok,string $label){if(!$ok)throw new \RuntimeException($label);}
-verify(hash('sha256',preg_replace('/^D1[34]\t.*\n/m','',str_replace("\r\n","\n",file_get_contents(__DIR__.'/../com_matemate/admin/src/Shared/rights-1.1.tsv'))))==='6058f87710481d71f87dc3d6b91a04d9b951cb12d613a4286537d2e379ea0160','approved annex');
-verify(count(Rights::matrix())===222,'rows');
+// Keep the signed-off 15-column annex intact. Check new rights independently.
+$annex=str_replace("\r\n","\n",file_get_contents(__DIR__.'/../com_matemate/admin/src/Shared/rights-1.1.tsv'));
+$annex=preg_replace('/^(D1[34]|P\d\d)\t.*\n/m','',$annex);
+verify(hash('sha256',preg_replace('/\t[^\t\n]+$/m','',$annex))==='6058f87710481d71f87dc3d6b91a04d9b951cb12d613a4286537d2e379ea0160','approved annex');
+verify(count(Rights::matrix())===239,'rows');
 foreach(Rights::matrix() as $code=>$row){
-    verify(preg_match('/^[A-O][0-9]{2}$/D',$code) && count($row['roles'])===15,$code);
+    verify(preg_match('/^[A-P][0-9]{2}$/D',$code) && count($row['roles'])===16,$code);
     foreach($row['roles'] as $scope) verify(in_array($scope,str_split('+-PIAJTES'),true),$code);
 }
 $u=new Account;
@@ -61,7 +64,7 @@ check('E14',false,['tournament'=>3]);check('E12',true,['tournament'=>3]);
 ComponentHelper::$bindings[0]['delegate']=true;
 check('E14',true,['tournament'=>3]);
 ComponentHelper::$bindings=[['group'=>10,'role'=>4]];
-check('B05',true);check('M06',true);check('N08',false);check('O27',false);
+check('B05',true);check('M06',false);check('N08',false);check('O27',false);
 ComponentHelper::$bindings=[['group'=>10,'role'=>5,'tournament'=>[7]]];
 check('E15',true,['tournament'=>7]);check('E15',false,['tournament'=>8]);check('B07',false,['player'=>7]);
 ComponentHelper::$bindings=[['group'=>10,'role'=>13]];
@@ -119,7 +122,7 @@ ComponentHelper::$policy=['version'=>2,'roles'=>[]];
 foreach (Rights::PROFILES as $role=>$label) {
     ComponentHelper::$bindings=[['group'=>10,'role'=>$role]];
     foreach (Rights::matrix() as $code=>$row) {
-        check($code,$role!==1 && !$row['planned'] && $row['roles'][$role]==='+');
+        check($code,(!in_array($code,['M02','M03','M04','M05','M06','M07'],true) || $role===2) && $role!==1 && !$row['planned'] && $row['roles'][$role]==='+');
     }
 }
 ComponentHelper::$policy=['version'=>2,'roles'=>[16=>['base'=>7,'name'=>'Lead','changes'=>['E16'=>'-']]]];

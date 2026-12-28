@@ -13,7 +13,7 @@ final class Squads
 {
     use SquadForms;
     private const TABLE='#__matemate_club_records';
-    private array $rows=[],$players=[];
+    private array $rows=[],$players=[],$sport=[];
     private object $user,$db;
     private string $stamp;
     private bool $de;
@@ -108,12 +108,34 @@ final class Squads
     {
         if ($this->players) return $this->players;
         $query='SELECT id,first_name,last_name,elo,active,birth_year,membership_status,joined_on,eligible_from,dwz,uuid,(SELECT GROUP_CONCAT(source) FROM #__matemate_catalog_links WHERE player_id=p.id) AS sources FROM #__matemate_players AS p ORDER BY dwz DESC,elo DESC,last_name,first_name,id';
+        // This projection intentionally cannot load contact, address or financial data.
+        foreach ($this->db->setQuery('SELECT id,sport FROM #__matemate_members')->loadAssocList() as $row) {
+            $this->sport[$row['id']]=json_decode($row['sport'],true,16,JSON_THROW_ON_ERROR);
+        }
+        $today=Membership::today();
         foreach ($this->db->setQuery($query)->loadAssocList() as $p) {
             $this->players[$p['id']]=['name'=>trim($p['first_name'].' '.$p['last_name']),'dwz'=>(int)$p['dwz'],
                 'born'=>(int)$p['birth_year'],'active'=>(bool)$p['active'],'member'=>$p['membership_status']==='member',
                 'joined'=>$p['joined_on'],'elo'=>(int)$p['elo'],'sources'=>$p['sources'],'permit'=>$p['eligible_from'],'uuid'=>$p['uuid']];
+            $id=(int)$p['id'];
+            $this->players[$id]=$this->effective($id,$this->players[$id],$today);
         }
         return $this->players;
+    }
+
+    private function effective(int $id,array $person,string $date):array
+    {
+        if (!isset($this->sport[$id])) {
+            // An erased member profile must not resurrect the grant in an older roster.
+            if (isset($person['permitState']) && isset($this->players[$id])) {
+                $live=$this->players[$id];
+                return ['permitState'=>'unknown','permit'=>$live['permit'],'member'=>$live['member'],'joined'=>$live['joined']]+$person;
+            }
+            return $person;
+        }
+        $a=Membership::at($this->sport[$id],$date);
+        return ['member'=>$a['status']==='member','joined'=>$a['joined']?:null,
+            'permit'=>$a['permit']==='active'?($a['from']?:null):null,'permitState'=>$a['permit']]+$person;
     }
 
     private function candidate(array $e,int $pid,array $p): bool
@@ -149,6 +171,7 @@ final class Squads
     private function pool(array $e,string $date): array
     {
         $pool=[];
+        $this->directory();
         foreach ($this->rows['entry']??[] as $id=>$x) {
             if ($this->rows['team'][$x['team']]['youth']!==$this->rows['team'][$e['team']]['youth']) continue;
             if ($x['season']!==$e['season'] || $x['level']<$e['level'] || $x['number']<$e['number']) continue;
@@ -156,7 +179,7 @@ final class Squads
             if (($x['group']??'')!==($e['group']??'')) continue;
             $roster=[];
             foreach ($x['versions'] as $v) if ($v['since']<=$date) $roster=$v['roster'];
-            foreach ($roster as $pid=>$p) if (!isset($pool[$pid]) || $id===$e['id']) $pool[$pid]=['entry'=>$id]+$p;
+            foreach ($roster as $pid=>$p) if (!isset($pool[$pid]) || $id===$e['id']) $pool[$pid]=['entry'=>$id]+$this->effective($pid,$p,$date);
         }
         uasort($pool,fn($a,$b)=>$a['order']<=>$b['order']);
         return $pool;
@@ -531,6 +554,8 @@ final class Squads
                 $live=$this->directory()[$pid]??[];
                 foreach (['active','member','joined','permit','born'] as $field)
                     $this->check(($person[$field]??null)===($live[$field]??null),'stale');
+                $person=$this->effective($pid,$person,$since);
+                if ($e['system']!=='free') $this->check(!in_array($person['permitState']??'',['paused','ended','pending','none'],true),'licence');
                 if ($e['system']!=='free' && (!SquadRules::internal($person) || !$person['joined'] || !$person['permit'])) {
                     $need('O27');$this->check($reason!=='','unknown');
                 }

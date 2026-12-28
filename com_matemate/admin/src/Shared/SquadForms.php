@@ -26,6 +26,7 @@ trait SquadForms
             'late'=>'Nachmeldung nur unten zulässig|Late registration only in bottom team',
             'down'=>'Tiefere Meldung ausgeschlossen|Lower team prohibited','squad'=>'Kaderbindung|Squad restriction',
             'unknown'=>'Mitgliedschaft, Aktivität oder Genehmigung prüfen|Check membership, activity or permit',
+            'licence'=>'Keine gültige Spielberechtigung am Stichtag|No valid licence on the relevant date',
             'early'=>'Noch nicht spielberechtigt|Not yet eligible','joining'=>'BTO 9.5.4 · Eintritt nach 01.01.|BTO 9.5.4 · Joined after Jan 1',
             'permit'=>'Bezirk · Genehmigung nach 31.12.|District · Permit after Dec 31',
             'bound'=>'BTO 9.5.3 · Klassenbindung|BTO 9.5.3 · Division binding','lost'=>'BTO 9.5.2 · vier höhere Spieltage|BTO 9.5.2 · Four higher match days',
@@ -323,6 +324,14 @@ trait SquadForms
             foreach ($this->directory() as $pid=>$p) {
                 if (!$this->candidate($e,$pid,$p)) continue;
                 $sel=isset($e['roster'][$pid]);
+                if (isset($this->sport[$pid]) || Membership::enabled()) {
+                    // Mask at the source, including the picker data attributes.
+                    if (!Rights::member($this->user,'P01',$pid)) {
+                        $p['member']=false;
+                        $p['joined']=null;
+                    }
+                    if (!Rights::member($this->user,'P05',$pid)) $p['permit']=null;
+                }
                 $year=$this->get('season',$e['season'])['year'];
                 $fields.='<tr data-person data-active="'.(int)$p['active'].'" data-member="'.(int)$p['member'].'" data-age="'.S::h(implode(' ',AgeClass::keys($p['born'],$year))).'" data-permit="'.(int)(bool)$p['permit'].'" data-assigned="'.(int)isset($assigned[$pid]).'"><td><label><input type="checkbox" name="players[]" value="'.$pid.'"'.($sel?' checked':'').'> '.S::h($p['name']).'</label></td>';
                 foreach ([$p['dwz']?:'–',$p['elo']?:'–',$p['born']?(AgeClass::youth($p['born'],$this->get('season',$e['season'])['year'],20)?'✓':'–'):'?',
@@ -349,8 +358,11 @@ trait SquadForms
         $group=$this->planGroup($e);
         $used=[];
         $print=true;
+        $this->directory();
         $item=function($pid,$p) {
-            $known=$p['member'] && $p['active'] && $p['permit'] && $p['joined'];
+            $visible=(!isset($this->sport[$pid]) && !Membership::enabled()) ||
+                (Rights::member($this->user,'P01',$pid) && Rights::member($this->user,'P05',$pid));
+            $known=$visible && $p['member'] && $p['active'] && $p['permit'] && $p['joined'];
             return '<li draggable="true" data-id="'.(int)$pid.'" data-rating="'.(int)$p['dwz'].'" data-protected="'.(int)!empty($p['protected']).'" data-ready="'.(int)$known.'"><b></b> '.S::h($p['name']).' · '.($p['dwz']?:'–').($known?'':' ⚠').'</li>';
         };
         $body='<div data-plan class="mm-team-wide"><p>⚠ '.$this->message('unknown').'</p><div class="mm-team-grid">';

@@ -28,6 +28,15 @@ trait CalendarEditor
         return array_column(S::db()->setQuery('SELECT id,title FROM #__usergroups ORDER BY lft')->loadAssocList(),'title','id');
     }
 
+    private static function paint(array $e,string $prefix='cc'): string
+    {
+        $color=S::h($e['color']??'');
+        return '<div class="mm-cc-paint" data-cc-paint><label>'.self::tr($prefix==='cc'?'event_color':'part_color')
+            .'<input type="text" name="'.$prefix.'[color]" pattern="#[a-fA-F0-9]{6}" maxlength="7" placeholder="'.S::h(self::tr('auto_color')).'" value="'.$color.'"></label>'
+            .'<input type="color" aria-label="'.S::h(self::tr('custom_color')).'" value="'.($color?:self::colour('')).'">'
+            .'<button type="button" class="btn btn-secondary" data-cc-auto-color>'.self::tr('auto_color').'</button></div>';
+    }
+
     private static function field(string $key,array $e=[],string $type='text',string $prefix='cc'): string
     {
         $name=$prefix.'['.$key.']';
@@ -82,7 +91,7 @@ trait CalendarEditor
             $fields.=self::select('scope',[''=>self::tr('one')]+['following'=>self::tr('following'),'all'=>self::tr('all_times')],'',$prefix)
                 .'<div data-cc-apply hidden><span aria-live="polite"></span>'.self::field('confirm_scope',[],'checkbox',$prefix).'</div>';
         }
-        $extra=self::field('label',$part,'text',$prefix).self::field('note',$part,'text',$prefix)
+        $extra=self::paint($part,$prefix).self::field('label',$part,'text',$prefix).self::field('note',$part,'text',$prefix)
             .self::venue($part,$prefix).self::field('place',$part,'text',$prefix)
             .self::select('status',[''=>self::tr('inherit_status')]+self::labels(self::STATES),$part['status']??'',$prefix);
         return $fields.self::panel('exceptions',$extra,'details')
@@ -181,14 +190,15 @@ trait CalendarEditor
     {
         if ($copy) {
             self::check(self::can('H14',$e) && self::can('H04',['youth'=>$e['youth']]));
-            unset($e['id'],$e['owner'],$e['source_key'],$e['recurring']);
+            unset($e['id'],$e['owner'],$e['source_key'],$e['recurring'],$e['archived'],$e['custom_title']);
             foreach ($e['parts'] as &$part) unset($part['uid']);
             unset($part);
             $e['visibility']='draft';
             $e['groups']=[];
         }
         $html=self::form('save',$e);
-        $basic=self::field('title',$e).self::field('short_title',$e).self::field('organiser',$e).self::select('status',self::labels(self::STATES),$e['status']??'confirmed')
+        if (!empty($e['source_key'])) $e['title']=$e['custom_title']??'';
+        $basic=self::field('title',$e).self::field('short_title',$e).self::paint($e).self::field('organiser',$e).self::select('status',self::labels(self::STATES),$e['status']??'confirmed')
             .self::field('description',$e,'textarea').self::field('external',$e,'checkbox');
         $basic.=empty($e['id'])?self::field('youth',$e,'checkbox'):'<span>'.self::tr($e['youth']?'youth_scope':'club').'</span>';
         $html.=self::panel('basic',$basic.'<small class="mm-cc-wide">'.self::tr('scope_hint').'</small>');
@@ -209,10 +219,13 @@ trait CalendarEditor
         if (self::can('H15',$e)) {
             $choices=[''=>'—']+self::sources();
             if (!empty($e['source_key'])) $choices[$e['source_key']]??=self::tr('unavailable');
-            $sources.=self::select('source',$choices,$e['source_key']??'');
+            $sources.=self::select('source',$choices,$e['source_key']??'')
+                .'<div class="mm-cc-wide" aria-live="polite" data-cc-preview-source data-failed="'.S::h(self::tr('unavailable')).'"></div>';
+            if (!empty($e['source_key']) && self::can('H08',$e))
+                $sources.='<div class="mm-cc-wide" data-cc-detach="'.S::h($e['source_key']).'">'.self::field('detach',[],'checkbox').'</div>';
         } elseif (!empty($e['source_key'])) $sources.='<input type="hidden" name="cc[source]" value="'.S::h($e['source_key']).'">';
         if (self::can('H16',$e)) $sources.=self::select('template',[0=>'—']+TemplateDesk::options(),$e['template']??0);
-        $html.=self::panel('connections',$sources,'details');
+        $html.=self::panel('connections',$sources,!empty($e['source_key'])?'section':'details');
         $travel=self::field('directions',$e,'textarea').self::field('map',$e,'url').self::field('meeting',$e)
             .self::field('meettime',$e,'datetime-local').self::field('deadline',$e,'datetime-local');
         if (self::can('H21',$e)) $travel.=self::field('contact',$e);
@@ -245,28 +258,7 @@ trait CalendarEditor
                 $html.=self::form('options').(self::can('H23')?self::field('feeds',$opts,'checkbox'):'')
                     .(self::can('H24')?self::field('archive',$opts,'checkbox').self::select('home',self::venues(),$opts['home']):'').self::submit();
             }
-            if ($mode==='list') {
-                $html.='<label>'.self::tr('search').' <input type="search" data-cc-search></label>';
-                $sources=self::sources();
-                foreach ($rows as $id=>$e) {
-                    if (str_starts_with($e['source_key']??'','match:')) {
-                        $html.='<article data-cc-item><strong>'.S::h($e['title'].' · '.DisplayDate::compact($e['parts'][0]['start'])).'</strong> · '
-                            .self::tr($e['visibility']).' · '.self::tr($e['status']).'<p>'.self::tr('managed_match').'</p>'
-                            .(self::can('H15',$e) && ($e['visibility']==='draft' || self::can('H06',$e))
-                                ?self::form('short',$e).self::field('short_title',$e).self::submit():'')
-                            .(!empty($e['pending_sync'])?'<p>'.self::tr('pending_sync').'</p>':'').'</article>';
-                        continue;
-                    }
-                    $title=$e['source_key']?($sources[$e['source_key']]??self::tr('unavailable')):$e['title'].' · '.DisplayDate::compact($e['parts'][0]['start']??'');
-                    $html.='<article data-cc-item><strong>'.S::h($title).'</strong> · '.self::tr($e['visibility']).' · '.self::tr($e['status'])
-                        .' <a class="btn btn-primary" href="'.$base.'edit&amp;event='.$id.'">'.self::tr('edit').'</a>';
-                    if (self::can('H14',$e)) $html.=' <a class="btn btn-secondary" href="'.$base.'copy&amp;event='.$id.'">'.self::tr('copy').'</a>';
-                    if (self::can('H16',$e) && !empty($e['template']) && !$e['source_key']) $html.=self::form('generate',$e).self::submit('generate');
-                    if (self::can('H10',$e)) $html.=self::form('delete',$e).self::submit('delete','data-cc-confirm="'.S::h($title).'"');
-                    $html.='</article>';
-                }
-                if (!$rows) $html.=self::tr('empty');
-            }
+            if ($mode==='list') $html.=self::calendarIndex($input,$rows,$base);
         }
         return $html.'</section>';
     }
