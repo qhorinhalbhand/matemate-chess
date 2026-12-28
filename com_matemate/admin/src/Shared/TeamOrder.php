@@ -3,6 +3,8 @@ namespace MateMate\Component\MateMate\Administrator\Shared;
 
 \defined('_JEXEC') or die;
 
+require_once __DIR__.'/CalendarDates.php';
+
 /** Club ordering only. A 1001 reserve belongs behind the first team, before team two. */
 final class TeamOrder
 {
@@ -89,6 +91,17 @@ final class TeamOrder
             foreach ($list as $pid=>$player) $result[$pid]??=['entry'=>$id]+$player;
         }
         return $result;
+    }
+
+    /** Time intervals are half-open. Do not invent a finish if the clock is unknown. */
+    public static function overlaps(array $a,array $b):bool
+    {
+        foreach ([$a,$b] as $match) {
+            if ($match['state']==='cancelled' || empty($match['time']) || empty($match['duration'])) return false;
+        }
+        $first=CalendarDates::local($a['date'],$a['time'])->getTimestamp();
+        $second=CalendarDates::local($b['date'],$b['time'])->getTimestamp();
+        return $first<$second+60*$b['duration'] && $second<$first+60*$a['duration'];
     }
 
     /** Posted checkboxes form a dense list. Unranked players keep manual order. */

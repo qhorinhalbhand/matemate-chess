@@ -99,7 +99,7 @@ trait RankForms
         return '<small data-fill="'.$tone.'">'.$text.'</small>';
     }
 
-    private function boardForm(array $e,array $m,array $pool,array $previous,array $profile):string
+    private function boardForm(array $e,array $m,array $pool,array $previous,array $profile,array $conflicts):string
     {
         $limit=$e['boards']?:8;
         $line=$m['boardIds']??[];
@@ -115,6 +115,7 @@ trait RankForms
         if (!$hasRanks) $pool=array_replace(array_intersect_key(array_flip($line),$pool),$pool);
         foreach ($pool as $pid=>$p) {
             $warn=($m['available'][$pid]??0)===2?$this->t(' · verhindert',' · unavailable'):'';
+            if (isset($conflicts[$pid])) $warn.=$this->t(' · Zeitüberschneidung mit anderem Einsatz',' · overlapping fixture');
             if (in_array($profile[$pid]['permit']??'',['none','paused'],true) && Rights::allows($this->user,'P05',['player'=>(int)$pid]))
                 $warn.=$this->t(' · Spielberechtigung prüfen',' · check eligibility');
             $caption=(($p['order']??0)?:'–').' · '.$p['name'];

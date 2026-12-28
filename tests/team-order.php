@@ -35,4 +35,11 @@ foreach([[3,2],[1,1],[9],[0,2],[1,2,3]] as $illegal) ensureTeam(TeamOrder::lineu
 ensureTeam(TeamOrder::lineup([1=>[],2=>[]],[2,1],2)===[2,1]);
 ensureTeam(TeamOrder::title(['title'=>'U20 A','age'=>20],['away'=>true,'title'=>'B'])==='U20 B – A');
 ensureTeam(TeamOrder::title(['title'=>'A','age'=>14],['away'=>false,'title'=>'B'])==='U14 A – B');
+$common=['date'=>'2099-08-03','time'=>'22:00','duration'=>240,'state'=>'confirmed'];
+$next=['date'=>'2099-08-04','time'=>'01:00']+$common;
+ensureTeam(TeamOrder::overlaps($common,$next));
+ensureTeam(!TeamOrder::overlaps($common,['time'=>'02:00']+$next));
+ensureTeam(!TeamOrder::overlaps($common,['state'=>'cancelled']+$next));
+ensureTeam(!TeamOrder::overlaps($common,['duration'=>0]+$next));
+ensureTeam(!TeamOrder::overlaps($common,['time'=>'']+$next));
 echo "PASS group rank blocks, reserve order, parallel groups and age prefixes\n";

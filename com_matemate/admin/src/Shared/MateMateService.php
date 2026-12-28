@@ -297,13 +297,18 @@ final class MateMateService
         return in_array($t->format,[self::FORMAT_SINGLE_RR,self::FORMAT_SINGLE_RR_DOUBLE],true);
     }
 
-    public static function formatLabel(object $t): string
+    public static function formatLabel(object $t,bool $localized=false): string
     {
         $base=self::formats()[$t->format]??$t->format;
         if ($t->format==='team_ko') $base=(self::isRandom($t)?'DYP':'BYP').' · '.$base;
+        if ($localized) {
+            $format=$t->format==='team_ko' && self::isRandom($t)?'team_ko_random':$t->format;
+            $base=\Joomla\CMS\Language\Text::_('COM_MATEMATE_EDIT_'.strtoupper($format));
+            if (self::isSingle($t)) $base.=' · '.\Joomla\CMS\Language\Text::_('COM_MATEMATE_EVENT_'.strtoupper($t->discipline??'classic'));
+        }
         if ($t->format==='monster_whist' && !empty(self::rotationConfig($t)['shortened'])) $base.=' · '.\Joomla\CMS\Language\Text::_('COM_MATEMATE_ROTATION_SHORT_LABEL');
         if (StrictRules::active($t)) $base.=' · '.\Joomla\CMS\Language\Text::_('COM_MATEMATE_STRICT_NAME');
-        return self::isSingle($t)?$base.' · '.(SingleEngine::DISCIPLINES[$t->discipline??'classic']??'Schach'):$base;
+        return !$localized && self::isSingle($t)?$base.' · '.(SingleEngine::DISCIPLINES[$t->discipline??'classic']??'Schach'):$base;
     }
 
     public static function isDyp(object $tournament): bool

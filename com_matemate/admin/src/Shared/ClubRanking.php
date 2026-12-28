@@ -57,6 +57,25 @@ trait ClubRanking
         return TeamOrder::pool($allowed,$team);
     }
 
+    /** A conflict marker must never reveal an assignment in an inaccessible team. */
+    private function boardConflicts(array $e,array $matches,array $pool):array
+    {
+        $allowed=[];
+        foreach ($this->clubEntries() as $id=>$x) {
+            if ($id!==$e['id'] && !$x['archived'] && $this->can('O04',$x) && $this->can('O10',$x)) $allowed[$id]=true;
+        }
+        $warnings=[];
+        foreach ($this->rows['fixture']??[] as $other) {
+            if (!isset($allowed[$other['entry']]) || empty($other['boardIds'])) continue;
+            $players=array_intersect_key(array_fill_keys($other['boardIds'],true),$pool);
+            if (!$players) continue;
+            foreach ($matches as $id=>$m) {
+                if (TeamOrder::overlaps($m,$other)) $warnings[$id]=($warnings[$id]??[])+$players;
+            }
+        }
+        return $warnings;
+    }
+
     private function saveBoards(array $e,array $in):int
     {
         $this->demand('O04',$e);

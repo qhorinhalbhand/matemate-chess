@@ -223,6 +223,7 @@ trait ClubForms
         $pool=$this->can('O04',$e)?$this->boardPool($e):[];
         if (!$matches || (!$pool && !$e['roster'])) return $this->clubOverview($e,$matches);
         $previous=[];
+        $conflicts=$pool?$this->boardConflicts($e,$matches,$pool):[];
         $profile=Membership::squad($this->db,array_keys($pool));
         $out='';
         $states=[$this->t('Offen','Open'),$this->t('Verfügbar','Available'),$this->t('Verhindert','Unavailable'),$this->t('Unsicher','Unsure')];
@@ -236,7 +237,7 @@ trait ClubForms
             }
             if ($body!=='') $out.=$edit?str_replace('<form ','<form id="avail'.$id.'" ',$this->form('availability',$body,$this->caption('save'),$id)):$body;
             if ($pool && $edit) {
-                $out.=$this->boardForm($e,$m,$pool,$previous,$profile);
+                $out.=$this->boardForm($e,$m,$pool,$previous,$profile,$conflicts[$id]??[]);
                 $previous=$m['boardIds']??[];
             }
         }
