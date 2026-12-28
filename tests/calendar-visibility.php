@@ -20,6 +20,8 @@ namespace MateMate\Component\MateMate\Administrator\Shared {
     final class Venues {public static function active(){return [];}}
     final class Rights {
         public static $denied=[];
+        public static bool $privateYouth=false;
+        public static function youth(){return ['private'=>self::$privateYouth];}
         public static function allows($user,$code,$context=[]) {return !in_array($code,self::$denied,true);}
     }
     final class MateMateService {

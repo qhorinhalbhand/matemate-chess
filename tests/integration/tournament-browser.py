@@ -238,7 +238,7 @@ with sync_playwright() as pw:
         editor.locator("[data-cal=add]").click()
         editor.locator("[data-cal=date]").last.fill(date)
         editor.locator("[data-cal=rounds]").last.fill(rounds)
-    editor.locator("button.btn-primary").click()
+    editor.locator("button.btn-primary:not([type=button])").click()
     page.wait_for_url(re.compile(r"view=tournaments&id=\d+"))
     stored=page.locator("form:has([value=change_event_details]) [name=round_days]").input_value()
     assert [(d["date"],len(d["times"])) for d in json.loads(stored)["days"]]==[("2092-06-05",2),("2092-06-19",3)]

@@ -157,5 +157,46 @@ write118('squad',0,$settings,true);
 write118('schedule',$id,['matches'=>$rows],true);
 ComponentHelper::$bindings=[];
 verify118(!Rights::teamAccess($f) && !Rights::allows($f,'I01'),'revoking mandate revokes derived grants');
+// RC7: neither the requested publication nor the account name is an effective grant.
+ComponentHelper::$bindings=[['role'=>3,'user'=>6,'omit'=>['O34']]];
+$f->id=6;
+$oldId=write118('squad',0,['title'=>'Legacy','season'=>1]);
+$legacy=invoke118('clubEntries')[$oldId];
+$scope=['team'=>$legacy['team'],'season'=>1];
+$legacy['simple']=false;
+$legacy['leaders']=[['start'=>'2000-01-01','end'=>'2100-01-01','captain'=>1,'accounts'=>['captain'=>7],'grant'=>['captain'=>false]]];
+unset($legacy['id'],$legacy['rev'],$legacy['title']);
+$f->db->prepare('UPDATE club_records SET payload=? WHERE id=?')->execute([json_encode($legacy),$oldId]);
+$f->db->prepare("INSERT INTO club_records (kind,title,payload,revision) VALUES ('fixture','Opponent',?,1)")->execute([
+    json_encode(['entry'=>$oldId,'date'=>'2026-02-01','state'=>'draft','visibility'=>'public'])
+]);
+$pending=(int)$f->db->lastInsertId();
+$f->db->prepare("INSERT INTO calendar(title,source_key,payload,revision) VALUES ('Hidden',?,?,1)")->execute([
+    'match:'.$pending,json_encode(['pending_sync'=>true,'visibility'=>'public'])
+]);
+$cal=(int)$f->db->lastInsertId();
+$f->db->prepare("UPDATE club_records SET payload=? WHERE id=?")->execute([
+    json_encode(['entry'=>$oldId,'date'=>'2026-02-01','state'=>'draft','visibility'=>'public','calendar'=>$cal]),$pending
+]);
+$f->db->prepare("INSERT INTO club_records (kind,title,payload,revision) VALUES ('fixture','Unlinked',?,1)")->execute([
+    json_encode(['entry'=>$oldId,'date'=>'2026-02-02','state'=>'draft','visibility'=>'public'])
+]);
+write118('squad',$oldId,['title'=>'Updated','deputy'=>6,'captain'=>7]);
+verify118(!Rights::allows($f,'O34',$scope),'self assignment cannot bypass omit');
+verify118(!$f->setQuery("SELECT id FROM calendar WHERE title LIKE 'Updated%' AND id<>$cal")->loadResult(),'legacy unsynced remains private');
+verify118(json_decode($f->setQuery("SELECT payload FROM calendar WHERE id=$cal")->loadResult(),true)['visibility']==='draft','pending sync stays private');
+write118('schedule',$oldId,['matches'=>[['id'=>$pending,'date'=>'2026-02-01','title'=>'Opponent','visibility'=>'public']]],true);
+$next=write118('copy',$oldId,['season'=>2,'copy'=>['title'=>1,'captain'=>1]]);
+$f->id=7;
+verify118(!Rights::allows($f,'O03',$scope) && !Rights::allows($f,'O03',['season'=>2]+$scope),'legacy grant false survives edit and copy');
+$legacy['leaders'][0]['grant']['captain']=true;
+$legacy['leaders'][0]['omit']=['O34'];
+$legacy['delegation']['deputy']=['omit'=>[]];
+$legacy['deputy']=6;
+Rights::clearAppointments([['kind'=>'entry','payload'=>json_encode($legacy)]]);
+verify118(Rights::allows($f,'O03',$scope) && !Rights::allows($f,'O34',$scope) && !Rights::allows($f,'O29'),'dated assignment retains omissions');
+$legacy['leaders'][0]['end']='2001-01-01';
+Rights::clearAppointments([['kind'=>'entry','payload'=>json_encode($legacy)]]);
+verify118(!Rights::allows($f,'O03',$scope),'dated assignment expires');
 echo "PASS RC8 club teams, appointments, player selection, availability, schedule and calendar\n";
 }

@@ -183,12 +183,15 @@ final class Rights
             foreach ($payloads as $raw) {
                 $entry=json_decode($raw,true,64,JSON_THROW_ON_ERROR);
                 if (!in_array($entry['stage']??'',['draft','submitted','approved','active'],true)) continue;
+                foreach (['captain','deputy'] as $role) {
+                    $grant=$entry['delegation'][$role]??null;
+                    if (!$grant && empty($entry['simple'])) continue;
+                    $uid=$entry[$role]??0;
+                    if ($uid>0) $byUser[$uid][]=['role'=>9,'user'=>$uid,'team'=>[$entry['team']],
+                        'season'=>[$entry['season']],'automatic'=>true,'club'=>true,'omit'=>$grant['omit']??[],
+                        'selfManaged'=>$grant['selfManaged']??!empty($entry['selfManaged'])];
+                }
                 if (!empty($entry['simple'])) {
-                    foreach (['captain','deputy'] as $role) {
-                        $uid=$entry[$role]??0;
-                        if ($uid>0) $byUser[$uid][]=['role'=>9,'user'=>$uid,'team'=>[$entry['team']],
-                            'season'=>[$entry['season']],'automatic'=>true,'selfManaged'=>!empty($entry['selfManaged'])];
-                    }
                     // Editable membership never grants access to the private member directory.
                     continue;
                 }
@@ -204,6 +207,7 @@ final class Rights
                 foreach ($entry['leaders']??[] as $l) {
                     if (!empty($l['revoked']) || $today<$l['start'] || $today>$l['end']) continue;
                     foreach (['captain','deputy'] as $role) {
+                        if (isset($entry['delegation'][$role])) continue;
                         $account=$l['accounts'][$role]??0;
                         if (!$account || empty($l[$role]) || ($l['grant'][$role]??false)!==true) continue;
                         $byUser[$account][]=['role'=>9,'user'=>$account,'team'=>[$entry['team']],
@@ -359,6 +363,9 @@ final class Rights
             $custom=$policy['roles'][$role]??[];
             $base=$custom['base']??$role;
             if (!is_int($role) || $base<2 || $base>16 || $role<2) continue;
+            // Team appointments never imply global creation or new member file privileges.
+            if ($code==='O29' && !empty($binding['automatic'])) continue;
+            if ($code[0]==='P' && !empty($binding['club'])) continue;
             if ($code==='I01' && !empty($binding['selfManaged'])) continue;
             if ($code==='H22' && !empty($context['areaChange']) && $base!==2) continue;
             $scope=$custom['changes'][$code]??$row['roles'][$base];
@@ -381,7 +388,7 @@ final class Rights
                     // An omitted task, role narrowing or revocation also applies to their own teams.
                     $allowed=false;
                     foreach ($bindings as $source) {
-                        if (!empty($source['selfManaged'])) continue;
+                        if (!empty($source['automatic'])) continue;
                         $profile=$policy['roles'][$source['role']]??[];
                         if (($profile['base']??$source['role'])!==9) continue;
                         if (($source['user']??0)!==(int)$user->id && !in_array($source['group']??0,$groups,true)) continue;

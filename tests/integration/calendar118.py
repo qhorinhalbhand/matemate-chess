@@ -2,6 +2,7 @@
 import json
 import re
 import stat
+import time
 import subprocess
 import sys
 import uuid
@@ -60,6 +61,14 @@ try:
             assert n == 1
             config.write_bytes(changed)
             ids = dict(seed)
+            # PHP may cache configuration.php across requests until OPcache revalidates it.
+            if sef:
+                for attempt in range(6):
+                    if page.request.get(menu("overview")).ok:
+                        break
+                    time.sleep(1)
+                else:
+                    raise AssertionError("Joomla SEF route unavailable after configuration change")
             general()
             if not sef:
                 ids.update(fixture("menus"))
@@ -114,6 +123,7 @@ try:
             expect(pages.locator("strong")).to_contain_text("27")
             pages.locator("a").last.click()
             expect(cards).to_have_count(3)
+            expect(feed).to_have_value(re.compile(tag))
             assert page.request.get(feed.input_value()).text().count("BEGIN:VEVENT") == 27
             cards.first.locator("summary").click()
             cards.first.locator("h3 a").click()

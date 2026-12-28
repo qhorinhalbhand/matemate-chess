@@ -397,7 +397,8 @@ trait CalendarListing
             $html.='<p data-cc-empty'.($events?' hidden':'').'>'.self::tr('empty').'</p>';
             if (!$event) $html.=$pages.'</div>';
         }
-        if ($opts['feeds'] && !$event) $html.='<label>'.self::tr('subscribe').' <input data-cc-feed readonly value="'.self::feedUrl().'"></label> <button type="button" data-cc-copy>'.self::tr('copy_link').'</button> <a data-cc-download href="'.self::feedUrl().'">ICS</a>';
+        $subscription=self::feedUrl(array_filter(['q'=>$search,'category'=>$filters],fn($value)=>$value!=='' && $value!==[]));
+        if ($opts['feeds'] && !$event) $html.='<label>'.self::tr('subscribe').' <input data-cc-feed readonly value="'.$subscription.'"></label> <button type="button" data-cc-copy>'.self::tr('copy_link').'</button> <a data-cc-download href="'.$subscription.'">ICS</a>';
         return $html.'</section>';
     }
 }

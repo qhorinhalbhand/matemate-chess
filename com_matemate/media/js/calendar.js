@@ -24,6 +24,11 @@
         function filter() {
             toolbar?.replaceChildren();
             const url = feed && new URL(feed.defaultValue);
+            if (url) {
+                for (const key of [...url.searchParams.keys()]) {
+                    if (/^category(?:\[\d*\])?$/.test(key) || key === 'q') url.searchParams.delete(key);
+                }
+            }
             const groups = new Map();
             for (const box of root.querySelectorAll('[data-cc-group]:checked')) {
                 chip(box, box.parentElement.textContent.trim());

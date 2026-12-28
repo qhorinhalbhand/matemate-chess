@@ -47,3 +47,28 @@ checkResult($overnight[0]['end']==='2027-01-09' && $overnight[0]['until']==='00:
 checkResult($next->invoke(null,$overnight,'2027-01-09 00:14')[2]===1);
 checkResult($next->invoke(null,$overnight,'2027-01-09 00:16')[2]===0);
 echo "PASS RC8 diagnostics and overnight tournament eligibility\n";
+
+Rights::$privateYouth=true;
+$f->data=['calendar_id'=>$id,'revision'=>3,'cc'=>['complete'=>1,'confirm_area'=>1,'youth'=>1,'title'=>'Weekly']+$again];
+try {ClubCalendar::manage('calendar_save',$input);throw new \Exception('Public youth protection bypassed');} catch (\DomainException) {}
+$f->data['cc']['visibility']='groups';
+$f->data['cc']['groups']=[5];
+ClubCalendar::manage('calendar_save',$input);
+checkResult(!$list(true,$id) && count($list(false,$id))===52);
+$f->guest=true;
+checkResult(!$list(false,$id));
+$f->guest=false;
+Rights::$privateYouth=false;
+
+$t->round_times='[]';
+$t->round_days='[]';
+$t->event_date='2000-01-01';
+$t->published=true;
+$history=$f->events[$id];
+$history['source_key']='tournament:42';
+$f->events[$id]=$history;
+$data=json_decode($history['payload'],true);
+$f->data=['calendar_id'=>$id,'revision'=>4,'cc'=>['complete'=>1,'source'=>'tournament:42','title'=>'History']+$data];
+ClubCalendar::manage('calendar_save',$input);
+checkResult($f->events[$id]['source_key']==='tournament:42' && $list(false,$id)[0]['start']==='2000-01-01');
+echo "PASS RC8 confidential youth series and historical link retained\n";

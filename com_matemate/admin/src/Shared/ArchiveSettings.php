@@ -124,10 +124,10 @@ final class ArchiveSettings
                 $links[$record['uuid']]=[$data,$players[$data['player']]??null];
             }
             if (($record['kind']??'')!=='entry' || ($data['stage']??'')==='closed') continue;
-            if (!empty($data['simple']) && (!empty($data['captain']) || !empty($data['deputy']))) {
+            if (!empty($data['delegation']) || (!empty($data['simple']) && (!empty($data['captain']) || !empty($data['deputy'])))) {
                 $links[$record['uuid'].'/club']=[
                     $data['team'],$records[$data['team']]??null,$data['season'],$records[$data['season']]??null,
-                    $data['captain']??0,$data['deputy']??0,!empty($data['selfManaged'])
+                    $data['captain']??0,$data['deputy']??0,!empty($data['selfManaged']),$data['delegation']??[]
                 ];
             }
             foreach ($data['leaders']??[] as $index=>$leader) {

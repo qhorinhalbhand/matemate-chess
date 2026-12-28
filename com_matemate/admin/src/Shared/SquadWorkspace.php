@@ -76,9 +76,14 @@ trait SquadWorkspace
             $team=$this->get('team',$row['team']);
             if (empty($row['simple'])) {
                 $row['title']=$row['clubTitle']??$team['title'];
+                foreach (['captain','deputy'] as $role) {
+                    if (!isset($row['delegation'][$role])) $row[$role]=0;
+                }
                 foreach ($row['leaders']??[] as $l) {
                     if (!empty($l['revoked']) || $l['start']>gmdate('Y-m-d') || $l['end']<gmdate('Y-m-d')) continue;
-                    foreach (['captain','deputy'] as $role) $row[$role]=$l['accounts'][$role]??0;
+                    foreach (['captain','deputy'] as $role) {
+                        if (!isset($row['delegation'][$role]) && !empty($l['accounts'][$role])) $row[$role]=$l['accounts'][$role];
+                    }
                 }
             }
             $row+=['youth'=>(int)$team['youth'],'archived'=>$row['stage']==='closed','captain'=>0,'deputy'=>0,
@@ -96,7 +101,16 @@ trait SquadWorkspace
         $out=[];
         foreach ($this->rows['fixture']??[] as $id=>$m) {
             if ($m['entry']!==$e['id']) continue;
-            if (($m['visibility']??'')==='draft') $m['visibility']='none';
+            // RC7 stored the requested visibility even when publication failed or
+            // calendar sync was never selected. Trust only the actual linked event.
+            if (empty($m['clubFixture'])) {
+                $calendar=(int)($m['calendar']??0);
+                $raw=$calendar?$this->db->setQuery("SELECT payload FROM #__matemate_calendar WHERE id=$calendar AND source_key='match:$id'")->loadResult():null;
+                $event=json_decode($raw?:'{}',true,32,JSON_THROW_ON_ERROR);
+                $m['visibility']=($event['visibility']??'')==='public' && empty($event['pending_sync'])
+                    && empty($event['archived']) && (bool)($event['youth']??false)===(bool)$e['youth']?'public':'none';
+                if (!$raw) $m['calendar']=0;
+            }
             $m['state']=match($m['state']){'draft'=>'planned','nominated'=>'confirmed',default=>$m['state']};
             $out[$id]=$m+['meet'=>$m['meeting']??'','meettime'=>$m['meetTime']??'','place'=>$m['location']??'',
                 'internal'=>$m['notes']??'','public'=>'','calendar'=>0,'clock'=>'','colour'=>'','room'=>'','round'=>'',
@@ -171,6 +185,17 @@ trait SquadWorkspace
         $this->check(($match && $data['visibility']==='') || in_array($data['visibility'],['public','registered','team','none'],true));
     }
 
+    private function delegation(array $scope,int $youth,array $previous=[]): array
+    {
+        $omit=$previous['omit']??[];
+        foreach (['O03','O04','O09','O10','O30','O31','O33','O34','O35','I01'] as $code) {
+            $allowed=$code==='I01'?$this->can($code):($scope?$this->can($code,$scope):
+                ($youth?$this->youthGrant($code):$this->can($code)));
+            if (!$allowed) $omit[]=$code;
+        }
+        return ['omit'=>array_values(array_unique($omit)),'selfManaged'=>!empty($previous['selfManaged'])];
+    }
+
     private function settings118(array $old,array $in): array
     {
         $season=$old['season']??$this->number($in,'season');
@@ -207,8 +232,9 @@ trait SquadWorkspace
             if ($uid===$e[$role]) continue;
             $this->check($manager && (!$uid || isset($this->leaders()[$uid])),'denied');
             $e[$role]=$uid;
-            $e['simple']=true;
-            $e['selfManaged']=false;
+            // Replace this slot alone. RC7 appointments in the other slot retain their
+            // original grant flag, lifetime and omissions, including future appointments.
+            $e['delegation'][$role]=$this->delegation($old,$youth);
         }
         if (!$old) {
             if (!$manager) {
@@ -269,6 +295,18 @@ trait SquadWorkspace
             $e['deputy']=0;
             $e['selfManaged']=true;
         }
+        else {
+            foreach (['captain','deputy'] as $role) {
+                if (!$e[$role]) continue;
+                // Dated RC7 grants cannot become permanent by copying a season.
+                if (empty($old['simple']) && !isset($old['delegation'][$role])) {
+                    $e[$role]=0;
+                    continue;
+                }
+                $previous=$old['delegation'][$role]??['selfManaged'=>!empty($old['selfManaged'])];
+                $e['delegation'][$role]=$this->delegation($old,$old['youth'],$previous);
+            }
+        }
         if ($e['roster']) $this->demand('O04',$old);
         if ($e['visibility']!=='none') $this->demand('O34',$old);
         $e['title']=$this->value($in,'title')?:$e['title'];
@@ -291,7 +329,7 @@ trait SquadWorkspace
                 if ($id) $this->removeFixture($old);
                 continue;
             }
-            $m=['entry'=>$e['id']]+$old+['available'=>[],'calendar'=>0];
+            $m=['entry'=>$e['id'],'clubFixture'=>true]+$old+['available'=>[],'calendar'=>0];
             foreach (['title','round','date','meet','meettime','room','place','clock','colour'] as $key) $m[$key]=$this->value($row,$key);
             if (!$id && !$m['title'] && !$m['date']) continue;
             $this->check($m['title']!=='');
@@ -339,6 +377,15 @@ trait SquadWorkspace
     {
         $visibility=$e['archived']?'none':($m['visibility']?:$e['visibility']);
         if ($visibility==='none' && !$m['calendar']) return;
+        if ($visibility!=='none' && !$this->can('O34',$e)) {
+            // Updating an already published match may not introduce a new audience.
+            $calendar=(int)$m['calendar'];
+            $id=(int)$m['id'];
+            $raw=$this->db->setQuery("SELECT payload FROM #__matemate_calendar WHERE id=$calendar AND source_key='match:$id'")->loadResult();
+            $existing=json_decode($raw?:'{}',true,32,JSON_THROW_ON_ERROR);
+            $this->check(($existing['visibility']??'')===$visibility && empty($existing['pending_sync'])
+                && empty($existing['archived']) && (bool)($existing['youth']??false)===(bool)$e['youth'],'denied');
+        }
         $date=$m['date'];
         $end=$date;
         $until='';
@@ -358,9 +405,13 @@ trait SquadWorkspace
             'status'=>match($m['state']){'planned'=>'tentative','postponed'=>'moved',default=>$m['state']},
             'color'=>$m['colour']?:$e['colour'],'start'=>$date,'end'=>$end,'time'=>$m['time'],'until'=>$until
         ]);
-        if ($m['calendar']!==$calendar) {
+        // Before hiding a verified legacy publication, retain its effective setting
+        // for an authorised restore. Never promote a pending or unlinked request.
+        $remember=$e['archived'] && empty($m['clubFixture']) && $m['visibility']==='public';
+        if ($m['calendar']!==$calendar || $remember) {
             $m['calendar']=$calendar;
-            $m['rev']=($m['rev']??0)+1;
+            if ($remember) $m['clubFixture']=true;
+            else $m['rev']=($m['rev']??0)+1;
             $this->save('fixture',$m,'calendar');
         }
     }
