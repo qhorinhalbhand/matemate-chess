@@ -83,7 +83,7 @@ with sync_playwright() as pw:
     editor=target.locator("form[data-mm-pattern]")
     editor.locator("[name=pattern]").fill(marker+" {Jahr}")
     editor.locator("[name=event_date]").fill("2092-01-02")
-    editor.locator("button.btn-primary").click()
+    editor.locator("button.btn-primary:not([type=button])").click()
     expect(page.locator("main")).to_contain_text(marker+" 2092")
     assert not errors, errors
     print("PASS data tabs, contrast, keyboard-accessible ranking order and template copies")

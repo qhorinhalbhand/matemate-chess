@@ -250,7 +250,7 @@ for (const root of document.querySelectorAll('[data-squads]')) {
             if (f.type==='checkbox') f.checked=false;
         }
         days.append(row);
-        row.querySelector('[type=date]').focus();
+        if (source || days.children.length>1) row.querySelector('[type=date]').focus();
     }
     if (days) {
         root.querySelector('[data-add-day]').onclick=()=>addDay();

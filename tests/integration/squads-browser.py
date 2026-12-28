@@ -115,6 +115,12 @@ with sync_playwright() as pw:
         shot('matches')
         save_days()
         assert page.locator('[data-day]').count()==9
+        first=page.locator('[data-day]').first
+        first.locator('[name$="[date]"]').fill('2027-08-02')
+        first.locator('summary').first.click()
+        first.locator('[name$="[state]"]').select_option('postponed')
+        save_days()
+        assert page.locator('[data-day]').first.locator('[type=date]').input_value()=='2027-08-02'
         visit(own+'&pane=roster')
         rows=page.locator('[data-person]')
         assert rows.count()>=2
@@ -137,6 +143,9 @@ with sync_playwright() as pw:
             visit(own)
             assert 'Intrusion' not in page.locator('[data-squads]').inner_text()
         visit(own+'&pane=edit')
+        send('squad',competition='League II')
+        visit(own+'&pane=edit')
+        assert form('squad').locator('[name=competition]').input_value()=='League II'
         form('copy')
         send('copy')
         assert page.locator('[data-entry]').get_attribute('data-entry')!=entry

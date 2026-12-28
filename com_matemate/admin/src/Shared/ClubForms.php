@@ -173,8 +173,9 @@ trait ClubForms
         unset($seasons[$e['season']]);
         if ($seasons && $this->can('O30',$e) && $this->can('O29',$e)) {
             $body=$this->field('season',$this->caption('season'),array_key_last($seasons),$seasons);
+            if (empty($e['simple'])) $body.='<p>'.$this->t('Frühere befristete Leitungsrechte bitte in der neuen Saison neu zuweisen.','Reassign previous dated appointments in the new season.').'</p>';
             foreach (['title','captain','deputy','roster','venue','clock','time','colour','competition','links','description','visibility'] as $key) {
-                if (!$canAssign && in_array($key,['captain','deputy'],true)) continue;
+                if (in_array($key,['captain','deputy'],true) && (!$canAssign || (empty($e['simple']) && !isset($e['delegation'][$key])))) continue;
                 if (!$canPublish && $key==='visibility') continue;
                 $body.=$this->field("copy[$key]",$this->caption($key),!in_array($key,['competition','links','description','visibility'],true),'check');
             }
@@ -201,6 +202,7 @@ trait ClubForms
         $out.='<h4>'.$this->caption('next').'</h4>';
         if ($m=reset($next)) {
             $venue=$this->venues()[$m['venue']??0]??'';
+            $out.='<strong>'.$this->t($m['away']?'Auswärts':'Heim',$m['away']?'Away':'Home').' · '.$this->caption($m['state']).'</strong>';
             $out.='<p>'.S::h(implode(' · ',array_filter([$m['title'],$m['date'],$m['time'],$m['place']?:$venue,$m['room'],$m['meet'],$m['meettime'],$m['travel'],$m['internal']]))).'</p>'
                 .$this->linksView($m['links']);
         } else $out.='<a href="'.$this->url($e['id'],'fixtures').'">'.$this->caption('empty').' '.$this->caption('fixtures').'</a>';

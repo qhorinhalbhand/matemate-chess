@@ -1,5 +1,9 @@
 # Datenverwaltung im Teststand 1.1.0-rc.2
 
+## RC8
+
+Die vorhandene Vollsicherung erfasst die saisonbezogenen Einträge, Spielerzuordnungen, Spieltage und Kalenderprojektionen einschließlich der zurückgestellten Ligadaten. Bei der Wiederherstellung zusätzlich Spielzeiten, Kalender-UIDs, Verfügbarkeiten, Kontoverknüpfungen und individuelle Rechteausnahmen vergleichen. Private Anreiseinformationen gehören nicht in öffentliche Abonnements. Die neuen Felder verwenden bestehende JSON-Datenstrukturen. Die Mitgliederdaten bleiben getrennt.
+
 ## Vollsicherung ab RC7
 
 Die [Mitgliederakten samt Änderungsprotokoll](mitgliederdaten117.md) und die zusätzlichen Kalenderfelder gehören zur Vollsicherung. Auch bei ausgeschalteter Kartei die Sicherung vertraulich und zugriffsgeschützt außerhalb des Webverzeichnisses aufbewahren. Wiederherstellung auf getrenntem System prüfen, insbesondere Nummern, Zeiträume, Berechtigungen und inzwischen gelöschte Angaben. Spielertransfer und Sportexporte enthalten keine privaten Akten. Für ausgewählte Mitgliederdaten den gesonderten bestätigten CSV-Export mit P15 und den jeweiligen Leserechten verwenden. Die CSV ersetzt keine Sicherung.
