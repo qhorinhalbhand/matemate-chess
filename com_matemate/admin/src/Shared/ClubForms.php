@@ -61,7 +61,7 @@ trait ClubForms
     {
         $app=Factory::getApplication();
         $in=$app->getInput();
-        $id=$in->getInt('entry');
+        $id=(int)$in->getInt('entry',0);
         $pane=$in->getCmd('pane','overview');
         $entries=$this->clubEntries();
         if ($id && !isset($entries[$id])) throw new \RuntimeException('403',403);

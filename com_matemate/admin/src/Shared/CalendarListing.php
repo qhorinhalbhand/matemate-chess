@@ -146,7 +146,7 @@ trait CalendarListing
             if (($event && $event!==$id) || !self::visible($row,$feed)) continue;
             $kind=$row['source_key']?explode(':',$row['source_key'])[0]:($row['external']?'external':'manual');
             if ($sources && !in_array($kind,$sources,true)) continue;
-            if ($fixtures!==null && !isset($fixtures[$row['source_key']])) continue;
+            if ($fixtures!==null && ($row['source_key']===null || !isset($fixtures[$row['source_key']]))) continue;
             $ids=$row['categories'];
             if (self::menuMismatch($params,$ids,$sections) || !D::matches($ids,$filters,$sections)) continue;
             $e=self::projection($row);
