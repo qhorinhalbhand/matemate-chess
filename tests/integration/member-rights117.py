@@ -62,6 +62,10 @@ try:
             if role == 16:
                 assert page.goto(admin + view + "players").status == 200
                 assert page.goto(admin + view + "tournaments").status == 403
+            if role==16:
+                from register117 import exercise
+                page.goto(directory)
+                exercise(page,directory)
             page.close()
         browser.close()
         print("PASS RC7 browser treasurer, restricted readers and direct route checks")

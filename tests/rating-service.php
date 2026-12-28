@@ -82,7 +82,7 @@ c.row_factory=sqlite3.Row
 c.create_function('GREATEST', -1, max)
 c.create_function('UTC_TIMESTAMP', 0, lambda: '2026-12-12 12:00:00')
 s=open(sys.argv[1]).read().replace('#__','test_')
-s=re.sub(r'INT UNSIGNED NOT NULL AUTO_INCREMENT', 'INTEGER PRIMARY KEY AUTOINCREMENT', s)
+s=re.sub(r'(?:BIG)?INT UNSIGNED NOT NULL AUTO_INCREMENT', 'INTEGER PRIMARY KEY AUTOINCREMENT', s)
 s=re.sub(r'(?m)^  PRIMARY KEY \(`id`\),?\n','',s)
 s=re.sub(r'(?m)^  KEY [^\n]+\n','',s)
 s=re.sub(r'(?m)^  UNIQUE KEY `[^`]+` (\([^\n]+?\)),?$',r'  UNIQUE \1,',s)

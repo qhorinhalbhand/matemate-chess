@@ -54,3 +54,14 @@ $t->published=true;
 $next=new \ReflectionMethod(ClubCalendar::class,'calendarPeriod');
 checkResult($next->invoke(null,$days,'2027-08-02 18:00')===['2027-08-03','',1]);
 checkResult($next->invoke(null,$days,'2027-08-04 18:00')===['2027-08-03','',0]);
+
+$f->data=['calendar_id'=>$id+1,'revision'=>1,'cc'=>['complete'=>1,'source'=>'tournament:42','detach'=>1,
+    'categories'=>[1,4],'visibility'=>'public','status'=>'confirmed']];
+Rights::$denied=['H15'];
+try { ClubCalendar::manage('calendar_save',$input);throw new \Exception('Unauthorised detach'); } catch (\DomainException) {}
+Rights::$denied=[];
+ClubCalendar::manage('calendar_save',$input);
+$t->published=false;
+checkResult($f->events[$id+1]['source_key']===null && count($list(true,$id+1))===2);
+checkResult($list(true,$id+1)[0]['title']==='Source');
+echo "PASS RC7 detached event retains published source dates and title\n";

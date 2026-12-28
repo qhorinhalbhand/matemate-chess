@@ -534,7 +534,7 @@ final class ClubCalendar
                 unset($part['modified']);
             }
             unset($part,$e['custom_title']);
-            $e['source_key']=null;
+            $source=$e['source_key']=null;
             $e['recurring']=false;
         } elseif (!$source) {
             unset($e['custom_title']);
