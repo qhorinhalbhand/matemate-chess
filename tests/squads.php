@@ -21,6 +21,10 @@ foreach([[1,2,3,4,15,1002,27,34],[1,2,3,4,4,15,27,34],[1,2,3,4,0,15,27,34]] as $
 verify113(R::line($entries[4],[21,0,22,0],$players),'gap');
 $h=[];$p=$players[27];
 $test=fn($to,$history,$person,$from)=>R::check($person,$from,$to,'2027-02-10',$history,false);
+foreach (['paused','ended','pending','none'] as $inactive) {
+    $denied=$test($entries[4],[],$p+['permitState'=>$inactive],$entries[4]);
+    verify113(in_array('licence',$denied['block'],true),'suspended permit overrides existing roster date '.$inactive);
+}
 foreach([4,3,1,2] as $i){
     $r=$test($entries[$i],$h,$p,$entries[4]);
     verify113(!$r['block'] && !$r['review'],'allowed '.$i);

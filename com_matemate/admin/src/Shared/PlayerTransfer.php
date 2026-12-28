@@ -8,7 +8,7 @@ final class PlayerTransfer
 {
     public const TABLES = ['players','catalog_links'];
     private const FIELDS = ['id','uuid','first_name','last_name','nickname','club','birth_year','birth_date',
-        'gender','dwz','elo','rapid_elo','blitz_elo','membership_status','joined_on','eligible_from'];
+        'gender','dwz','elo','rapid_elo','blitz_elo'];
 
     public static function select(array $data, ?array $ids): array
     {
@@ -36,6 +36,9 @@ final class PlayerTransfer
             ArchiveZip::check(is_array($row) && preg_match('/^[1-9]\d*$/D',(string)$id) && !isset($ids[$id])
                 && preg_match('/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/D',$uuid) && !isset($objects[$uuid]));
             if ($upload) {
+                // Older transfers carried the originating club's local membership assertions.
+                // Never grant membership or a licence as a side effect of a sporting import.
+                unset($row['membership_status'],$row['joined_on'],$row['eligible_from']);
                 ArchiveZip::check(!array_diff(array_keys($row),self::FIELDS) && trim($row['last_name']??'')!=='');
                 foreach ($row as $key=>$value) {
                     ArchiveZip::check($value===null || is_int($value) || is_string($value));
@@ -44,7 +47,7 @@ final class PlayerTransfer
                     if (in_array($key,['dwz','elo','rapid_elo','blitz_elo','birth_year'],true)) {
                         ArchiveZip::check(ctype_digit($text) && (int)$text<=9999);
                     }
-                    if ($value!==null && in_array($key,['birth_date','joined_on','eligible_from'],true)) {
+                    if ($value!==null && $key==='birth_date') {
                         ArchiveZip::check(\DateTimeImmutable::createFromFormat('!Y-m-d',$text)?->format('Y-m-d')===$text);
                     }
                 }

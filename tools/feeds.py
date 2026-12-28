@@ -35,6 +35,8 @@ def validate_platform(record):
         return
     required = dict(php='8.5.0', mysql='8.0.13', engine='InnoDB',
                     joomla=r'6\.(?:2\.(?:[2-9]|[1-9][0-9]+)|(?:[3-9]|[1-9][0-9]+)\.[0-9]+)$')
+    if order(record['version']) >= order('1.1.0-rc.7'):
+        required['php'] = '8.4.0'
     if order(record['version']) < order('1.0.6'):
         required['mariadb'] = '10.6'
     elif 'mariadb' in record:

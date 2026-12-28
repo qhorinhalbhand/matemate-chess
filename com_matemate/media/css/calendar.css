@@ -92,3 +92,18 @@
     .mm-cc:not(.mm-cc-ready) .mm-cc-month { display:block }
     .mm-cc:not(.mm-cc-ready) .mm-cc-month :is(strong,div:not(:has(article))) { display:none }
 }
+
+.mm-cc .mm-cc-paint { display:flex; flex-wrap:wrap; gap:.4rem; align-items:end; min-width:0 }
+.mm-cc .mm-cc-paint label { flex:1 1 8rem }
+.mm-cc .mm-cc-paint input[type=color] { width:3rem; height:2.6rem; padding:.15rem }
+.mm-cc [data-cc-preview-source] { white-space:pre-line; max-height:22rem; overflow:auto }
+.mm-cc .mm-cc-index { container-type:inline-size }
+.mm-cc .mm-cc-index article { display:grid; grid-template-columns: minmax(0,2fr) minmax(7rem,1fr) minmax(0,1.4fr) minmax(10rem,1fr); align-items:center; gap:.55rem; padding:.55rem; margin:.2rem 0 }
+.mm-cc .mm-cc-index article > div { display:flex; flex-wrap:wrap; gap:.4rem; align-items:center }
+.mm-cc .mm-cc-index details[open] { flex-basis:100% }
+.mm-cc .mm-cc-index summary { padding:.3rem; margin:.1rem }
+.mm-cc .mm-cc-index article form { margin:.25rem 0 }
+.mm-cc .mm-cc-index input[type=checkbox] { width:1.15rem; height:1.15rem }
+@container (max-width:48rem) {
+    .mm-cc .mm-cc-index article { grid-template-columns:minmax(0,1fr) }
+}

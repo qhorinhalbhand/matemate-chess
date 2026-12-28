@@ -85,6 +85,10 @@ with sync_playwright() as pw:
             form("repeat").select_option(repeat)
             form("count").fill(str(count))
         save()
+        if not args.baseline and not page.locator('.mm-cc article').filter(has_text=marker + " · PSV – " + title).count():
+            # The RC7 default deliberately excludes past entries. Also handles wall-clock rollover.
+            from urllib.parse import quote
+            page.goto(calendar+'&period=all&search='+quote(marker+' · PSV – '+title))
         row = page.locator(".mm-cc article").filter(has_text=marker + " · PSV – " + title)
         expect(row).to_have_count(1)
         return re.search(r"event=(\d+)", row.locator("a").first.get_attribute("href"))[1]
@@ -203,6 +207,49 @@ with sync_playwright() as pw:
     after = guest.request.get(feed).text()
     assert "DTEND:20270108T230000Z" in after
     assert set(re.findall(r"UID:([^\r\n]+)", raw)) == set(re.findall(r"UID:([^\r\n]+)", after))
+    # RC7. A single override must win over the series colour. Internal filing must not withdraw a public event.
+    page.goto(calendar + "&ccmode=edit&event=" + evening)
+    form("color").fill("#01468F")
+    page.locator('[data-cc-part] [data-cc-panel="exceptions"] > summary').click()
+    form("parts][0][color").fill("#BA3210")
+    save()
+    guest.goto(site + "&ccmode=month&month=2027-01")
+    search.fill(marker + " · PSV – Vereinsabend")
+    before_archive = guest.request.get(feed).text()
+    for date, expected in (("2027-01-01", "#ba3210"), ("2027-01-08", "#01468f")):
+        row = month.locator('[data-cc-day="'+date+'"] article').filter(has_text="Vereinsabend").first
+        assert expected in row.get_attribute('style')
+    page.goto(calendar + "&period=all&search=" + marker)
+    row = page.locator(".mm-cc-index article").filter(has_text=marker + " · PSV – Vereinsabend")
+    row.locator("input[type=checkbox]").check()
+    with page.expect_navigation():
+        page.locator('#mm-cc-bulk button[value=archive]').click()
+    expect(row).to_have_count(0)
+    page.goto(calendar+"&period=archive&search="+marker)
+    row.locator("input[type=checkbox]").check()
+    archived = guest.request.get(feed).text()
+    assert re.findall(r"(?:UID|SEQUENCE):[^\r\n]+",before_archive)==re.findall(r"(?:UID|SEQUENCE):[^\r\n]+",archived)
+    with page.expect_navigation():
+        page.locator('#mm-cc-bulk button[value=restore]').click()
+    page.goto(calendar + "&period=all&search=" + marker)
+    expect(row).to_have_count(1)
+    page.goto(calendar+"&period=past&search="+marker)
+    expect(page.locator(".mm-cc-index article").filter(has_text=marker + " · PSV – Archiv")).to_have_count(1)
+    page.goto(calendar + "&ccmode=edit&event=" + evening)
+    page.locator('[data-cc-part] [data-cc-panel="exceptions"] > summary').click()
+    page.locator('[data-cc-part] [data-cc-auto-color]').click()
+    expect(form("parts][0][color")).to_have_value("")
+    page.locator('[data-cc-panel=basic] [data-cc-auto-color]').click()
+    expect(form("color")).to_have_value("")
+    save()
+    page.goto(calendar+"&ccmode=new")
+    page.locator('[data-cc-panel=connections] > summary').click()
+    option=form("source").locator('option[value^="tournament:"]').first
+    if option.count():
+        form("source").select_option(option.get_attribute("value"))
+        expect(page.locator('[data-cc-preview-source] p').first).to_be_visible(timeout=30000)
+        assert form("title").get_attribute("placeholder")
     assert not errors, errors
+    print("PASS RC7 individual colours, internal archive, restore, past and source controls")
     print("PASS RC6 calendar, list, month, day, mobile, filters, archive and stable feed")
     browser.close()

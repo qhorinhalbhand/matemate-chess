@@ -2,13 +2,14 @@
 define('_JEXEC', 1);
 $root = __DIR__.'/../com_matemate';
 $policy = json_decode(file_get_contents($root.'/release.json'), true, flags: JSON_THROW_ON_ERROR);
-if ($policy['mysql']!=='8.0.13' || $policy['php'] !== '8.5.0') throw new RuntimeException('Wrong PHP floor');
+if ($policy['mysql']!=='8.0.13' || $policy['php'] !== '8.4.0') throw new RuntimeException('Wrong PHP floor');
 $accept = require $root.'/admin/src/Shared/platform-check.php';
 foreach ([
+    ['6.2.2','8.4.0','mysql','8.4.0',true],
     ['6.2.2','8.5.0','mysql','8.0.13',true],
     ['6.3.0','8.5.12','mysql','8.4.0',true],
-    ['6.2.2','8.4.99','mysql','8.4.0',false],
-    ['6.2.2','8.5.0RC1','mysql','8.4.0',false],
+    ['6.2.2','8.3.99','mysql','8.4.0',false],
+    ['6.2.2','8.4.0RC1','mysql','8.4.0',false],
     ['6.2.1','8.5.0','mysql','8.4.0',false],
     ['5.4.12','8.5.0','mysql','8.4.0',false],
     ['7.0.0','8.5.0','mysql','8.4.0',false],

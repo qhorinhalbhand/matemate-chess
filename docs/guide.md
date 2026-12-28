@@ -1,5 +1,9 @@
 # MateMate Chess · Vereinshandbuch / User guide
 
+## 1.1.0-rc.7 · Funktioneller Abschluss
+
+[Mitgliederkartei](mitgliederdaten117.md) mit zeitbezogener Spielberechtigung, [Kassenwart und P01–P17](rechte110.md), [Kalenderfilter, Farben und Quellenprüfung](kalender117.md) sowie überarbeitete Turniererstellung. [Abnahme](abnahme-117.md) und [Prüfprotokoll](tests-1.1.0-rc.7.md) gehören zu #94 und #108. Die praktische Freigabe steht aus. Produktiv bleibt 1.0.7.
+
 ## 1.1.0-rc.6
 
 [Installation, Sicherung und Abnahme](abnahme-116.md) · [Kalender und Wiederholungen](kalender116.md) · [ECO-Suche und eigene Varianten](eco.md) · [Eröffnungspools und Doppelpartien](eroeffnungsplan-rc6.md) · [Beamer](screen106.md). Die Vereinsprüfung läuft unter #94. Produktiv bleibt 1.0.7.

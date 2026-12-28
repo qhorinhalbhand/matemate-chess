@@ -10,6 +10,11 @@ $local=['players'=>[$alice],'catalog_links'=>[$link]];
 $incoming=PlayerTransfer::select(['players'=>[$bob],'catalog_links'=>[]],[1]);
 if (count(PlayerTransfer::plan($local,$incoming))!==1) throw new Exception('ID collision');
 if (PlayerTransfer::plan($local,PlayerTransfer::select($local,[1]))) throw new Exception('Repeat import');
+$old=$incoming;
+$old['players'][0]+=['membership_status'=>'member','joined_on'=>'2024-01-01','eligible_from'=>'2024-01-01'];
+if (PlayerTransfer::select($old,[1])!==$incoming || PlayerTransfer::plan($local,$old)!==PlayerTransfer::plan($local,$incoming)) {
+    throw new Exception('Player transfer leaked or granted membership');
+}
 $incoming['catalog_links'][]=$link;
 try { PlayerTransfer::plan($local,$incoming); throw new Exception('Conflict accepted'); }
 catch (DomainException) {}

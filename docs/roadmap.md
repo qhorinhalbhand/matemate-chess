@@ -1,5 +1,13 @@
 # MateMate Chess · Roadmap bis 2.0.0
 
+## 1.1.0-rc.7 · Funktioneller Abschluss
+
+[Mitgliederkartei](mitgliederdaten117.md) mit zeitbezogener Spielberechtigung, [Kassenwart und P01–P17](rechte110.md), [Kalenderfilter, Farben und Quellenprüfung](kalender117.md) sowie überarbeitete Turniererstellung. [Abnahme](abnahme-117.md) und [Prüfprotokoll](tests-1.1.0-rc.7.md) gehören zu #94 und #108. Die praktische Freigabe steht aus. Produktiv bleibt 1.0.7.
+
+Ab RC7 keine neuen Funktionen für 1.1.0. RC8 bleibt Korrekturen, Sicherheit, Datenintegrität, Performance, Migration und Abnahme vorbehalten. Vor Stable die Vereinsprüfung einschließlich #104 und #106 abschließen. Die Arbeiten #24, #26 und #28–33 folgen nach Stable, kritische Fehler sofort behandeln.
+
+Für 1.1.1 Rückmeldungen zur Kartei auswerten und Fehler beheben. Für eine spätere Minor-Version zentrale Beitragssätze mit Gültigkeitsintervallen vor Prognosen und aggregierten Jahresübersichten prüfen. Mitgliederentwicklung und Jubiläen benötigen verlässliche Eintritts- und Unterbrechungsdaten. Keine Bankdaten, Buchhaltung, Zahlungsabwicklung oder Mahnungen.
+
 ## 1.1.0 · Sechs Prüfschritte
 
 [Abnahmekriterien und Folgeplanung](auftrag-110.md) · [Fortschritt #94](https://github.com/qhorinhalbhand/matemate-chess/issues/94) · [Rollen](rechte110.md)

@@ -1,5 +1,11 @@
 # MateMate Chess
 
+## 1.1.0-rc.7 · Funktioneller Abschluss
+
+[Mitgliederkartei](docs/mitgliederdaten117.md) mit zeitbezogener Spielberechtigung, [Kassenwart und P01–P17](docs/rechte110.md), [Kalenderfilter, Farben und Quellenprüfung](docs/kalender117.md) sowie überarbeitete Turniererstellung. [Abnahme](docs/abnahme-117.md) und [Prüfprotokoll](docs/tests-1.1.0-rc.7.md) gehören zu #94 und #108. Die praktische Freigabe steht aus. Produktiv bleibt 1.0.7.
+
+[Installationshinweise](docs/updates.md) · Joomla 6 ab 6.2.2, PHP 8.4 oder 8.5, MySQL mit InnoDB, bevorzugt 8.4 LTS. Für die bisherige Stable-Version 1.0.7 weiter PHP 8.5 verwenden.
+
 ## [1.1.0-rc.6](docs/releases/1.1.0-rc.6.md) · Testversion
 
 [Kalender](docs/kalender116.md) mit kompakten Monats- und Listenansichten, Kurzbezeichnungen und Terminen über Mitternacht. [Eröffnungsvorgaben](docs/eroeffnungsplan-rc6.md) mit [3.865 lokalen ECO-Varianten](docs/eco.md), gespeicherten Stellungen und Beamerfreigabe. [Installation und Vereinsabnahme](docs/abnahme-116.md) · [Prüfprotokoll](docs/tests-1.1.0-rc.6.md). Stable bleibt 1.0.7.

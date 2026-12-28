@@ -94,6 +94,8 @@ with sync_playwright() as pw:
             backend.emulate_media(color_scheme=theme)
             backend.evaluate("theme=>document.documentElement.dataset.bsTheme=theme",theme)
             backend.evaluate("async()=>{await document.fonts.ready; await Promise.all(document.getAnimations().filter(a=>a instanceof CSSTransition).map(a=>a.finished.catch(()=>{})))}")
+            rounds=form.locator('[name=rounds]')
+            assert rounds.is_visible() and rounds.bounding_box()['y'] < plan.bounding_box()['y']
             clipped=plan.evaluate('''root=>{
                 const ctx=document.createElement('canvas').getContext('2d');
                 return [...root.querySelectorAll('.mm-plan-settings select')].flatMap(el=>{

@@ -8,6 +8,8 @@ require_once __DIR__.'/../Shared/PlayerPicker.php';
 use MateMate\Component\MateMate\Administrator\Shared\ParticipantInfo;
 require_once __DIR__.'/../Shared/ParticipantInfo.php';
 use Joomla\CMS\Factory;
+use MateMate\Component\MateMate\Administrator\Shared\MemberPanel;
+use MateMate\Component\MateMate\Administrator\Shared\Membership;
 use MateMate\Component\MateMate\Administrator\Shared\Rights;
 use MateMate\Component\MateMate\Administrator\Shared\{RightsPanel,ClubCalendar,TemplateDesk};
 require_once __DIR__.'/../Shared/Rights.php';
@@ -428,9 +430,11 @@ class AdminRenderer
         $user=Factory::getApplication()->getIdentity();
         $configured=Rights::configured();
         $can=static fn(string $code)=>Rights::allows($user,$code);
+        $playerMenu=Rules::canManagePlayers($user) && (!$configured || $can('B02'));
+        $memberMenu=method_exists(Rights::class,'memberAccess') && Rights::memberAccess($user);
         $menu=[
             'dashboard'=>!$configured || $can('A05'),
-            'players'=>Rules::canManagePlayers($user) && (!$configured || $can('B02')),
+            'players'=>$playerMenu || $memberMenu,
             'tournaments'=>!$configured || $can('C01') || $can('C02') || Rights::allows($user,'C02',['area'=>1]),
             'series'=>Rules::canManageSeries($user) && (!$configured || $can('G01')),
             'squads'=>method_exists(Rights::class,'teamAccess') && Rights::teamAccess($user),
@@ -442,6 +446,9 @@ class AdminRenderer
         if (!$view || ($view==='dashboard' && !$menu['dashboard'])) $view=array_key_first(array_filter($menu))??'';
         $visible=$menu+['venues'=>$can('I02'),'openings'=>$can('J01'),'presets'=>$can('J06'),'templates'=>$can('C18') || $can('C02')];
         if (!($visible[$view]??false)) throw new \RuntimeException(Text::_('JERROR_ALERTNOAUTHOR'),403);
+        if ($view==='players' && !$playerMenu && $memberMenu) {
+            Factory::getApplication()->getInput()->set('members',1);
+        }
         $body=match($view){
             'master','venues','openings','presets','templates'=>$this->master($view,$id,$user),
             'players'=>$this->players($id),
@@ -455,7 +462,7 @@ class AdminRenderer
         };
         $options='';
         foreach (array_filter($menu) as $page=>$allowed) {
-            $options.='<a class="btn btn-primary"'.($view===$page?' aria-current="page"':'').' href="'.S::h($this->url($page)).'">'.S::h(Text::_('COM_MATEMATE_'.($page==='calendar'?'CLUB_CALENDAR':strtoupper($page)))).'</a>';
+            $options.='<a class="btn btn-primary"'.($view===$page?' aria-current="page"':'').' href="'.S::h($this->url($page==='players' && !$playerMenu?'players&members=1':$page)).'">'.S::h(Text::_('COM_MATEMATE_'.($page==='calendar'?'CLUB_CALENDAR':strtoupper($page)))).'</a>';
         }
         $dashboard = $view === 'dashboard' || $view === '';
         $heading = '<div class="d-flex align-items-center gap-2">'.Branding::admin($dashboard)
@@ -587,6 +594,10 @@ class AdminRenderer
 
     private function players(int $editId): string
     {
+        $members=!$this->frontend && defined('JPATH_ROOT') && Membership::enabled();
+        if (!$this->frontend && Factory::getApplication()->getInput()->getInt('members')) {
+            return $members?(new MemberPanel())->render():'';
+        }
         $app=Factory::getApplication();
         $user=$app->getIdentity();
         $can=static fn($code,$id=0)=>Rights::allows($user,$code,['player'=>(int)$id]);
@@ -601,15 +612,16 @@ class AdminRenderer
             $list[$id]=$player;
         }
         $p=$list[$editId] ?? null;
+        $managed=$members || ($p && defined('JPATH_ROOT') && Membership::managed(S::db(),$editId));
         if ($editId && !$p) return '';
         $allow=static fn($code)=>$can($code,$editId);
         $states = ModernRatings::states(array_column($list, 'id'));
         $current = $p ? $states[$p->id] : null;
         $html='';
         if ($allow($p?'B07':'B06') && $allow('B03')) {
-        $html='<details class="matemate-player-editor"'.($p?' open':'').'><summary>'.($p?'Spieler/-in bearbeiten':'Spieler/-in anlegen').'</summary><div class="card-body"><form method="post">'.$this->form('save_player','players').'<input type="hidden" name="id" value="'.(int)($p->id??0).'"><div class="matemate-player-fields">'.$this->field('Vorname','first_name',$p->first_name??'','text',true).$this->field('Nachname','last_name',$p->last_name??'','text',true).($allow('B10')?$this->field('Kampfname','nickname',$p->nickname??''):'').$this->field(Text::_('COM_MATEMATE_CATALOG_CLUB'),'club',$p->club??'','text',false,'maxlength="190"').PlayerProfile::editor($p)
+        $html='<details class="matemate-player-editor"'.($p?' open':'').'><summary>'.($p?'Spieler/-in bearbeiten':'Spieler/-in anlegen').'</summary><div class="card-body"><form method="post">'.$this->form('save_player','players').'<input type="hidden" name="id" value="'.(int)($p->id??0).'"><div class="matemate-player-fields">'.$this->field('Vorname','first_name',$p->first_name??'','text',true).$this->field('Nachname','last_name',$p->last_name??'','text',true).($allow('B10')?$this->field('Kampfname','nickname',$p->nickname??''):'').$this->field(Text::_('COM_MATEMATE_CATALOG_CLUB'),'club',$p->club??'','text',false,'maxlength="190"').($managed?'':PlayerProfile::editor($p)
             .$this->field(PlayerProfile::label('joined_on'),'joined_on',$p->joined_on??'','date')
-            .$this->field(PlayerProfile::label('eligible_from'),'eligible_from',$p->eligible_from??'','date')
+            .$this->field(PlayerProfile::label('eligible_from'),'eligible_from',$p->eligible_from??'','date'))
             .($allow('B05') && $allow('B04')?$this->field('Geburtsdatum (optional)','birth_date',$p->birth_date??'','date',false,'min="1900-01-01" max="'.date('Y-m-d').'"').$this->field('Geburtsjahr (falls Datum unbekannt)','birth_year',((int)($p->birth_year??0)?:''),'number',false,'min="1900" max="'.date('Y').'"'):'').$this->genderField((string)($p->gender??'')).($allow('B11')?$this->field('DWZ','dwz',$p->dwz??0,'number').$this->field('ELO klassisch','elo',$p->elo??0,'number',false,'min="0" max="5000"').$this->field('Rapid-ELO','rapid_elo',$p->rapid_elo??0,'number',false,'min="0" max="5000"').$this->field('Blitz-ELO','blitz_elo',$p->blitz_elo??0,'number',false,'min="0" max="5000"'):'').($allow('B12')?$this->ratingFields($current):'').'</div>'
             .($allow('B10')?$this->visibilityField($p->public_visibility ?? 'full'):'')
             .($allow('B08')?$this->playerFlag('active', 'COM_MATEMATE_AVAILABLE', (bool)($p->active ?? true)):'')
@@ -622,11 +634,12 @@ class AdminRenderer
         }
         $html.='</div></details>';
         }
-        if (!$editId && !$this->frontend) $html.=PlayerProfile::membershipForm($list,$user,$this->form('memberships','players'));
+        if (!$members && !$editId && !$this->frontend) $html.=PlayerProfile::membershipForm($list,$user,$this->form('memberships','players'));
+        if ($members && Rights::memberAccess($user)) $html=MemberPanel::link().$html;
         $html.=CatalogPanel::render($user,$app->getInput(),$editId);
         $year = PickerAge::year();
         $html.='<div class="card matemate-player-list" data-picker="players"><div class="card-header">Spielerbestand ('.count($list).')</div><div class="p-2">'.PlayerPicker::controls($list,$year).'</div><div class="table-responsive"><table class="table table-sm table-striped mb-0"><thead><tr><th>Name / Kampfname</th><th>Jahrgang</th><th>Geschlecht</th><th>DWZ</th><th>Tandem-ELO</th><th>Chess960-ELO</th><th>Status</th><th>Aktionen</th></tr></thead><tbody>';
-        foreach($list as $x)$html.=PlayerPicker::row($x,$year,$x->dwz ?? 0,$states[$x->id]).'<td>'.S::h($x->first_name.' '.$x->last_name).($x->nickname!==''?' <small>('.S::h($x->nickname).')</small>':'').(!empty($x->club)?'<br><small>'.S::h($x->club).'</small>':'').'</td><td>'.S::h((int)($x->birth_year??0)?:'–').'</td><td>'.S::h(PlayerPicker::gender($x)).'</td><td>'.(int)$x->dwz.'</td><td>'.Ratings::number($states[$x->id]['openskill']).'</td><td>'.Ratings::number($states[$x->id]['glicko2']).'</td><td>'.((int)$x->active?'Aktiv':'Inaktiv').'<br>'.PlayerProfile::label($x->membership_status)
+        foreach($list as $x)$html.=PlayerPicker::row($x,$year,$x->dwz ?? 0,$states[$x->id]).'<td>'.S::h($x->first_name.' '.$x->last_name).($x->nickname!==''?' <small>('.S::h($x->nickname).')</small>':'').(!empty($x->club)?'<br><small>'.S::h($x->club).'</small>':'').'</td><td>'.S::h((int)($x->birth_year??0)?:'–').'</td><td>'.S::h(PlayerPicker::gender($x)).'</td><td>'.(int)$x->dwz.'</td><td>'.Ratings::number($states[$x->id]['openskill']).'</td><td>'.Ratings::number($states[$x->id]['glicko2']).'</td><td>'.((int)$x->active?'Aktiv':'Inaktiv').'<br>'.($members?'':PlayerProfile::label($x->membership_status))
             .'<br>DSB · '.PlayerProfile::label($x->linkStatus['dsb']).'<br>FIDE · '.PlayerProfile::label($x->linkStatus['fide']).'</td><td><a class="btn btn-sm btn-primary" href="'.$this->url('players',(int)$x->id).'">Bearbeiten</a>'.($can('B09',$x->id) && Rights::sport($user,'core.delete')?'<form method="post" class="d-inline" onsubmit="return confirm(\'Spieler/-in löschen?\')">'.$this->form('delete_player','players').'<input type="hidden" name="id" value="'.(int)$x->id.'"><button class="btn btn-sm btn-danger">Löschen</button></form>':'').'</td></tr>';
         if(!$list)$html.='<tr><td colspan="8">Noch keine Spieler.</td></tr>';
         return $html.'</tbody></table></div></div>';
@@ -703,7 +716,8 @@ class AdminRenderer
             foreach (SingleEngine::DISCIPLINES as $key=>$name) $html.='<option value="'.$key.'">'.Text::_('COM_MATEMATE_EVENT_'.strtoupper($key)).'</option>';
             $html.='</select></label>';
         }
-        $html.=self::section('DATE').$parts['date'].'<h3 class="h5 mt-3 pt-3 border-top" data-event-section="VENUE">'.Text::_('COM_MATEMATE_VENUES').'</h3>'.VenueView::picker($series,'create').self::section('MODE');
+        $special='';
+        $html.='<!--youth-->'.self::section('DATE').$parts['date'].'<h3 class="h5 mt-3 pt-3 border-top" data-event-section="VENUE">'.Text::_('COM_MATEMATE_VENUES').'</h3>'.VenueView::picker($series,'create').self::section('MODE');
         if ($kind==='single') {
             $html.=\MateMate\Component\MateMate\Administrator\Shared\StrictRules::fields()
                 .'<label class="d-block">'.$l('PAIR').'<select class="form-select" name="format">';
@@ -711,16 +725,16 @@ class AdminRenderer
                 $html.='<option value="single_'.$value.'">'.$l($name).'</option>';
             }
             $html.='</select></label><small>'.Text::_('COM_MATEMATE_SEED_HELP').'</small>';
-            $html.=\MateMate\Component\MateMate\Administrator\Shared\KnockoutDuelRenderer::fields();
+            $special.=\MateMate\Component\MateMate\Administrator\Shared\KnockoutDuelRenderer::fields();
             if (!Rights::configured() || (Rights::allows($user,'E19') && Rights::allows($user,'J01') && Rights::allows($user,'J05'))) {
                 self::planAssets();
-                $html.=OpeningPlan::fields();
+                $special.=OpeningPlan::fields();
             }
-            $html.=Chess960::fields().'<p hidden data-960>'.Text::_('COM_MATEMATE_ONLY_960').'</p>';
+            $special.=Chess960::fields().'<p hidden data-960>'.Text::_('COM_MATEMATE_ONLY_960').'</p>';
         }else{
             $html.='<div class="mb-3"><label class="form-label">'.$l('PAIR').'</label><select class="form-select" name="format" aria-label="'.$l('PAIR').'">';
             $html.=\MateMate\Component\MateMate\Administrator\Shared\RotationView::options();
-            $html.='<fieldset data-team-ko hidden disabled><label>'.Text::_('COM_MATEMATE_KO_ODD')
+            $special.='<fieldset data-team-ko hidden disabled><label>'.Text::_('COM_MATEMATE_KO_ODD')
                 .'<input type="number" class="form-control" name="ko_rules[games]" min="1" max="99" value="1"></label>'
                 .'<label>'.Text::_('COM_MATEMATE_DUEL_TEAM_TIE').'<input type="number" class="form-control" name="ko_rules[tie_games]" min="1" max="99" step="2" value="1"></label>'
                 .'<label><input type="checkbox" name="ko_rules[early]" value="1"> '.Text::_('COM_MATEMATE_DUEL_EARLY').'</label>'
@@ -729,11 +743,11 @@ class AdminRenderer
                 .'<option value="">'.Text::_('COM_MATEMATE_KO_NORMAL').'</option><option value="reset">'.Text::_('COM_MATEMATE_KO_RESET').'</option>'
                 .'<option value="single">'.Text::_('COM_MATEMATE_KO_ONCE').'</option></select></label>'
                 .'<label>'.Text::_('COM_MATEMATE_DUEL_PLACE').'<select class="form-select" name="ko_rules[placements]">';
-            foreach (['0','3','8','16','all'] as $limit) $html.='<option value="'.$limit.'">'.Text::_('COM_MATEMATE_DUEL_'.strtoupper($limit)).'</option>';
-            $html.='</select></label>'.\MateMate\Component\MateMate\Administrator\Shared\Qualification::fields().'</fieldset>';
+            foreach (['0','3','8','16','all'] as $limit) $special.='<option value="'.$limit.'">'.Text::_('COM_MATEMATE_DUEL_'.strtoupper($limit)).'</option>';
+            $special.='</select></label>'.\MateMate\Component\MateMate\Administrator\Shared\Qualification::fields().'</fieldset>';
         }
         $html.=$this->field(Text::_('COM_MATEMATE_DAYS_ROUNDS'),'rounds',5,'number',true,'min="1" max="30"')
-            .self::section('CLOCK').$parts['clock'].self::section('RANK').$this->ratingModeField()
+            .self::section('CLOCK').$parts['clock'].'<div class="mm-event-special">'.$special.'</div>'.self::section('RANK').$this->ratingModeField()
             .($templates?TemplateDesk::initialRanking():'').$this->seedFields(null).self::section('STAFF').$parts['staff']
             .self::section('PRIZES').$parts['ages'].$this->prizeFields(null,$kind,Factory::getApplication()->getInput()->getCmd('prize_error')==='create')
             .self::section('MORE').$this->nameMode($kind==='tandem'?1:2).OpeningBook::commentField(null)
@@ -743,9 +757,9 @@ class AdminRenderer
             .'<div class="order-first">'.($templates?TemplateDesk::actions(null,$sid):'').'</div></div></div></div>';
         $create=!Rights::configured() || Rights::allows($user,'C02');
         if (Rights::central() && Rights::allows($user,'C02',['area'=>1])) {
-            $label=str_starts_with(Factory::getApplication()->getLanguage()->getTag(),'de')?'Jugendbereich':'Youth section';
-            $field='<label class="d-block mb-2"><input type="checkbox" name="youth_event" value="1" '.($create?'':'checked required').'> '.$label.'</label>';
-            $html=str_replace('<input type="hidden" name="tournament_type"', $field.'<input type="hidden" name="tournament_type"', $html);
+            $field='<div class="mm-youth"><label><input type="checkbox" name="youth_event" aria-describedby="mm-youth-help" value="1" '.($create?'':'checked required').'> '.Text::_('COM_MATEMATE_YOUTH_ASSIGN').'</label>'
+                .'<small id="mm-youth-help" class="d-block">'.Text::_('COM_MATEMATE_YOUTH_ASSIGN_HELP').'</small></div>';
+            $html=str_replace('<!--youth-->', $field, $html);
             $create=true;
         }
         $de=str_starts_with(Factory::getApplication()->getLanguage()->getTag(),'de');

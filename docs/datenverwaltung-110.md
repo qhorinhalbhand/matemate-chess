@@ -1,5 +1,9 @@
 # Datenverwaltung im Teststand 1.1.0-rc.2
 
+## Vollsicherung ab RC7
+
+Die [Mitgliederakten samt Änderungsprotokoll](mitgliederdaten117.md) und die zusätzlichen Kalenderfelder gehören zur Vollsicherung. Auch bei ausgeschalteter Kartei die Sicherung vertraulich und zugriffsgeschützt außerhalb des Webverzeichnisses aufbewahren. Wiederherstellung auf getrenntem System prüfen, insbesondere Nummern, Zeiträume, Berechtigungen und inzwischen gelöschte Angaben. Spielertransfer und Sportexporte enthalten keine privaten Akten. Für ausgewählte Mitgliederdaten den gesonderten bestätigten CSV-Export mit P15 und den jeweiligen Leserechten verwenden. Die CSV ersetzt keine Sicherung.
+
 ## Sicherungsinventar RC6
 
 Die Installation erweitert die TEXT-Spalte opening_plan der Turniertabelle auf LONGTEXT, wenn sie noch den alten Typ hat. Vorhandene Texte, manuelle RC5-Pläne und Chess960-JSON bleiben bestehen. Die Komponentensicherung erfasst den ganzen Turnierplan einschließlich eingefrorener Varianten, Herkunft, Zuordnungen, Zuggrenzen, FEN und Freigaben. Der historische Austausch beschränkt die Auslosungsdaten auf bereits freigegebene Zuordnungen und deren verwendete Stellungen. Bei alten Textplänen bleibt die gespielte Vorgabe in opening_text. Der mitgelieferte ECO-Bestand wird als Teil des Installationspakets wiederhergestellt.

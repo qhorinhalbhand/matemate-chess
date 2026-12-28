@@ -14,6 +14,9 @@ trait CatalogReview
         $db=MateMateService::db();
         $suffix=$lock?' FOR UPDATE':'';
         if (defined('JPATH_ROOT')) {
+            // Never drop or implicitly transfer a private file. The protected profile
+            // can be kept as the destination when the other profile is genuinely unused.
+            if ($db->setQuery("SELECT 1 FROM #__matemate_members WHERE id=$remove".$suffix)->loadResult()) return null;
             foreach ($db->setQuery("SELECT payload FROM #__matemate_club_records WHERE kind IN ('entry','account')".$suffix)->loadColumn() as $raw) {
                 $record=json_decode($raw,true,64,JSON_THROW_ON_ERROR);
                 if (($record['player']??0)===$remove && empty($record['revoked'])) return null;
@@ -24,6 +27,8 @@ trait CatalogReview
         $players=$db->setQuery("SELECT * FROM #__matemate_players WHERE id IN ($keep,$remove) ORDER BY id".$suffix)->loadObjectList();
         if (count($players)!==2) return null;
         $players=array_column($players,null,'id');
+        if (defined('JPATH_ROOT') && (in_array($players[$remove]->membership_status,['member','former','trial'],true)
+            || $players[$remove]->joined_on || $players[$remove]->eligible_from)) return null;
         $checks=[
             'ratings'=>"player_id=$remove AND (reserved<>0 OR revision<>0)",
             'teams'=>"player1_id=$remove OR player2_id=$remove",

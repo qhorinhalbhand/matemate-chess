@@ -1,5 +1,11 @@
 # MateMate Chess
 
+## 1.1.0-rc.7 · Funktioneller Abschluss
+
+[Mitgliederkartei](docs/mitgliederdaten117.md) mit zeitbezogener Spielberechtigung, [Kassenwart und P01–P17](docs/rechte110.md), [Kalenderfilter, Farben und Quellenprüfung](docs/kalender117.md) sowie überarbeitete Turniererstellung. [Abnahme](docs/abnahme-117.md) und [Prüfprotokoll](docs/tests-1.1.0-rc.7.md) gehören zu #94 und #108. Die praktische Freigabe steht aus. Produktiv bleibt 1.0.7.
+
+Zwei zusätzliche Tabellen für Akten und Änderungsnachweise. Das Kalender-JSON speichert Farben, individuelle Titel und interne Ablage. Das Turnierformular trennt allgemeine Felder von modusabhängigen Angaben. Leere Filter liefern unter PHP 8.5 keine Nullschlüssel mehr. Der Paketbau hat keine künstliche 2-MiB-Grenze. Eine Reparatur prüft den hinterlegten Paketinhalt.
+
 ## [1.1.0-rc.6](docs/releases/1.1.0-rc.6.md) · Release Candidate
 
 - Kalenderliste nach Monaten, Montag als erste Spalte, dynamische Tagesansicht, Filter, Datumsformate, Farben und Kurztitel. Kompakte Wiederholungen und Ende am Folgetag einschließlich 00:00.

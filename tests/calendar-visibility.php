@@ -25,6 +25,8 @@ namespace MateMate\Component\MateMate\Administrator\Shared {
     final class MateMateService {
         public static function h($s){return htmlspecialchars((string)$s);}
         public static $db;
+        public static array $tournaments=[];
+        public static function tournament($id){return self::$tournaments[$id]??null;}
         public static function db(){ return self::$db; }
     }
     class CalendarFixture {

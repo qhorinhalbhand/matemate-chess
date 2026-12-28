@@ -409,7 +409,12 @@ for (const q of document.querySelectorAll('[name="ko_rules[qualification]"]')) {
 for (const form of document.querySelectorAll('form[data-event-new],.mm-event-times form')) {
     let section;
     for (const child of [...form.children]) {
-        if (child.matches('[data-event-section],h3')) {
+        if (child.matches('.mm-event-special')) {
+            section=null;
+            continue;
+        }
+        const nested=form.hasAttribute('data-event-new') && ['VENUE','CLOCK'].includes(child.dataset.eventSection);
+        if (!nested && child.matches('[data-event-section],h3')) {
             section=document.createElement('section');
             form.insertBefore(section,child);
         }

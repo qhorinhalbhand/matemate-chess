@@ -115,3 +115,16 @@
 .matemate-admin .mm-event-editor [data-prizes] .row > div {flex:1 1 7rem}
 .matemate-admin .mm-event-editor [data-prizes] .row > .col-12 {flex-basis:100%}
 .matemate-admin .mm-event-editor [data-prizes] .row > label {width:100%}
+
+.matemate-admin .mm-editor[data-event-new] {grid-template-columns: repeat(auto-fit,minmax(min(100%,21rem),1fr));align-items:start}
+.matemate-admin [data-event-new] > .mm-event-special {grid-column:1/-1;min-width:0}
+.matemate-admin [data-event-new] > .mm-event-special:not(:has(> :not([hidden]))) {display:none}
+.matemate-admin .mm-editor .mm-youth label,
+.matemate-admin .mm-editor label:has(>input[type=checkbox]:only-child) {width:fit-content;max-width:100%;justify-self:start}
+
+/* Prevent the wide register from expanding the Joomla flex content beside the sidebar. */
+.mm-members {container-type:inline-size}
+.mm-members .mm-register-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr));gap:.8rem;align-items:end;margin-block:.6rem}
+.mm-members :is(label,fieldset) {max-width:100%;min-width:0;overflow-wrap:anywhere}
+.mm-members fieldset {border:1px solid var(--border-color,#888);border-radius:.5rem;padding:1rem}
+.mm-members legend {float:none;width:auto;font-size:1.1rem;font-weight:bold}

@@ -13,12 +13,13 @@ use MateMate\Component\MateMate\Administrator\Shared\CalendarDates as D;
 
 require_once __DIR__.'/DisplayDate.php';
 require_once __DIR__.'/CalendarDates.php';
+require_once __DIR__.'/CalendarManagement.php';
 require_once __DIR__.'/CalendarEditor.php';
 require_once __DIR__.'/CalendarListing.php';
 
 final class ClubCalendar
 {
-    use CalendarEditor, CalendarListing;
+    use CalendarEditor, CalendarListing, CalendarManagement;
 
     private const DEFAULTS=[
         'level'=>'club district association state federal international',
@@ -93,6 +94,12 @@ final class ClubCalendar
     }
 
     /** Explicit sort position wins. Prefer the type of activity when positions tie. */
+    private static function customColour(mixed $value): string
+    {
+        self::check(is_string($value) && ($value==='' || preg_match('/^#[a-fA-F0-9]{6}$/D',$value)),'bad_color');
+        return strtolower($value);
+    }
+
     private static function eventColour(array $cats,array $ids): string
     {
         $choices=array_filter(array_intersect_key($cats,array_flip($ids)),fn($c)=>empty($c['disabled']));
@@ -112,14 +119,24 @@ final class ClubCalendar
         throw new \RuntimeException(self::tr('invalid'));
     }
 
-    public static function filterOptions(bool $sections): array
+    public static function filterOptions(bool $sections,string $group=''): array
     {
         Factory::getApplication()->getLanguage()->load('com_matemate',JPATH_ADMINISTRATOR);
         $out=[];
+        if (in_array($group,['season','squad'],true)) {
+            $db=S::db();
+            $kind=$group==='season'?'season':'team';
+            $user=Factory::getApplication()->getIdentity();
+            if (!$user->authorise('core.admin','com_matemate') && !Rights::allows($user,'O01')) return [];
+            foreach ($db->setQuery('SELECT uuid,title FROM #__matemate_club_records WHERE kind='.$db->quote($kind).' ORDER BY title')->loadAssocList() as $item)
+                $out[$item['uuid']]=$item['title'].' · '.substr($item['uuid'],0,8);
+            return $out;
+        }
         foreach (self::categories(true) as $id=>$row) {
+            if ($group!=='' && $row['section']!==$group) continue;
             $section=self::section($row['section']);
             if ($sections) $out[$row['section']]=$section;
-            else $out[$id]=$section.' · '.$row['title'];
+            else $out[$id]=$group!==''?$row['title']:$section.' · '.$row['title'];
         }
         return $out;
     }
@@ -224,6 +241,8 @@ final class ClubCalendar
             self::check(!$part['status'] || in_array($part['status'],self::STATES,true));
             if (isset($raw['venue']) && !in_array($raw['venue'],['custom','keep'],true)) $part['place']='';
             $part['snapshot']=self::snapshot($raw['venue']??'keep',$old[$uid]['snapshot']??'');
+            $color=self::customColour($raw['color']??($old[$uid]['color']??''));
+            if ($color!=='' || isset($old[$uid]['color'])) $part['color']=$color;
             if ($changed || isset($old[$uid]['auto_end'])) $part['auto_end']=$automatic;
             if ($part!==($old[$uid]??null)) {
                 if (($old && $changed) || $part['status']==='moved' || ($old[$uid]['status']??'')==='moved') self::check(self::can('H08',$e));
@@ -265,6 +284,7 @@ final class ClubCalendar
                 || ($scope==='following' && $part['start']<$from['start']) || $part!==($parts[$key]??null)
                 || $part['status'] || $part['place'] || $part['snapshot'] || $part['note'] || $part['label']
                 || $part['time']!==$from['time'] || $part['until']!==$from['until'] || $days($part)!==$reference) continue;
+            if (($from['color']??'')!==($to['color']??'') && ($part['color']??'')===($from['color']??'')) $part['color']=$to['color']??'';
             $part['time']=$to['time'];
             $part['until']=$to['until'];
             $part['auto_end']=$to['auto_end']??false;
@@ -383,6 +403,31 @@ final class ClubCalendar
         return (int)$row->id;
     }
 
+    /** Internal organisation only. Do not advance the public ICS revision. */
+    private static function archiveSelection(object $db,array $data): void
+    {
+        $ids=$data['selected']??[];
+        self::check(is_array($ids) && $ids && count($ids)<=100 && in_array($data['action']??'',['archive','restore'],true));
+        $archive=$data['action']==='archive';
+        $db->transactionStart();
+        try {
+            $rows=self::rows();
+            foreach ($ids as $id=>$rev) {
+                $e=$rows[$id]??null;
+                self::check($e && self::editable($e) && is_scalar($rev) && (string)$e['revision']===(string)$rev,'stale');
+                self::check(!str_starts_with($e['source_key']??'','match:') && (bool)($e['archived']??false)!==$archive);
+                $flag=$archive?1:0;
+                $db->setQuery("UPDATE #__matemate_calendar SET payload=JSON_SET(payload,'$.archived',$flag) WHERE id=".(int)$id
+                    ." AND revision=".(int)$rev." AND COALESCE(JSON_EXTRACT(payload,'$.archived'),0)=".(1-$flag))->execute();
+                self::check($db->getAffectedRows()===1,'stale');
+            }
+            $db->transactionCommit();
+        } catch (\Throwable $error) {
+            $db->transactionRollback();
+            throw $error;
+        }
+    }
+
     public static function manage(string $task,object $input): void
     {
         $post=$input->post;
@@ -397,6 +442,10 @@ final class ClubCalendar
         }
         self::check(is_array($data) && !empty($data['complete']));
         foreach (['groups','categories','parts','links'] as $field) if (isset($data[$field])) self::check(is_array($data[$field]));
+        if ($task==='calendar_archive') {
+            self::archiveSelection($db,$data);
+            return;
+        }
         if ($task==='calendar_category') {
             self::category($data,$id);
             return;
@@ -419,6 +468,7 @@ final class ClubCalendar
             // The match controls its own projection. Only its local display label is editable here.
             self::check($task==='calendar_short' && self::can('H15',$old)
                 && ($old['visibility']==='draft' || self::can('H06',$old)));
+            if (isset($data['color'])) $old['color']=self::customColour($data['color']);
             $old['short_title']=self::clean($data['short_title']??'');
             $row=(object)['id'=>$id,'title'=>$old['title'],'source_key'=>$old['source_key'],'revision'=>(int)$old['revision']+1];
             unset($old['uuid'],$old['title'],$old['source_key'],$old['revision'],$old['id']);
@@ -444,6 +494,8 @@ final class ClubCalendar
             'visibility'=>'draft','groups'=>[],'links'=>[],'contact'=>'','template'=>0,'source_key'=>null,'snapshot'=>'','parts'=>[]];
         self::check($id || self::can('H04',$e));
         $e['title']=self::clean($data['title']??'');
+        $color=self::customColour($data['color']??($old['color']??''));
+        if ($color!=='' || isset($e['color'])) $e['color']=$color;
         $short=self::clean($data['short_title']??'');
         if ($short!=='' || isset($e['short_title'])) $e['short_title']=$short;
         foreach (self::META as $key) $e[$key]=self::clean($data[$key]??'',5000);
@@ -471,10 +523,27 @@ final class ClubCalendar
             }
             $e['source_key']=$source;
         }
-        if (!$source) {
+        if (!empty($data['detach'])) {
+            self::check($old && $source && $source===$old['source_key'] && self::can('H15',$e) && self::can('H08',$e));
+            $live=self::projection($old);
+            self::check(!empty($live['parts']) && count($live['parts'])<=366,'unavailable');
+            $e['title']=$e['title']?:$live['title'];
+            $e['parts']=$live['parts'];
+            foreach ($e['parts'] as &$part) {
+                foreach (['label','note','place'] as $name) $part[$name]=self::clean($part[$name],2000);
+                unset($part['modified']);
+            }
+            unset($part,$e['custom_title']);
+            $source=$e['source_key']=null;
+            $e['recurring']=false;
+        } elseif (!$source) {
+            unset($e['custom_title']);
             $e['parts']=self::parts($data,$e);
             $e['recurring']=!empty($e['recurring']) || !empty($data['repeat']);
-        } elseif (!$e['title']) $e['title']=self::sources()[$source]??'';
+        } else {
+            if (self::can('H15',$e)) $e['custom_title']=$e['title'];
+            $e['title']=($e['custom_title']??'')?:((self::projection($e)['title']??null)?:($old['title']??''));
+        }
         self::check($e['title']!=='','required');
         $status=$data['status']??'';
         self::check(in_array($status,self::STATES,true));

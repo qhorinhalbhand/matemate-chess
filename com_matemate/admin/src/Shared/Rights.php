@@ -8,7 +8,7 @@ final class Rights
 {
     public const PROFILES = [1=>'Administrator','Vereinsvorstand','Spielleiter','Stellvertretung','Jugendwart',
         'Jugendsprecher','Turnierleiter','Schiedsrichter','Mannschaftsführer','Trainer','Ergebnishelfer',
-        'Kalenderredakteur','Spielerverwalter','Vereinsmitglied','Gast'];
+        'Kalenderredakteur','Spielerverwalter','Vereinsmitglied','Gast','Kassenwart'];
 
     public static function matrix(): array
     {
@@ -18,13 +18,13 @@ final class Rights
         foreach (array_slice(file(__DIR__.'/rights-1.1.tsv',FILE_IGNORE_NEW_LINES),1) as $line) {
             $fields=explode("\t",$line);
             [$code,$area,$name]=$fields;
-            if (count($fields)!==18 || isset($matrix[$code])) throw new \LogicException('Invalid permissions matrix');
-            $roles=array_combine(range(1,15),array_slice($fields,3));
+            if (count($fields)!==19 || isset($matrix[$code])) throw new \LogicException('Invalid permissions matrix');
+            $roles=array_combine(range(1,16),array_slice($fields,3));
             $planned=in_array($code,['K09','K10','K13','K16'],true)
                 || in_array($code,['A02','C08','D05','G09','G10'],true);
             $matrix[$code]=compact('area','name','roles','planned');
         }
-        if (count($matrix)!==222) throw new \LogicException('Incomplete permissions matrix');
+        if (count($matrix)!==239) throw new \LogicException('Incomplete permissions matrix');
         return $rows=$matrix;
     }
 
@@ -63,6 +63,11 @@ final class Rights
             'E08'=>'matemate.report','E02','E03'=>'matemate.pair','E04','E07','E09','E11'=>'matemate.correct',
             default=>match($code[0]){
                 'K'=>'core.edit',
+                'P'=>match ($code) {
+                    'P01','P03','P05','P07','P09','P11','P13','P15'=>null,
+                    'P16'=>'core.delete',
+                    default=>'core.edit',
+                },
                 'O'=>'matemate.organize',
                 'G','H','I'=>in_array($code,['H01','H02','I01'],true)?null:'matemate.organize',
                 'B','C','D','E','J'=>in_array($code,['B01','B02','B03','B04','B05','B13','B20','D13','C01','J01','J06'],true)?null:'core.edit',
@@ -149,10 +154,12 @@ final class Rights
     }
 
     private static ?array $appointments=null;
+    private static array $rosters=[];
 
     public static function clearAppointments(array $locked=[]): void
     {
         self::$appointments=null;
+        self::$rosters=[];
         if ($locked) self::indexAppointments(array_column(array_filter($locked,fn($r)=>$r['kind']==='entry'),'payload'));
     }
 
@@ -175,6 +182,15 @@ final class Rights
             foreach ($payloads as $raw) {
                 $entry=json_decode($raw,true,64,JSON_THROW_ON_ERROR);
                 if (!in_array($entry['stage']??'',['draft','submitted','approved','active'],true)) continue;
+                // Captains can propose draft rosters. Only the separately approved list
+                // grants access to personal data, and only from its effective date.
+                if (in_array($entry['stage'],['approved','active'],true)) {
+                    foreach ($entry['versions']??[] as $version) {
+                        if ($version['since']<=$today) {
+                            self::$rosters[$entry['team']][$entry['season']]=$version['roster'];
+                        }
+                    }
+                }
                 foreach ($entry['leaders']??[] as $l) {
                     if (!empty($l['revoked']) || $today<$l['start'] || $today>$l['end']) continue;
                     foreach (['captain','deputy'] as $role) {
@@ -215,6 +231,41 @@ final class Rights
         return false;
     }
 
+    /** Private directory access is independent of ordinary player editing rights. */
+    public static function member(object $user,string $code,int $playerId): bool
+    {
+        return $playerId>0 && str_starts_with($code,'P')
+            && (bool)ComponentHelper::getParams('com_matemate')->get('members_enabled',0)
+            && self::allows($user,$code,['player'=>$playerId]);
+    }
+
+    /** Navigation only. Every individual record and field is checked again. */
+    public static function memberAccess(object $user): bool
+    {
+        if (($user->guest??false) || ($user->block??false) || !class_exists(ComponentHelper::class)
+            || !ComponentHelper::getParams('com_matemate')->get('members_enabled',0)
+            || !$user->authorise('core.manage','com_matemate')) return false;
+        foreach (['P01','P03','P05','P07','P09','P11','P13'] as $code) {
+            if (self::allows($user,$code)) return true;
+        }
+        if (!self::central()) return false;
+        $bindings=array_merge(self::bindings(),self::appointments((int)$user->id));
+        $groups=array_map('intval',$user->getAuthorisedGroups());
+        foreach ($bindings as $binding) {
+            if (($binding['user']??0)!==(int)$user->id && !in_array($binding['group']??0,$groups,true)) continue;
+            $players=$binding['player']??[];
+            if (isset($binding['team'][0],$binding['season'][0])) {
+                $players=array_keys(self::$rosters[$binding['team'][0]][$binding['season'][0]]??[]);
+            }
+            foreach ($players as $pid) {
+                foreach (['P01','P05','P07','P09','P11'] as $code) {
+                    if (self::member($user,$code,(int)$pid)) return true;
+                }
+            }
+        }
+        return false;
+    }
+
     public static function allows(object $user,string $code,array $context=[]): bool
     {
         return self::sources($user,$code,$context)!==[];
@@ -232,13 +283,22 @@ final class Rights
         if (($policy['version']??0)===2 && ($action=self::veto($code)) && self::denied($user,$action)) return [];
         if ($code==='A04' && !$acl('core.manage')) return [];
         if ($acl('core.admin')) return ['Joomla core.admin'];
+        if ($code[0]==='P' && ($policy['version']??0)!==2) return [];
+        // Full backups include private records even while the directory is disabled.
+        if (in_array($code,['M02','M03','M04','M05','M06','M07'],true)) {
+            $needed=['P01','P03','P05','P07','P09','P11','P13','P15'];
+            if ($code==='M06') $needed=[...$needed,'P02','P04','P06','P08','P10','P12','P14','P16','P17'];
+            foreach ($needed as $required) {
+                if (!self::sources($user,$required,[],$preview,$policy)) return [];
+            }
+        }
         if ($code==='N08' || ($code[0]==='O' && ($policy['version']??0)!==2)) return [];
         $bindings=$preview??self::bindings();
         if ($bindings===null) {
             if (in_array($code,['D13','D14'],true)) return [];
             // Preserve legacy gates. Additional transfer and administration powers are opt-in.
             $ok=match($code[0]){
-                'L','M','N','O'=>false,
+                'L','M','N','O','P'=>false,
                 'K'=>$acl('core.manage') && $acl('core.edit'),
                 'I'=>match($code){
                     'I01'=>$acl('matemate.run') || $acl('matemate.organize'),
@@ -275,7 +335,8 @@ final class Rights
             return $ok ? ['Joomla 1.0.7'] : [];
         }
         $groups=array_map('intval',$user->getAuthorisedGroups());
-        if ($code[0]==='O' && isset($context['team'],$context['season'])) {
+        if (($code[0]==='O' && isset($context['team'],$context['season']))
+            || ($code[0]==='P' && isset($context['player']))) {
             $bindings=array_merge($bindings,self::appointments((int)$user->id));
         }
         $grants=[];
@@ -286,8 +347,21 @@ final class Rights
             if ($uid ? ($group || $uid!==(int)($user->id??0)) : ($group<=0 || !in_array($group,$groups,true))) continue;
             $custom=$policy['roles'][$role]??[];
             $base=$custom['base']??$role;
-            if (!is_int($role) || $base<2 || $base>15 || $role<2) continue;
+            if (!is_int($role) || $base<2 || $base>16 || $role<2) continue;
             $scope=$custom['changes'][$code]??$row['roles'][$base];
+            if ($code[0]==='P') {
+                if ($scope!==$row['roles'][$base]) continue;
+                $pid=$context['player']??0;
+                if ($scope!=='+' && (!is_int($pid) || $pid<1)) continue;
+                if ($scope==='J' && !in_array(1,$binding['area']??[],true)) continue;
+                if (in_array($scope,['J','A'],true) && !in_array($pid,$binding['player']??[],true)) continue;
+                if ($scope==='T') {
+                    if (count($binding['team']??[])!==1 || count($binding['season']??[])!==1
+                        || !isset(self::$rosters[$binding['team'][0]][$binding['season'][0]][$pid])
+                        || in_array('O03',$binding['omit']??[],true) || ($custom['changes']['O03']??'T')!=='T'
+                        || ($code==='P07' && (in_array('O09',$binding['omit']??[],true) || ($custom['changes']['O09']??'T')!=='T'))) continue;
+                }
+            }
             if ($code[0]==='O') {
                 // Template overrides may narrow but never widen the factory boundary.
                 if ($scope!==$row['roles'][$base]) continue;
@@ -300,7 +374,7 @@ final class Rights
             if ($base===5 && str_starts_with($code,'N') && ($context['area']??0)!==1) continue;
             if (in_array($code,$binding['omit']??[],true)) continue;
             if ($base===6 && $scope==='E' && ($context['area']??0)!==1) continue;
-            $matches=match($scope){
+            $matches=$code[0]==='P' ? in_array($scope,['+','T','J','A'],true) : match($scope){
                 '+'=>true,
                 'S'=>($context['import']??null)==='player',
                 'P'=>($context['public']??false)===true,

@@ -5,10 +5,10 @@
 | Komponente | Untergrenze | Teststrategie |
 | --- | --- | --- |
 | Joomla | 6.2.2 innerhalb 6.x | Minimum und neueste stabile 6.x, identische Version nur einmal |
-| PHP | 8.5.0 | Aktueller stabiler 8.5-Patch, alle Warnungen auswerten |
-| MySQL | 8.0.13 | Eigener InnoDB-Lauf |
+| PHP ab 1.1.0-rc.7 | 8.4.0 | PHP 8.4 und 8.5.  Aktueller stabiler 8.5-Patch, alle Warnungen auswerten |
+| MySQL | 8.0.13 | InnoDB, bevorzugt 8.4 LTS |
 
-[Joomla 6.2](https://manual.joomla.org/docs/get-started/technical-requirements/) nennt PHP 8.3 als Untergrenze und empfiehlt 8.4. PHP 8.5 ist die zusätzliche Projektanforderung. [PHP-Support](https://www.php.net/supported-versions.php) und [Änderungen in 8.5](https://www.php.net/manual/en/migration85.deprecated.php) vor jeder Freigabe prüfen. Eine Untergrenze ist keine Zusicherung für noch ungeprüfte spätere PHP-Zweige. Joomla 7 bleibt ausgeschlossen.
+[Joomla 6.2](https://manual.joomla.org/docs/get-started/technical-requirements/) nennt PHP 8.3 als Untergrenze und empfiehlt 8.4. Für 1.0.7 und bis RC6 gilt weiter PHP 8.5.0. Wer von dort aktualisiert, bleibt auf PHP 8.5. [PHP-Support](https://www.php.net/supported-versions.php) und [Änderungen in 8.5](https://www.php.net/manual/en/migration85.deprecated.php) vor jeder Freigabe prüfen. Eine Untergrenze ist keine Zusicherung für noch ungeprüfte spätere PHP-Zweige. Joomla 7 bleibt ausgeschlossen.
 
 ## Sicher umsteigen
 

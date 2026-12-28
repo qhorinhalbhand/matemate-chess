@@ -8,10 +8,22 @@ final class RightsDraft
 
     public static function start(array $params): array
     {
-        return $params['rights_draft']??[
+        $draft=$params['rights_draft']??[
             'policy'=>['version'=>2,'roles'=>$params['rights_policy']['roles']??[]],
             'bindings'=>$params['rights_bindings']??[],
         ];
+        // Before RC7, the first custom template had ID 16. Keep that template
+        // and its assignments together when the next draft is displayed and activated.
+        $old=$draft['policy']['roles'][16]??null;
+        if ($old && $old['base']!==16) {
+            $next=max(array_keys($draft['policy']['roles']))+1;
+            $draft['policy']['roles'][$next]=$old;
+            unset($draft['policy']['roles'][16]);
+            foreach ($draft['bindings'] as $i=>$row) {
+                if ($row['role']===16) $draft['bindings'][$i]['role']=$next;
+            }
+        }
+        return $draft;
     }
 
     public static function scopes(int $base,string $code): array
@@ -21,7 +33,7 @@ final class RightsDraft
         if ($row['planned']) return ['-'];
         if ($base===1) return [$default];
         $options=array_unique(array_slice($row['roles'],1));
-        if ($code[0]==='O' || in_array($base,[5,6,8,11,13,14,15],true)
+        if (in_array($code[0],['O','P'],true) || in_array($base,[5,6,8,11,13,14,15,16],true)
             || ($base===7 && in_array($code[0],['C','D','E'],true))
             || $code[0]==='N' || in_array($code,['A01','B01','H01','D03','E16'],true)) {
             return array_unique(['-',$default]);
@@ -41,7 +53,7 @@ final class RightsDraft
         $rows=$draft['bindings'];
         if ((!$rows && ($draft['removeLast']??false)!==true) || !array_is_list($rows) || count($rows)>500) throw new \InvalidArgumentException();
         foreach ($draft['policy']['roles'] as $id=>$role) {
-            if ($id<2 || !in_array($role['base'],range(2,15),true) || !trim($role['name'])) throw new \InvalidArgumentException();
+            if ($id<2 || !in_array($role['base'],range(2,16),true) || !trim($role['name'])) throw new \InvalidArgumentException();
             foreach ($role['changes'] as $code=>$scope) {
                 if (!isset(Rights::matrix()[$code]) || !in_array($scope,self::scopes($role['base'],$code),true)) {
                     throw new \InvalidArgumentException();
@@ -126,7 +138,7 @@ final class RightsDraft
                 }
             }
             $name=$roles[$id];
-            if (!$changes && $id<=15) unset($draft['policy']['roles'][$id]);
+            if (!$changes && $id<=16) unset($draft['policy']['roles'][$id]);
             else $draft['policy']['roles'][$id]=compact('name','base','changes');
         } else throw new \InvalidArgumentException();
         return $draft;

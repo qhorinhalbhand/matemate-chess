@@ -54,11 +54,12 @@ $params['rights_bindings']=[];
 check(!Rights::teamAccess($account),'revoked assignment');
 $choices=['team'=>[8=>'A',9=>'B'],'season'=>[5=>'Winter',6=>'Summer'],'group'=>[4=>'Test']];
 $draft=RightsDraft::start($params);
-RightsDraft::validate(['bindings'=>[['role'=>16]+$captain]]+$draft,$choices);
+check(isset($draft['policy']['roles'][17]),'move earlier clone');
+RightsDraft::validate(['bindings'=>[['role'=>17]+$captain]]+$draft,$choices);
 foreach ([['team'=>[8,9]],['season'=>[5,6]],['team'=>[99]],['season'=>[]]] as $wrong) {
     try {
-        RightsDraft::validate(['bindings'=>[['role'=>16]+$wrong+$captain]]+$draft,$choices);
+        RightsDraft::validate(['bindings'=>[['role'=>17]+$wrong+$captain]]+$draft,$choices);
         throw new \LogicException('invalid team scope');
     } catch (\InvalidArgumentException) {}
 }
-echo "Team permissions: 15 profiles x 28 tasks, inherited and revoked assignments passed\n";
+echo "Team permissions: 16 profiles x 28 tasks, inherited and revoked assignments passed\n";
