@@ -137,7 +137,7 @@ final class Squads
         }
         $a=Membership::at($this->sport[$id],$date);
         return ['member'=>$a['status']==='member','joined'=>$a['joined']?:null,
-            'permit'=>$a['permit']==='active'?($a['from']?:null):null,'permitState'=>$a['permit']]+$person;
+            'permit'=>$a['permit']==='active'?$date:null,'permitState'=>$a['permit']]+$person;
     }
 
     private function candidate(array $e,int $pid,array $p): bool

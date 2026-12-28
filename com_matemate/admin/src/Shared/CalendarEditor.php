@@ -11,6 +11,8 @@ use Joomla\CMS\Uri\Uri;
 use MateMate\Component\MateMate\Administrator\Shared\MateMateService as S;
 use MateMate\Component\MateMate\Administrator\Shared\CalendarDates as D;
 
+require_once __DIR__.'/CalendarPalette.php';
+
 trait CalendarEditor
 {
     private static function sources(string $keep=''): array
@@ -46,11 +48,8 @@ trait CalendarEditor
 
     private static function paint(array $e,string $prefix='cc'): string
     {
-        $color=S::h($e['color']??'');
-        return '<div class="mm-cc-paint" data-cc-paint><label>'.self::tr($prefix==='cc'?'event_color':'part_color')
-            .'<input type="text" name="'.$prefix.'[color]" pattern="#[a-fA-F0-9]{6}" maxlength="7" placeholder="'.S::h(self::tr('auto_color')).'" value="'.$color.'"></label>'
-            .'<input type="color" aria-label="'.S::h(self::tr('custom_color')).'" value="'.($color?:self::colour('')).'">'
-            .'<button type="button" class="btn btn-secondary" data-cc-auto-color>'.self::tr('auto_color').'</button></div>';
+        return CalendarPalette::render($prefix.'[color]',self::tr($prefix==='cc'?'event_color':'part_color'),$e['color']??'',
+            str_starts_with(Factory::getApplication()->getLanguage()->getTag(),'de'));
     }
 
     private static function field(string $key,array $e=[],string $type='text',string $prefix='cc'): string
@@ -146,11 +145,15 @@ trait CalendarEditor
         return $options;
     }
 
+    // One lookup for a form even when it contains a year of weekly occurrences.
+    private static ?array $editorVenues=null;
+    private static ?int $editorHome=null;
+
     private static function venue(array $e,string $prefix='cc'): string
     {
-        $options=self::venues();
+        $options=self::$editorVenues??=self::venues();
         if (!empty($e['snapshot'])) $options=['keep'=>self::address($e['snapshot'])]+$options;
-        if ($home=self::options()['home']) if (isset($options[$home])) $options=['home'=>self::tr('home').' · '.$options[$home]]+$options;
+        if ($home=self::$editorHome??=(int)self::options()['home']) if (isset($options[$home])) $options=['home'=>self::tr('home').' · '.$options[$home]]+$options;
         $part=$prefix!=='cc';
         $options[0]=self::tr($part?'inherit_location':'no_location');
         $options['custom']=self::tr('custom_address');
@@ -195,7 +198,7 @@ trait CalendarEditor
             if ($id && !isset($sections[$c['section']])) continue;
             $html.='<details><summary>'.($id?S::h($sections[$c['section']].' · '.$c['title']):self::tr('new_category')).'</summary>'
                 .self::form('category',$c).($id?'':self::select('section',$sections).self::field('custom'))
-                .self::field('title',$c).self::field('color',$c+['color'=>self::colour('')],'color').self::field('position',$c,'number').self::field('disabled',$c,'checkbox')
+                .self::field('title',$c).CalendarPalette::render('cc[color]',self::tr('color'),$c['color']??'',str_starts_with(Factory::getApplication()->getLanguage()->getTag(),'de')).self::field('position',$c,'number').self::field('disabled',$c,'checkbox')
                 .(self::can('H19')?self::linkFields($c):'').($id?'<button name="cc[remove]" value="1" class="btn btn-danger" data-cc-confirm="'.S::h($c['title']).'">'.self::tr('delete').'</button>':'')
                 .self::submit().'</details>';
         }
@@ -267,6 +270,9 @@ trait CalendarEditor
     public static function admin(): string
     {
         $input=Factory::getApplication()->getInput();
+        self::$editorVenues=null;
+        self::$editorHome=null;
+        CalendarPalette::assets(Factory::getApplication()->getDocument()->getWebAssetManager());
         $mode=$input->getCmd('ccmode','list');
         $base='index.php?option=com_matemate&amp;view=calendar&amp;ccmode=';
         $tabs=['list'];

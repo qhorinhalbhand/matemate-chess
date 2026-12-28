@@ -53,6 +53,19 @@ with sync_playwright() as pw:
                 assert page.locator('[data-squads]').evaluate('s=>s.scrollWidth<=s.clientWidth+2'), (key,width)
                 if os.getenv('MM_QA_SCREENSHOTS'):
                     page.screenshot(path=f"{os.environ['MM_QA_SCREENSHOTS']}/{key}-{width}-{theme}.png")
+    # Central venues, operator-managed opponent and its private notes.
+    page.goto(admin+'?option=com_matemate&view=venues&mode=new')
+    page.locator('[name="venue[name]"]').fill(name+' Hall')
+    with page.expect_navigation():
+        page.locator('[data-venues] form button.btn-primary').click()
+    page.goto(admin+'?option=com_matemate&view=opponents&mode=new')
+    opp=page.locator('[data-opponent-edit]')
+    opp.locator('[name="opponent[title]"]').fill(name+' Club')
+    opp.locator('[name="opponent[notes]"]').fill('Private opponent note')
+    selected=opp.locator('select').first.select_option(label=name+' Hall')[0]
+    with page.expect_navigation():
+        opp.locator('[value=save]').click()
+    assert page.locator('[data-mm-list] tbody tr').filter(has_text=name+' Club').count()==1
     visit(root+'&pane=seasons')
     send('season', title=name, start='2026-08-01', end='2027-07-31', year=2026)
     visit(root+'&pane=seasons')
@@ -62,6 +75,12 @@ with sync_playwright() as pw:
     season=form('squad').locator('select[name=season] option').last.get_attribute('value')
     send('squad',title=name+' Foreign',season=season)
     foreign=page.url
+    visit(root+'&entry='+page.locator('[data-entry]').get_attribute('data-entry')+'&pane=roster')
+    assert page.locator('[name=rankStatus]').input_value()=='member'
+    assert not page.locator('[data-person]:visible:not([data-status=member])').count()
+    page.locator('[name=rankStatus]').select_option('')
+    assert page.locator('[name=rankAge],[name=rankPermit]').count()==2
+    visit(foreign)
     assert page.locator('[data-entry]').get_attribute('data-entry')!='0'
     shot('club')
     import subprocess
@@ -85,8 +104,10 @@ with sync_playwright() as pw:
         visit(root+'&pane=teams')
         assert not page.locator('[name=captain],[data-tab=seasons]').count()
         f=form('squad')
+        f.locator('[data-preset]').first.press('Enter')
+        assert f.locator('[name=colour]').input_value()=='#2563eb'
         f.locator('details summary').first.click()
-        send('squad',title=name,season=season,time='14:00',competition='League',visibility='public',
+        send('squad',title=name,season=season,time='14:00',competition='League',visibility='public',clock='90/40 + 30/Rest + 30 s',
              **{'links[0][label]':'Table','links[0][url]':'https://example.org/results'})
         entry=page.locator('[data-entry]').get_attribute('data-entry')
         assert int(entry)>0
@@ -108,6 +129,25 @@ with sync_playwright() as pw:
             row.locator('[name$="[title]"]').fill(f'Rival {i}')
             if i%2:
                 row.locator('[name$="[away]"]').select_option('1')
+            assert row.locator('[name$="[duration]"]').input_value()=='300'
+            assert row.locator('[name$="[state]"]').input_value()=='confirmed'
+            assert row.locator('[name$="[clock]"]').input_value()=='90/40 + 30/Rest + 30 s'
+            if i==0:
+                row.locator('summary').first.click()
+                row.locator('[name$="[time]"]').fill('19:15')
+                assert '00:15' in row.locator('[data-end]').inner_text()
+                row.locator('[name$="[duration]"]').fill('190')
+                row.locator('[name$="[clock]"]').fill('90 min')
+                assert row.locator('[name$="[duration]"]').input_value()=='190'
+                row.locator('[data-estimate]').click()
+                assert row.locator('[name$="[duration]"]').input_value()=='180'
+                row.locator('[name$="[duration]"]').fill('220')
+                row.locator('[data-preset]').nth(2).click()
+                assert row.locator('[name$="[colour]"]').input_value()=='#dc2626'
+            if i==3:
+                assert 'Private opponent note' not in page.content()
+                row.locator('[name$="[title]"]').fill(name+' Club II')
+                assert row.locator('[name$="[venue]"]').input_value()==selected
             if i==1:
                 row.locator('summary').first.click()
                 row.locator('[name$="[newvenue]"]').fill('Away '+name)
@@ -116,6 +156,9 @@ with sync_playwright() as pw:
         save_days()
         assert page.locator('[data-day]').count()==9
         first=page.locator('[data-day]').first
+        assert first.locator('[name$="[duration]"]').input_value()=='220'
+        assert first.locator('[name$="[colour]"]').input_value()=='#dc2626'
+        assert page.locator('[data-day]').nth(3).locator('[name$="[venue]"]').input_value()==selected
         first.locator('[name$="[date]"]').fill('2027-08-02')
         first.locator('summary').first.click()
         first.locator('[name$="[state]"]').select_option('postponed')
@@ -126,13 +169,37 @@ with sync_playwright() as pw:
         assert rows.count()>=2
         scores=rows.evaluate_all('rs=>rs.map(r=>+r.dataset.dwz)')
         assert scores==sorted(scores,reverse=True)
+        assert not page.locator('[name=rankStatus],[name=rankAge],[name=rankPermit]').count()
+        assert not page.locator('[data-person][data-status], [data-person][data-ages], [data-person][data-permit]').count()
+        assert rows.first.locator('input[type=number]').is_disabled()
         for i in range(2):
             rows.nth(i).locator('input[type=checkbox]').check()
+        page.locator('[data-propose]').click()
+        first_rank=int(rows.first.locator('input[type=number]').input_value())
+        assert first_rank > 0
+        page.locator('[name=rankSearch]').fill('No such player!')
+        assert not page.locator('[data-person]:visible').count()
+        page.locator('[name=rankSearch]').clear()
+        page.locator('[name=selectedOnly]').check()
+        assert page.locator('[data-person]:visible').count()==2
+        shot('team-rank')
         send('members')
         visit(own+'&pane=availability')
         form('availability').locator('select').first.select_option('1')
         send('availability')
         visit(own+'&pane=availability')
+        assert form('availability').locator('select').first.input_value()=='1'
+        lineup=form('lineup')
+        assert lineup.locator('[name=lineupView]').input_value()=='none'
+        boxes=lineup.locator('input[type=checkbox]')
+        boxes.nth(1).check()
+        boxes.first.check()
+        assert lineup.locator('[data-slots] li').first.inner_text().startswith(str(first_rank)+' · ')
+        boxes.first.uncheck()
+        assert lineup.locator('[data-slots] li').first.inner_text().startswith(str(first_rank+1)+' · ')
+        send('lineup')
+        visit(own+'&pane=availability')
+        assert form('lineup').locator('input[type=checkbox]').nth(1).is_checked()
         assert form('availability').locator('select').first.input_value()=='1'
         visit(own+'&pane=edit')
         assert not page.locator('select[name=captain],form[data-op=delete]').count()

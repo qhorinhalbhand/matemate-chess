@@ -96,7 +96,7 @@ for scenario in 1.0.7; do
   echo "$checksum  $upgrade.zip" | sha256sum -c
   php "$upgrade/cli/joomla.php" extension:install --path="$upgrade.zip"
   cp "$upgrade.zip" "$site.$base.base.zip"
-  for suite in matemate ratings openings; do
+  for suite in matemate ratings openings team-ko; do
     php "tests/integration/joomla-$suite.php" "$upgrade" --synthetic-local-test
   done
   php tests/integration/platform-ci.php "$upgrade" "$1" "$2" snapshot > "$upgrade.before"
@@ -115,6 +115,10 @@ for scenario in 1.0.7; do
   diff -u "$upgrade.before" "$upgrade.after"
   php tests/integration/platform-ci.php "$upgrade" "$1" "$2" verify
   php tests/integration/joomla-venues.php "$upgrade" --synthetic-local-test
+  php tests/integration/platform-ci.php "$site" "$1" "$2" schema > "$site.schema"
+  php tests/integration/platform-ci.php "$upgrade" "$1" "$2" schema > "$upgrade.schema"
+  diff -u "$site.schema" "$upgrade.schema"
+  echo "PASS fresh and upgraded schemas match"
   echo "Upgrade from $base verified with unchanged MateMate data"
 done
 
@@ -161,4 +165,4 @@ php "$chain/cli/joomla.php" extension:remove "$cid" --no-interaction
 [[ ! -e "$chain/administrator/components/com_matemate/matemate.xml" ]]
 php tests/integration/platform-ci.php "$chain" "$1" "$2" compare > "$chain.retained"
 diff -u "$chain.keep" "$chain.retained"
-echo "PASS RC8 uninstall retained component data"
+echo "PASS uninstall retained component data"

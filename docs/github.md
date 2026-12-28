@@ -1,8 +1,12 @@
 # GitHub und Veröffentlichung
 
+## 1.1.0 Stable
+
+[Freigabeprotokoll](tests-1.1.0.md) · [Aktuelle Installation](updates.md). PR, main und Release-Entwurf prüfen dieselbe Version. Erst nach Artefaktvergleich veröffentlichen. Beide Updatequellen anhand des öffentlichen Downloads und der SHA-256-Datei prüfen.
+
 ## Plattformfreigabe nach 1.0.2
 
-Beide Pflichtprüfungen testen mit PHP 8.5 die Mindestversion und die jeweils aktuelle stabile Joomla-6-Version. Bei Gleichheit reicht pro Datenbank ein Durchlauf. Vor Freigabe [Checkliste](platform.md) und Betreiberbestätigung prüfen. Das Aktualisieren des Action-Pins erfordert eine abgestimmte Änderung der GitHub-Freigabeliste. Release-Entwurf erst für eine ausdrücklich gewählte Version mit eigenen Release Notes.
+Der MySQL-Lauf testet mit PHP 8.5 die Mindestversion und die jeweils aktuelle stabile Joomla-6-Version. Ein eigener PHP-8.4-Lauf prüft Kompatibilität und Fachlogik. Bei Gleichheit reicht pro Datenbank ein Durchlauf. Vor Freigabe [Checkliste](platform.md) und Betreiberbestätigung prüfen. Das Aktualisieren des Action-Pins erfordert eine abgestimmte Änderung der GitHub-Freigabeliste. Release-Entwurf erst für eine ausdrücklich gewählte Version mit eigenen Release Notes.
 
 ## Releasepflege ab 1.0.1
 

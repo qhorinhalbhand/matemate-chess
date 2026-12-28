@@ -39,6 +39,7 @@ namespace MateMate\Component\MateMate\Administrator\Shared {
         public static function db(){return new class {
             private string $sql;
             public function setQuery($sql){$this->sql=$sql;return $this;}
+            public function loadColumn(){if ($this->sql==='SELECT id FROM #__matemate_members') return [1]; throw new \LogicException($this->sql);}
             public function loadObjectList(){
                 if (str_contains($this->sql,'FROM #__matemate_players')) return MateMateService::players();
                 if (str_contains($this->sql,'FROM #__matemate_catalog_links') || str_contains($this->sql,'FROM #__matemate_external_history')) return [];
@@ -77,7 +78,7 @@ namespace {
         'model details and escaped history'=>str_contains($html,'42.5') && str_contains($html,'0.06') && str_contains($html,'&lt;Private&gt;') && str_contains($html,'glicko-test'),
         'modern modes labelled'=>str_contains(\MateMate\Component\MateMate\Administrator\Shared\RatingEngine::modeLabel('glicko2'),'Chess960-ELO'),
         'profile status and source filters'=>str_contains($html,'data-filter="membership"') && str_contains($html,'data-dsb="unlinked"')
-            && str_contains($html,'data-filter="fide"') && str_contains($html,'name="eligible_from"') && str_contains($html,'name="joined_on"'),
+            && str_contains($html,'data-filter="fide"') && str_contains($html,'name="permit_status"') && !str_contains($html,'name="eligible_from"') && str_contains($html,'name="joined_on"'),
         'live player filters'=>str_contains($html,'data-picker="players"') && str_contains($html,'data-filter="age"') && str_contains($html,'data-player="1"'),
         'whole-number Elo in player table'=>str_contains($html,'<td>2200</td>'),
         'integer Elo in edit field'=>str_contains($html,'value="2200"'),
@@ -86,6 +87,10 @@ namespace {
         'player list uses full width and collapsible form'=>str_contains($html,'matemate-player-fields') && str_contains($html,'matemate-player-list') && str_contains($html,'<details class="matemate-player-editor" open>') && str_contains($renderer->render('players'),'<details class="matemate-player-editor">'),
         'primary actions use solid buttons'=>!str_contains($html,'btn-outline-primary') && str_contains($html,'btn-primary'),
     ];
+    define('JPATH_ROOT',__DIR__);
+    $protected=$renderer->render('players');
+    $checks['dormant membership respects protection even with register off']=str_contains($protected,'data-permit="" data-membership=""')
+        && !str_contains($protected,'name="members[1]"') && !str_contains($renderer->render('players',1),'name="permit_status"');
     foreach($checks as $name=>$ok) echo ($ok?'PASS: ':'FAIL: ').$name."\n";
     exit(in_array(false,$checks,true)?1:0);
 }

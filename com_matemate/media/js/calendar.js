@@ -163,19 +163,6 @@
             const [year, month, date] = day.split('-');
             return [date, month, root.dataset.ccFormat.endsWith('Y') ? year : year.slice(-2)].join(root.dataset.ccFormat[1]);
         }
-        root.addEventListener('input',event=>{
-            const paint=event.target.closest('[data-cc-paint]');
-            if (!paint) return;
-            if (event.target.type==='color') paint.querySelector('[type=text]').value=event.target.value;
-            else if (/^#[0-9a-f]{6}$/i.test(event.target.value)) paint.querySelector('[type=color]').value=event.target.value;
-        });
-        root.addEventListener('click',event=>{
-            const button=event.target.closest('[data-cc-auto-color]');
-            if (!button) return;
-            const field=button.closest('[data-cc-paint]').querySelector('[type=text]');
-            field.value='';
-            field.dispatchEvent(new Event('input',{bubbles:true}));
-        });
         const form = root.querySelector('[data-cc-editor]');
         function preview(output, first, rule, interval, count, through) {
             output.textContent = '';

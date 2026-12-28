@@ -2,9 +2,15 @@
 namespace MateMate\Component\MateMate\Administrator\Shared;
 \defined('_JEXEC') or die;
 
+require_once __DIR__.'/FixtureClock.php';
+require_once __DIR__.'/TeamOrder.php';
+require_once __DIR__.'/ClubRanking.php';
+
 /** The public club workflow. League operations have no route from this dispatcher. */
 trait SquadWorkspace
 {
+    use ClubRanking;
+
     private function value(array $data,string $key,int $limit=190,string $default=''): string
     {
         $raw=$data[$key]??$default;
@@ -54,16 +60,17 @@ trait SquadWorkspace
         return array_column($this->db->setQuery('SELECT id,name FROM #__users WHERE block=0 ORDER BY name,id')->loadAssocList(),'name','id');
     }
 
-    private function choices(array $e): array
+    private function choices(array $e,bool $filters=false): array
     {
         $this->demand('O04',$e);
         $inactive=$this->can('B20');
         $list=[];
-        $sql='SELECT id,first_name,last_name,dwz,active FROM #__matemate_players ORDER BY dwz DESC,last_name,first_name,id';
+        $sql='SELECT id,first_name,last_name,dwz,active'.($filters?',birth_year,gender':'').' FROM #__matemate_players ORDER BY dwz DESC,last_name,first_name,id';
         foreach ($this->db->setQuery($sql)->loadAssocList() as $p) {
             $id=(int)$p['id'];
             if (!$p['active'] && !$inactive && !isset($e['roster'][$id])) continue;
             $list[$id]=['name'=>trim($p['first_name'].' '.$p['last_name']),'active'=>(bool)$p['active'],'dwz'=>(int)$p['dwz']];
+            if ($filters) $list[$id]+=['year'=>(int)$p['birth_year'],'gender'=>$p['gender']];
         }
         return $list;
     }
@@ -130,14 +137,19 @@ trait SquadWorkspace
             foreach (['title','year','start','end','edit'] as $key) $data[$key]=$this->value($in,$key);
             return $this->applyLeague($data);
         }
-        $this->check(in_array($op,['squad','members','schedule','availability','archive','restore','delete','copy'],true),'denied');
-        if (in_array($op,['squad','members','schedule'],true)) $this->check($this->number($in,'complete')===1);
+        $this->check(in_array($op,['squad','members','lineup','schedule','availability','archive','restore','delete','copy'],true),'denied');
+        if (in_array($op,['squad','members','schedule','lineup'],true)) $this->check($this->number($in,'complete')===1);
         $e=$id?($this->clubEntries()[$id]??[]):[];
         $this->check($e || (!$id && $op==='squad'),'denied');
         if ($op==='copy') return $this->carry($e,$in);
         if ($op==='delete') {
             $this->demand('O32',$e);
             $this->check($e['archived'] && $this->number($in,'confirm')===1 && $e['stage']!=='closed');
+            $all=$this->rows['entry'];
+            unset($all[$id]);
+            foreach (TeamOrder::group($all,$e) as $peer=>$item) {
+                if ($peer!==$id) $this->check(TeamOrder::valid($all,$item),'ranking');
+            }
             $remaining=array_filter($this->rows['entry'],fn($other)=>$other['id']!==$id && $other['team']===$e['team']);
             if (!$remaining) {
                 foreach (Rights::bindingsForRestore() as $binding) {
@@ -153,11 +165,13 @@ trait SquadWorkspace
             $this->demand('O31',$e);
             $this->check($e['archived']===($op==='restore') && $e['stage']!=='closed');
             $e['archived']=$op==='archive';
+            $this->guardBoards($e);
         } else {
             $this->check(empty($e['archived']),'closed');
             if ($op==='squad') $e=$this->settings118($e,$in);
             if ($op==='members') return $this->members118($e,$in);
             if ($op==='schedule') return $this->schedule118($e,$in);
+            if ($op==='lineup') return $this->saveBoards($e,$in);
             if ($op==='availability') {
                 $this->demand('O10',$e);
                 $mid=$this->number($in,'fixture');
@@ -214,7 +228,7 @@ trait SquadWorkspace
         $this->check($e['title']!=='');
         if (empty($e['simple'])) $e['clubTitle']=$e['title'];
         $e['description']=$this->value($in,'description',5000);
-        $e['boards']=$this->number($in,'boards',100);
+        $e['boards']=$this->number($in,'boards',100)?:8;
         $e['links']=$this->webLinks($in['links']??[]);
         $e['venue']=$this->number($in,'venue');
         if ($e['venue'] && $e['venue']!==($old['venue']??0)) {
@@ -225,6 +239,7 @@ trait SquadWorkspace
         if ($e['category'] && $e['category']!==($old['category']??0)) $this->check(isset(ClubCalendar::teamCategories()[$e['category']]));
         $e['visibility']=$this->value($in,'visibility',12,$e['visibility']);
         $this->checkFields($e,false);
+        $this->setRanking($e,$old,$in);
         $manager=$old?$this->can('O02',$old):($youth?$this->youthGrant('O02'):$this->can('O02'));
         foreach (['captain','deputy'] as $role) {
             if (!isset($in[$role])) continue;
@@ -241,7 +256,7 @@ trait SquadWorkspace
                 $e['captain']=(int)$this->user->id;
                 $e['selfManaged']=true;
             }
-            $e['team']=$this->save('team',['title'=>$e['title'],'youth'=>$youth,'number'=>1,'age'=>0,'links'=>[]],'squad');
+            $e['team']=$this->save('team',['title'=>$e['title'],'youth'=>$youth,'number'=>1,'age'=>$e['age'],'links'=>[]],'squad');
             if (!$manager) $this->refreshGrants($e);
         }
         $this->check(!$e['captain'] || $e['captain']!==$e['deputy']);
@@ -272,6 +287,8 @@ trait SquadWorkspace
         }
         uasort($roster,fn($a,$b)=>($a['order']?:PHP_INT_MAX)<=>($b['order']?:PHP_INT_MAX));
         $e['roster']=$roster;
+        $this->check(TeamOrder::valid($this->rows['entry'],$e),'ranking');
+        $this->guardBoards($e);
         return $this->save('entry',$e,'members');
     }
 
@@ -311,6 +328,7 @@ trait SquadWorkspace
         if ($e['visibility']!=='none') $this->demand('O34',$old);
         $e['title']=$this->value($in,'title')?:$e['title'];
         $this->check($e['title']!=='');
+        $this->setRanking($e,[],array_intersect_key($old,array_flip(['age','rankGroup'])));
         return $this->save('entry',$e,'copy');
     }
 
@@ -330,17 +348,20 @@ trait SquadWorkspace
                 continue;
             }
             $m=['entry'=>$e['id'],'clubFixture'=>true]+$old+['available'=>[],'calendar'=>0];
-            foreach (['title','round','date','meet','meettime','room','place','clock','colour'] as $key) $m[$key]=$this->value($row,$key);
+            foreach (['title','round','date','meet','meettime','room','place','colour'] as $key) $m[$key]=$this->value($row,$key,190,$old[$key]??'');
+            $m['clock']=$this->value($row,'clock',190,$old['clock']??$e['clock']);
             if (!$id && !$m['title'] && !$m['date']) continue;
             $this->check($m['title']!=='');
             $this->day($m['date']);
             $m['time']=$this->value($row,'time',5,$old['time']??$e['time']);
-            $m['state']=$this->value($row,'state',16,$old['state']??'planned');
+            $m['state']=$this->value($row,'state',16,$old['state']??'confirmed');
             $this->check(in_array($m['state'],['planned','confirmed','postponed','cancelled'],true));
             $m['visibility']=$this->value($row,'visibility',12,$old['visibility']??'');
             if ($m['visibility']!==($old['visibility']??'')) $this->demand('O34',$e);
             $this->checkFields($m,true);
-            $m['duration']=$this->number($row,'duration',1440);
+            $m['durationMode']=$this->value($row,'durationMode',6,isset($row['duration'])?'manual':($old['durationMode']??'auto'));
+            $this->check(in_array($m['durationMode'],['auto','manual'],true));
+            $m['duration']=$m['durationMode']==='auto'?FixtureClock::estimate($m['clock']):$this->number($row+$old,'duration',1440);
             $m['away']=$this->number($row,'away',1);
             $m['links']=$this->webLinks($row['links']??[]);
             foreach (['travel','internal','public'] as $key) $m[$key]=$this->value($row,$key,4000);
@@ -350,13 +371,16 @@ trait SquadWorkspace
                 $venue=Venues::save(0,['name'=>$name,'active'=>'1']);
             }
             if ($m['place']!=='') $venue=0;
-            elseif (!$venue && !$m['away'] && !$id) $venue=$e['venue'];
-            if ($venue) $this->demand('I01');
+            elseif (!isset($row['venue']) && !$m['away'] && !$id) $venue=$e['venue'];
+            if ($venue && $venue!==($old['venue']??0)) $this->demand('I01');
             $m['venue']=$venue;
             $m['snapshot']=!$venue?'':($venue===($old['venue']??0)?$old['snapshot']:Venues::resolve(['mode'=>'saved','id'=>$venue]));
-            if ($id && ($old['date']!==$m['date'] || $old['time']!==$m['time'])) {
-                $m['previous'][]=array_intersect_key($old,array_flip(['date','time','available']));
+            if ($id && ($old['date']!==$m['date'] || $old['time']!==$m['time']
+                || ($old['state']!=='cancelled' && $m['state']==='cancelled'))) {
+                if (($old['lineupView']??'none')!=='none') $this->demand('O34',$e);
+                $m['previous'][]=array_intersect_key($old,array_flip(['date','time','available','boardIds','lineupView','lineupAt']));
                 $m['available']=[];
+                unset($m['boardIds'],$m['lineupView'],$m['lineupAt']);
             }
             $m['id']=$this->save('fixture',$m,'schedule');
             $this->publishMatch($e,$m);
@@ -398,7 +422,7 @@ trait SquadWorkspace
             $m['away']?$this->t('Auswärtsspiel','Away'):$this->t('Heimspiel','Home')]));
         $categories=$this->fixtureCategories[$e['category']]??=ClubCalendar::fixtureCategories($e['category']);
         $calendar=ClubCalendar::projectFixture($m['id'],$m['calendar'],$categories,[
-            'title'=>$e['title'].' – '.$m['title'],'description'=>trim($info."\n".$m['public']),
+            'title'=>TeamOrder::title($e,$m),'description'=>trim($info."\n".$m['public']),
             'visibility'=>$visibility==='none'?'draft':$visibility,'season'=>$this->get('season',$e['season'])['title'],
             'links'=>[...array_values($e['links']),...array_values($m['links'])],
             'location'=>$m['place'],'room'=>$m['room'],'snapshot'=>$m['snapshot'],'youth'=>(bool)$e['youth'],

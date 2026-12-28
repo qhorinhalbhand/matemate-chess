@@ -13,14 +13,14 @@ use Joomla\CMS\Component\ComponentHelper;
 final class Membership
 {
     private const EMPTY = [
-        'number'=>'','status'=>'unknown','periods'=>[],'permits'=>[],
+        'number'=>'','status'=>'unknown','periods'=>[],'permit'=>'unknown',
         'contact'=>['email'=>'','phone'=>'','mobile'=>'','preferred'=>''],
         'address'=>['street'=>'','house'=>'','postcode'=>'','city'=>'','country'=>''],
         'guardian'=>['name'=>'','email'=>'','phone'=>'','mobile'=>''],
         'fees'=>['state'=>'','from'=>'','to'=>'','after'=>'full','extra'=>'0','amount'=>'','start'=>'','end'=>'','interval'=>'monthly'],
     ];
     private const TYPES = ['regular','passive','honorary'];
-    private const STATES = ['unknown','none','pending','active','paused','ended'];
+    public const STATES = ['unknown','active','none','paused'];
 
     private static function check(bool $valid):void
     {
@@ -47,18 +47,36 @@ final class Membership
         self::check($to==='' || $from<=$to);
     }
 
-    private static function periods(mixed $rows,bool $permit):array
+    /** Apply explicit removals before normalising and sorting the complete timeline. */
+    public static function editedPeriods(array $stored,mixed $posted,bool $canRemove):array
+    {
+        self::check(is_array($posted) && count($posted)<=500 && !array_diff_key($stored,$posted));
+        $rows=[];
+        foreach ($posted as $index=>$row) {
+            self::check(is_array($row));
+            if (isset($row['remove'])) {
+                self::check($canRemove && isset($stored[$index]) && in_array($row['remove'],[1,'1'],true));
+                continue;
+            }
+            $parsed=self::periods([$row]);
+            self::check($parsed || !isset($stored[$index]));
+            if ($parsed) $rows[]=$parsed[0];
+        }
+        return $rows;
+    }
+
+    private static function periods(mixed $rows):array
     {
         self::check(is_array($rows) && count($rows)<=500);
-        $column=$permit?'state':'type';
         $out=[];
         foreach ($rows as $item) {
-            self::check(is_array($item) && !array_diff(array_keys($item),['from','to',$column]));
+            self::check(is_array($item) && !array_diff(array_keys($item),['from','to','type']));
             $from=self::field($item['from']??'',10);
             $to=self::field($item['to']??'',10);
+            if ($from==='' && $to==='' && ($item['type']??'')==='') continue;
             self::interval($from,$to);
-            self::check(in_array($item[$column]??null,$permit?self::STATES:self::TYPES,true));
-            $out[]=['from'=>$from,'to'=>$to,$column=>$item[$column]];
+            self::check(in_array($item['type']??null,self::TYPES,true));
+            $out[]=['from'=>$from,'to'=>$to,'type'=>$item['type']];
         }
         usort($out,static fn($a,$b)=>strcmp($a['from'],$b['from']));
         foreach ($out as $i=>$item) {
@@ -75,8 +93,11 @@ final class Membership
         if ($r['status']==='member') {
             $r['periods'][]=['from'=>$player->joined_on??'','to'=>'','type'=>'regular'];
         }
-        if (!empty($player->eligible_from)) {
-            $r['permits'][]=['from'=>$player->eligible_from,'to'=>'','state'=>'active'];
+        if (isset($player->permit_status)) {
+            self::check(in_array($player->permit_status,self::STATES,true));
+            $r['permit']=$player->permit_status;
+        } elseif (!empty($player->eligible_from) && $player->eligible_from <= (defined('JPATH_ROOT')?self::today():date('Y-m-d'))) {
+            $r['permit']='active';
         }
         return $r;
     }
@@ -117,17 +138,19 @@ final class Membership
             self::check(in_array($patch['status'],['member','former','planned','unknown','trial','guest','other'],true));
             $r['status']=$patch['status'];
         }
-        foreach (['periods','permits'] as $key) {
-            if (array_key_exists($key,$patch)) $r[$key]=self::periods($patch[$key],$key==='permits');
+        if (array_key_exists('permit',$patch)) {
+            self::check(in_array($patch['permit'],self::STATES,true));
+            $r['permit']=$patch['permit'];
         }
+        if (array_key_exists('periods',$patch)) $r['periods']=self::periods($patch['periods']);
         if ($r['periods']) {
             $r['status']='member';
             $last=end($r['periods']);
             if ($r['fees']['state']==='' || $r['fees']['state']==='auto') {
                 $r['fees']['state']=match($last['type']) {'passive'=>'reduced','honorary'=>'waived',default=>'full'};
             }
-            if (!$record['periods'] && !$r['permits'] && $last['type']!=='regular') {
-                $r['permits'][]=['from'=>$last['from'],'to'=>'','state'=>'none'];
+            if (!$record['periods'] && $r['permit']==='unknown' && $last['type']!=='regular' && !isset($patch['permit'])) {
+                $r['permit']='none';
             }
         } elseif (in_array($r['status'],['member','planned'],true)) {
             $r['status']='unknown';
@@ -143,7 +166,7 @@ final class Membership
         self::date($day);
         self::check($day!=='');
         $status=$r['status'];
-        $type=$joined=$left=$from=$to='';
+        $type=$joined=$left='';
         if ($r['periods']) {
             $status='planned';
             foreach ($r['periods'] as $i=>$row) {
@@ -165,16 +188,7 @@ final class Membership
                 }
             }
         }
-        $permit='unknown';
-        foreach ($r['permits'] as $item) {
-            if ($item['from']>$day) {
-                if ($permit==='unknown') { $permit='pending'; $from=$item['from']; $to=$item['to']; }
-                break;
-            }
-            $from=$item['from'];
-            $to=$item['to'];
-            $permit=$to!=='' && $to<$day?'ended':$item['state'];
-        }
+        $permit=$r['permit']??'unknown';
         $f=$r['fees']??self::EMPTY['fees'];
         $fee=$f['state'];
         if ($fee==='temporary') {
@@ -182,7 +196,7 @@ final class Membership
             elseif ($day<$f['from']) $fee=match($type) {'passive'=>'reduced','honorary'=>'waived',default=>'full'};
         }
         $extra=$f['extra']==='1' && $f['start']<=$day && ($f['end']==='' || $day<=$f['end']);
-        return compact('status','type','joined','left','permit','from','to','fee','extra');
+        return compact('status','type','joined','left','permit','fee','extra');
     }
 
     public static function today():string
@@ -209,7 +223,7 @@ final class Membership
             $p=(object)$p;
             $id=(int)$p->id;
             self::check($id>0);
-            $base[$id]=hash('sha256',json_encode([$id,$p->uuid??null,$p->membership_status??null,$p->joined_on??null,$p->eligible_from??null],JSON_THROW_ON_ERROR));
+            $base[$id]=hash('sha256',json_encode([$id,$p->uuid??null,$p->membership_status??null,$p->joined_on??null,$p->eligible_from??null,$p->permit_status??null],JSON_THROW_ON_ERROR));
             $out[$id]=['revision'=>$base[$id]]+self::legacy($p);
         }
         foreach (array_chunk(array_keys($base),500) as $ids) {
@@ -222,6 +236,23 @@ final class Membership
             }
         }
         return $out;
+    }
+
+    /** Sporting projection only. The caller restricts player IDs and authorises each field. */
+    public static function squad(object $db,array $ids):array
+    {
+        $day=self::today();
+        $result=[];
+        foreach (array_chunk(array_unique(array_map('intval',$ids)),500) as $chunk) {
+            $sql='SELECT p.id,p.membership_status,p.joined_on,p.eligible_from,p.permit_status,m.sport'
+                .' FROM #__matemate_players AS p LEFT JOIN #__matemate_members AS m ON m.id=p.id'
+                .' WHERE p.id IN ('.implode(',',$chunk).')';
+            foreach ($db->setQuery($sql)->loadObjectList() as $player) {
+                $sport=$player->sport!==null?json_decode($player->sport,true,16,JSON_THROW_ON_ERROR):self::legacy($player);
+                $result[(int)$player->id]=array_intersect_key(self::at($sport,$day),['status'=>true,'permit'=>true]);
+            }
+        }
+        return $result;
     }
 
     private static function current(object $db,int $id,string $revision,int $actor):array
@@ -243,7 +274,7 @@ final class Membership
         if ($number!=='NULL') {
             self::check(!$db->setQuery("SELECT 1 FROM #__matemate_members WHERE member_no=$number AND id<>$id")->loadResult());
         }
-        $publicKeys=array_flip(['status','periods','permits']);
+        $publicKeys=array_flip(['status','periods','permit']);
         $sport=$db->quote(json_encode(array_intersect_key($next,$publicKeys),JSON_THROW_ON_ERROR));
         $private=$db->quote(json_encode(array_diff_key($next,$publicKeys,['number'=>1,'revision'=>1]),JSON_THROW_ON_ERROR));
         $nonce=$db->quote(bin2hex(random_bytes(16)));
@@ -260,7 +291,7 @@ final class Membership
     {
         self::current($db,$id,$revision,$actor);
         // Old master fields must not resurrect an expired licence after erasure.
-        $db->setQuery("UPDATE #__matemate_players SET membership_status='unknown',joined_on=NULL,eligible_from=NULL WHERE id=$id")->execute();
+        $db->setQuery("UPDATE #__matemate_players SET membership_status='unknown',joined_on=NULL,eligible_from=NULL,permit_status=NULL WHERE id=$id")->execute();
         $db->setQuery("DELETE FROM #__matemate_members WHERE id=$id")->execute();
         self::log($db,$id,$actor,'erase');
     }

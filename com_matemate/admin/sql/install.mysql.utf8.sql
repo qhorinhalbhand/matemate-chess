@@ -2,6 +2,7 @@ CREATE TABLE IF NOT EXISTS `#__matemate_players` (
   `membership_status` VARCHAR(16) NOT NULL DEFAULT 'unknown',
   `joined_on` DATE NULL,
   `eligible_from` DATE NULL,
+  `permit_status` VARCHAR(12) NULL,
   `public_visibility` VARCHAR(12) NOT NULL DEFAULT 'full',
   `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
   `first_name` VARCHAR(120) NOT NULL,

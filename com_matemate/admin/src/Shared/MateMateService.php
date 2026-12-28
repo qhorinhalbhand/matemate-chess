@@ -1,7 +1,7 @@
 <?php
 /**
  * MateMate Chess - shared persistence and tournament logic.
- * Joomla 6 / PHP 8.5+; deliberately dependency-free apart from Joomla DB.
+ * Joomla 6 / PHP 8.4+; deliberately dependency-free apart from Joomla DB.
  */
 namespace MateMate\Component\MateMate\Administrator\Shared;
 
@@ -297,13 +297,18 @@ final class MateMateService
         return in_array($t->format,[self::FORMAT_SINGLE_RR,self::FORMAT_SINGLE_RR_DOUBLE],true);
     }
 
-    public static function formatLabel(object $t): string
+    public static function formatLabel(object $t,bool $localized=false): string
     {
         $base=self::formats()[$t->format]??$t->format;
         if ($t->format==='team_ko') $base=(self::isRandom($t)?'DYP':'BYP').' · '.$base;
+        if ($localized) {
+            $format=$t->format==='team_ko' && self::isRandom($t)?'team_ko_random':$t->format;
+            $base=\Joomla\CMS\Language\Text::_('COM_MATEMATE_EDIT_'.strtoupper($format));
+            if (self::isSingle($t)) $base.=' · '.\Joomla\CMS\Language\Text::_('COM_MATEMATE_EVENT_'.strtoupper($t->discipline??'classic'));
+        }
         if ($t->format==='monster_whist' && !empty(self::rotationConfig($t)['shortened'])) $base.=' · '.\Joomla\CMS\Language\Text::_('COM_MATEMATE_ROTATION_SHORT_LABEL');
         if (StrictRules::active($t)) $base.=' · '.\Joomla\CMS\Language\Text::_('COM_MATEMATE_STRICT_NAME');
-        return self::isSingle($t)?$base.' · '.(SingleEngine::DISCIPLINES[$t->discipline??'classic']??'Schach'):$base;
+        return !$localized && self::isSingle($t)?$base.' · '.(SingleEngine::DISCIPLINES[$t->discipline??'classic']??'Schach'):$base;
     }
 
     public static function isDyp(object $tournament): bool
@@ -336,7 +341,7 @@ final class MateMateService
     {
         $rows=(array)$post->get('members',[],'array');
         $changes=[];
-        foreach(['membership_status','joined_on','eligible_from'] as $field){
+        foreach(['membership_status','joined_on','permit_status'] as $field){
             $value=$post->getString($field,'');
             if($value!=='') $changes[$field]=$value;
         }
@@ -396,7 +401,7 @@ final class MateMateService
             $old = self::fetchOne('SELECT * FROM ' . $db->quoteName('#__matemate_players') . ' WHERE id = ' . $id . ' FOR UPDATE');
             if (!$old) throw new \RuntimeException('Spieler/-in nicht gefunden.');
             if (defined('JPATH_ROOT') && (Membership::enabled() || Membership::managed($db,$id))) {
-                unset($data['membership_status'],$data['joined_on'],$data['eligible_from']);
+                unset($data['membership_status'],$data['joined_on'],$data['eligible_from'],$data['permit_status']);
             }
             if (!isset($data['active'])) $active=(int)$old->active;
             if (!isset($data['nickname'])) $nick=$old->nickname;
@@ -468,15 +473,8 @@ final class MateMateService
             if ((int) $db->loadResult() > 0) throw new \RuntimeException('Diese Person hat Turnierhistorie und kann deshalb nicht gelöscht werden. Bitte stattdessen deaktivieren.');
             if (defined('JPATH_ROOT')) {
                 if (Membership::managed($db,$id)) throw new \DomainException('COM_MATEMATE_CATALOG_CONFLICT');
-                foreach ($db->setQuery("SELECT payload FROM #__matemate_club_records WHERE kind IN ('entry','account')")->loadColumn() as $raw) {
-                    $entry=json_decode($raw,true,64,JSON_THROW_ON_ERROR);
-                    if (isset($entry['user'],$entry['player'])) {
-                        if ($entry['player']===$id && empty($entry['revoked'])) throw new \RuntimeException(\Joomla\CMS\Language\Text::_('COM_MATEMATE_SQUAD_HISTORY'));
-                        continue;
-                    }
-                    foreach ([$entry,...$entry['versions'],...($entry['revoked']??[])] as $v) if (isset($v['roster'][$id])) throw new \RuntimeException(\Joomla\CMS\Language\Text::_('COM_MATEMATE_SQUAD_HISTORY'));
-                    foreach ($entry['leaders']??[] as $l) if (in_array($id,[$l['captain'],$l['deputy']],true)) throw new \RuntimeException(\Joomla\CMS\Language\Text::_('COM_MATEMATE_SQUAD_HISTORY'));
-                }
+                require_once __DIR__.'/ClubHistory.php';
+                if (ClubHistory::inUse($db,$id,true)) throw new \RuntimeException(\Joomla\CMS\Language\Text::_('COM_MATEMATE_SQUAD_HISTORY'));
             }
             $db->setQuery('DELETE FROM #__matemate_model_history WHERE player_id='.$id)->execute();
             $db->setQuery('DELETE FROM #__matemate_ratings WHERE player_id='.$id)->execute();

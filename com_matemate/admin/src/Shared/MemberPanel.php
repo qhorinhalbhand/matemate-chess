@@ -12,10 +12,10 @@ use Joomla\CMS\Session\Session;
 final class MemberPanel
 {
     private const BASE='index.php?option=com_matemate&view=players&members=1';
-    private const ACCESS=['number'=>1,'status'=>1,'periods'=>3,'permits'=>5,'contact'=>7,'address'=>9,'guardian'=>11,'fees'=>13];
+    private const ACCESS=['number'=>1,'status'=>1,'periods'=>3,'permit'=>5,'contact'=>7,'address'=>9,'guardian'=>11,'fees'=>13];
     private const OPTIONS=[
         'type'=>'regular passive honorary','status'=>'unknown guest trial former other member planned',
-        'permit'=>'unknown none pending active paused ended','fee'=>'full reduced temporary waived',
+        'permit'=>'unknown active none paused','fee'=>'full reduced temporary waived',
         'after'=>'full reduced waived','preferred'=>'email phone mobile','extra'=>'0 1',
         'interval'=>'monthly quarterly halfyearly yearly',
     ];
@@ -60,7 +60,7 @@ final class MemberPanel
     {
         $html='<select class="form-select" name="'.self::h($name).'">'.($blank?'<option value="">–</option>':'');
         foreach (explode(' ',$options) as $v) {
-            $html.='<option value="'.$v.'"'.($v===$value?' selected':'').'>'.self::t($v).'</option>';
+            $html.='<option value="'.$v.'"'.($v===$value?' selected':'').'>'.self::t($options===self::OPTIONS['permit'] && $v==='active'?'eligible':$v).'</option>';
         }
         return $html.'</select>';
     }
@@ -88,6 +88,9 @@ final class MemberPanel
         $app=Factory::getApplication();
         $this->user=$app->getIdentity();
         if (!$app->isClient('administrator') || !Membership::enabled() || !Rights::memberAccess($this->user)) return '';
+        $app->getDocument()->getWebAssetManager()->registerAndUseScript(
+            'com_matemate.members','com_matemate/members.js',['version'=>'auto'],['defer'=>true]
+        );
         $this->db=MateMateService::db();
         $this->today=Membership::today();
         $app->setHeader('Cache-Control','private, no-store',true);
@@ -121,16 +124,8 @@ final class MemberPanel
                     $patch=$post->get('record',[],'array');
                     foreach ($patch as $key=>$values) {
                         self::check($this->write($id,$key));
-                        if (in_array($key,['periods','permits'],true)) {
-                            self::check(is_array($values) && !array_diff_key($record[$key],$values));
-                            $rows=[];
-                            $col=$key==='periods'?'type':'state';
-                            foreach ($values as $i=>$row) {
-                                if (isset($row['remove'])) { self::check($this->can($id,16)); continue; }
-                                if (empty($row[$col]) && empty($row['from']) && empty($row['to']) && !isset($record[$key][$i])) continue;
-                                $rows[]=$row;
-                            }
-                            $patch[$key]=$rows;
+                        if ($key==='periods') {
+                            $patch[$key]=Membership::editedPeriods($record[$key],$values,$this->can($id,16));
                         }
                     }
                     self::check(!empty($patch));
@@ -193,20 +188,23 @@ final class MemberPanel
             if (!$this->can($id,$n)) continue;
             $any=$any || $edit;
             $html.='<fieldset class="mb-3"'.($edit?'':' disabled').'><legend>'.self::t($key).'</legend>';
-            if ($key==='periods' || $key==='permits') {
+            if ($key==='periods') {
                 $html.='<p>'.self::t($key.'_help').'</p>';
                 $rows=$r[$key];
-                if ($edit) $rows[]=[];
+                if ($edit && (!$rows || end($rows)['to']!=='')) $rows[]=[];
                 foreach ($rows as $i=>$row) {
                     $prefix="record[$key][$i]";
-                    $col=$key==='periods'?'type':'state';
-                    $type=$key==='periods'?'type':'permit';
-                    $html.='<div class="mm-register-grid">'.self::field($prefix.'[from]','from',$row['from']??'','date')
+                    $html.='<div class="mm-register-grid" data-membership-period'.($row?' data-persisted':'').'>'.self::field($prefix.'[from]','from',$row['from']??'','date')
                         .self::field($prefix.'[to]','to',$row['to']??'','date')
-                        .self::field($prefix.'['.$col.']',$type,$row[$col]??'');
+                        .self::field($prefix.'[type]','type',$row['type']??'');
                     if ($row && $edit && $this->can($id,16)) $html.='<label><input type="checkbox" name="'.$prefix.'[remove]" value="1"> '.self::t('remove').'</label>';
                     $html.='</div>';
                 }
+            } elseif ($key==='permit') {
+                $html.='<label>'.self::t('permit').self::choice('record[permit]',self::OPTIONS['permit'],$r['permit'],false).'</label>';
+            } elseif ($key==='status') {
+                if ($r['periods']) $html.='<output>'.self::t(Membership::at($r,$this->today)['status']).'</output>';
+                else $html.='<label>'.self::t('status').self::choice('record[status]','unknown guest trial former other',$r['status'],false).'</label>';
             } elseif (is_array($r[$key])) {
                 $html.='<div class="mm-register-grid">';
                 foreach ($r[$key] as $field=>$value) {
@@ -234,6 +232,7 @@ final class MemberPanel
 
     private static function present(string $key,mixed $v): string
     {
+        if ($key==='permit' && $v==='active') return Text::_('COM_MATEMATE_REG_ELIGIBLE');
         if ($key==='activity' && $v!=='') return Text::_($v==='active'?'COM_MATEMATE_REG_ACTIVE':'COM_MATEMATE_REG_PLAYER_INACTIVE');
         if ($v!=='' && isset(self::OPTIONS[$key])) return Text::_('COM_MATEMATE_REG_'.strtoupper((string)$v));
         return (string)$v;
@@ -248,7 +247,7 @@ final class MemberPanel
         if ($allowed('B04')) $row['born']=$allowed('B05') && !empty($p->birth_date)?$p->birth_date:($p->birth_year?:'');
         if ($allowed('B02')) $row['activity']=$p->active?'active':'inactive';
         if ($this->can($id,1)) $row+=['number'=>$r['number']]+array_intersect_key($x,array_flip(['status','type','joined','left']));
-        if ($this->can($id,5)) $row+=array_intersect_key($x,array_flip(['permit','from','to']));
+        if ($this->can($id,5)) $row+=array_intersect_key($x,array_flip(['permit']));
         if ($this->can($id,13)) $row+=['fee'=>$x['fee'],'extra'=>(int)$x['extra'],'amount'=>$r['fees']['amount'],'interval'=>$r['fees']['interval']];
         foreach (['contact','address','guardian'] as $group) {
             if (!$this->can($id,self::ACCESS[$group])) continue;
@@ -314,7 +313,7 @@ final class MemberPanel
         }
         if ($action==='preview') return $this->preview($post,$rows,$records,$ids);
 
-        $html=self::form().'<div class="mm-register-grid">'.self::field('q','search',$query);
+        $html=self::form().'<div class="mm-register-grid" data-member-filters>'.self::field('q','search',$query);
         if (Rights::allows($this->user,'P03')) $html.=self::field('asof','asof',$day,'date');
         foreach (['status','type','permit','fee','extra'] as $k) {
             if (isset($available[$k])) $html.='<label>'.self::t($k).self::choice("filters[$k]",self::OPTIONS[$k].($k==='status'?' leaving':''),$filters[$k]??'').'</label>';
@@ -323,7 +322,7 @@ final class MemberPanel
         $columns=array_intersect(['name','number','born','status','type','joined','left','permit','fee','extra','activity'],array_keys($available));
         $html.='<label>'.self::t('sort').self::choice('sort',implode(' ',$columns),$sort,false).'</label>'
             .'<label><input type="checkbox" name="descending" value="1"'.($dir<0?' checked':'').'> '.self::t('descending').'</label></div>'
-            .self::button('filter').' · '.count($rows).' '.self::t('results').'<div class="table-responsive"><table class="table table-striped"><thead><tr><th>'.self::t('pick').'</th>';
+            .self::button('filter').' <span role="status" data-filter-notice hidden>'.self::t('pending_filters').'</span> <span data-registered-count> · '.count($rows).' '.self::t('results').'</span><div class="table-responsive"><table class="table table-striped"><thead><tr><th>'.self::t('pick').'</th>';
         foreach ($columns as $k) $html.='<th>'.self::t($k).'</th>';
         $page=min(max(1,$post->getInt('reg_page',1)),max(1,(int)ceil(count($rows)/50)));
         $html.='</tr></thead><tbody>';
@@ -342,7 +341,7 @@ final class MemberPanel
             $html.='<details><summary>'.self::t('bulk').'</summary><p>'.self::t('keep').'</p><div class="mm-register-grid">';
             if (isset($fields['type'])) $html.=self::field('change_type','type').self::field('effective','effective','','date')
                 .self::field('exit','left','','date').'<label><input type="checkbox" name="cancel_exit" value="1"> '.self::t('cancel_exit').'</label>';
-            if (isset($fields['permit'])) $html.=self::field('change_permit','permit').self::field('permit_start','from','','date');
+            if (isset($fields['permit'])) $html.=self::field('change_permit','permit');
             if (isset($fields['fee'])) $html.='<label>'.self::t('fee').self::choice('change_fee','full reduced waived').'</label>';
             $html.='</div>'.self::button('preview').'</details>';
         }
@@ -393,10 +392,9 @@ final class MemberPanel
                 $changes[]=$exit?self::t('left').' '.self::h($exit):self::t('cancel_exit');
             }
             if ($permit=$post->getCmd('change_permit')) {
-                self::check($this->write($id,'permits'));
-                $start=$post->getString('permit_start');
-                $patch['permits']=self::append($r['permits'],$start,'state',$permit);
-                $changes[]=self::t('permit').' '.self::t($permit).' '.self::h($start);
+                self::check($this->write($id,'permit'));
+                $patch['permit']=$permit;
+                $changes[]=self::t('permit').' '.self::h(self::present('permit',$permit));
             }
             if ($fee=$post->getCmd('change_fee')) {
                 self::check($this->write($id,'fees') && in_array($fee,['full','reduced','waived'],true));

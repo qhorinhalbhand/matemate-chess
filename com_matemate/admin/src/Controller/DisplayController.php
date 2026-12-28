@@ -79,6 +79,9 @@ class DisplayController extends BaseController
                     \MateMate\Component\MateMate\Administrator\Shared\ClubCalendar::manage($task,$input);
                 } elseif (str_starts_with($task,'template_')) {
                     $created=\MateMate\Component\MateMate\Administrator\Shared\TemplateDesk::execute($task,$input->post);
+                } elseif ($task==='opponent') {
+                    \MateMate\Component\MateMate\Administrator\Shared\Opponents::execute($input->post);
+                    $app->enqueueMessage(Text::_('COM_MATEMATE_DATA_DONE'),'message');
                 } elseif ($task==='memberships') {
                     Service::memberships($app->getIdentity(),$input->post);
                     $app->enqueueMessage(Text::_('COM_MATEMATE_DATA_DONE'),'message');

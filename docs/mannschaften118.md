@@ -1,4 +1,8 @@
-# Vereinsmannschaften in RC8
+# Vereinsmannschaften in 1.1.0
+
+## Neuerungen in 1.1.0
+
+Vor der Saison [Ranggruppen und Brettanzahl](aufstellung110.md) festlegen, für Jugendmannschaften die Altersklasse wählen. Ein Mannschaftskader ist für Termine optional. [Automatische Dauer, Farben und Gegnerstammdaten](vereine110.md) sparen Eingaben.
 
 ## Eine Saison einrichten
 

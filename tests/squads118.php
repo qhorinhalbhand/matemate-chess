@@ -20,7 +20,7 @@ namespace Joomla\CMS\Language {
 namespace MateMate\Component\MateMate\Administrator\Shared {
 use Joomla\CMS\Component\ComponentHelper;
 define('_JEXEC',1);
-foreach (['SquadForms','Squads','Venues','ClubCalendar'] as $name) require_once __DIR__.'/../com_matemate/admin/src/Shared/'.$name.'.php';
+foreach (['Membership','SquadForms','Squads','Venues','ClubCalendar'] as $name) require_once __DIR__.'/../com_matemate/admin/src/Shared/'.$name.'.php';
 final class MateMateService {
     public static object $storage;
     public static function db(){ return self::$storage; }
@@ -39,9 +39,10 @@ final class Fixture118 {
           CREATE TABLE venues (id INTEGER PRIMARY KEY,name,room,street,postal_code,city,country,website,directions,internal_notes,active INTEGER);
           CREATE TABLE players (id INTEGER PRIMARY KEY,first_name,last_name,dwz,active);
           CREATE TABLE users (id INTEGER PRIMARY KEY,name,block);
-          INSERT INTO users VALUES (5,'Captain',0),(6,'Manager',0),(7,'Deputy',0);
+          INSERT INTO users VALUES (5,'Captain',0),(6,'Manager',0),(7,'Deputy',0),(8,'Second',0);
           INSERT INTO players VALUES (1,'Ada','Test',NULL,1),(2,'Emil','Example',1300,1),(3,'Other','Inactive',1500,0)");
     }
+    public function get($key,$default=null){ return $default; }
     public function getIdentity(){ return $this; }
     public function getLanguage(){return $this;}
     public function getTag(){return 'de-DE';}
@@ -51,6 +52,7 @@ final class Fixture118 {
     public function loadAssocList(){return $this->db->query($this->sql)->fetchAll(\PDO::FETCH_ASSOC);}
     public function loadColumn(){return $this->db->query($this->sql)->fetchAll(\PDO::FETCH_COLUMN);}
     public function loadResult(){return $this->db->query($this->sql)->fetchColumn();}
+    public function loadObjectList(){return $this->db->query($this->sql)->fetchAll(\PDO::FETCH_OBJ);}
     public function loadObject(){return $this->db->query($this->sql)->fetchObject();}
     public function execute(){return $this->db->exec($this->sql);}
     public function quote($s){return $this->db->quote($s);}
@@ -91,7 +93,7 @@ $other=write118('squad',0,['title'=>'Other','season'=>1,'captain'=>7]);
 $f->id=7;
 verify118(isset(invoke118('clubEntries')[$other]),'appointed captain');
 $f->id=5;
-$settings=['season'=>1,'title'=>'Club','time'=>'14:00','venue'=>$home,'visibility'=>'public','links'=>[['label'=>'Table','url'=>'https://example.org/']]];
+$settings=['season'=>1,'clock'=>'90/40 + 30/Rest + 30 s','colour'=>'#16A34A','title'=>'Club','time'=>'14:00','venue'=>$home,'visibility'=>'public','links'=>[['label'=>'Table','url'=>'https://example.org/']]];
 write118('squad',$other,$settings,true);
 write118('squad',0,['captain'=>7]+$settings,true);
 write118('squad',0,['links'=>[['label'=>'Bad','url'=>'javascript:bad()']]]+$settings,true);
@@ -109,30 +111,76 @@ $rows[1]+=['away'=>1,'venue'=>$home];
 $rows[2]+=['away'=>1,'newvenue'=>'Away'];
 $rows[3]+=['time'=>'','visibility'=>'registered'];
 $rows[4]+=['visibility'=>'team'];
+$rows[5]+=['durationMode'=>'auto','time'=>'19:15','colour'=>'#2563eb'];
+$rows[5]['duration']=120;
 write118('schedule',$id,['matches'=>$rows,'complete'=>0],true);
 write118('schedule',$id,['matches'=>$rows]);
 $games=array_values($matches());
 verify118(count($games)===9 && $games[0]['venue']===$home && $games[1]['venue']===$home && $games[2]['venue']!==$home,'batch and venues');
 $event=fn($n)=>json_decode($f->setQuery('SELECT payload FROM calendar WHERE id='.$games[$n]['calendar'])->loadResult(),true);
 $visible=fn($n,$feed)=>(new \ReflectionMethod(ClubCalendar::class,'visible'))->invoke(null,$event($n)+['source_key'=>'match:'.$games[$n]['id']],$feed);
+verify118($event(0)['color']==='#16a34a' && $event(5)['color']==='#2563eb','Team colour and match override');
+verify118($games[5]['state']==='confirmed' && $games[5]['duration']===300 && $games[5]['clock']===$settings['clock'],'Default time control and authoritative estimate');
+verify118($event(5)['parts'][0]['end']==='2026-03-07' && $event(5)['parts'][0]['until']==='00:15','Fixture crosses midnight');
 $uid=$event(0)['parts'][0]['uid'];
 verify118($event(0)['categories']===[8,9],'match and club calendar categories');
 verify118(!str_contains(json_encode($event(0)),'SECRET') && $event(0)['links'][0]['label']==='Table' && $event(0)['parts'][0]['until']==='19:00','safe calendar');
 verify118(!$visible(3,true) && !$visible(4,true) && !$visible(4,false) && $visible(3,false),'private calendar');
 verify118(array_keys(invoke118('choices',$get()))===[2,1],'DWZ');
+write118('members',$id,['players'=>[1,2],'order'=>[1=>9,2=>9]],true);
+write118('members',$id,['players'=>[1,2],'order'=>[1=>9,2=>10]]);
+$boards=['fixture'=>$games[0]['id']];
+write118('lineup',$id,['boards'=>[2,1]]+$boards,true);
+write118('lineup',$id,['boards'=>[1,1]]+$boards,true);
+write118('lineup',$id,['boards'=>[1,2]]+$boards);
+write118('availability',$id,['available'=>[2=>1]]+$boards);
+verify118($matches()[$games[0]['id']]['boardIds']===[1,2],'lineup independent');
+write118('lineup',$id,['boards'=>[1]]+$boards);
+verify118($matches()[$games[0]['id']]['available'][2]===1,'original report retained');
+$f->db->exec("ALTER TABLE players ADD COLUMN birth_year INTEGER DEFAULT 1980;
+    ALTER TABLE players ADD COLUMN public_visibility TEXT DEFAULT 'full';
+    UPDATE players SET public_visibility='first' WHERE id=1;
+    UPDATE players SET birth_year=2019 WHERE id=2");
+write118('lineup',$id,['boards'=>[1,2],'lineupView'=>'public']+$boards);
+ComponentHelper::$bindings[0]['omit']=['O34'];
+write118('lineup',$id,['boards'=>[]]+$boards,true);
+unset(ComponentHelper::$bindings[0]['omit']);
+$public=[['id'=>$games[0]['calendar']]];
+CalendarBoards::append($public,[$games[0]['id']=>0]);
+verify118($public[0]['lineup']===['Ada','–'],'adult restricted name, minor suppressed');
+write118('lineup',$id,['boards'=>[1,2],'lineupView'=>'scheduled','lineupAt'=>'2095-07-07T12:15']+$boards);
+$public=[['id'=>$games[0]['calendar']]];
+CalendarBoards::append($public,[$games[0]['id']=>0]);
+verify118(!isset($public[0]['lineup']),'release time enforced');
+write118('lineup',$id,['boards'=>[]]+$boards);
 write118('members',$id,['players'=>[1,2]]);
 write118('members',$id,['players'=>[1]]);
 verify118(array_keys($get()['roster'])===[1],'optional roster');
 $link=$f->db->prepare("INSERT INTO club_records (kind,title,payload,revision) VALUES ('account','',?,1)");
 $link->execute([json_encode(['player'=>1,'user'=>5])]);
 verify118($visible(4,false) && !$visible(4,true),'verified member');
+write118('lineup',$id,['boards'=>[1],'lineupView'=>'team']+$boards);
+$canView=fn($id)=>(new \ReflectionMethod(ClubCalendar::class,'can'))->invoke(null,'H02',['visibility'=>'team','id'=>$id]+$event(0));
+$public=[['id'=>$games[0]['calendar']]];
+CalendarBoards::append($public,[$games[0]['id']=>0],$canView);
+verify118($public[0]['lineup']===['Ada'],'team on public match');
+ComponentHelper::$bindings[0]['omit']=['H02'];
+$public=[['id'=>$games[0]['calendar']]];
+CalendarBoards::append($public,[$games[0]['id']=>0],$canView);
+verify118(!isset($public[0]['lineup']),'team on public match still requires H02');
+unset(ComponentHelper::$bindings[0]['omit']);
 $link->execute([json_encode(['player'=>1,'user'=>6])]);
 verify118(!$visible(4,false),'ambiguous account denied');
 write118('availability',$id,['fixture'=>$games[0]['id'],'available'=>[1=>2]]);
 verify118($matches()[$games[0]['id']]['available'][1]===2,'available');
+write118('lineup',$id,['boards'=>[1],'lineupView'=>'public','fixture'=>$games[1]['id']]);
 write118('schedule',$id,['matches'=>[['id'=>$games[0]['id'],'date'=>'2026-03-10','state'=>'postponed']+$rows[0],
     ['id'=>$games[1]['id'],'state'=>'cancelled']+$rows[1],['id'=>$games[2]['id'],'remove'=>1]]]);
 verify118($event(0)['parts'][0]['uid']===$uid && $event(0)['parts'][0]['start']==='2026-03-10' && $event(1)['status']==='cancelled' && count($matches())===8 && $f->setQuery('SELECT count(*) FROM calendar')->loadResult()===8,'move cancel remove');
+foreach ([0,1] as $idx) {
+    $changed=$matches()[$games[$idx]['id']];
+    verify118(!isset($changed['boardIds']) && !isset($changed['lineupView']) && $changed['previous'][0]['boardIds']===[1],'moved/cancelled lineup history');
+}
 $before=$get();
 $new=write118('copy',$id,['season'=>2,'copy'=>['title'=>1,'roster'=>1,'captain'=>1]]);
 $copy=invoke118('clubEntries')[$new];
@@ -150,6 +198,29 @@ $otherTeam=invoke118('clubEntries')[$other]['team'];
 write118('delete',$other,['confirm'=>1]);
 verify118(!$f->setQuery("SELECT id FROM club_records WHERE id=$otherTeam")->loadResult(),'delete last season identity');
 verify118(!isset(invoke118('clubEntries')[$other]),'confirmed archived deletion');
+// A second captain may not silently discard a reserve from a team outside their scope.
+$first=write118('squad',0,['title'=>'First','season'=>1,'rankGroup'=>'Example','captain'=>7]);
+$second=write118('squad',0,['title'=>'Second','season'=>1,'rankGroup'=>'Example','captain'=>8]);
+write118('members',$first,['players'=>[1],'order'=>[1=>1]]);
+write118('members',$second,['players'=>[2],'order'=>[2=>9]]);
+write118('schedule',$first,['matches'=>[['date'=>'2099-01-03','title'=>'Visitors','time'=>'14:15','duration'=>120]]]);
+$firstGame=array_key_first(invoke118('clubMatches',invoke118('clubEntries')[$first]));
+write118('lineup',$first,['boards'=>[1,2],'fixture'=>$firstGame]);
+$conflict=static function()use($second){
+    $e=invoke118('clubEntries')[$second];
+    $m=['date'=>'2099-01-03','time'=>'14:00','duration'=>60,'state'=>'confirmed'];
+    return invoke118('boardConflicts',$e,[1=>$m],[2=>[]]);
+};
+verify118(isset($conflict()[1][2]),'director sees overlapping assigned boards');
+$f->id=8;
+verify118(!$conflict(),'foreign lineup is not disclosed');
+$f->id=7;
+write118('lineup',$first,['boards'=>[1],'fixture'=>$firstGame],true);
+$f->id=6;
+write118('archive',$second,[],true);
+write118('lineup',$first,['boards'=>[1],'fixture'=>$firstGame]);
+write118('archive',$second);
+write118('restore',$second);
 $f->id=5;
 ComponentHelper::$bindings[0]['omit']=['O33','O29','O34'];
 verify118(!invoke118('canPublishNew'),'omissions apply during creation');

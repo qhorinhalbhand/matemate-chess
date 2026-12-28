@@ -15,6 +15,8 @@ trait SquadForms
     private function message(string $key): string
     {
         $labels=[
+            'ranking'=>'Ranggruppe, Reihenfolge und freie Rangnummern prüfen. Bestehende Aufstellungen zuerst anpassen.|Check group, team order and available ranks. Adjust existing lineups first.',
+            'lineup'=>'Brettanzahl, Reihenfolge, doppelte Spieler und Berechtigungen prüfen.|Check board count, order, duplicate players and permissions.',
             'frozen'=>'Bereits verwendet. Historische Meldung und Termine bleiben geschützt.|Already in use. Historical registrations and fixtures stay protected.',
             'sequence'=>'Mannschaften von oben nach unten melden, niedrigste zuletzt.|Register teams in order, bottom team last.',
             'initial'=>'BTO 9.3.2 · noch ohne Nominierung|BTO 9.3.2 · not nominated yet',
@@ -76,8 +78,10 @@ trait SquadForms
     public static function render(): string
     {
         $assets=Factory::getApplication()->getDocument()->getWebAssetManager();
+        CalendarPalette::assets($assets);
         $assets->registerAndUseStyle('com_matemate.squads','com_matemate/squads.css',['version'=>'auto']);
         $assets->registerAndUseScript('com_matemate.squads','com_matemate/squads.js',['version'=>'auto'],['defer'=>true]);
+        $assets->registerAndUseScript('com_matemate.ranks','com_matemate/ranks.js',['version'=>'auto'],['defer'=>true]);
         return (new self())->clubPage();
     }
 
@@ -123,9 +127,12 @@ trait SquadForms
 
     private bool $readonly=false;
 
+    private ?array $venueLabels=null;
+
     private function venues(): array
     {
-        return [0=>'–']+array_column(Venues::active(),'name','id');
+        if (!$this->can('I01')) return [0=>'–'];
+        return $this->venueLabels??=[0=>'–']+array_column(Venues::active(),'name','id');
     }
 
     private function linkField(array $links=[]): string

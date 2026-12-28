@@ -239,6 +239,81 @@ for (const root of document.querySelectorAll('[data-squads]')) {
         });
     }
     const days = root.querySelector('[data-days]');
+    const control=(row,key)=>row.querySelector('[name$="['+key+']"]');
+    const de=document.documentElement.lang.startsWith('de');
+    const clocks=root.querySelector('#club-clocks');
+    const rules=clocks ? JSON.parse(clocks.dataset.rules).map(r=>new RegExp(r)) : [];
+    function estimate(control) {
+        const text=control.toLowerCase().replace(/\s+/g,'');
+        const simple=text.match(rules[0]);
+        let minutes;
+        if (simple) minutes=+simple[1]+Number(simple[2]||0)+Number(simple[3]||0);
+        else {
+            const stages=text.match(rules[1]);
+            if (!stages) return '';
+            minutes=Number(stages[3]||0);
+            let moves=0;
+            for (const stage of stages[1].split('+').filter(Boolean)) {
+                const [base,limit]=stage.split('/').map(Number);
+                if (moves<=60) minutes+=base;
+                moves+=limit;
+            }
+            if (moves<=60) minutes+=Number(stages[2]);
+        }
+        return minutes<=720 ? 2*minutes : '';
+    }
+    // Calculate in the club's local calendar time, even when the browser is abroad.
+    const calendar=days && new Intl.DateTimeFormat('sv-SE',{
+        timeZone:days.dataset.zone,year:'numeric',month:'2-digit',day:'2-digit',
+        hourCycle:'h23',hour:'2-digit',minute:'2-digit'
+    });
+    function preview(row) {
+        const auto=control(row,'durationMode').value==='auto';
+        const minutes=control(row,'duration');
+        if (auto) minutes.value=estimate(control(row,'clock').value);
+        const output=row.querySelector('[data-end]');
+        const date=control(row,'date').value, time=control(row,'time').value;
+        const label=auto?(de?'Automatisch':'Automatic'):(de?'Manuell':'Manual');
+        output.value=label;
+        if (auto && !minutes.value) output.value=de?'Dauer manuell eingeben':'Enter duration manually';
+        if (!time || !date || !(+minutes.value>0 && +minutes.value<=1440)) return;
+        const start=Date.parse(date+'T'+time+'Z');
+        if (!Number.isFinite(start)) return;
+        let instant=start;
+        for (let i=0;i<3;i++) {
+            const local=Date.parse(calendar.format(instant).replace(' ','T')+'Z');
+            if (local===start) break;
+            if (i===2 || !Number.isFinite(local)) return;
+            instant+=start-local;
+        }
+        const end=calendar.format(instant+minutes.value*60000);
+        output.value=label+(de?' · Ende ':' · End ')+end.slice(11,16)+(end.slice(0,10)!==date?(de?' am Folgetag':' next day'):'');
+    }
+    function suggestVenue(row) {
+        const venue=control(row,'venue');
+        if (venue.dataset.manual || control(row,'place').value || control(row,'newvenue')?.value) return;
+        const away=control(row,'away').value==='1';
+        const label=control(row,'title').value.trim().toLocaleLowerCase();
+        const opponent=[...root.querySelector('#club-opponents').options].filter(o=>{
+            const club=o.value.toLocaleLowerCase();
+            return label===club || label.startsWith(club+' ');
+        }).sort((a,b)=>b.value.length-a.value.length)[0];
+        const ids=away && opponent ? opponent.dataset.venues.split(',').filter(Boolean) : [];
+        const options=[...venue.options];
+        for (const item of options) item.textContent=item.dataset.original||item.textContent;
+        for (const id of ids) {
+            const opt=options.find(o=>o.value===id);
+            if (opt) {
+                opt.dataset.original=opt.textContent;
+                opt.textContent='★ '+opt.textContent;
+                venue.add(opt,venue.options[ids.indexOf(id)+1]||null);
+            }
+        }
+        venue.value=away?(ids.length===1?ids[0]:'0'):days.dataset.home;
+        const unselected=venue.options[0];
+        unselected.dataset.original ||= unselected.textContent;
+        if (ids.length>1) unselected.textContent=de?'★ Ort auswählen':'★ Choose venue';
+    }
     function addDay(source) {
         const row = (source || root.querySelector('[data-day-template]').content.firstElementChild).cloneNode(true);
         const round = Math.max(0,...[...days.querySelectorAll('[name$="[round]"]')].map(el=>Number(el.value)))+1;
@@ -249,7 +324,9 @@ for (const root of document.querySelectorAll('[data-squads]')) {
             if (f.name.endsWith('[round]')) f.value=round;
             if (f.type==='checkbox') f.checked=false;
         }
+        row.querySelector('[data-board-title]')?.remove();
         days.append(row);
+        preview(row);
         if (source || days.children.length>1) row.querySelector('[type=date]').focus();
     }
     if (days) {
@@ -259,8 +336,23 @@ for (const root of document.querySelectorAll('[data-squads]')) {
             const key=r=>r.querySelector('[type=date]').value+r.querySelector('[type=time]').value;
             days.append(...[...days.children].sort((a,b)=>key(a).localeCompare(key(b))));
         };
-        days.addEventListener('change',({target:f})=>{
-            if (f.name.endsWith('[away]')) f.closest('[data-day]').querySelector('[name$="[venue]"]').value=f.value==='1'?'0':days.dataset.home;
+        for (const row of days.querySelectorAll('[data-day]')) {
+            if (control(row,'id').value!=='0') control(row,'venue').dataset.manual='1';
+            preview(row);
+        }
+        days.addEventListener('input',({target:f})=>{
+            const row=f.closest('[data-day]');
+            if (!row) return;
+            if (f.name.endsWith('[duration]')) control(row,'durationMode').value='manual';
+            if (f.name.endsWith('[venue]')) f.dataset.manual='1';
+            if (/\[(away|title)\]$/.test(f.name)) suggestVenue(row);
+            if (/\[(time|clock|date|duration)\]$/.test(f.name)) preview(row);
+        });
+        days.addEventListener('click',({target:b})=>{
+            if (!b.matches('[data-estimate]')) return;
+            const row=b.closest('[data-day]');
+            control(row,'durationMode').value='auto';
+            preview(row);
         });
     }
     root.addEventListener('click',({target:b})=>{
