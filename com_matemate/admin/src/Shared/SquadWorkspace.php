@@ -124,6 +124,13 @@ trait SquadWorkspace
         if ($op==='delete') {
             $this->demand('O32',$e);
             $this->check($e['archived'] && $this->number($in,'confirm')===1 && $e['stage']!=='closed');
+            $remaining=array_filter($this->rows['entry'],fn($other)=>$other['id']!==$id && $other['team']===$e['team']);
+            if (!$remaining) {
+                foreach (Rights::bindingsForRestore() as $binding) {
+                    $this->check(!in_array($e['team'],$binding['team']??[],true),'frozen');
+                }
+                $this->db->setQuery('DELETE FROM '.self::TABLE." WHERE kind='team' AND id=".(int)$e['team'])->execute();
+            }
             foreach ($this->clubMatches($e) as $m) $this->removeFixture($m);
             $this->db->setQuery('DELETE FROM '.self::TABLE." WHERE kind='entry' AND id=".$id)->execute();
             return 0;
@@ -177,7 +184,7 @@ trait SquadWorkspace
             $this->check($youth?($this->youthGrant('O29') && $this->youthGrant('O01')):$this->can('O29'),'denied');
         }
         $e=compact('season','youth')+$old+['stage'=>'active','versions'=>[],'roster'=>[],'archived'=>false,
-            'simple'=>true,'captain'=>0,'deputy'=>0,'category'=>0,'venue'=>0,'visibility'=>'none'];
+            'simple'=>!$old,'captain'=>0,'deputy'=>0,'category'=>0,'venue'=>0,'visibility'=>'none'];
         foreach (['title','competition','clock','time','colour'] as $key) $e[$key]=$this->value($in,$key);
         $this->check($e['title']!=='');
         if (empty($e['simple'])) $e['clubTitle']=$e['title'];

@@ -1,6 +1,7 @@
 """Run last on a disposable loopback installation. Restore the original SEF setting."""
 import json
 import re
+import stat
 import subprocess
 import sys
 import uuid
@@ -12,6 +13,7 @@ base, site = sys.argv[1:]
 assert urlparse(base).hostname == "127.0.0.1"
 config = Path(site, "configuration.php")
 original = config.read_bytes()
+permissions = stat.S_IMODE(config.stat().st_mode)
 tag = "cc" + uuid.uuid4().hex[:8]
 
 
@@ -24,6 +26,7 @@ def fixture(action):
 
 seed = fixture("seed")
 try:
+    config.chmod(permissions | stat.S_IWUSR)
     with sync_playwright() as pw:
         browser = pw.chromium.launch()
         page = browser.new_page()
@@ -137,3 +140,4 @@ try:
         print("PASS changed, disabled and deleted youth menu")
 finally:
     config.write_bytes(original)
+    config.chmod(permissions)

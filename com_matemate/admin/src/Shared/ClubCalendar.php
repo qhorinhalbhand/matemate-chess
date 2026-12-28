@@ -201,6 +201,10 @@ final class ClubCalendar
 
     private static function editable(array $e): bool
     {
+        // A tightened youth policy must still allow an authorised administrator
+        // or board member to withdraw an earlier public release.
+        if (!empty($e['youth']) && $e['visibility']==='public' && method_exists(Rights::class,'youth')
+            && !empty(Rights::youth()['private'])) return self::areaChange($e) && self::can('H03',$e);
         return self::can('H05',$e) && ($e['visibility']==='draft'?self::can('H03',$e):self::visible($e,false));
     }
 
@@ -586,8 +590,9 @@ final class ClubCalendar
         $e=$old?:['owner'=>(int)Factory::getApplication()->getIdentity()->id,'youth'=>!empty($data['youth']),
             'visibility'=>'draft','groups'=>[],'links'=>[],'contact'=>'','template'=>0,'source_key'=>null,'snapshot'=>'','parts'=>[]];
         self::check($id || self::can('H04',$e));
+        if (isset($data['youth'])) self::check(in_array($data['youth'],[0,1,'0','1',false,true],true));
         if ($id && isset($data['youth']) && !empty($data['youth'])!==(bool)$old['youth']) {
-            self::check(self::areaChange($old) && !empty($data['confirm_area']),'confirm_area');
+            self::check(self::areaChange($old) && in_array($data['confirm_area']??null,[1,'1'],true),'confirm_area');
             $e['youth']=!empty($data['youth']);
             self::check(self::areaChange($e) && self::can('H04',$e));
             self::check($old['visibility']==='draft' || self::can('H07',$old));
@@ -632,7 +637,7 @@ final class ClubCalendar
             $e['parts']=$live['parts'];
             foreach ($e['parts'] as &$part) {
                 foreach (['label','note','place'] as $name) $part[$name]=self::clean($part[$name],2000);
-                unset($part['modified']);
+                unset($part['modified'],$part['end_stamp']);
             }
             unset($part,$e['custom_title']);
             $source=$e['source_key']=null;

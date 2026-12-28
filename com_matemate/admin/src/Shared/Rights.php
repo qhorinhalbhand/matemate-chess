@@ -359,6 +359,7 @@ final class Rights
             $custom=$policy['roles'][$role]??[];
             $base=$custom['base']??$role;
             if (!is_int($role) || $base<2 || $base>16 || $role<2) continue;
+            if ($code==='I01' && !empty($binding['selfManaged'])) continue;
             if ($code==='H22' && !empty($context['areaChange']) && $base!==2) continue;
             $scope=$custom['changes'][$code]??$row['roles'][$base];
             if ($code[0]==='P') {

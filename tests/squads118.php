@@ -146,12 +146,16 @@ $f->id=6;
 write118('delete',$other,['confirm'=>1],true);
 write118('archive',$other);
 write118('delete',$other,[],true);
+$otherTeam=invoke118('clubEntries')[$other]['team'];
 write118('delete',$other,['confirm'=>1]);
+verify118(!$f->setQuery("SELECT id FROM club_records WHERE id=$otherTeam")->loadResult(),'delete last season identity');
 verify118(!isset(invoke118('clubEntries')[$other]),'confirmed archived deletion');
 $f->id=5;
 ComponentHelper::$bindings[0]['omit']=['O33','O29','O34'];
 verify118(!invoke118('canPublishNew'),'omissions apply during creation');
 write118('squad',0,$settings,true);
 write118('schedule',$id,['matches'=>$rows],true);
+ComponentHelper::$bindings=[];
+verify118(!Rights::teamAccess($f) && !Rights::allows($f,'I01'),'revoking mandate revokes derived grants');
 echo "PASS RC8 club teams, appointments, player selection, availability, schedule and calendar\n";
 }

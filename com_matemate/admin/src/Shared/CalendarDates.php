@@ -36,7 +36,7 @@ final class CalendarDates
     public static function minutes(array $part): int
     {
         $start=self::local($part['start'],$part['time']);
-        $end=self::local($part['end'],$part['until']);
+        $end=isset($part['end_stamp'])?new Date('@'.$part['end_stamp']):self::local($part['end'],$part['until']);
         return intdiv($end->getTimestamp()-$start->getTimestamp(),60);
     }
 

@@ -61,7 +61,7 @@ trait CalendarListing
             foreach ($day['durations']??[] as $i=>$duration) {
                 if (!$duration || !isset($rounds[$i])) continue;
                 $finish=Schedule::roundEnd($day,$i);
-                if ($finish && $finish->format('Y-m-d H:i')>=$end.' '.($until?:end($times))) {
+                if ($finish && $finish->getTimestamp()>=($stamp??D::local($end,$until?:end($times))->getTimestamp())) {
                     $end=$finish->format('Y-m-d');
                     $until=$finish->format('H:i');
                     $stamp=$finish->getTimestamp();

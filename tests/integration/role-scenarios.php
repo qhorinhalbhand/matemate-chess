@@ -134,8 +134,9 @@ $limited=$users->loadUserByUsername('review112');
 $youth=$users->loadUserByUsername('youth112');
 $editor=$users->loadUserByUsername('editor112');
 $sport=$users->loadUserByUsername('sport113');
-checkRole(Rights::allows($sport,'O15',$scope) && !Rights::allows($editor,'O15',$scope),'Separate season approval');
-checkRole(!Rights::allows($youth,'O15',$scope) && Rights::allows($youth,'O15',$scope+['area'=>1]),'Youth team boundary');
+checkRole(!Rights::allows($sport,'O15',$scope),'League approval disabled');
+checkRole(Rights::allows($sport,'O02',$scope) && !Rights::allows($editor,'O02',$scope),'Separate captain appointment');
+checkRole(!Rights::allows($youth,'O02',$scope) && Rights::allows($youth,'O02',$scope+['area'=>1]),'Youth team boundary');
 if ($stage==='active' && in_array(3,array_map('intval',$captain->getAuthorisedGroups()),true)) {
     checkRole(!Rights::allows($captain,'O15',$scope) && Rights::allows($captain,'O33',$scope)
         && !Rights::allows($captain,'O09',$scope) && !Rights::allows($captain,'O31',$scope)

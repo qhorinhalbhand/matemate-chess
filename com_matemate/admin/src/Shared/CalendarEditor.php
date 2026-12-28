@@ -225,6 +225,12 @@ trait CalendarEditor
             $basic.='</select></label>';
             if (!empty($e['id'])) $basic.=self::field('confirm_area',[],'checkbox');
         } else $basic.='<span>'.self::tr('area').' · '.$areas[$area].'</span>';
+        if (!empty($e['area_history']) && self::areaChange($e)) {
+            $basic.='<details><summary>'.self::tr('area').' · UTC</summary><ul>';
+            foreach ($e['area_history'] as $entry) $basic.='<li>'.S::h($entry['utc']).' · #'.(int)$entry['user']
+                .' · '.$areas[(int)$entry['from']].' → '.$areas[(int)$entry['to']].'</li>';
+            $basic.='</ul></details>';
+        }
         $html.=self::panel('basic',$basic.'<small class="mm-cc-wide">'.self::tr('scope_hint').'</small>');
         $html.='<p data-cc-origin>'.self::tr('origin_hint').'</p>'.self::panel('local_dates','<small>'.S::h(D::zone()->getName()).'</small>'.self::dates($e));
         $groups=[];

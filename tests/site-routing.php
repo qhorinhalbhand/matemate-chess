@@ -33,6 +33,10 @@ namespace {
     $calendar=['option'=>'com_matemate','view'=>'calendar'];
     $checks['internal calendar never adopts a filtered menu']=$router->preprocess($calendar)['Itemid']===1;
     $checks['explicit calendar context survives']=$router->preprocess($calendar+['Itemid'=>18])['Itemid']===18;
+    $menu->items=array_reverse($menu->items);
+    $checks['menu order cannot change calendar context']=$router->preprocess($calendar)['Itemid']===1;
+    array_pop($menu->items);
+    $checks['no general calendar menu required']=!isset($router->preprocess($calendar)['Itemid']);
     $manifest=file_get_contents(__DIR__.'/../com_matemate/matemate.xml');
     $checks['manifest installs menu layout directory']=str_contains($manifest,'<folder>tmpl</folder>');
     $q=$router->preprocess(['option'=>'com_matemate','view'=>'series','id'=>11]);
