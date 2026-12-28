@@ -8,7 +8,7 @@ root = Path(__file__).resolve().parents[1]
 fields = check_output(['php', str(root/'tests/schedule.php'), 'form']).decode()
 with sync_playwright() as p:
     browser = p.chromium.launch(headless=True)
-    for width in (360, 1100):
+    for width in (360, 768, 1100):
         page = browser.new_page(viewport={'width': width, 'height': 850}, timezone_id='America/Chicago')
         page.set_default_timeout(2500)
         page.set_content(f"""<html lang="de" style="color-scheme:{'dark' if width==360 else 'light'}">
@@ -26,6 +26,12 @@ with sync_playwright() as p:
         data = lambda: json.loads(page.locator('[name=round_days]').input_value())['days']
         assert get('mode').input_value() == 'single'
         assert get('start').input_value() == '2027-01-16' and get('timeFirst').input_value() == '00:15'
+        page.locator('[name=event_date]').fill('2027-03-28')
+        page.locator('[name=event_time]').fill('01:30')
+        page.locator('[name=registration_minutes]').fill('90')
+        assert get('timeFirst').input_value() == '04:00'
+        page.locator('[name=event_date]').fill('2027-01-15')
+        page.locator('[name=event_time]').fill('23:45')
         page.locator('[name=registration_minutes]').fill('0')
         assert get('start').input_value() == '2027-01-15' and get('timeFirst').input_value() == '23:45'
         page.locator('[name=event_time]').fill('17:00')
@@ -113,6 +119,107 @@ with sync_playwright() as p:
         assert get('duration').input_value()=='10'
         control.fill('90+30')
         assert get('duration').input_value()=='240' and data()==saved
+        # RC8 operator regression in the club zone, with a browser in Chicago.
+        page.locator('[name=event_date]').fill('2027-01-08')
+        get('start').fill('2027-01-08')
+        get('until').fill('2027-07-30')
+        get('pause').fill('0')
+        get('timeFirst').fill('19:15')
+        get('duration').fill('300')
+        get('generate').click()
+        assert get('apply').is_visible(), '08.01.2027, 19:15 + 300 minutes must produce a proposal'
+        get('apply').click()
+        assert [x['date'] for x in data()]==['2027-'+s for s in ('01-08','02-12','03-12','04-09','05-14','06-11')]
+        assert all(x['times']==['19:15'] and x['durations']==[300] for x in data())
+        assert not get('weekday').is_visible() and get('interval').is_visible()
+        saved=data()
+        for start,length,finish in [('19:15',270,'23:45'),('19:15',285,'00:00'),('19:15',300,'00:15'),
+                                     ('19:00',420,'02:00'),('23:30',90,'01:00')]:
+            get('timeFirst').fill(start)
+            get('duration').fill(str(length))
+            text=page.locator('.mm-round-end').first.inner_text()
+            assert finish in text and ('+1' in text)==(finish!='23:45'), text
+        get('end').fill('00:59')
+        get('nextday').check()
+        get('generate').press('Enter')
+        error=page.locator('.mm-plan-error')
+        assert error.is_visible() and error.evaluate('e=>e===document.activeElement') and data()==saved
+        assert not get('apply').is_visible()
+        get('end').fill('01:00')
+        get('generate').click()
+        assert get('apply').is_visible()
+        get('end').fill('')
+        get('until').fill('2027-01-07')
+        get('generate').click()
+        assert error.is_visible() and data()==saved
+        get('until').fill('2027-03-31')
+        get('generate').click()
+        assert '3' in error.inner_text() and '6' in error.inner_text() and data()==saved
+        get('until').fill('')
+        get('repeat').select_option('monthly')
+        get('interval').fill('2')
+        get('generate').click()
+        get('apply').click()
+        assert data()[1]['date']=='2027-03-08' and data()[5]['date']=='2027-11-08'
+        get('start').fill('2027-01-31')
+        get('interval').fill('1')
+        get('generate').click()
+        get('apply').click()
+        assert data()[1]['date']=='2027-03-31'
+        get('repeat').select_option('ordinal')
+        get('generate').click()
+        get('apply').click()
+        assert data()[1]['date']=='2027-05-30'
+        get('repeat').select_option('daily')
+        assert not get('weekday').is_visible() and not get('interval').is_visible()
+        get('start').fill('2027-12-31')
+        get('roundsTotal').fill('3')
+        get('max').fill('3')
+        get('timeFirst').fill('20:00')
+        get('duration').fill('120')
+        get('pause').fill('15')
+        get('lunch').fill('22:30')
+        get('resume').fill('21:00')
+        get('generate').click()
+        assert error.is_visible()
+        get('resume').fill('23:00')
+        get('generate').click()
+        get('apply').click()
+        assert [(d['date'],d['times']) for d in data()]==[('2027-12-31',['20:00','23:00']),('2028-01-01',['01:15'])]
+        payload=page.locator('[name=round_days]').input_value().encode()
+        get('lunch').fill('')
+        get('resume').fill('')
+        get('start').fill('2027-03-28')
+        get('timeFirst').fill('01:30')
+        get('duration').fill('90')
+        assert '04:00' in page.locator('.mm-round-end').first.inner_text()
+        get('timeFirst').fill('02:30')
+        get('generate').click()
+        assert error.is_visible()
+        get('start').fill('2027-10-31')
+        get('timeFirst').fill('01:30')
+        get('duration').fill('150')
+        assert '03:00' in page.locator('.mm-round-end').first.inner_text()
+        assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+        reloaded=check_output(['php', str(root/'tests/schedule.php'), 'roundtrip'],input=payload).decode()
+        page.set_content(f'<form><input name="event_date" type="date" value="2027-01-08">{reloaded}</form>')
+        page.add_script_tag(path=root/'com_matemate/media/js/schedule.js')
+        assert data()[1]['date']=='2028-01-01' and data()[1]['times']==['01:15']
+        get('time').fill('19:00')
+        assert data()[0]['times']==['19:00','23:00'] and data()[0]['durations']==[120,120]
+        page.locator('.mm-day details').nth(3).locator('summary').click()
+        page.locator('[data-cal=minutes]').nth(1).fill('1380')
+        page.locator('[data-cal=proposal]').nth(1).click()
+        get('apply').click()
+        assert data()[1]['date']=='2028-01-02' and data()[1]['times']==['00:15']
+        table=check_output(['php', str(root/'tests/schedule.php'), 'overview']).decode()
+        page.set_content(f'<main class="matemate-admin"><div class="matemate-tournament-overview">{table}</div></main>')
+        page.add_style_tag(path=root/'com_matemate/media/css/branding.css')
+        assert page.locator('tbody tr').first.locator('td').all_inner_texts()[3:]==['Abgeschlossen','Öffentlich','Öffnen']
+        assert page.locator('tbody tr').last.locator('td').all_inner_texts()[3:]==['Geplant','Entwurf','Öffnen']
+        for selector in ('td:nth-child(4)','td:nth-child(5)','td a'):
+            assert page.locator(selector).first.evaluate("e=>getComputedStyle(e).whiteSpace==='nowrap'")
+        assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
         stored=check_output(['php', str(root/'tests/schedule.php'), 'saved']).decode()
         page.set_content(f'<form><input name="event_date" type="date" value="2027-01-15"><input name="time_control">{stored}</form>')
         page.add_script_tag(path=root/'com_matemate/media/js/schedule.js')

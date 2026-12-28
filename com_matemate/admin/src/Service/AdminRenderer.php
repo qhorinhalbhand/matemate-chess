@@ -671,6 +671,24 @@ class AdminRenderer
         return $html.'<button class="btn btn-primary">'.S::h(Text::_('COM_MATEMATE_FILTER_APPLY')).'</button></form>';
     }
 
+    private function tournamentTable(array $list): string
+    {
+        $html='<div class="table-responsive mm-tournament-scroll"><table class="table table-striped mb-0 mm-tournament-list"><thead><tr>';
+        foreach (['PROFILE_TOURNAMENT','PROFILE_DATE','SETUP_MODE','CAL_SPORT','CAL_WEB','CAL_OPEN'] as $key) {
+            $html.='<th scope="col">'.Text::_('COM_MATEMATE_'.$key).'</th>';
+        }
+        $html.='</tr></thead><tbody>';
+        foreach ($list as $x) {
+            $html.='<tr><td>'.S::h($x->title).'</td><td>'.S::h(EventDetails::overviewSummary($x)).'</td>'
+                .'<td>'.S::h(S::formatLabel($x)).'<br><small>'.S::h(R::modeLabel($x->rating_mode)).'</small></td>'
+                .'<td>'.S::h(Text::_('COM_MATEMATE_FILTER_'.strtoupper($x->status))).((int)$x->archived?'<br>'.Text::_('COM_MATEMATE_CC_ARCHIVE'):'').'</td>'
+                .'<td>'.Text::_($x->published?'COM_MATEMATE_CC_PUBLIC':'COM_MATEMATE_CC_DRAFT').'</td>'
+                .'<td><a class="btn btn-sm btn-primary" href="'.S::h($this->url('tournaments',(int)$x->id)).'">'.Text::_('COM_MATEMATE_CAL_OPEN').'</a></td></tr>';
+        }
+        if (!$list) $html.='<tr><td colspan="6">'.Text::_('COM_MATEMATE_CAL_EMPTY').'</td></tr>';
+        return $html.'</tbody></table></div>';
+    }
+
     private function tournaments(int $id): string
     {
         $list=$this->filterOverview(S::tournaments(null,false)); $t=$id?S::tournament($id):null;
@@ -769,10 +787,8 @@ class AdminRenderer
             .($create?'<a class="btn '.($new?'btn-primary':'btn-outline-secondary').'" href="'.$this->url('tournaments').'&amp;kind=tandem">'.$l('NEW').'</a>':'').'</nav>';
         if ($new) return $nav.$html.'</div>';
         $html='<div class="row g-3 matemate-tournament-overview">';
-        $html.='<div class="col-12"><div class="card"><div class="card-header">'.$overview.'</div>'.$this->overviewFilters('tournaments').'<div class="table-responsive"><table class="table table-striped mb-0"><thead><tr><th>Turnier</th><th>Datum</th><th>Modus</th><th>Status</th><th></th></tr></thead><tbody>';
-        foreach($list as $x)$html.='<tr><td>'.S::h($x->title).'</td><td>'.S::h(EventDetails::overviewSummary($x)).'</td><td>'.S::h(S::formatLabel($x)).'<br><small>'.S::h(R::modeLabel($x->rating_mode)).'</small></td><td>'.S::h(Text::_('COM_MATEMATE_FILTER_'.strtoupper($x->status))).((int)$x->archived?' · Archiv':'').'</td><td><a class="btn btn-sm btn-primary" href="'.$this->url('tournaments',(int)$x->id).'">Öffnen</a></td></tr>';
-        if(!$list)$html.='<tr><td colspan="5">Noch keine Turniere vorhanden.</td></tr>';
-        $html.='</tbody></table></div></div></div></div>';
+        $html.='<div class="col-12"><div class="card"><div class="card-header">'.$overview.'</div>'
+            .$this->overviewFilters('tournaments').$this->tournamentTable($list).'</div></div></div>';
         if ($t) {
             $html='<div class="matemate-tournament-overview">'.\MateMate\Component\MateMate\Administrator\Shared\RegistrationDesk::render(Factory::getApplication()->getIdentity(),$t,$this->url('tournaments',(int)$t->id)).$this->tournamentDetail($t).'</div>';
             if (!$this->frontend && ($t->status==='completed' || $t->archived)) {

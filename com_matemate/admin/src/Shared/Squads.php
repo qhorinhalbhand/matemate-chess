@@ -8,10 +8,12 @@ use Joomla\CMS\Router\Route;
 use Joomla\CMS\HTML\HTMLHelper;
 use MateMate\Component\MateMate\Administrator\Shared\MateMateService as S;
 
+require_once __DIR__.'/SquadWorkspace.php';
+
 /** Private club workspace. One write mutex spans all teams, including calendar projections. */
 final class Squads
 {
-    use SquadForms;
+    use SquadForms, SquadWorkspace;
     private const TABLE='#__matemate_club_records';
     private array $rows=[],$players=[],$sport=[];
     private object $user,$db;
@@ -236,7 +238,8 @@ final class Squads
         return $date;
     }
 
-    public function apply(array $in): int
+    /** Retained for league rule regression tests. No request path dispatches here. */
+    private function applyLeague(array $in): int
     {
         foreach ($in as $field=>$value) {
             if (in_array($field,['available','players','order','line','played'],true)) {

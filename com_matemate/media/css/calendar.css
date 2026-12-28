@@ -107,3 +107,9 @@
 @container (max-width:48rem) {
     .mm-cc .mm-cc-index article { grid-template-columns:minmax(0,1fr) }
 }
+
+.mm-cc [data-cc-pages]:not([hidden]) {display:flex;gap:.45rem;align-items:center;flex-wrap:wrap;margin-block:1rem}
+.mm-cc [data-cc-pages] :is(a,span) {padding:.4rem}
+.mm-cc [data-cc-pages] strong {flex-basis:100%}
+.mm-cc [data-cc-pages] [aria-current] {font-weight:bold;text-decoration:underline}
+.mm-cc .mm-cc-index details table {width:100%;overflow-wrap:anywhere}

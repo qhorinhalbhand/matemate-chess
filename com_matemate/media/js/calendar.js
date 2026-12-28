@@ -16,7 +16,7 @@
             button.addEventListener('click', () => {
                 if (input === search) input.value = '';
                 else input.checked = false;
-                filter();
+                updateList();
                 search.focus();
             });
             toolbar.append(button);
@@ -24,6 +24,11 @@
         function filter() {
             toolbar?.replaceChildren();
             const url = feed && new URL(feed.defaultValue);
+            if (url) {
+                for (const key of [...url.searchParams.keys()]) {
+                    if (/^category(?:\[\d*\])?$/.test(key) || key === 'q') url.searchParams.delete(key);
+                }
+            }
             const groups = new Map();
             for (const box of root.querySelectorAll('[data-cc-group]:checked')) {
                 chip(box, box.parentElement.textContent.trim());
@@ -59,7 +64,42 @@
                 root.querySelector('[data-cc-download]').href = url.href;
             }
         }
-        let request;
+        let request, debounce;
+        // Keep the search field and focus while refreshing all matching dates on the server.
+        function updateList() {
+            filter();
+            const results = root.querySelector('[data-cc-results]');
+            if (!results) return;
+            clearTimeout(debounce);
+            request?.abort();
+            request = new AbortController();
+            const url = new URL(location.href);
+            for (const key of [...url.searchParams.keys()]) {
+                if (/^category(?:\[\d*\])?$/.test(key) || key === 'ccpage' || key === 'q') url.searchParams.delete(key);
+            }
+            if (search?.value.trim()) url.searchParams.set('q', search.value.trim());
+            for (const box of root.querySelectorAll('[data-cc-group]:checked')) url.searchParams.append('category[]', box.value);
+            const desc = root.querySelector('[data-cc-sort]').getAttribute('aria-pressed') === 'true';
+            url.searchParams.set('ccsort', desc ? 'desc' : 'asc');
+            results.setAttribute('aria-busy', 'true');
+            results.querySelector('[data-cc-pages]')?.setAttribute('hidden', '');
+            const signal = request.signal;
+            debounce = setTimeout(async () => {
+                try {
+                    const response = await fetch(url, {signal});
+                    const doc = new DOMParser().parseFromString(await response.text(), 'text/html');
+                    const next = doc.querySelector('[data-cc-public] [data-cc-results]');
+                    if (signal.aborted) return;
+                    if (!response.ok || !next) throw Error();
+                    const focused = results.querySelector('[data-cc-sort]:focus');
+                    results.replaceWith(next);
+                    history.replaceState(history.state, '', url);
+                    if (focused) next.querySelector('[data-cc-sort]').focus({preventScroll: true});
+                } catch (error) {
+                    if (!signal.aborted) location.assign(url);
+                }
+            }, 160);
+        }
         async function navigate(href, push) {
             request?.abort();
             request = new AbortController();
@@ -85,16 +125,12 @@
             if (target.closest('[data-cc-reset]')) {
                 root.querySelectorAll('[data-cc-group]').forEach(box => box.checked = false);
                 search.value = '';
-                filter();
+                updateList();
             }
-            if (target.closest('[data-cc-sort]')) {
-                const sort = target.closest('button');
+            const sort = target.closest('[data-cc-sort]');
+            if (sort) {
                 sort.setAttribute('aria-pressed', String(sort.getAttribute('aria-pressed') !== 'true'));
-                const list = root.querySelector('[data-cc-list]');
-                for (const period of [...list.children].reverse()) {
-                    list.append(period);
-                    period.append(...[...period.querySelectorAll('article')].reverse());
-                }
+                updateList();
             }
             const nav = target.closest('.mm-cc-nav a');
             if (nav) {
@@ -266,7 +302,7 @@
             const output=form.querySelector('[data-cc-preview-source]');
             if (!output) return;
             const key=field('source').value;
-            const youth=field('youth')?.checked?'1':'0';
+            const youth=field('youth')?.value==='1'?'1':'0';
             const token=key+'/'+youth;
             if (token===lastSource) return;
             lastSource=token;
@@ -348,7 +384,9 @@
             }
         }
         edit();
-        root.addEventListener('input', form ? edit : filter);
+        root.addEventListener('input', form ? edit : event => {
+            if (event.target.matches('[data-cc-search],[data-cc-group]')) updateList();
+        });
         if (form) form.addEventListener('change', edit);
         root.addEventListener('click', async event => {
             const button = event.target.closest('button');

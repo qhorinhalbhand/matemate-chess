@@ -313,8 +313,8 @@ final class RightsPanel
             }
         }
         $html.='<div class="row" data-scopes="'.self::h(json_encode($fields,JSON_THROW_ON_ERROR)).'">'
-            .'<p data-scope="team">'.self::t('Für Mannschaftsführer und ihre Vorlagen genau eine Mannschaft und Saison je Auftrag wählen.',
-                'Select one team and season per captain assignment or captain template.').'</p>';
+            .'<p data-scope="team">'.self::t('Mannschaft und Saison zusammen auswählen oder beide frei lassen, um die Anlage eigener Mannschaften zu erlauben.',
+                'Select a team and season together or leave both blank to allow creating a team.').'</p>';
         $choices['omit']=[];
         foreach (Rights::matrix() as $code=>$task) {
             if (!$task['planned'] || in_array($code,$row['omit']??[],true)) $choices['omit'][$code]=$code.' · '.self::task($code);
@@ -409,6 +409,7 @@ final class RightsPanel
             'No grant|Global|Public|Internal|Assigned|Youth|Own draft|Team|Player import');
         $labels=array_combine(str_split('-+PIAJETS'),explode('|',$labels));
         foreach (Rights::matrix() as $code=>$row) {
+            if ($row['planned'] && $code[0]==='O') continue;
             $default=$row['roles'][$base];
             $actual=$local['changes'][$code]??$default;
             $html.='<tr data-section="'.self::h(self::area($row['area'])).'" data-default="'.$default.'"><th scope="row">'.$code.' · '.self::h(self::task($code)).'</th><td>'.$labels[$default].'</td><td>';
@@ -635,11 +636,11 @@ final class RightsPanel
                 'Export players|Export all players|Import players|Export tournaments|Import tournaments|Export series|Import series|Export public calendar data|Resolve conflicts|Overwrite data|Import with ratings|Transfer logs',
                 'View status|Create backup|Download|Verify|Upload|Restore|Delete|Configure automation|Configure retention|View logs',
                 'General settings|Club details|Club branding|Tournament defaults|Rating defaults|Privacy defaults|Prepare groups|Manage permissions|Change logs|Diagnostics|Change update channel|Check readiness|Approve update during tournament|Maintenance',
-                'Assign season and team|Assign team lead|Read internal squad|Propose squad|Prepare line-up|Approve internal line-up|Confirm changes after approval|Plan travel|See shared team contacts|Record availability|View club rankings|Create club rankings|Edit ranking numbers|Set rule profiles|Approve season entry|Create match line-up|Confirm match line-up|See eligible substitutes|Request substitutes|Release players as substitutes|See substitute quotas|Record nominations|Correct substitute appearances|Prepare late entries|Approve late entries|Check eligibility|Approve rule exceptions|Print team documents',
+                'Manage seasons|Assign team lead|View team|Assign players|Prepare line-up|Approve internal line-up|Confirm changes after approval|Plan travel|See shared team contacts|Record availability|View club rankings|Create club rankings|Edit ranking numbers|Set rule profiles|Approve season entry|Create match line-up|Confirm match line-up|See eligible substitutes|Request substitutes|Release players as substitutes|See substitute quotas|Record nominations|Correct substitute appearances|Prepare late entries|Approve late entries|Check eligibility|Approve rule exceptions|Print team documents|Create team|Edit and carry over team|Archive and restore|Delete team|Manage fixtures|Calendar publication|Add match venue',
                 'Read membership|Edit membership|Read membership history|Correct membership history|Read playing eligibility|Edit playing eligibility|Read contact details|Edit contact details|Read address|Edit address|Read guardians|Edit guardians|Read dues|Edit dues|Export member data|Erase sensitive member data|Bulk edit members',
             ];
             $tasks=array_combine(array_keys(Rights::matrix()),explode('|',implode('|',$english)));
         }
-        return self::t($code==='F06'?'Ausgangsstellung anzeigen':Rights::matrix()[$code]['name'],$tasks[$code]);
+        return self::t(['F06'=>'Ausgangsstellung anzeigen','O01'=>'Saisons verwalten','O03'=>'Mannschaft einsehen','O04'=>'Spieler zuordnen'][$code]??Rights::matrix()[$code]['name'],$tasks[$code]);
     }
 }

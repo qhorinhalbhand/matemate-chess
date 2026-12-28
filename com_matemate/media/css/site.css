@@ -139,3 +139,22 @@
 .matemate-public :is(a,button,summary,input,select,textarea):focus-visible {
     outline:3px solid #1662ba; outline-offset:3px; box-shadow:0 0 0 3px #fff;
 }
+
+.mm-calendar .mm-repeat {grid-column:1/-1}
+.mm-calendar .mm-weekdays,.mm-calendar .mm-plan-actions {display:flex;align-items:center;gap:.45rem 1rem;flex-wrap:wrap}
+.mm-calendar .mm-weekdays label,.mm-calendar label:has(> input[type=checkbox]) {width:fit-content}
+.mm-calendar input[type=checkbox] {width:1em;height:1em;vertical-align:middle;margin-inline-end:.4rem}
+.mm-calendar .mm-round-end {font-weight:600; margin-block:.6rem}
+.mm-calendar .mm-plan-error:not(:empty), .mm-calendar [data-schedule] > [role=alert]:not(:empty) {
+    margin-block:.65rem; padding:.75rem; border-inline-start:.3rem solid var(--bs-danger,currentColor);
+    color:var(--bs-danger-text-emphasis,inherit); background:var(--bs-danger-bg-subtle,transparent); scroll-margin-block:6rem;
+}
+.mm-calendar .mm-preview {border-inline-start:.3rem solid var(--bs-primary,currentColor);line-height:1.55}
+.mm-calendar .mm-preview label {margin-block:.45rem}
+.mm-calendar .mm-plan-actions button {overflow-wrap:normal}
+
+.mm-calendar .mm-repeat {container-type:inline-size}
+.mm-calendar .mm-repeat small {display:none}
+@container (max-width:31rem) {
+    .mm-calendar .mm-repeat small {display:block; margin-block-start:.25rem}
+}

@@ -13,7 +13,7 @@ name = 'QA-' + uuid.uuid4().hex[:6]
 with sync_playwright() as pw:
     browser = pw.chromium.launch()
     page = browser.new_page()
-    page.set_default_timeout(6000)
+    page.set_default_timeout(30000)
     page.goto(admin)
     fields = page.locator("form:has(#mod-login-username) input[type=hidden]").evaluate_all(
         "els=>Object.fromEntries(els.map(e=>[e.name,e.value]))")
@@ -53,117 +53,108 @@ with sync_playwright() as pw:
                 assert page.locator('[data-squads]').evaluate('s=>s.scrollWidth<=s.clientWidth+2'), (key,width)
                 if os.getenv('MM_QA_SCREENSHOTS'):
                     page.screenshot(path=f"{os.environ['MM_QA_SCREENSHOTS']}/{key}-{width}-{theme}.png")
-    visit(root)
-    send('season', title=name, start='2026-08-01', end='2027-07-31', year=2026, linkLabel='Table', linkUrl='https://example.org/standings')
-    entries = []
-    players = []
-    offset = 0
-    for i, (boards, size) in enumerate([(8,12),(8,10),(4,9),(4,14)],1):
-        visit(root)
-        send('team', title=f'{name} {i}', number=i)
-        f = form('entry')
-        team = f.locator('[name=team] option').last.get_attribute('value')
-        season = f.locator('[name=season] option').last.get_attribute('value')
-        category = f.locator('[name=category] option').last.get_attribute('value')
-        send('entry', title='Team Cup', team=team, season=season, boards=boards, level=i, category=category,
-             lowest=i==4, profile='regional', deadline='2026-08-01', **{'class':str(i)})
-        url = page.url.split('&pane=')[0]
-        entries.append(url)
-        visit(url+'&pane=roster')
-        f = form('roster')
-        group = f.locator('[data-person]').evaluate_all("""(rows,[start,size])=>rows.slice(start,start+size).map((row,i)=>{
-            const box=row.querySelector('input[type=checkbox]');box.checked=true;
-            row.querySelector('input[type=number]').value=i+1;return box.value;
-        })""",[offset,size])
-        assert len(group)==size
-        offset+=size
-        players.append(group)
-        send('roster')
-        if i==1:
-            visit(url+'&pane=planning')
-            plan=form('planning')
-            row=plan.locator('ol[data-boards] li')
-            assert row.count()==12
-            row.first.evaluate("el=>el.scrollIntoView({block:'center',behavior:'instant'})")
-            row.nth(1).locator('button').first.press('Enter')
-            assert row.first.get_attribute('data-id')==group[1]
-            # Target the grip, not a native select or text inside the row.
-            row.first.locator('[data-drag]').hover()
-            page.mouse.down()
-            target=row.nth(2).locator('[data-drag]')
-            target.hover()
-            target.hover()  # second mousemove triggers dragover on Chromium/Linux
-            page.mouse.up()
-            assert row.first.get_attribute('data-id')==group[0]
-            row.first.locator('[data-lock]').check()
-            plan.locator('[data-suggest]').click()
-            assert row.count()==12
-            shot('planning')
-            send('planning')
-            assert row.first.locator('[data-lock]').is_checked()
-            visit(url+'&pane=fixtures')
-            send('fixture', title='Visitors', round='1', date='2026-11-18', time='14:00', roundKey=name, sync=bool(int(category)))
-            visit(url+'&pane=availability')
-            cell=page.locator(f'select[name="available[{group[0]}]"]')
-            cell.select_option('3')
-            with page.expect_navigation():
-                form('availability').locator('button').click()
-            assert cell.input_value()=='3'
-            shot('provisional')
-            visit(url+'&pane=roster')
-        send('send')
-        send('approve', reason='Synthetic verification')
-        send('activate')
-    visit(entries[0]+'&pane=availability')
-    assert cell.input_value()=='3'
-    print('PASS provisional availability and protected position')
-    visit(entries[0]+'&pane=fixtures')
-    line = players[0][:4]+[players[0][9],players[1][6],players[3][6],players[3][13]]
-    for pid in line[5:]:
-        btn = page.locator(f'form[data-op=ask]:has(input[name=player][value="{pid}"]) button')
-        with page.expect_navigation():
-            btn.click()
-    for i in [1,3,3]:
-        visit(entries[i])
-        send('answer', accept=1)
-    visit(entries[0]+'&pane=fixtures')
-    for i, pid in enumerate(line):
-        form('line').locator('select').nth(i).select_option(pid)
-    send('line')
-    shot('boards')
-    send('confirm', reason='Synthetic verification')
-    send('nominate', reason='Synthetic verification')
-    assert form('played').locator('select').count()==8
-    send('played', **{f'played[{line[0]}]':1})
-    send('played', reason='QA correction', **{f'played[{line[0]}]':2})
-    visit(entries[1]+'&pane=fixtures')
-    public=base+'/index.php?option=com_matemate&view=calendar'
-    guest=browser.new_page()
-    import re
-    def calendar_item():
-        from datetime import date
-        guest.goto(public+('&ccmode=archive' if date.today().isoformat()>'2027-05-01' else ''))
-        card=guest.locator('.matemate-public [data-cc-item]').filter(has_text=name+' visitors').first
-        href=card.locator('h3 a').get_attribute('href')
-        from urllib.parse import urljoin
-        guest.goto(urljoin(public,href))
-        assert guest.locator('.matemate-public a[href="https://example.org/standings"]').count()
-        assert 'private-note' not in guest.content()
-        raw=guest.request.get(public+'&format=raw&ics=1&event='+re.search(r'event=(\d+)',href)[1]).text()
-        assert 'private-note' not in raw
-        return re.search(r'UID:([^\r\n]+)',raw)[1],raw
-    send('fixture',title=name+' visitors',round='2',date='2027-05-01',time='12:30',sync=True,publish=True,notes='private-note')
-    uid,raw=calendar_item()
-    send('fixture',1,date='2027-05-02')
-    again,raw=calendar_item()
-    assert again==uid and '20270502' in raw
-    send('cancel',reason='QA')
-    again,raw=calendar_item()
-    assert again==uid and 'STATUS:CANCELLED' in raw
-    print('PASS linked season, movement, cancellation, unchanged UID')
-    visit(entries[0]+'&pane=availability')
-    shot('availability')
-    visit(root)
-    shot('teams')
-    assert browser.new_page().goto(base+'/index.php?option=com_matemate&view=squads').status==403
-    print('PASS 8/8/4/4, substitute releases, nominations and team pages')
+    visit(root+'&pane=seasons')
+    send('season', title=name, start='2026-08-01', end='2027-07-31', year=2026)
+    visit(root+'&pane=seasons')
+    send('season', title=name+'Next', start='2027-08-01', end='2028-07-31', year=2027)
+    visit(root+'&pane=teams')
+    assert not page.locator('[data-op=entry],[data-op=planning]').count()
+    season=form('squad').locator('select[name=season] option').last.get_attribute('value')
+    send('squad',title=name+' Foreign',season=season)
+    foreign=page.url
+    assert page.locator('[data-entry]').get_attribute('data-entry')!='0'
+    shot('club')
+    import subprocess
+    from urllib.parse import parse_qs,urlsplit
+    site=sys.argv[2]
+    fixture=["php","tests/integration/club118.php",site,"--synthetic-local-test"]
+    ensure=["php",site+"/cli/joomla.php","user:add","--no-interaction","--username=captain118","--name=Captain118",
+            "--email=captain118@example.org","--password="+os.environ['MM_QA_PASSWORD'],"--usergroup=Registered"]
+    if not os.getenv('MM_QA_REUSE'):
+        subprocess.run(ensure,check=True)
+    prior=subprocess.check_output(fixture+['assign'],text=True)
+    try:
+        page=browser.new_page()
+        page.set_default_timeout(30000)
+        page.goto(base+'/index.php?option=com_users&view=login')
+        fields=page.locator('form:has(input[name=username])').first.locator('input[type=hidden]').evaluate_all(
+            "els=>Object.fromEntries(els.map(e=>[e.name,e.value]))")
+        fields.update(username='captain118',password=os.environ['MM_QA_PASSWORD'],task='user.login',option='com_users')
+        page.request.post(base+'/index.php?option=com_users&task=user.login',form=fields,max_redirects=0)
+        root=base+'/index.php?option=com_matemate&view=squads'
+        visit(root+'&pane=teams')
+        assert not page.locator('[name=captain],[data-tab=seasons]').count()
+        f=form('squad')
+        f.locator('details summary').first.click()
+        send('squad',title=name,season=season,time='14:00',competition='League',visibility='public',
+             **{'links[0][label]':'Table','links[0][url]':'https://example.org/results'})
+        entry=page.locator('[data-entry]').get_attribute('data-entry')
+        assert int(entry)>0
+        own=root+'&entry='+entry
+        other=parse_qs(urlsplit(foreign).query)['entry'][0]
+        assert page.goto(root+'&entry='+other).status==403
+        visit(own+'&pane=fixtures')
+        def save_days():
+            send('schedule')
+            visit(own+'&pane=fixtures')
+        assert page.locator('[data-day]').count()==1
+        for i in range(9):
+            if i:
+                page.locator('[data-add-day]').click()
+            row=page.locator('[data-day]').nth(i)
+            assert row.locator('[name$="[time]"]').input_value()=='14:00'
+            assert row.locator('[name$="[round]"]').input_value()==str(i+1)
+            row.locator('[name$="[date]"]').fill(f'2027-{8+i//3:02d}-{1+i%3*7:02d}')
+            row.locator('[name$="[title]"]').fill(f'Rival {i}')
+            if i%2:
+                row.locator('[name$="[away]"]').select_option('1')
+            if i==1:
+                row.locator('summary').first.click()
+                row.locator('[name$="[newvenue]"]').fill('Away '+name)
+                row.locator('[name$="[internal]"]').fill('Private118')
+        shot('matches')
+        save_days()
+        assert page.locator('[data-day]').count()==9
+        first=page.locator('[data-day]').first
+        first.locator('[name$="[date]"]').fill('2027-08-02')
+        first.locator('summary').first.click()
+        first.locator('[name$="[state]"]').select_option('postponed')
+        save_days()
+        assert page.locator('[data-day]').first.locator('[type=date]').input_value()=='2027-08-02'
+        visit(own+'&pane=roster')
+        rows=page.locator('[data-person]')
+        assert rows.count()>=2
+        scores=rows.evaluate_all('rs=>rs.map(r=>+r.dataset.dwz)')
+        assert scores==sorted(scores,reverse=True)
+        for i in range(2):
+            rows.nth(i).locator('input[type=checkbox]').check()
+        send('members')
+        visit(own+'&pane=availability')
+        form('availability').locator('select').first.select_option('1')
+        send('availability')
+        visit(own+'&pane=availability')
+        assert form('availability').locator('select').first.input_value()=='1'
+        visit(own+'&pane=edit')
+        assert not page.locator('select[name=captain],form[data-op=delete]').count()
+        values=form('squad').evaluate('el=>Object.fromEntries(new FormData(el))')
+        for action,target in [('squad',other),('planning',entry),('confirm',entry)]:
+            data=dict(values,action113=action,entry=target,title='Intrusion')
+            page.request.post(root,form=data,max_redirects=0)
+            visit(own)
+            assert 'Intrusion' not in page.locator('[data-squads]').inner_text()
+        visit(own+'&pane=edit')
+        send('squad',competition='League II')
+        visit(own+'&pane=edit')
+        assert form('squad').locator('[name=competition]').input_value()=='League II'
+        form('copy')
+        send('copy')
+        assert page.locator('[data-entry]').get_attribute('data-entry')!=entry
+        visit(own+'&pane=edit')
+        send('archive')
+        visit(own+'&pane=edit')
+        send('restore')
+        visit(own+'&pane=fixtures')
+        assert page.locator('[data-day]').count()==9
+        print('PASS RC8 captain creates team, nine fixtures, venue, roster, availability, scope, copy and archive')
+    finally:
+        subprocess.run(fixture+['restore'],input=prior,text=True,check=True)

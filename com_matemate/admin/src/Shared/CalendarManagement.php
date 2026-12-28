@@ -16,7 +16,7 @@ trait CalendarManagement
         $e=$id?(self::rows()[$id]??[]):['youth'=>(bool)$post->getInt('youth')];
         self::check(($id?($e && self::editable($e)):self::can('H04',$e)) && self::can('H15',$e));
         $key=$post->getString('source');
-        self::check(isset(self::sources()[$key]));
+        self::check(isset(self::sources($e['source_key']??'')[$key]));
         [$kind,$ref]=explode(':',$key);
         $data=self::projection(['source_key'=>$key]);
         self::check($data!==null);
@@ -51,23 +51,30 @@ trait CalendarManagement
 
     private static function calendarDiagnosis(array $e,?array $live,array $menus,array $sections,string $kind): string
     {
-        $info=[];
+        $reason='';
         if (!$live) {
             [$entity,$ref]=explode(':',$e['source_key']);
             $table=$entity==='series'?'series':'tournaments';
             $right=$entity==='series'?'G01':'C01';
             $allowed=Rights::allows(Factory::getApplication()->getIdentity(),$right,[$entity=>(int)$ref]);
             $exists=$allowed && S::db()->setQuery("SELECT id FROM #__matemate_$table WHERE id=".(int)$ref)->loadResult();
-            $info[]=self::tr($exists?'not_published':'unavailable');
-        } elseif (!$live['parts']) $info[]=self::tr('no_date');
-        $info[]=self::tr($e['visibility']);
-        if (!$live || !$live['parts'] || $e['visibility']==='draft') return implode(' · ',$info);
-        foreach ($menus as [$name,$params,$teams]) {
+            $reason=self::tr($exists?'not_published':'unavailable');
+        } elseif (!$live['parts']) $reason=self::tr('no_date');
+        elseif (!empty($e['youth']) && $e['visibility']==='public' && !empty(Rights::youth()['private'])) $reason=self::tr('private_youth');
+        elseif ($e['visibility']==='draft') $reason=self::tr('draft');
+        $html='<details><summary>'.self::tr('general_visibility').' · '.self::tr($e['visibility']).' · '.self::tr($e['status'])
+            .' · '.sprintf(self::tr('day_count'),count($live['parts']??[])).'</summary><table><caption>'.self::tr('menu_check').'</caption><tbody>';
+        $line=static fn($name,$why)=>'<tr><th scope="row">'.S::h($name).'</th><td>'.($why?self::tr('excluded_view').' · '.S::h($why):self::tr('matched')).'</td></tr>';
+        $html.=$line(self::tr('general_calendar'),$reason);
+        foreach ($menus as [$name,$params,$teams,$seasons]) {
+            $why=$reason;
             $sources=array_filter((array)$params->get('cc_sources',[]));
-            if (($sources && !in_array($kind,$sources,true)) || ($teams!==null && !isset($teams[$e['source_key']]))
-                || !self::matchesMenu($params,$e['categories'],$sections)) $info[]=self::tr('excluded').' '.$name;
+            if (!$why && $sources && !in_array($kind,$sources,true)) $why=self::tr('wrong_source');
+            if (!$why && $teams!==null && !isset($teams[$e['source_key']])) $why=self::tr('wrong_squad');
+            if (!$why && $seasons!==null && !isset($seasons[$e['source_key']])) $why=self::tr('wrong_season');
+            $html.=$line($name,$why?:self::menuMismatch($params,$e['categories'],$sections));
         }
-        return implode(' · ',$info);
+        return $html.'</tbody></table></details>';
     }
 
     private static function calendarIndex(object $input,array $rows,string $base): string
@@ -81,7 +88,7 @@ trait CalendarManagement
         $settings=[
             'period'=>self::labels($tabs),'category'=>array_column($categories,'title','id'),
             'sources'=>self::labels(['manual','external','tournament','series','match']),
-            'visibility'=>self::labels(['public','groups','draft']),'status'=>self::labels(self::STATES),
+            'visibility'=>self::labels(['public','groups','draft','registered','team']),'status'=>self::labels(self::STATES),
             'month'=>array_combine(range(1,12),range(1,12)),'limit'=>[20=>20,50=>50,100=>100],
         ];
         $size=$input->getInt('limit',20);
@@ -108,7 +115,7 @@ trait CalendarManagement
                 .") AND link LIKE 'index.php?option=com_matemate&view=calendar%'";
             foreach (S::db()->setQuery($sql)->loadAssocList() as $item) {
                 $params=new \Joomla\Registry\Registry($item['params']);
-                $menus[]=[$item['title'],$params,self::teamFilter($params)];
+                $menus[]=[$item['title'],$params,self::teamFilter($params,'team'),self::teamFilter($params,'season')];
             }
         }
         $found=[];
@@ -157,7 +164,7 @@ trait CalendarManagement
             $html.='<article data-cc-item><span>';
             if (!$match) $html.='<input form="mm-cc-bulk" aria-label="'.S::h($item['title']).'" type="checkbox" name="cc[selected]['.$id.']" value="'.(int)$e['revision'].'"> ';
             $html.='<strong>'.S::h($item['title']).'</strong>'.($item['archived']?' · '.self::tr('archive'):'').'</span><span>'.S::h($when).'</span>'
-                .'<span>'.S::h($label).' · '.self::tr($e['status']).'</span>';
+                .'<div>'.$label.'</div>';
             if ($match) {
                 $html.='<details><summary>'.self::tr('managed_match').'</summary>'
                     .(self::can('H15',$e) && ($e['visibility']==='draft' || self::can('H06',$e))

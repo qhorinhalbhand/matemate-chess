@@ -1,6 +1,14 @@
 # MateMate Chess · Abnahmekriterien für 1.1.0
 
-## 1.1.0-rc.7 · Funktioneller Abschluss
+## 1.1.0-rc.8 · Vereinsmannschaften und Terminplanung
+
+[Meine Mannschaften](mannschaften118.md) ermöglicht die Erfassung eines Saisonspielplans direkt im Frontend. Der [Vereinskalender](kalender118.md) trennt den allgemeinen Kalender von gefilterten Joomla-Menüs und blättert standardmäßig nach zwölf Terminen. Die [Planungshilfe](spielplan118.md) unterstützt Runden über Mitternacht.
+
+[Installation](updates.md) · [Praktische Prüfung](abnahme-118.md) · [Prüfprotokoll](tests-1.1.0-rc.8.md) · [Rechte](rechte110.md). Ausschließlich Vorabversion. Produktiv bleibt 1.0.7.
+
+Die Vereinsorganisation ersetzt in 1.1.0 den erweiterten Ligabetrieb. Verbandsmeldungen, NRW-Ranglisten, Kaderregeln, Nominierungen, Einsatzprüfung und interne Freigaben sind deaktiviert. Code und historische Daten bleiben erhalten. Die Reaktivierung hat keinen verbindlichen Meilenstein. Mannschaftsturniere als eigenes Turnierformat bleiben in der Planung. RC8 schließt die funktionale Entwicklung für 1.1.0 ab. RC9 kommt nur zur Stabilisierung und Abnahme infrage.
+
+## 1.1.0-rc.7 · Bisheriger Stand
 
 [Mitgliederkartei](mitgliederdaten117.md) mit zeitbezogener Spielberechtigung, [Kassenwart und P01–P17](rechte110.md), [Kalenderfilter, Farben und Quellenprüfung](kalender117.md) sowie überarbeitete Turniererstellung. [Abnahme](abnahme-117.md) und [Prüfprotokoll](tests-1.1.0-rc.7.md) gehören zu #94 und #108. Die praktische Freigabe steht aus. Produktiv bleibt 1.0.7.
 

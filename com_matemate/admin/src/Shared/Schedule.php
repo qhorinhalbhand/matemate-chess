@@ -5,13 +5,14 @@ use Joomla\CMS\Language\Text;
 
 \defined('_JEXEC') or die;
 
-/** Date and time strings are always local wall times. No browser or UTC conversion. */
+// Stored dates and starts are local wall times. Durations are elapsed minutes.
+require_once __DIR__.'/CalendarDates.php';
 require_once __DIR__.'/ScheduleLinks.php';
 
 final class Schedule
 {
     use ScheduleLinks;
-    public const LABELS = 'invalid badtime baddate limit stale locked phase confirm script mode single individual consecutive recurring partial add day sort date copy remove name note internal tentative extra reserve game tie armageddon third placement qualifier consolation winners losers grand reset planned conditional after cancelled private event kind time end state done started drawn next before proposal apply cancel move fill wizard start until max duration calculate pause lunch resume repeat daily weekly fortnight monthly ordinal days weeks interval generate shift delta minutes all change export locale required omitted playoff duel leg stage capacity merge replace keep daycount combine suggest risk';
+    public const LABELS = 'invalid badtime baddate limit stale locked phase confirm script mode single individual consecutive recurring partial add day sort date copy remove name note internal tentative extra reserve game tie armageddon third placement qualifier consolation winners losers grand reset planned conditional after cancelled private event kind time end state done started drawn next before proposal apply cancel move fill wizard start until max duration calculate pause lunch resume repeat daily weekly fortnight monthly ordinal days weeks interval generate shift delta minutes all change export locale required omitted playoff duel leg stage capacity merge replace keep daycount combine suggest risk split tomorrow nextday estimate badzone overlap shortwindow shortplan baddates badbreak nodate endlimit monthstep daystep weekstep';
 
     private static function check(bool $valid, string $key='invalid'): void
     {
@@ -47,6 +48,30 @@ final class Schedule
         return $value;
     }
 
+    /** A local start without a UTC offset must identify exactly one instant. */
+    private static function start(string $date,string $time): \DateTimeImmutable
+    {
+        $zone=CalendarDates::zone();
+        $wall="$date $time";
+        $dt=new \DateTimeImmutable($wall,$zone);
+        self::check($dt->format('Y-m-d H:i')===$wall,'badzone');
+        $ts=$dt->getTimestamp();
+        foreach ($zone->getTransitions($ts-86400,$ts+86400)?:[] as $transition) {
+            $other=$ts+$dt->getOffset()-$transition['offset'];
+            self::check($other===$ts || $dt->setTimestamp($other)->format('Y-m-d H:i')!==$wall,'badzone');
+        }
+        return $dt;
+    }
+
+    public static function roundEnd(array $day,int $i,?string $zone=null): ?\DateTimeImmutable
+    {
+        $duration=$day['durations'][$i]??null;
+        $time=$day['times'][$i]??'';
+        if (!$duration || !$time || !$day['date']) return null;
+        $start=new \DateTimeImmutable($day['date'].' '.$time,$zone ? new \DateTimeZone($zone) : CalendarDates::zone());
+        return $start->setTimestamp($start->getTimestamp()+60*$duration);
+    }
+
     public static function store(string $start, string $json, ?object $t): array
     {
         $input=json_decode($json,true,16);
@@ -56,6 +81,7 @@ final class Schedule
         $counts=$times=[];
         $previous='';
         $total=0;
+        $busyUntil=null;
         $used=[];
         foreach ($days as $index=>$day) {
             $date=$day['date']??null;
@@ -71,15 +97,26 @@ final class Schedule
             }
             $last='';
             $values=[];
-            foreach ($slots as $slot) {
+            $durations=$day['durations']??[];
+            self::check(is_array($durations) && array_is_list($durations) && (!$durations || count($durations)===count($slots)));
+            foreach ($slots as $i=>$slot) {
+                $duration=$durations[$i]??null;
+                self::check($duration===null || (is_int($duration) && $duration>=1 && $duration<=1440));
                 $time=self::time($slot);
                 if ($time!=='') {
                     self::check($time>$last,'badtime');
                     $last=$time;
+                    if ($date) {
+                        $begin=self::start($date,$time);
+                        self::check(!$busyUntil || $begin>=$busyUntil,'overlap');
+                        $busyUntil=self::roundEnd($day,$i);
+                        self::check(!$busyUntil || $busyUntil->format('Y')<=9999,'baddate');
+                    }
                 }
                 $values[]=$time ?: '-';
             }
             $meta=['uid'=>self::uid($day,$used)];
+            if (array_filter($durations)) $meta['durations']=$durations;
             if (!empty($day['capacity'])) {
                 self::check(is_int($day['capacity']) && $day['capacity']>0 && $day['capacity']<=255);
                 $meta['capacity']=$day['capacity'];
@@ -152,8 +189,8 @@ final class Schedule
         foreach ($projection??self::linked($t,self::states($t)) as $index=>$day) {
             $date=$day['date'];
             $entries=[];
-            foreach ($day['times'] as $time) {
-                if (++$n<=$target) $entries['r'.$n]=[$time,'',$roundName($n),'','planned'];
+            foreach ($day['times'] as $i=>$time) {
+                if (++$n<=$target) $entries['r'.$n]=[$time,self::roundEnd($day,$i,$zone),$roundName($n),'','planned'];
             }
             if (!$date) continue;
             foreach ($day['events']??[] as $i=>$event) {
@@ -171,7 +208,10 @@ final class Schedule
                 $lines[]='SEQUENCE:'.max(0,(int)strtotime(($t->modified??$t->created??'2000-01-01').' UTC')-946684800);
                 $lines[]='X-MATEMATE-DAY:'.$day['uid'];
                 $lines[]=$time ? 'DTSTART:'.$start->setTimezone($utc)->format('Ymd\THis\Z') : 'DTSTART;VALUE=DATE:'.str_replace('-','',$date);
-                if ($time && $end) $lines[]='DTEND:'.(new \DateTimeImmutable("$date $end",$tz))->setTimezone($utc)->format('Ymd\THis\Z');
+                if ($time && $end) {
+                    $finish=is_string($end) ? new \DateTimeImmutable("$date $end",$tz) : $end;
+                    $lines[]='DTEND:'.$finish->setTimezone($utc)->format('Ymd\THis\Z');
+                }
                 if (!$time) $name.=' · '.Text::_('COM_MATEMATE_DAYS_NO_TIME');
                 if ($state!=='planned') $name.=' · '.Text::_('COM_MATEMATE_CAL_'.strtoupper($state));
                 if (in_array($state,['cancelled','omitted'],true)) $lines[]='STATUS:CANCELLED';
@@ -218,7 +258,7 @@ final class Schedule
         $result=[];
         $n=0;
         foreach ($days as $day) {
-            foreach ($day['times'] as $time) $result[++$n]['start']=[$day['date'],$time];
+            foreach ($day['times'] as $i=>$time) $result[++$n]['start']=[$day['date'],$time,$day['durations'][$i]??null];
             foreach ($day['events']??[] as $event) {
                 if (!empty($event['round'])) $result[$event['round']]['events'][]=[$day['date'],$event];
             }

@@ -96,14 +96,14 @@ checkRole(count($events)===8,'Three tournaments and team fixture');
 $events=[$direct,$review,$other];
 $scope=compact('team','season');
 $captain=$users->loadUserByUsername('captain113');
-if ($stage==='race') {
+if (in_array($stage,['race','retry'],true)) {
     $count=0;
     foreach ($db->setQuery("SELECT payload FROM #__matemate_club_records WHERE kind='fixture'")->loadColumn() as $json) {
         $m=json_decode($json,true,32,JSON_THROW_ON_ERROR);
-        if ($m['entry']===$entry && $m['state']==='confirmed') $count++;
+        if ($m['entry']===$entry && ($m['available'][$player]??0)===3) $count++;
     }
-    checkRole($count===1,'Only one team can reserve the same player in a moved round');
-    echo "PASS: competing reservations and fresh retry".PHP_EOL;
+    checkRole($count===($stage==='race'?1:2),'Only one concurrent availability edit from the same revision may persist');
+    echo "PASS: competing availability updates and stale retry".PHP_EOL;
     exit;
 }
 if ($stage==='draft') checkRole(!Rights::teamAccess($captain),'Inactive captain draft');
@@ -111,7 +111,7 @@ if (in_array($stage,['revoke','revoked'],true)) {
     $id=(int)$captain->id;
     checkRole($id>0 && Rights::central(),'Expected active synthetic captain');
     $payload=json_decode($db->setQuery("SELECT payload FROM #__matemate_club_records WHERE id=$fixture")->loadResult(),true,32,JSON_THROW_ON_ERROR);
-    checkRole((int)($payload['available'][$player]??0)===1,'Only authorized availability persisted');
+    checkRole((int)($payload['available'][$player]??0)===3,'Only authorized availability persisted');
     if ($stage==='revoke') {
         checkRole(Rights::allows($captain,'O10',$scope),'Authorized before revocation');
         // Simulate an external directory sync without Joomla user save events or cache clearing.
@@ -134,12 +134,13 @@ $limited=$users->loadUserByUsername('review112');
 $youth=$users->loadUserByUsername('youth112');
 $editor=$users->loadUserByUsername('editor112');
 $sport=$users->loadUserByUsername('sport113');
-checkRole(Rights::allows($sport,'O15',$scope) && !Rights::allows($editor,'O15',$scope),'Separate season approval');
-checkRole(!Rights::allows($youth,'O15',$scope) && Rights::allows($youth,'O15',$scope+['area'=>1]),'Youth team boundary');
+checkRole(!Rights::allows($sport,'O15',$scope),'League approval disabled');
+checkRole(Rights::allows($sport,'O02',$scope) && !Rights::allows($editor,'O02',$scope),'Separate captain appointment');
+checkRole(!Rights::allows($youth,'O02',$scope) && Rights::allows($youth,'O02',$scope+['area'=>1]),'Youth team boundary');
 if ($stage==='active' && in_array(3,array_map('intval',$captain->getAuthorisedGroups()),true)) {
-    checkRole(!Rights::allows($captain,'O15',$scope) && Rights::allows($captain,'O19',$scope)
-        && !Rights::allows($captain,'O09',$scope) && !Rights::allows($captain,'O28',$scope)
-        && !Rights::allows($captain,'O19',['season'=>$season+1]+$scope),'Inherited captain scope, local change and exception');
+    checkRole(!Rights::allows($captain,'O15',$scope) && Rights::allows($captain,'O33',$scope)
+        && !Rights::allows($captain,'O09',$scope) && !Rights::allows($captain,'O31',$scope)
+        && !Rights::allows($captain,'O33',['season'=>$season+1]+$scope),'Inherited captain scope, local change and exception');
 }
 checkRole(!$director->authorise('matemate.run','com_matemate') && TournamentRules::canFrontendManage($director),'No second sport ACL');
 checkRole(Rights::allows($director,'E15',['tournament'=>$direct]) && Rights::allows($director,'E16',['tournament'=>$direct]),'Direct rating grant');

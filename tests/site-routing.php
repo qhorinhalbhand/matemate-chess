@@ -29,6 +29,14 @@ namespace {
     $segments=$router->build($q);$checks['player route roundtrip']=$router->parse($segments)===['view'=>'player','id'=>3]&&$segments===[];
     foreach([0,8] as $id){$q=$router->preprocess(['option'=>'com_matemate','view'=>'manage','id'=>$id]);$segments=$router->build($q);$checks['protected management route '.$id]=$router->parse($segments)===(['view'=>'manage']+($id?['id'=>$id]:[]))&&$segments===[];}
     $segments=['nonsense'];$checks['unknown route not silently consumed']=$router->parse($segments)===[]&&$segments===['nonsense'];
+    foreach ([17,18] as $menuId) $menu->items[]=(object)['id'=>$menuId,'type'=>'component','component'=>'com_matemate','query'=>['view'=>'calendar']];
+    $calendar=['option'=>'com_matemate','view'=>'calendar'];
+    $checks['internal calendar never adopts a filtered menu']=$router->preprocess($calendar)['Itemid']===1;
+    $checks['explicit calendar context survives']=$router->preprocess($calendar+['Itemid'=>18])['Itemid']===18;
+    $menu->items=array_reverse($menu->items);
+    $checks['menu order cannot change calendar context']=$router->preprocess($calendar)['Itemid']===1;
+    array_pop($menu->items);
+    $checks['no general calendar menu required']=!isset($router->preprocess($calendar)['Itemid']);
     $manifest=file_get_contents(__DIR__.'/../com_matemate/matemate.xml');
     $checks['manifest installs menu layout directory']=str_contains($manifest,'<folder>tmpl</folder>');
     $q=$router->preprocess(['option'=>'com_matemate','view'=>'series','id'=>11]);

@@ -42,3 +42,19 @@
     [data-squads] .mm-team-scroll table:not([data-picker]) td {min-width:9rem}
     [data-squads] .mm-team-scroll table:not([data-picker]) th {max-width:11rem}
 }
+
+[data-squads] {container-type:inline-size}
+[data-squads] .mm-tabs {display:flex;flex-wrap:wrap;gap:.45rem;margin-block:1rem}
+[data-squads] :is([data-day],[data-link],[data-person]) {display:grid;align-items:end;gap:.6rem;grid-template-columns:repeat(auto-fit,minmax(min(100%,11rem),1fr));padding-block:.65rem;border-bottom:1px solid var(--border-color,#8886)}
+[data-squads] [data-day] details {padding:.4rem;margin:0}
+[data-squads] [data-person][hidden] {display:none}
+[data-squads] [data-link] {grid-template-columns:1fr 1fr auto auto auto}
+[data-squads] [data-person] {align-items:center}
+[data-squads] .mm-team-scroll {padding:.25rem}
+@container (min-width:55rem) {
+ [data-squads] [data-day] {grid-template-columns:5rem 10rem 8rem minmax(9rem,1fr) 9rem minmax(10rem,1fr)}
+}
+@container (max-width:38rem) {
+ [data-squads] [data-link] {grid-template-columns:repeat(3,1fr)}
+ [data-squads] [data-link] label {grid-column:1/-1}
+}

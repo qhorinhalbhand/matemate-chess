@@ -5,6 +5,8 @@ namespace MateMate\Component\MateMate\Administrator\Shared;
 
 use Joomla\CMS\Language\Text;
 
+require_once __DIR__.'/CalendarDates.php';
+
 /** Venue-local time, independent of server and viewer time zones. */
 final class EventDetails
 {
@@ -35,12 +37,12 @@ final class EventDetails
         return (int)$raw;
     }
 
-    /** Local wall-clock arithmetic, like the calendar wizard. */
+    /** Registration lasts the specified elapsed minutes even across clock changes. */
     public static function start(object $t): ?\DateTimeImmutable
     {
         if (empty($t->event_time)) return null;
-        $date = new \DateTimeImmutable($t->event_date.' '.$t->event_time, new \DateTimeZone('UTC'));
-        return $date->modify('+'.(int)($t->registration_minutes ?? 0).' minutes');
+        $date = new \DateTimeImmutable($t->event_date.' '.$t->event_time, CalendarDates::zone());
+        return $date->setTimestamp($date->getTimestamp()+60*(int)($t->registration_minutes ?? 0));
     }
 
     public static function points(string $raw): float

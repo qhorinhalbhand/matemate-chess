@@ -56,7 +56,18 @@ trait CalendarListing
             sort($times);
             // A break ending before the final round is not the end of the event.
             if (!$times || $until<=end($times)) $until='';
-            $parts[]=['uid'=>'t'.(int)$t->id.'-'.$day['uid'],'start'=>$day['date'],'end'=>$day['date'],
+            $end=$day['date'];
+            $stamp=null;
+            foreach ($day['durations']??[] as $i=>$duration) {
+                if (!$duration || !isset($rounds[$i])) continue;
+                $finish=Schedule::roundEnd($day,$i);
+                if ($finish && $finish->getTimestamp()>=($stamp??D::local($end,$until?:end($times))->getTimestamp())) {
+                    $end=$finish->format('Y-m-d');
+                    $until=$finish->format('H:i');
+                    $stamp=$finish->getTimestamp();
+                }
+            }
+            $parts[]=['uid'=>'t'.(int)$t->id.'-'.$day['uid'],'start'=>$day['date'],'end'=>$end,'end_stamp'=>$stamp,
                 'time'=>$times[0]??'','until'=>$until,'label'=>$day['name']??'','note'=>implode("\n",array_filter($notes)),
                 'status'=>!empty($day['tentative'])?'tentative':'','snapshot'=>$t->venue_snapshot??'','place'=>$t->location??'',
                 'modified'=>max(0,(int)strtotime(($t->modified??$t->created??'2000-01-01').' UTC')-946684800)];
@@ -94,22 +105,22 @@ trait CalendarListing
         return $e;
     }
 
-    private static function matchesMenu(object $params,array $ids,array $sections): bool
+    private static function menuMismatch(object $params,array $ids,array $sections): string
     {
         $required=array_filter((array)$params->get('cc_sections',[]));
-        if (array_diff($required,array_intersect_key($sections,array_flip($ids)))) return false;
+        if (array_diff($required,array_intersect_key($sections,array_flip($ids)))) return self::tr('missing_group');
         foreach (array_keys(self::DEFAULTS) as $group) {
             $choice=array_filter((array)$params->get('cc_'.$group,[]));
-            if ($choice && !array_intersect($ids,$choice,array_keys($sections,$group,true))) return false;
+            if ($choice && !array_intersect($ids,$choice,array_keys($sections,$group,true))) return self::tr('wrong_'.$group);
         }
-        return D::matches($ids,array_filter((array)$params->get('cc_categories',[])),$sections);
+        return D::matches($ids,array_filter((array)$params->get('cc_categories',[])),$sections)?'':self::tr('old_categories');
     }
 
     /** Resolve immutable team/season UUIDs through season entries, including older links. */
-    private static function teamFilter(object $params): ?array
+    private static function teamFilter(object $params,string $only=""): ?array
     {
-        $teams=array_filter((array)$params->get('cc_squads',[]));
-        $seasons=array_filter((array)$params->get('cc_seasons',[]));
+        $teams=$only==='season'?[]:array_filter((array)$params->get('cc_squads',[]));
+        $seasons=$only==='team'?[]:array_filter((array)$params->get('cc_seasons',[]));
         if (!$teams && !$seasons) return null;
         $matches=[];
         $sql="SELECT f.id,t.uuid AS team_uuid,s.uuid AS season_uuid FROM #__matemate_club_records f
@@ -135,9 +146,9 @@ trait CalendarListing
             if (($event && $event!==$id) || !self::visible($row,$feed)) continue;
             $kind=$row['source_key']?explode(':',$row['source_key'])[0]:($row['external']?'external':'manual');
             if ($sources && !in_array($kind,$sources,true)) continue;
-            if ($fixtures!==null && !isset($fixtures[$row['source_key']])) continue;
+            if ($fixtures!==null && ($row['source_key']===null || !isset($fixtures[$row['source_key']]))) continue;
             $ids=$row['categories'];
-            if (!self::matchesMenu($params,$ids,$sections) || !D::matches($ids,$filters,$sections)) continue;
+            if (self::menuMismatch($params,$ids,$sections) || !D::matches($ids,$filters,$sections)) continue;
             $e=self::projection($row);
             if (!$e) continue;
             $names=[];
@@ -164,12 +175,47 @@ trait CalendarListing
                 $color=self::colour($p['color']??'')===($p['color']??'')?$p['color']:$fallback;
                 $results[$key]=['isPublic'=>$e['visibility']==='public']+compact('id','color','short','status','title','description','location','links','names','ids','kind')
                     +['revision'=>(int)$e['revision']+($p['modified']??0),'caption'=>self::tr($status),'origin'=>$e['origin']??'']
-                    +array_intersect_key($p,array_flip(['start','end','time','until','uid']))
-                    +array_intersect_key($e,array_flip(self::META));
+                    +array_intersect_key($p,array_flip(['start','end','time','until','uid','end_stamp']))
+                    +array_intersect_key($e,array_flip([...self::META,'unknownTime','unknownEnd']));
             }
         }
-        usort($results,fn($a,$b)=>[$a['start'],$a['time'],$a['title']]<=>[$b['start'],$b['time'],$b['title']]);
+        usort($results,fn($a,$b)=>[$a['start'],$a['time'],$a['title'],$a['id'],$a['uid']]<=>[$b['start'],$b['time'],$b['title'],$b['id'],$b['uid']]);
         return $results;
+    }
+
+    private static function pageSize(object $params,array $options): int
+    {
+        $menu=(string)$params->get('cc_page_size','');
+        $choice=$menu!==''?$menu:($options['page_size']??'12');
+        if ($choice==='all') return 0;
+        if ($choice==='custom') {
+            $number=(int)($menu!==''?$params->get('cc_custom_size',12):($options['custom_size']??12));
+            return $number>0 && $number<=10000?$number:12;
+        }
+        return in_array((string)$choice,['6','12','20','25','50','100'],true)?(int)$choice:12;
+    }
+
+    private static function paginate(array &$events,int $size,int $requested,array $query): string
+    {
+        $total=count($events);
+        if (!$size || $total<=$size) return '';
+        $last=(int)ceil($total/$size);
+        $page=min($last,max(1,$requested));
+        $offset=($page-1)*$size;
+        $events=array_slice($events,$offset,$size);
+        $link=fn($n,$label)=>$n===$page?'<span aria-current="page">'.$label.'</span>'
+            :'<a data-cc-page="'.$n.'" href="'.self::link(['ccpage'=>$n]+$query).'">'.$label.'</a>';
+        $html='<nav data-cc-pages aria-label="'.self::tr('page_size').'"><strong>'
+            .sprintf(self::tr('range'),$offset+1,$offset+count($events),$total).'</strong>';
+        if ($page>1) $html.=$link(1,self::tr('first')).$link($page-1,self::tr('previous_page'));
+        $prev=0;
+        foreach (array_unique([1,...range(max(1,$page-2),min($last,$page+2)),$last]) as $n) {
+            if ($n>$prev+1) $html.=' … ';
+            $html.=$link($n,$n);
+            $prev=$n;
+        }
+        if ($page<$last) $html.=$link($page+1,self::tr('next_page')).$link($last,self::tr('last'));
+        return $html.'</nav>';
     }
 
     private static function link(array $query=[]): string
@@ -199,7 +245,7 @@ trait CalendarListing
         $link=self::link($query);
         $days=D::local($e['start'])->diff(D::local($e['end']))->days;
         $date=DisplayDate::compact($e['start'],true);
-        $time=$e['time']?:self::tr('all_day');
+        $time=$e['time']?:self::tr(!empty($e['unknownTime'])?'time_open':'all_day');
         if ($e['until']) $time.='–'.$e['until'];
         if ($days===1 && $e['until']) $time.=' (+1)';
         elseif ($days) $date.=' '.self::tr('to').' '.DisplayDate::compact($e['end']);
@@ -208,7 +254,7 @@ trait CalendarListing
             .($e['status']==='confirmed'?'':'<b>'.S::h($e['caption']).'</b>');
         $html='<article class="mm-cc-row"'.self::attributes($e).(!empty($e['next'])?' data-cc-next':'').'>';
         if (!$details) return $html.'<a class="mm-cc-line" href="'.$link.'">'.$summary.'</a></article>';
-        $when=DisplayDate::full($e['start']).' '.($e['time']?:self::tr('all_day'));
+        $when=DisplayDate::full($e['start']).' '.($e['time']?:self::tr(!empty($e['unknownTime'])?'time_open':'all_day'));
         if ($days || $e['until']) $when.=' – '.($days?DisplayDate::full($e['end']).' ':'').$e['until'];
         if ($e['time']) $when.=self::tr('clock');
         if ($e['until']) {
@@ -273,16 +319,21 @@ trait CalendarListing
     {
         $app=Factory::getApplication();
         $input=$app->getInput();
-        $params=$module??$app->getParams();
+        // Only a matching calendar MenuItem owns calendar filters. A tournaments
+        // parent used to build a SEF route is not a calendar configuration.
+        $active=$app->getMenu()->getActive();
+        $params=$module??(($active->query['option']??'')==='com_matemate' && ($active->query['view']??'')==='calendar'
+            && (int)$active->id===$input->getInt('Itemid')?$active->getParams():new \Joomla\Registry\Registry());
         $opts=self::options();
         $now=new \DateTimeImmutable('now',D::zone());
         $archive=$opts['archive'] && $params->get('cc_archive',1);
         $event=$module?0:$input->getInt('event',0);
         $part=$event?$input->getCmd('part',''):'';
         $filterable=!$module && $params->get('cc_filters',1);
-        $filters=$feed && $filterable?$input->get('category',[],'array'):[];
+        $serverFilters=$filterable && !$event && ($feed || $input->getCmd('ccmode',$params->get('cc_view','list'))!=='month');
+        $filters=$serverFilters?$input->get('category',[],'array'):[];
         if (!is_array($filters) || array_filter($filters,fn($i)=>!is_scalar($i) || !ctype_digit((string)$i))) $filters=[-1];
-        $search=$feed && $filterable?trim($input->getString('q','')):'';
+        $search=$serverFilters?trim($input->getString('q','')):'';
         $events=self::events($params,$feed,$filters,$search,$event,$part);
         $current=fn($p)=>($p['end'].' '.($p['until']?:'23:59'))>=$now->format('Y-m-d H:i');
         if (!$archive || $module) $events=array_filter($events,$current);
@@ -326,9 +377,13 @@ trait CalendarListing
             $html.=self::monthGrid($month,$events,$now->format('Y-m-d'),(bool)$opts['feeds']);
         } else {
             if (!$event) $events=array_filter($events,fn($e)=>$current($e)===($mode==='list'));
-            if ($mode==='archive') $events=array_reverse($events);
+            $desc=$input->getCmd('ccsort',$mode==='archive'?'desc':'asc')==='desc';
+            if ($desc) $events=array_reverse($events);
+            $query=['ccmode'=>$mode,'ccsort'=>$desc?'desc':'asc','q'=>$search,'category'=>$filters];
+            $pages=$event?'':self::paginate($events,self::pageSize($params,$opts),$input->getInt('ccpage',1),$query);
+            if (!$event) $html.='<div data-cc-results aria-live="polite">';
             $month='';
-            if (!$event) $html.='<button type="button" data-cc-sort aria-pressed="'.($mode==='archive'?'true':'false').'">'.self::tr('sort').' ↕</button>';
+            if (!$event) $html.='<button type="button" data-cc-sort aria-pressed="'.($desc?'true':'false').'">'.self::tr('sort').' ↕</button>';
             $html.='<div data-cc-list>';
             foreach ($events as $e) {
                 if ($month!==substr($e['start'],0,7)) {
@@ -340,8 +395,10 @@ trait CalendarListing
             }
             $html.=($month?'</section>':'').'</div>';
             $html.='<p data-cc-empty'.($events?' hidden':'').'>'.self::tr('empty').'</p>';
+            if (!$event) $html.=$pages.'</div>';
         }
-        if ($opts['feeds'] && !$event) $html.='<label>'.self::tr('subscribe').' <input data-cc-feed readonly value="'.self::feedUrl().'"></label> <button type="button" data-cc-copy>'.self::tr('copy_link').'</button> <a data-cc-download href="'.self::feedUrl().'">ICS</a>';
+        $subscription=self::feedUrl(array_filter(['q'=>$search,'category'=>$filters],fn($value)=>$value!=='' && $value!==[]));
+        if ($opts['feeds'] && !$event) $html.='<label>'.self::tr('subscribe').' <input data-cc-feed readonly value="'.$subscription.'"></label> <button type="button" data-cc-copy>'.self::tr('copy_link').'</button> <a data-cc-download href="'.$subscription.'">ICS</a>';
         return $html.'</section>';
     }
 }

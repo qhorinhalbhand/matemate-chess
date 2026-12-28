@@ -77,7 +77,7 @@ final class ClubCalendar
             unset($row['payload']);
             $row['id']=(int)$row['id'];
             if ($cats) $data['color']=self::colour($data['color']??'',!empty($data['translate'])?$row['title']:'');
-            if ($cats && !empty($data['translate'])) $row['title']=self::tr($row['title']);
+            if ($cats && !empty($data['translate'])) $row['title']=self::tr($row['title']==='all' && $row['section']==='audience'?'all_ages':$row['title']);
             $rows[$row['id']]=$row+$data;
         }
         if ($cats) uasort($rows,static fn($a,$b)=>($a['position']??0)<=>($b['position']??0));
@@ -115,7 +115,7 @@ final class ClubCalendar
 
     private static function options(): array
     {
-        foreach (self::rows(true) as $row) if ($row['section']==='options') return $row+['feeds'=>1,'archive'=>1,'home'=>0];
+        foreach (self::rows(true) as $row) if ($row['section']==='options') return $row+['feeds'=>1,'archive'=>1,'home'=>0,'page_size'=>'12','custom_size'=>12];
         throw new \RuntimeException(self::tr('invalid'));
     }
 
@@ -151,7 +151,7 @@ final class ClubCalendar
     {
         $user=Factory::getApplication()->getIdentity();
         $ctx=['owner'=>$e['owner']??(int)$user->id,'draft'=>($e['visibility']??'draft')==='draft',
-              'public'=>($e['visibility']??'')==='public','internal'=>($e['visibility']??'')==='groups'];
+              'public'=>($e['visibility']??'')==='public','internal'=>in_array($e['visibility']??'',['groups','registered','team'],true)];
         if (!empty($e['youth'])) $ctx['area']=1;
         elseif (!empty($e['id'])) $ctx['calendar']=$e['id'];
         foreach (['team','season'] as $scope) if (!empty($e[$scope.'_id'])) $ctx[$scope]=(int)$e[$scope.'_id'];
@@ -170,13 +170,48 @@ final class ClubCalendar
         if (!empty($e['youth']) && method_exists(Rights::class,'youth') && !empty(Rights::youth()['private']) && $e['visibility']==='public') return false;
         if ($e['visibility']==='public') return self::can('H01',$e);
         $u=Factory::getApplication()->getIdentity();
+        if (in_array($e['visibility'],['registered','team'],true)) {
+            if ($feed || $u->guest || !empty($u->block) || !self::can('H02',$e)
+                || !preg_match('/^match:([1-9][0-9]*)$/D',$e['source_key']??'',$match)) return false;
+            return $e['visibility']==='registered' || self::matchMember((int)$match[1],(int)$u->id);
+        }
         return !$feed && !$u->guest && $e['visibility']==='groups' && self::can('H02',$e)
             && (bool)array_intersect($u->getAuthorisedGroups(),$e['groups']);
     }
 
+    /** Never infer membership from names, a captain title or an ambiguous profile link. */
+    private static function matchMember(int $fixture,int $uid): bool
+    {
+        if ($uid<1) return false;
+        $ids=$owners=[];
+        $db=S::db();
+        foreach ($db->setQuery("SELECT payload FROM #__matemate_club_records WHERE kind='account'")->loadColumn() as $raw) {
+            $link=json_decode($raw,true,32,JSON_THROW_ON_ERROR);
+            if (!empty($link['revoked'])) continue;
+            $owners[$link['player']][]=$link['user'];
+            if ($link['user']===$uid) $ids[]=$link['player'];
+        }
+        if (count($ids)!==1 || $owners[$ids[0]]!==[$uid]) return false;
+        $match=$db->setQuery("SELECT payload FROM #__matemate_club_records WHERE kind='fixture' AND id=$fixture")->loadResult();
+        $entry=(int)(json_decode($match?:'{}',true)['entry']??0);
+        $raw=$db->setQuery("SELECT payload FROM #__matemate_club_records WHERE kind='entry' AND id=$entry")->loadResult();
+        $row=json_decode($raw?:'{}',true,64,JSON_THROW_ON_ERROR);
+        return empty($row['archived']) && isset($row['roster'][$ids[0]]);
+    }
+
     private static function editable(array $e): bool
     {
+        // A tightened youth policy must still allow an authorised administrator
+        // or board member to withdraw an earlier public release.
+        if (!empty($e['youth']) && $e['visibility']==='public' && method_exists(Rights::class,'youth')
+            && !empty(Rights::youth()['private'])) return self::areaChange($e) && self::can('H03',$e);
         return self::can('H05',$e) && ($e['visibility']==='draft'?self::can('H03',$e):self::visible($e,false));
+    }
+
+    private static function areaChange(array $e): bool
+    {
+        return Rights::allows(Factory::getApplication()->getIdentity(),'H22',['areaChange'=>true])
+            && self::can('H22',$e) && self::can('H05',$e);
     }
 
     private static function clean(mixed $value,int $limit=190): string
@@ -347,6 +382,62 @@ final class ClubCalendar
         return $out;
     }
 
+    public static function fixtureCategories(int $teamCategory): array
+    {
+        $map=[];
+        foreach (S::db()->setQuery('SELECT id,section,title,payload FROM '.self::CATS.' ORDER BY id')->loadAssocList() as $row) {
+            $options=json_decode($row['payload'],true,32,JSON_THROW_ON_ERROR);
+            if (empty($options['disabled'])) $map[$row['section']][$row['title']]=(int)$row['id'];
+        }
+        $ids=[$map['kind']['match']??0,$map['level']['club']??0];
+        $team=array_search($teamCategory,$map['team']??[],true);
+        if ($team!==false) {
+            $ids[]=$teamCategory;
+            if (preg_match('/^u(10|12|14|16|18|20)$/iD',$team)) $ids[]=$map['audience']['youth']??0;
+        }
+        return array_values(array_filter($ids));
+    }
+
+    /**
+     * Called only by the authorised squad transaction. Rebuild the public fields from
+     * scratch so a previously linked manual event cannot leak old notes or contacts.
+     */
+    public static function projectFixture(int $matchId,int $calendarId,array $categories,array $data): int
+    {
+        $db=S::db();
+        $source='match:'.$matchId;
+        $row=$db->setQuery('SELECT * FROM '.self::TABLE.' WHERE source_key='.$db->quote($source).' FOR UPDATE')->loadObject();
+        self::check($matchId>0 && (!$calendarId || ($row && (int)$row->id===$calendarId)));
+        $old=$row?json_decode($row->payload,true,32,JSON_THROW_ON_ERROR):[];
+        $part=array_intersect_key($data,array_flip(['start','end','time','until']))+[
+            'uid'=>$old['parts'][0]['uid']??bin2hex(random_bytes(12)),'label'=>'','place'=>'','note'=>'','status'=>'','snapshot'=>''
+        ];
+        $start=D::local($part['start'],$part['time']);
+        if ($part['until']!=='') self::check(D::local($part['end'],$part['until'])>$start,'date');
+        self::check(in_array($data['visibility'],['public','draft','registered','team'],true)
+            && in_array($data['status'],self::STATES,true));
+        $e=['owner'=>$old['owner']??(int)Factory::getApplication()->getIdentity()->id,'groups'=>[],
+            'youth'=>$data['youth'],'visibility'=>$data['visibility'],'status'=>$data['status'],
+            'links'=>self::links($data['links']),'contact'=>'','template'=>0,'parts'=>[$part],'external'=>false,
+            'recurring'=>false,'season'=>$data['season'],'snapshot'=>$data['snapshot'],'location'=>$data['location'],
+            'room'=>$data['room'],'description'=>$data['description'],'color'=>self::customColour($data['color']),
+            'unknownTime'=>$part['time']==='','unknownEnd'=>$part['until']==='',
+            'short_title'=>$old['short_title']??'','categories'=>$categories]+array_fill_keys(self::META,'');
+        $title=self::clean($data['title'],400);
+        if (mb_strlen($title)>190) {
+            $e['parts'][0]['label']=mb_substr($title,190);
+            $title=mb_substr($title,0,190);
+        }
+        if ($row && $old===$e && $row->title===$title) return (int)$row->id;
+        $save=(object)['title'=>$title,'source_key'=>$source,'revision'=>1+(int)($row->revision??0),
+            'payload'=>json_encode($e,JSON_THROW_ON_ERROR)];
+        if ($row) {
+            $save->id=(int)$row->id;
+            $db->updateObject(self::TABLE,$save,'id',true);
+        } else $db->insertObject(self::TABLE,$save,'id');
+        return (int)$save->id;
+    }
+
     /** Called within the authorised match write transaction. Never accept the match id from calendar POST. */
     public static function syncMatch(int $matchId,int $calendarId,int $categoryId,array $data): int
     {
@@ -455,10 +546,16 @@ final class ClubCalendar
             self::check(self::can('H23') || self::can('H24'));
             if (self::can('H23')) $opts['feeds']=(int)!empty($data['feeds']);
             if (self::can('H24')) {
+                $size=(string)($data['page_size']??$opts['page_size']);
+                self::check(in_array($size,['6','12','20','25','50','100','all','custom'],true));
+                $number=filter_var($data['custom_size']??$opts['custom_size'],FILTER_VALIDATE_INT);
+                if ($size==='custom') self::check($number>0 && $number<=10000);
+                $opts['page_size']=$size;
+                $opts['custom_size']=$number>0 && $number<=10000?$number:12;
                 $opts['archive']=(int)!empty($data['archive']);
                 $opts['home']=(int)($data['home']??0);
             }
-            $row=(object)['id'=>$opts['id'],'payload'=>json_encode(array_intersect_key($opts,array_flip(['feeds','archive','home'])),JSON_THROW_ON_ERROR)];
+            $row=(object)['id'=>$opts['id'],'payload'=>json_encode(array_intersect_key($opts,array_flip(['feeds','archive','home','page_size','custom_size'])),JSON_THROW_ON_ERROR)];
             $db->updateObject(self::CATS,$row,'id');
             return;
         }
@@ -493,6 +590,15 @@ final class ClubCalendar
         $e=$old?:['owner'=>(int)Factory::getApplication()->getIdentity()->id,'youth'=>!empty($data['youth']),
             'visibility'=>'draft','groups'=>[],'links'=>[],'contact'=>'','template'=>0,'source_key'=>null,'snapshot'=>'','parts'=>[]];
         self::check($id || self::can('H04',$e));
+        if (isset($data['youth'])) self::check(in_array($data['youth'],[0,1,'0','1',false,true],true));
+        if ($id && isset($data['youth']) && !empty($data['youth'])!==(bool)$old['youth']) {
+            self::check(self::areaChange($old) && in_array($data['confirm_area']??null,[1,'1'],true),'confirm_area');
+            $e['youth']=!empty($data['youth']);
+            self::check(self::areaChange($e) && self::can('H04',$e));
+            self::check($old['visibility']==='draft' || self::can('H07',$old));
+            $e['area_history'][]=['from'=>(bool)$old['youth'],'to'=>$e['youth'],
+                'user'=>(int)Factory::getApplication()->getIdentity()->id,'utc'=>gmdate('c')];
+        }
         $e['title']=self::clean($data['title']??'');
         $color=self::customColour($data['color']??($old['color']??''));
         if ($color!=='' || isset($e['color'])) $e['color']=$color;
@@ -531,7 +637,7 @@ final class ClubCalendar
             $e['parts']=$live['parts'];
             foreach ($e['parts'] as &$part) {
                 foreach (['label','note','place'] as $name) $part[$name]=self::clean($part[$name],2000);
-                unset($part['modified']);
+                unset($part['modified'],$part['end_stamp']);
             }
             unset($part,$e['custom_title']);
             $source=$e['source_key']=null;

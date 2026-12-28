@@ -131,7 +131,7 @@ with sync_playwright() as pw:
     assignment.locator('select[name="team[]"]').select_option(str(team))
     assignment.locator('select[name="season[]"]').select_option(str(season))
     assignment.locator('[data-scope=omit] summary').click()
-    assignment.locator('select[name="omit[]"]').select_option("O28")
+    assignment.locator('select[name="omit[]"]').select_option("O31")
     submit(page, assignment)
     assign(page, "desk115", 7, desk)
     assign(page, "sport113", 3)
@@ -224,12 +224,12 @@ with sync_playwright() as pw:
     import urllib.request
     import time
     sport = login(browser, "sport113", False)
-    fixtures_url = squads.replace("pane=availability","pane=fixtures")
+    fixtures_url = squads
     def claim(client, index):
         client.goto(fixtures_url)
-        f = client.locator("form[data-op=confirm]").nth(index)
+        f = client.locator("form[data-op=availability]").nth(index)
         headers = {"Cookie": "; ".join(c["name"]+"="+c["value"] for c in client.context.cookies())}
-        return fields(f), headers
+        return {**fields(f), key: "3"}, headers
     a, b = claim(captain, 0), claim(sport, 1)
     def submit_claim(port, req):
         data, headers = req
@@ -244,8 +244,11 @@ with sync_playwright() as pw:
         with concurrent.futures.ThreadPoolExecutor(2) as executor:
             list(executor.map(submit_claim,[18080,18084],[a,b]))
         stage("race", *event_ids)
-        submit_claim(18080,claim(sport,0))
+        submit_claim(18080,b)  # Replaying stale data must still fail.
         stage("race", *event_ids)
+        submit_claim(18080,claim(sport,0))
+        submit_claim(18080,claim(sport,1))
+        stage("retry", *event_ids)
     finally:
         worker.terminate()
         worker.wait()
@@ -275,7 +278,9 @@ with sync_playwright() as pw:
     expect(youth.locator('input[name="settings[age_group]"]')).to_have_count(0)
     youth_form.locator('input[name="group_name"]').fill("U18 proposal")
     youth_form.locator('input[name="age_group"]').fill("18")
-    youth_form.locator('input[name="private"]').check()
+    youth_private = youth_form.locator('input[name="private"]')
+    original_private = youth_private.is_checked()
+    youth_private.check()
     submit(youth, youth_form)
     youth.goto(roles + "users")
     expect(youth.locator('select[name=subject]')).to_have_count(0)
@@ -305,6 +310,13 @@ with sync_playwright() as pw:
         for _ in range(2):
             lead.request.post(manage + str(event), form=data, max_redirects=0)
     stage("played", *event_ids)
+    # Restore the synthetic site's youth visibility before the public menu tests.
+    youth.goto(settings + "events")
+    expect(youth_private).to_be_checked()
+    youth_private.set_checked(original_private)
+    submit(youth, youth_form)
+    youth.goto(settings + "events")
+    assert youth_private.is_checked() == original_private
     page.goto(roles + "roles")
     restore = panel.locator("form:has(input[name=operation][value=restore])")
     restore.locator("input[name=confirm]").check()

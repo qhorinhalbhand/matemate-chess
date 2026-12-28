@@ -1,6 +1,14 @@
 # MateMate Chess
 
-## 1.1.0-rc.7 · Funktioneller Abschluss
+## 1.1.0-rc.8 · Vereinsmannschaften und Terminplanung
+
+[Meine Mannschaften](docs/mannschaften118.md) ermöglicht die Erfassung eines Saisonspielplans direkt im Frontend. Der [Vereinskalender](docs/kalender118.md) trennt den allgemeinen Kalender von gefilterten Joomla-Menüs und blättert standardmäßig nach zwölf Terminen. Die [Planungshilfe](docs/spielplan118.md) unterstützt Runden über Mitternacht.
+
+[Installation](docs/updates.md) · [Praktische Prüfung](docs/abnahme-118.md) · [Prüfprotokoll](docs/tests-1.1.0-rc.8.md) · [Rechte](docs/rechte110.md). Ausschließlich Vorabversion. Produktiv bleibt 1.0.7.
+
+Erweiterte Verbands- und Ligafunktionen sind zurückgestellt. Frühere Versionsbeschreibungen geben den damaligen Stand wieder. Die Daten bleiben gespeichert. Keine neue Tabelle erforderlich. Das Rechteprofil umfasst sieben weitere Kennungen O29 bis O35.
+
+## 1.1.0-rc.7 · Bisheriger Stand
 
 [Mitgliederkartei](docs/mitgliederdaten117.md) mit zeitbezogener Spielberechtigung, [Kassenwart und P01–P17](docs/rechte110.md), [Kalenderfilter, Farben und Quellenprüfung](docs/kalender117.md) sowie überarbeitete Turniererstellung. [Abnahme](docs/abnahme-117.md) und [Prüfprotokoll](docs/tests-1.1.0-rc.7.md) gehören zu #94 und #108. Die praktische Freigabe steht aus. Produktiv bleibt 1.0.7.
 

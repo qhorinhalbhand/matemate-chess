@@ -37,7 +37,11 @@ foreach ($rows['club_records'] as $record) {
     verify(!empty($m['calendar']) && isset($m['sheet'][$m['line'][6]]['check']['used']),'Calendar and counters');
     $found=true;
 }
-verify($found,'Nominated fixture in backup');
+$fixtures=array_filter($rows['club_records'],static fn($r)=>$r['kind']==='fixture');
+verify(count($fixtures)>=9,'Nine organisational fixtures in backup');
+verify(!in_array('Intrusion',array_column($rows['club_records'],'title'),true),'Foreign team protected');
+verify(!empty(array_filter($fixtures,static fn($r)=>!empty(json_decode($r['payload'],true)['calendar']))),'Calendar references');
+
 Archive::checkpoint($db);
 $copy=Archive::inspect($db,Archive::load($db,array_key_first(Archive::history($db))));
 $db->setQuery("UPDATE #__matemate_club_records SET title='QA113 changed' WHERE kind='fixture'")->execute();

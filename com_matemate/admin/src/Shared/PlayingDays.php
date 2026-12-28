@@ -161,7 +161,7 @@ final class PlayingDays
                 if ($rounds=Rotation::whistRounds($n)) $whist[$n]=$rounds;
             }
         }
-        $data=['labels'=>$labels,'whist'=>$whist,'qual'=>$settings['qual']??null,'double'=>$settings['double']??'','format'=>$t->format??'','actual'=>$plan['actual']??0,'players'=>$plan['entries']??0,
+        $data=['zone'=>CalendarDates::zone()->getName(),'labels'=>$labels,'whist'=>$whist,'qual'=>$settings['qual']??null,'double'=>$settings['double']??'','format'=>$t->format??'','actual'=>$plan['actual']??0,'players'=>$plan['entries']??0,
             'rules'=>$settings,'shortened'=>!empty(json_decode($t->rotation_config??'{}',true)['shortened']),
             'states'=>Schedule::states($t),'revision'=>$t ? Schedule::revision($t) : null];
         $escape=static fn($value)=>MateMateService::h(json_encode($value,JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE));
@@ -210,13 +210,15 @@ final class PlayingDays
             $entries=[];
             $date=$day['date'];
             $last=min($first+count($day['times'])-1,$target);
-            foreach ($day['times'] as $time) {
+            foreach ($day['times'] as $i=>$time) {
                 $n=$first++;
                 if ($n>$target && !$management) continue;
                 $text=$n>$target ? Text::_('COM_MATEMATE_DAYS_UNUSED') : $roundName($n);
                 if (isset($states[$n])) $text.=' · '.$label($states[$n]);
                 if ($n===$next && $t->status==='active') $text='<strong>'.$text.' · '.$label('next').'</strong>';
-                $entries[]=[$time,$text,'','r'.$n];
+                $end=Schedule::roundEnd($day,$i);
+                $finish=$end ? $end->format($end->format('Y-m-d')===$date?'H:i':'d.m.Y H:i') : '';
+                $entries[]=[$time,$text,$finish,'r'.$n];
             }
             foreach ($day['events']??[] as $event) {
                 if ($event['internal'] && !$management) continue;
@@ -265,7 +267,7 @@ final class PlayingDays
         if (!$management && $days && !empty($t->id) && class_exists(\Joomla\CMS\Factory::class)) {
             $app=\Joomla\CMS\Factory::getApplication();
             if (method_exists($app,'get')) {
-                $ics=Schedule::calendar($t,$target,$roundName,(string)$app->get('offset','UTC'),$days);
+                $ics=Schedule::calendar($t,$target,$roundName,CalendarDates::zone()->getName(),$days);
                 if ($ics!=='' && method_exists($app,'getDocument')) {
                     $assets=$app->getDocument()->getWebAssetManager();
                     if (!$assets->assetExists('script','com_matemate.schedule')) $assets->registerScript('com_matemate.schedule','com_matemate/schedule.js',['version'=>'auto'],['defer'=>true]);

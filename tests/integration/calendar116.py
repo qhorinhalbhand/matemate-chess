@@ -117,12 +117,14 @@ with sync_playwright() as pw:
     search = main.locator("[data-cc-search]")
     search.fill(marker)
     cards = main.locator("[data-cc-item]:visible")
+    expect(main.locator('[data-cc-results][aria-busy]')).to_have_count(0)
     # Once January 2027 is past, use the very same fixtures in the archive.
     listing = site
     if cards.filter(has_text="PSV I").count() < 2 or cards.count() < 8:
         listing = site + "&ccmode=archive"
         guest.goto(listing)
         search.fill(marker)
+        expect(main.locator('[data-cc-results][aria-busy]')).to_have_count(0)
     expect(cards.first).to_be_visible()
     print("list height of first 8", cards.evaluate_all("a=>a[7].getBoundingClientRect().bottom-a[0].getBoundingClientRect().top"))
     main.scroll_into_view_if_needed()
@@ -162,6 +164,7 @@ with sync_playwright() as pw:
     guest.set_viewport_size({"width": 1440, "height": 900})
     guest.goto(listing)
     search.fill(marker)
+    expect(main.locator('[data-cc-results][aria-busy]')).to_have_count(0)
     first = cards.filter(has_text="Bus 42").first
     first.locator("summary").click()
     expect(first).to_contain_text("Nordtor")
@@ -172,6 +175,7 @@ with sync_playwright() as pw:
         pick = main.locator(f'[data-cc-group="{groups[i]}"]').nth(index)
         pick.locator("xpath=ancestor::details[1]/summary").click()
         pick.check()
+    expect(main.locator('[data-cc-results][aria-busy]')).to_have_count(0)
     assert all("Vereinsabend" in item for item in cards.all_text_contents())
     if not cards.count():
         # A match may have finished while the club evening is still on the same day.

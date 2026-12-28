@@ -64,6 +64,21 @@ with sync_playwright() as pw:
     assert '10 · ' in form.locator('[data-schedule] output').inner_text()
     form.locator('select[name=format]').select_option('single_swiss')
     assert expected.is_disabled() and form.locator('[name=round_days]').input_value() == dates
+    # RC8 operator case in the installed component with the actual Atum assets.
+    import json
+    form.locator('[name=event_date]').fill('2027-01-08')
+    plan = lambda key: form.locator(f'[data-cal="{key}"]').first
+    plan('mode').select_option('recurring')
+    plan('repeat').select_option('ordinal')
+    for key, value in {'start':'2027-01-08','until':'2027-07-30','roundsTotal':'6','max':'1',
+                       'timeFirst':'19:15','duration':'300','pause':'0'}.items():
+        plan(key).fill(value)
+    assert '00:15' in form.locator('.mm-round-end').inner_text()
+    plan('generate').click()
+    plan('apply').click()
+    proposed = json.loads(form.locator('[name=round_days]').input_value())['days']
+    assert [day['date'] for day in proposed] == ['2027-' + d for d in ('01-08','02-12','03-12','04-09','05-14','06-11')]
+    assert all(day['times']==['19:15'] and day['durations']==[300] for day in proposed)
     form.locator('details:has(input[name=expected_entries])').evaluate('el => {el.open = false}')
     for kind, count in (("rapid",9),("classic",7),("blitz",5),("960",1),("opening",7)):
         page.locator('select[name=discipline]').first.select_option(kind)
@@ -89,7 +104,6 @@ with sync_playwright() as pw:
     if not roadmap.evaluate("element=>element.open"):
         roadmap.locator("summary").click()
     roadmap.locator("li").first.wait_for(state="visible")
-    import json
     from pathlib import Path
     version = json.loads((Path(__file__).resolve().parents[2]/'com_matemate/release.json').read_text())['version']
     assert version+(' Release Candidate' if '-rc.' in version else ' Stable') in roadmap.inner_text(), roadmap.inner_text()

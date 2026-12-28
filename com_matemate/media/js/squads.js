@@ -204,3 +204,83 @@ for (const root of document.querySelectorAll('[data-squads]')) {
     plan.closest('form').addEventListener('submit',()=>{ dirty=false; });
     render();
 }
+
+for (const root of document.querySelectorAll('[data-squads]')) {
+    const filters = root.querySelector('[data-filters]');
+    if (filters) {
+        const update = () => {
+            const values = [...filters.querySelectorAll('select')].map(s=>s.value);
+            for (const row of root.querySelectorAll('[data-team-row]'))
+                row.hidden = row.dataset.teamRow.split(',').some((v,i)=>values[i]!=='0' && values[i]!==v);
+        };
+        filters.addEventListener('change',update);
+        update();
+    }
+    const people = root.querySelector('[data-people]');
+    if (people) {
+        const query = root.querySelector('[data-name-query]');
+        const inactive = root.querySelector('[data-show-inactive]');
+        const filter = () => {
+            const words = query.value.toLocaleLowerCase().trim().split(/\s+/);
+            for (const p of people.children)
+                p.hidden = (p.hasAttribute('data-inactive') && !inactive.checked && !p.querySelector('input').checked)
+                    || !words.every(w=>p.dataset.person.toLocaleLowerCase().includes(w));
+        };
+        query.addEventListener('input',filter);
+        inactive?.addEventListener('change',filter);
+        root.querySelector('[data-order]').addEventListener('change',event=>{
+            const alpha = event.target.selectedIndex;
+            people.append(...[...people.children].sort((a,b)=>
+                (alpha?0:b.dataset.dwz-a.dataset.dwz)||a.dataset.person.localeCompare(b.dataset.person)));
+        });
+        people.closest('form').addEventListener('formdata',e=>{
+            for (const p of people.children) if (!p.querySelector('input').checked)
+                for (const f of p.querySelectorAll('select,input[type=number]')) e.formData.delete(f.name);
+        });
+    }
+    const days = root.querySelector('[data-days]');
+    function addDay(source) {
+        const row = (source || root.querySelector('[data-day-template]').content.firstElementChild).cloneNode(true);
+        const round = Math.max(0,...[...days.querySelectorAll('[name$="[round]"]')].map(el=>Number(el.value)))+1;
+        for (const f of row.querySelectorAll('[name]')) {
+            if (source && f.tagName==='SELECT') f.value=source.querySelector('[name="'+f.name+'"]').value;
+            f.name=f.name.replace(/^matches\[\d+\]/,'matches['+days.children.length+']');
+            if (f.name.endsWith('[id]')) f.value='0';
+            if (f.name.endsWith('[round]')) f.value=round;
+            if (f.type==='checkbox') f.checked=false;
+        }
+        days.append(row);
+        if (source || days.children.length>1) row.querySelector('[type=date]').focus();
+    }
+    if (days) {
+        root.querySelector('[data-add-day]').onclick=()=>addDay();
+        if (!days.children.length) addDay();
+        root.querySelector('[data-sort-days]').onclick=()=>{
+            const key=r=>r.querySelector('[type=date]').value+r.querySelector('[type=time]').value;
+            days.append(...[...days.children].sort((a,b)=>key(a).localeCompare(key(b))));
+        };
+        days.addEventListener('change',({target:f})=>{
+            if (f.name.endsWith('[away]')) f.closest('[data-day]').querySelector('[name$="[venue]"]').value=f.value==='1'?'0':days.dataset.home;
+        });
+    }
+    root.addEventListener('click',({target:b})=>{
+        if (b.matches('[data-duplicate]')) return addDay(b.closest('[data-day]'));
+        const box=b.closest('[data-links]');
+        if (!box || !b.matches('[data-more-links],[data-link-action]')) return;
+        const row=b.closest('[data-link]');
+        const items=box.querySelectorAll('[data-link]');
+        if (!row) {
+            const added=items[0].cloneNode(true);
+            added.querySelectorAll('input').forEach(el=>el.value='');
+            b.before(added);
+            added.querySelector('input').focus();
+        } else if (b.dataset.linkAction==='remove') {
+            if (items.length>1) row.remove();
+            else row.querySelectorAll('input').forEach(el=>el.value='');
+        } else if (b.dataset.linkAction==='up' && row!==items[0]) row.previousElementSibling.before(row);
+        else if (b.dataset.linkAction==='down' && row!==items[items.length-1]) row.nextElementSibling.after(row);
+        box.querySelectorAll('[data-link]').forEach((el,i)=>{
+            for (const f of el.querySelectorAll('input')) f.name=f.name.replace(/\[\d+\](?=\[(label|url)\]$)/,'['+i+']');
+        });
+    });
+}

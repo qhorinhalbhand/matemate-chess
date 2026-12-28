@@ -20,11 +20,12 @@ final class Rights
             [$code,$area,$name]=$fields;
             if (count($fields)!==19 || isset($matrix[$code])) throw new \LogicException('Invalid permissions matrix');
             $roles=array_combine(range(1,16),array_slice($fields,3));
-            $planned=in_array($code,['K09','K10','K13','K16'],true)
+            $planned=($code[0]==='O' && !in_array($code,['O01','O02','O03','O04','O09','O10'],true) && (int)substr($code,1)<=28)
+                || in_array($code,['K09','K10','K13','K16'],true)
                 || in_array($code,['A02','C08','D05','G09','G10'],true);
             $matrix[$code]=compact('area','name','roles','planned');
         }
-        if (count($matrix)!==239) throw new \LogicException('Incomplete permissions matrix');
+        if (count($matrix)!==246) throw new \LogicException('Incomplete permissions matrix');
         return $rows=$matrix;
     }
 
@@ -166,7 +167,7 @@ final class Rights
     /** Derived only from local appointments. Never included in editable manual bindings. */
     public static function appointments(int $uid): array
     {
-        if ($uid<1 || !class_exists(MateMateService::class)) return [];
+        if ($uid<1 || !method_exists(MateMateService::class,'db')) return [];
         $db=MateMateService::db();
         if (!method_exists($db,'loadColumn')) return [];
         if (self::$appointments===null) {
@@ -182,6 +183,18 @@ final class Rights
             foreach ($payloads as $raw) {
                 $entry=json_decode($raw,true,64,JSON_THROW_ON_ERROR);
                 if (!in_array($entry['stage']??'',['draft','submitted','approved','active'],true)) continue;
+                foreach (['captain','deputy'] as $role) {
+                    $grant=$entry['delegation'][$role]??null;
+                    if (!$grant && empty($entry['simple'])) continue;
+                    $uid=$entry[$role]??0;
+                    if ($uid>0) $byUser[$uid][]=['role'=>9,'user'=>$uid,'team'=>[$entry['team']],
+                        'season'=>[$entry['season']],'automatic'=>true,'club'=>true,'omit'=>$grant['omit']??[],
+                        'selfManaged'=>$grant['selfManaged']??!empty($entry['selfManaged'])];
+                }
+                if (!empty($entry['simple'])) {
+                    // Editable membership never grants access to the private member directory.
+                    continue;
+                }
                 // Captains can propose draft rosters. Only the separately approved list
                 // grants access to personal data, and only from its effective date.
                 if (in_array($entry['stage'],['approved','active'],true)) {
@@ -194,6 +207,7 @@ final class Rights
                 foreach ($entry['leaders']??[] as $l) {
                     if (!empty($l['revoked']) || $today<$l['start'] || $today>$l['end']) continue;
                     foreach (['captain','deputy'] as $role) {
+                        if (isset($entry['delegation'][$role])) continue;
                         $account=$l['accounts'][$role]??0;
                         if (!$account || empty($l[$role]) || ($l['grant'][$role]??false)!==true) continue;
                         $byUser[$account][]=['role'=>9,'user'=>$account,'team'=>[$entry['team']],
@@ -225,7 +239,7 @@ final class Rights
                 default=>[],
             };
             foreach (self::matrix() as $code=>$task) {
-                if ($code[0]==='O' && self::sources($user,$code,$context,[$binding],$policy)) return true;
+                if ($code[0]==='O' && self::sources($user,$code,$context,null,$policy)) return true;
             }
         }
         return false;
@@ -313,6 +327,7 @@ final class Rights
                     default=>$acl('core.manage'),
                 },
                 'H'=>match($code){
+                    'H22'=>empty($context['areaChange']) && $acl('matemate.organize'),
                     'H02'=>$context['internal']??false,
                     'H10','H23','H24'=>false,
                     default=>$acl('matemate.organize'),
@@ -335,7 +350,7 @@ final class Rights
             return $ok ? ['Joomla 1.0.7'] : [];
         }
         $groups=array_map('intval',$user->getAuthorisedGroups());
-        if (($code[0]==='O' && isset($context['team'],$context['season']))
+        if ($code==='I01' || ($code[0]==='O' && ($code==='O29' || isset($context['team'],$context['season'])))
             || ($code[0]==='P' && isset($context['player']))) {
             $bindings=array_merge($bindings,self::appointments((int)$user->id));
         }
@@ -348,6 +363,11 @@ final class Rights
             $custom=$policy['roles'][$role]??[];
             $base=$custom['base']??$role;
             if (!is_int($role) || $base<2 || $base>16 || $role<2) continue;
+            // Team appointments never imply global creation or new member file privileges.
+            if ($code==='O29' && !empty($binding['automatic'])) continue;
+            if ($code[0]==='P' && !empty($binding['club'])) continue;
+            if ($code==='I01' && !empty($binding['selfManaged'])) continue;
+            if ($code==='H22' && !empty($context['areaChange']) && $base!==2) continue;
             $scope=$custom['changes'][$code]??$row['roles'][$base];
             if ($code[0]==='P') {
                 if ($scope!==$row['roles'][$base]) continue;
@@ -363,6 +383,19 @@ final class Rights
                 }
             }
             if ($code[0]==='O') {
+                if (!empty($binding['selfManaged'])) {
+                    // A creator's team assignment remains tied to the live captain mandate.
+                    // An omitted task, role narrowing or revocation also applies to their own teams.
+                    $allowed=false;
+                    foreach ($bindings as $source) {
+                        if (!empty($source['automatic'])) continue;
+                        $profile=$policy['roles'][$source['role']]??[];
+                        if (($profile['base']??$source['role'])!==9) continue;
+                        if (($source['user']??0)!==(int)$user->id && !in_array($source['group']??0,$groups,true)) continue;
+                        if (!in_array($code,$source['omit']??[],true) && ($profile['changes'][$code]??$scope)===$scope) $allowed=true;
+                    }
+                    if (!$allowed) continue;
+                }
                 // Template overrides may narrow but never widen the factory boundary.
                 if ($scope!==$row['roles'][$base]) continue;
                 if ($scope==='J') {
