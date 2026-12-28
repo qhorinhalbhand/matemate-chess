@@ -185,6 +185,7 @@ return new class implements InstallerScriptInterface {
                 'membership_status' => "VARCHAR(16) NOT NULL DEFAULT 'unknown'",
                 'joined_on' => "DATE NULL",
                 'eligible_from' => "DATE NULL",
+                'permit_status' => "VARCHAR(12) NULL",
                 'automatic_960' => "TINYINT NOT NULL DEFAULT 0",
                 'public_visibility' => "VARCHAR(12) NOT NULL DEFAULT 'full'",
             ],
@@ -262,7 +263,7 @@ return new class implements InstallerScriptInterface {
         require_once JPATH_ADMINISTRATOR.'/components/com_matemate/src/Shared/Chess960Migration.php';
         $counts = \MateMate\Component\MateMate\Administrator\Shared\Chess960Migration::run($db);
         // Reinstallations may retain older tables without a matching Joomla schema cursor.
-        $memberSchema = JPATH_ADMINISTRATOR.'/components/com_matemate/sql/updates/mysql/1.1.0-rc.7.sql';
+        $memberSchema = JPATH_ADMINISTRATOR.'/components/com_matemate/sql/updates/mysql/1.1.0.sql';
         foreach (explode(';',file_get_contents($memberSchema)) as $ddl) {
             if (trim($ddl)!=='') $db->setQuery(trim($ddl))->execute();
         }

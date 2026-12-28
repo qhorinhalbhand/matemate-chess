@@ -5,7 +5,7 @@ if (PHP_SAPI !== 'cli' || getenv('GITHUB_ACTIONS') !== 'true' || $argc !== 5) ex
 require $site.'/configuration.php';
 $c = new JConfig();
 if ($c->db !== 'mmci'.str_replace('.','',$expected) || $c->host!=='localhost'
-    || !in_array($c->dbprefix,['ci_','chain_','up_','rc_','rc3_','rc4_','rc5_','rcactive_','rc1_'],true)) exit(2);
+    || !in_array($c->dbprefix,['ci_','chain_','up_'],true)) exit(2);
 define('_JEXEC',1);
 require $site.'/libraries/src/Version.php';
 $v = \Joomla\CMS\Version::MAJOR_VERSION.'.'.\Joomla\CMS\Version::MINOR_VERSION.'.'.\Joomla\CMS\Version::PATCH_VERSION;
@@ -28,24 +28,32 @@ if ($mode==='verify' && (int)$db->query("SELECT COUNT(*) FROM {$prefix}migration
     throw new RuntimeException('Missing migration marker');
 }
 if (!$tables) throw new RuntimeException('No tables');
-if ($c->dbprefix==='rcactive_' && in_array($mode,['snapshot','compare'],true)) {
-    $bindings=[['group'=>2,'role'=>11,'tournament'=>[(int)$db->query("SELECT MIN(id) FROM {$prefix}tournaments")->fetch_row()[0]]]];
+// Compare functional schema, ignoring generated names, counters and physical column order.
+if ($mode==='schema') {
+    foreach ($tables as [$name,$storage]) {
+        if (!preg_match('/^[a-z0-9_]+$/D',$name)) exit(4);
+        $ddl=$db->query("SHOW CREATE TABLE `$name`")->fetch_row()[1];
+        $parts=explode("\n",str_replace($prefix,'mm_',$ddl));
+        array_shift($parts);
+        $options=preg_replace('/ AUTO_INCREMENT=\d+/','',array_pop($parts));
+        $parts=array_map(static fn($part)=>preg_replace('/CONSTRAINT `[^`]+` FOREIGN KEY/','FOREIGN KEY',rtrim(trim($part),',')),$parts);
+        sort($parts,SORT_STRING);
+        echo substr($name,strlen($prefix))." $options\n".implode("\n",$parts)."\n";
+    }
+    exit;
+}
+if ($c->dbprefix==='up_' && in_array($mode,['snapshot','compare'],true)) {
     $where=" WHERE element='com_matemate' AND type='component'";
     if ($mode==='snapshot') {
-        $json=json_encode($bindings,JSON_THROW_ON_ERROR);
-        $db->query("UPDATE $table SET params=JSON_SET(IF(JSON_VALID(params),params,JSON_OBJECT()),'$.rights_bindings',CAST('$json' AS JSON),'$.rights_policy',JSON_OBJECT('version',2))".$where);
+        $db->query("UPDATE $table SET params=JSON_SET(IF(JSON_VALID(params),params,JSON_OBJECT()),'$.qa_preserve','club')".$where);
     }
     $params=json_decode($db->query("SELECT params FROM $table".$where)->fetch_row()[0],true);
-    if (($params['rights_bindings']??null)!=$bindings) throw new RuntimeException('RC1 assignment mismatch');
-}
-if (in_array($c->dbprefix,['rc_','rc3_','rc4_','rc5_','rcactive_'],true) && $mode!=='verify') {
-    $modules=$c->dbprefix.'modules';
-    if ($mode==='snapshot') {
-        $db->query("UPDATE $modules SET position='sidebar-right' WHERE module='mod_matemate_calendar'");
+    if (($params['qa_preserve']??'')!=='club') throw new RuntimeException('Lost component settings');
+    foreach (['user_usergroup_map','assets'] as $kind) {
+        $query=$kind==='assets' ? "SELECT name,rules FROM {$c->dbprefix}assets WHERE name='com_matemate'" :
+            "SELECT user_id,group_id FROM {$c->dbprefix}user_usergroup_map ORDER BY user_id,group_id";
+        echo $kind.' '.hash('sha256',serialize($db->query($query)->fetch_all())).PHP_EOL;
     }
-    $placements=$db->query("SELECT id,title,position,published,params FROM $modules WHERE module='mod_matemate_calendar' ORDER BY id")->fetch_all();
-    if (!$placements) throw new RuntimeException('Calendar module missing');
-    echo 'placements '.hash('sha256',serialize($placements)).PHP_EOL;
 }
 $file=$site.'.columns.json';
 $baseline=$mode==='compare' ? json_decode(file_get_contents($file),true,512,JSON_THROW_ON_ERROR) : [];
