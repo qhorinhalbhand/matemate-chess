@@ -1,6 +1,7 @@
 <?php
 use MateMate\Component\MateMate\Administrator\Shared\{MateMateService as S,SeriesService,TournamentCalendar,TemplateDesk};
 use Joomla\CMS\TestInput;
+require_once __DIR__.'/../../com_matemate/admin/src/Shared/TemplateDesk.php';
 
 check('Tournament, series and copied draft calendar settings',static function () {
     S::db()->setQuery("INSERT INTO #__matemate_categories VALUES (7,'A & B','audience','{}'),(8,'Hidden','kind','{\"disabled\":1}')")->execute();
@@ -13,7 +14,7 @@ check('Tournament, series and copied draft calendar settings',static function ()
     $json='{"color":"#aa22ff","categories":[7]}';
     $sid=SeriesService::save(0,'Calendar defaults',3,0,1,'10',true,null,null,$fields['calendar_config']);
     if (SeriesService::find($sid)->calendar_config!==$json) return false;
-    $id=S::createTournament($fields+['title'=>'Calendar settings','format'=>'single_swiss','published'=>1],1);
+    $id=S::createTournament($fields+['title'=>'Calendar settings','format'=>'single_swiss','published'=>1,'event_time'=>'18:00'],1);
     $event=S::tournament($id);
     if (!$event->published || $event->show_calendar || $event->calendar_config!==$json) return false;
     $copy=S::newFromTemplate(TemplateDesk::snapshot((array)$event,false,false),'Copy','2027-01-03',1,hash('sha256','calendar-test'),[],0);

@@ -98,6 +98,17 @@ with sync_playwright() as pw:
         if discipline=="blitz":
             field("age_group").fill("18")
         if discipline=="rapid":
+            expect(field("show_calendar")).to_have_value("1")
+            field("show_calendar").select_option("0")
+            field("published").check()
+            expect(field("show_calendar")).to_have_value("0")
+            field("published").uncheck()
+            calendar=form.locator('details:has([name="calendar_color"])').last
+            calendar.locator("summary").focus()
+            page.keyboard.press("Enter")
+            calendar.locator('[data-preset="#2563eb"]').click()
+            expect(field("calendar_color")).to_have_value("#2563eb")
+            calendar.locator('[name="calendar_categories[]"]').first.check()
             form.locator("[data-custom-order]").check()
             form.locator('[data-key=sb] [data-order-move=up]').focus()
             page.keyboard.press("Enter")
@@ -107,6 +118,14 @@ with sync_playwright() as pw:
                 for theme in ("light","dark"):
                     page.emulate_media(color_scheme=theme)
                     page.evaluate("theme=>document.documentElement.dataset.bsTheme=theme",theme)
+                    assert calendar.evaluate("""el=>{
+                        const box=el.getBoundingClientRect();
+                        return box.width>0 && box.left>=-1 && box.right<=innerWidth+1 &&
+                            [...el.querySelectorAll('input, button, label')].every(node=>{
+                                const r=node.getBoundingClientRect();
+                                return r.width>0 && r.left>=box.left-2 && r.right<=box.right+2;
+                            });
+                    }"""), (width,theme)
                     assert form.evaluate("el=>el.scrollWidth<=el.clientWidth+2"), width
                     if os.environ.get("MM_QA_SCREENSHOTS"):
                         form.screenshot(path=os.environ["MM_QA_SCREENSHOTS"]+f"/event-{width}-{theme}.png")
@@ -118,6 +137,10 @@ with sync_playwright() as pw:
         edit=page.locator("form:has([value=change_event_details])")
         expect(edit.locator("[name=time_control]")).to_have_value(time)
         expect(edit.locator("[name=event_time]")).to_have_value("23:45")
+        if discipline=="rapid":
+            expect(edit.locator("[name=show_calendar]")).to_have_value("0")
+            expect(edit.locator("[name=calendar_color]")).to_have_value("#2563eb")
+            expect(edit.locator('[name="calendar_categories[]"]').first).to_be_checked()
         if discipline=="blitz":
             expect(edit.locator("[name=age_group]")).to_have_value("18")
         verify_labels(page)
