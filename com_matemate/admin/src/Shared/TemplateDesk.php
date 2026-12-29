@@ -26,7 +26,7 @@ final class TemplateDesk
 
     public static function snapshot(array $source,bool $prizes,bool $officials): array
     {
-        $fields=['format','discipline','rounds','rating_mode','rating_policy','rule_profile','ranking_config',
+        $fields=['show_calendar','calendar_config','format','discipline','rounds','rating_mode','rating_policy','rule_profile','ranking_config',
             'time_control','rotation_config','nickname_only','ko_rules','age_group','venue_snapshot','event_time','registration_minutes'];
         if ($prizes) $fields[]='prize_config';
         if ($officials) $fields[]='officials';
@@ -184,8 +184,9 @@ final class TemplateDesk
                 $nonce=$post->getString('nonce','');
                 self::check((bool)preg_match('/^[a-f0-9]{32}$/D',$nonce));
                 $schedule=[];
+                if (Rights::allows($user,'C10') && Rights::allows($user,'C15')) $schedule=TournamentCalendar::input($post);
                 if ($post->get('round_days',null,'raw')!==null && Rights::allows($user,'C10') && Rights::allows($user,'C15')) {
-                    $schedule=['round_days'=>$post->get('round_days','','raw'),
+                    $schedule+=['round_days'=>$post->get('round_days','','raw'),
                         'registration_minutes'=>$post->get('registration_minutes','30','raw'),
                         'time_control'=>$post->getString('time_control','')];
                 }
@@ -194,6 +195,7 @@ final class TemplateDesk
             }
             if (!$source) {
                 $cfg=&$definition['settings'];
+                $cfg=array_replace($cfg,TournamentCalendar::input($post));
                 $format=$post->getCmd('format');
                 self::check(isset(S::formats()[$format]));
                 $discipline=S::isSingle((object)['format'=>$format])?$post->getCmd('discipline'):'tandem';
@@ -345,6 +347,7 @@ final class TemplateDesk
                  .'<label>'.Text::_('COM_MATEMATE_EVENT_CONTROL').'<input class="form-control" maxlength="160" name="time_control" value="'.S::h($cfg['time_control']??'').'"></label>':'<input type="hidden" name="registration_minutes" value="'.(int)($cfg['registration_minutes']??30).'"><input type="hidden" name="time_control" value="'.S::h($cfg['time_control']??'').'">')
                 .'<input type="number" hidden disabled name="rounds" value="'.(int)($cfg['rounds']??5).'">'
                 .self::field('number',$l('Nummer','Number'),1,'number').$series.'</select></label></div>'.$optional
+                .($plan?TournamentCalendar::fields((object)$cfg):'')
                 .'<output aria-live="polite"></output>'.($plan?PlayingDays::fields((object)$cfg):'').self::review($cfg).self::finish($l('Als Entwurf erstellen','Create draft')).'</details>';
         }
         return $html.'</details>';
@@ -408,7 +411,7 @@ final class TemplateDesk
                 if (Rights::allows($user,'J06')) $html.=self::choose('ranking',Text::_('COM_MATEMATE_RANK_TEMPLATE'),[0=>'–']+array_column(self::rows(true),'title','id'),$def['ranking']??0);
                 if (Rights::allows($user,'I01')) $html.=self::choose('venue',$l('Ort','Venue'),[0=>'–']+array_column(Venues::active(),'name','id'));
                 if ($copy) $html.='<input type="hidden" name="copy" value="'.$id.'">';
-                $html.='</div>';
+                $html.='</div>'.TournamentCalendar::fields((object)$cfg);
             }
             return $html.self::finish($l('Speichern','Save'));
         }

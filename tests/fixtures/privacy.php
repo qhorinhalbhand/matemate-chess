@@ -58,7 +58,32 @@ check('Profile privacy is live across rankings, partners, events and series, ind
         foreach([$first,$hidden] as $id) {
             if($site->render('player',$id)!==$site->render('player',999999)) throw new RuntimeException('Direct profile');
         }
-        return true;
+        foreach ([1,0] as $directory) foreach ([1,0] as $ranking) {
+            $data=['first_name'=>'Adam','last_name'=>'VisibleOne','active'=>1,'club'=>'PrivateClub111'];
+            S::savePlayer($data+['show_directory'=>$directory,'show_ranking'=>$ranking],$a);
+            S::savePlayer($data,$a);
+            $rank=$site->render('ranking');
+            $event=$site->render('tournament',$tid);
+            if (str_contains($site->render('players'),'VisibleOne') !== (bool)$directory
+                || str_contains($rank,'VisibleOne') !== (bool)$ranking
+                || ($site->render('player',$a)!==$site->render('player',999999)) !== (bool)$directory
+                || !str_contains($event,'VisibleOne') || !str_contains($site->render('series',$series),'VisibleOne')
+                || (!$directory && (str_contains($rank,'PrivateClub111') || preg_match('/view=player(?:&amp;|&)id='.$a.'(?:\D|$)/',$event.$rank)))) {
+                throw new RuntimeException("Public visibility $directory / $ranking");
+            }
+        }
+        $revision=static fn($id)=>\MateMate\Component\MateMate\Administrator\Shared\PlayerProfile::visibilityRevision(S::player($id));
+        $batch=['visibility'=>[$a=>$revision($a),$b=>$revision($b)],'confirmed'=>1,'show_directory'=>'1'];
+        $save=static fn($post)=>S::playerVisibility(Factory::getApplication()->getIdentity(),new \Joomla\CMS\TestInput($post));
+        try { $save($batch); return false; } catch (DomainException $expected) {}
+        Factory::$guest=false;
+        Factory::$rights=['*'];
+        foreach ([['confirmed'=>0],['visibility'=>[$a=>$revision($a),$b=>'stale']],['show_directory'=>'2']] as $invalid) {
+            try { $save($invalid+$batch); return false; } catch (DomainException $expected) {}
+            if (S::player($a)->show_directory) return false;
+        }
+        $save($batch);
+        return S::player($a)->show_directory && !S::player($a)->show_ranking && S::player($b)->show_ranking;
     } finally {
         Factory::$rights=$oldRights;
         Factory::$guest=$oldGuest;

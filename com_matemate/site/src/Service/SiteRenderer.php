@@ -52,8 +52,9 @@ class SiteRenderer
         return HTMLHelper::_('form.token');
     }
 
-    private function playerAnchor(int $id, string $label): string
+    private function playerAnchor(int $id, string $label, object $player): string
     {
+        if (!PublicIdentity::visible($player)) return S::h($label);
         return '<a href="' . $this->url('player', '&id=' . $id) . '">' . S::h($label) . '</a>';
     }
 
@@ -63,10 +64,10 @@ class SiteRenderer
         if (!$participant) return '–';
         $restricted = PublicIdentity::restrictedLabel($participant);
         if ($restricted !== null) return S::h($restricted);
-        if ($this->nameOnly) return $this->playerAnchor($id, trim($first.' '.$last));
+        if ($this->nameOnly) return $this->playerAnchor($id, trim($first.' '.$last),$participant);
         $nickname = $this->eventAliases[$id] ?? trim($nickname);
         if ($this->nicknameOnly) return S::h($nickname !== '' ? $nickname : 'Spieler/-in #' . $id);
-        return $this->playerAnchor($id, trim($first.' '.$last).($nickname !== '' ? ' ('.$nickname.')' : ''));
+        return $this->playerAnchor($id, trim($first.' '.$last).($nickname !== '' ? ' ('.$nickname.')' : ''),$participant);
     }
 
     /** A team label can contain members' full names. */
@@ -425,7 +426,7 @@ class SiteRenderer
         if ($ranking) {
             $clubs = [];
             foreach ($players as $p) {
-                if (PublicIdentity::restrictedLabel($p)!==null) continue;
+                if (!PublicIdentity::visible($p) || PublicIdentity::restrictedLabel($p)!==null) continue;
                 $club = trim($p->club ?? '');
                 if ($club!=='') $clubs[$club] = $club;
             }
@@ -465,7 +466,7 @@ class SiteRenderer
             .'<div role="status" data-mm-status data-error="'.S::h(Text::_('COM_MATEMATE_DIRECTORY_ERROR')).'"></div>';
         if (array_filter($filters,'strlen')) {
             $players = array_filter($players,static function($p)use($filters,$year){
-                if (PublicIdentity::restrictedLabel($p)!==null) return false;
+                if (!PublicIdentity::visible($p) || PublicIdentity::restrictedLabel($p)!==null) return false;
                 if ($filters['club']!=='' && trim($p->club??'')!==$filters['club']) return false;
                 if ($filters['gender']!=='' && ($p->gender??'')!==$filters['gender']) return false;
                 return $filters['age']==='' || AgeClass::matches((int)($p->birth_year??0),$year,$filters['age']);
@@ -490,7 +491,16 @@ class SiteRenderer
             'com_matemate.directory', 'com_matemate/directory.js', ['version'=>'auto'], ['defer'=>true]
         );
         $input = Factory::getApplication()->getInput();
-        $players = array_filter(S::players(), [PublicIdentity::class,'listed']);
+        $players = array_filter(S::players(), static fn($p)=>PublicIdentity::visible($p,$ranking));
+        // Ranking permission alone does not grant alias search or profile filters.
+        if ($ranking) {
+            foreach ($players as $key=>$player) {
+                if (!PublicIdentity::visible($player)) {
+                    $players[$key] = clone $player;
+                    $players[$key]->nickname = '';
+                }
+            }
+        }
         [$form,$players,$regular,$matches,$params] = $this->directoryFilters($ranking,$players);
         if (!$ranking && $matches) $players = array_filter($players,$matches);
         $html = '<p class="matemate-footnote">'.Text::_('COM_MATEMATE_PROVISIONAL_HINT').'</p>'.$form;
@@ -564,7 +574,7 @@ class SiteRenderer
                 $html .= '<tr>'.($ranking?'<td>'.($places[$p->id]+1).'</td>':'');
                 foreach ($columns as $key) {
                     $value = match ($key) {
-                        'name'=>$restricted===null ? $this->playerAnchor((int)$p->id,trim($p->first_name.' '.$p->last_name)) : S::h($restricted),
+                        'name'=>$restricted===null ? $this->playerAnchor((int)$p->id,trim($p->first_name.' '.$p->last_name),$p) : S::h($restricted),
                         'nickname'=>$restricted===null ? S::h($p->nickname) : '–',
                         'openskill','glicko2'=>Ratings::number($states[$p->id][$key]),
                         'played'=>(int)$states[$p->id][$system]['played'],
@@ -585,7 +595,7 @@ class SiteRenderer
     {
         $tr = static fn($key)=>Text::_('COM_MATEMATE_PROFILE_'.$key);
         $p = S::player($id);
-        if (!$p || PublicIdentity::restrictedLabel($p) !== null) {
+        if (!$p || !PublicIdentity::visible($p) || PublicIdentity::restrictedLabel($p) !== null) {
             return '<div class="matemate-empty">'.$tr('NOT_FOUND').'</div>';
         }
         $history = S::playerTournamentHistory($id, true);

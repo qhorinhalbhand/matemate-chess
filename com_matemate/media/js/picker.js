@@ -10,7 +10,7 @@
             const rows = Array.from(body.querySelectorAll('[data-player]'), row => {
                 const data = row.dataset;
                 const name = fold([data.first, data.last, data.nick].join(' '));
-                return {row, data, name, ages: data.age.split(' '), box: row.querySelector('input[type="checkbox"][name="player_ids[]"]')};
+                return {row, data, name, ages: data.age.split(' '), box: row.querySelector('input[type="checkbox"][name="player_ids[]"], input[form="mm-visibility"]')};
             });
             return {body, rows};
         });
@@ -37,10 +37,12 @@
                 node.textContent = counts[node.dataset.count];
             });
             tools.querySelector('[data-empty]').hidden = counts.found > 0;
-            if (add) {
-                const list = tools.querySelector('[data-hidden-list]');
+            const list = tools.querySelector('[data-hidden-list]');
+            if (list) {
                 list.hidden = !counts.hidden;
                 list.querySelector('ul').replaceChildren(hidden);
+            }
+            if (add) {
                 add.disabled = !counts.selected;
                 add.querySelector('[data-total]').textContent = ' (' + counts.selected + ')';
                 action('clear').disabled = !counts.selected;
@@ -68,7 +70,7 @@
                         && (!f.age || ages.includes(f.age))
                         && (!f.gender || f.gender === data.gender)
                         && (!f.club || f.club === data.club)
-                        && ['membership','permit','activity','dsb','fide'].every(key => !f[key] || f[key] === data[key])
+                        && ['membership','permit','activity','directory','ranking','dsb','fide'].every(key => !f[key] || f[key] === data[key])
                         && (!f.min || Number(data.born) >= Number(f.min))
                         && (!f.max || Number(data.born) <= Number(f.max))
                         && (!(f.min || f.max) || !ages.includes('unknown')));
@@ -90,6 +92,7 @@
             }
             refresh();
         });
+        if (!add) root.addEventListener('change', updateCounts);
         if (add) {
             // Avoid PHP max_input_vars truncation. Without JS the trailing field
             // still lets the server detect a partial submission.

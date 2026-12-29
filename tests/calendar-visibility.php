@@ -21,6 +21,8 @@ namespace MateMate\Component\MateMate\Administrator\Shared {
     final class Rights {
         public static $denied=[];
         public static bool $privateYouth=false;
+        public static array $youthEvents=[];
+        public static function youthEvent(int $id): bool {return in_array($id,self::$youthEvents,true);}
         public static function youth(){return ['private'=>self::$privateYouth];}
         public static function allows($user,$code,$context=[]) {return !in_array($code,self::$denied,true);}
     }

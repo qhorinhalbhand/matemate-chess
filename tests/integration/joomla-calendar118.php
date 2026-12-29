@@ -57,6 +57,13 @@ if ($action==='menus') {
     echo json_encode($ids);
     exit;
 }
+if (in_array($action,['unpublish','optout','publish'],true)) {
+    $id=(int)$db->setQuery('SELECT id FROM #__matemate_tournaments WHERE title='.$db->quote($tag.'Future'))->loadResult();
+    if (!$id) exit(7);
+    $row=(object)['id'=>$id,'published'=>(int)($action!=='unpublish'),'show_calendar'=>(int)($action!=='optout')];
+    $db->updateObject('#__matemate_tournaments',$row,'id');
+    exit;
+}
 if ($action!=='seed') {
     $id=(int)$db->setQuery("SELECT id FROM #__menu WHERE alias=".$db->quote($tag.'junior'))->loadResult();
     if (!$id) exit(3);
@@ -133,4 +140,4 @@ foreach (['mixed'=>[$past,$tid],'expired'=>[$past,$hidden]] as $type=>$members) 
 verify(!isset($entries['tournament:'.$past]) && !isset($entries['tournament:'.$hidden]) && isset($entries['tournament:'.$today])
     && isset($entries['tournament:'.$tid]) && isset($entries['tournament:'.$future]),'source eligibility');
 verify(isset($sources->invoke(null,'tournament:'.$past)['tournament:'.$past]),'historical selection');
-echo json_encode(compact('overview','club','training','youth','tid'));
+echo json_encode(compact('overview','club','training','youth','tid','future'));

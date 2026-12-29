@@ -65,6 +65,8 @@ namespace {
     $directory=(new ReflectionMethod($site,'directory'))->invoke($site,true);
     $new = $renderer->render('players');
     $checks=[
+        'independent public settings'=>str_contains($html,'name="show_directory"') && str_contains($html,'name="show_ranking"'),
+        'visibility filters and bulk'=>str_contains($new,'data-filter="directory"') && str_contains($new,'data-filter="ranking"') && str_contains($new,'name="visibility[1]"'),
         'independent defaults for new players'=>str_contains($new,'name="original_tandem_elo" value="1200"')
             && str_contains($new,'name="chess960_elo" type="number" value=""')
             && str_contains($new,'aria-describedby="estimate-960"')

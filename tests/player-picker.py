@@ -27,8 +27,19 @@ namespace MateMate\Component\MateMate\Administrator\Shared {
               [3,'X','Y','',0,'f','A'],[4,'Registered','X','',2014,'f','A']] as $fields) {
         $p=(object)array_combine(['id','first_name','last_name','nickname','birth_year','gender','club'],$fields);
         $p->active=1;
+        $p->bulkVisibility=$p->canSeeVisibility=true;
+        $p->show_directory=(int)($p->id<3);
+        $p->show_ranking=(int)($p->id%2);
+        $p->linkStatus=['dsb'=>'unlinked','fide'=>'unlinked'];
+        $p->membership_status='unknown';
         $p->rapid_elo=1800-$p->id;
         $players[$p->id]=$p;
+    }
+    if ($argv[1]==='admin') {
+        echo '<div data-picker="players">',PlayerPicker::controls($players,2026),'<table><tbody>';
+        foreach ($players as $p) echo PlayerPicker::row($p,2026,0),'<td><input type="checkbox" form="mm-visibility" name="visibility[',$p->id,']">',$p->first_name,'</td></tr>';
+        echo '</tbody></table><form id="mm-visibility"></form></div>';
+        exit;
     }
     echo '<form>',PlayerPicker::participants((object)['age_year'=>2026,'age_group'=>(int)$argv[1],'discipline'=>'rapid'],
         $players,[(object)['player_id'=>4]]),'</form>';
@@ -105,5 +116,15 @@ with sync_playwright() as pw:
     assert visible() == ["1", "2", "3"]
     field("age").select_option("unknown")
     assert visible() == ["3"]
+    render(page, "admin")
+    field("directory").select_option("0")
+    assert visible()==["4","3"]
+    page.locator('[name="visibility[3]"]').check()
+    field("ranking").select_option("0")
+    assert visible()==["4"]
+    assert page.locator('[data-count="hidden"]').inner_text()=="1"
+    assert page.eval_on_selector('#mm-visibility', "f => new FormData(f).has('visibility[3]')")
+    action("reset")
+    assert len(visible())==4 and page.locator('[name="visibility[3]"]').is_checked()
     browser.close()
 print("PASS: private participant filters, ratings, persistent selections and submission data")

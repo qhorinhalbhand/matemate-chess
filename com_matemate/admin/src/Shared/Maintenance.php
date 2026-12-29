@@ -99,6 +99,7 @@ final class Maintenance
                 $child=S::consolationChild($tid);
                 if ($child && !isset($remove[$child->id])) throw new \DomainException(self::label('CHILD'));
                 ModernRatings::cancel($tid);
+                S::archiveCalendarSource('tournament',$tid);
                 foreach (['rating_history','model_history'] as $table) {
                     $db->setQuery("UPDATE #__matemate_$table SET tournament_id=NULL, deleted_title=".$db->quote($title)." WHERE tournament_id=$tid")->execute();
                 }
@@ -108,6 +109,7 @@ final class Maintenance
                 $db->setQuery("DELETE FROM #__matemate_tournaments WHERE id=$tid")->execute();
             }
             if ($kind==='series') {
+                S::archiveCalendarSource('series',$id);
                 foreach (['series_events','series_archive'] as $table) $db->setQuery("DELETE FROM #__matemate_$table WHERE series_id=$id")->execute();
                 $db->setQuery("DELETE FROM #__matemate_series WHERE id=$id")->execute();
             }

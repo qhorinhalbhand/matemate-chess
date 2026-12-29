@@ -34,6 +34,8 @@ use MateMate\Component\MateMate\Administrator\Shared\Chess960;
 use MateMate\Component\MateMate\Administrator\Shared\OpeningPlan;
 use MateMate\Component\MateMate\Administrator\Shared\Venues;
 use MateMate\Component\MateMate\Administrator\Shared\VenueView;
+use MateMate\Component\MateMate\Administrator\Shared\TournamentCalendar;
+require_once __DIR__.'/../Shared/TournamentCalendar.php';
 require_once __DIR__.'/../Shared/VenueView.php';
 use MateMate\Component\MateMate\Administrator\Shared\BergerSchedule;
 use MateMate\Component\MateMate\Administrator\Shared\PlayingDays;
@@ -381,6 +383,7 @@ class AdminRenderer
             $html .= '<details class="mb-3 mm-event-times"><summary>'.Text::_('COM_MATEMATE_EVENT_EDIT').'</summary><form method="post">'
                 .$this->form('change_event_details','tournaments',$id).'<input type="hidden" name="tournament_id" value="'.$id.'">'
                 .$this->eventFields($t->discipline ?? 'tandem', $t)
+                .TournamentCalendar::fields($t)
                 .'<button class="btn btn-primary">'.Text::_('COM_MATEMATE_EVENT_SAVE').'</button></form></details>';
         }
         $html.='</div>';
@@ -510,6 +513,7 @@ class AdminRenderer
             .$this->field(Text::_('COM_MATEMATE_SERIES_BONUS'), 'bonus', $series->bonus ?? 0, 'number', true, 'min="0" max="65535"')
             .$this->field(Text::_('COM_MATEMATE_SERIES_SCHEDULE'), 'placement_points', $series->placement_points ?? SeriesScoring::DEFAULT_POINTS, 'text', true, 'maxlength="1529"')
             .VenueView::picker($series,'series')
+            .TournamentCalendar::fields($series,true)
             .RankingView::seriesFields($series->ranking_order??'total')
             .'<p class="form-text">'.$text('HELP').'</p><label class="form-check mb-3"><input class="form-check-input"'
             .' type="checkbox" name="published" value="1"'.(!empty($series->published) ? ' checked' : '').'> '.$text('PUBLISHED').'</label>'
@@ -609,6 +613,9 @@ class AdminRenderer
             $player=$item['p'];
             if (!$can('B02',$id) || !$can('B03',$id) || (!$player->active && !$can('B20',$id))) continue;
             if (!$can('B04',$id)) $player->birth_year=0;
+            $player->canSeeVisibility=$can('B10',$id);
+            $player->bulkVisibility=!$this->frontend && !$editId && $player->canSeeVisibility && $can('B07',$id)
+                && Rights::sport($user,'core.edit');
             $player->linkStatus=$item['status'];
             $list[$id]=$player;
         }
@@ -638,7 +645,7 @@ class AdminRenderer
             .$this->field(PlayerProfile::label('joined_on'),'joined_on',$p->joined_on??'','date'):'')
             .((!Rights::central() || ($allow('P05') && $allow('P06')))?PlayerProfile::permitSelect($p):''))
             .($allow('B05') && $allow('B04')?$this->field('Geburtsdatum (optional)','birth_date',$p->birth_date??'','date',false,'min="1900-01-01" max="'.date('Y-m-d').'"').$this->field('Geburtsjahr (falls Datum unbekannt)','birth_year',((int)($p->birth_year??0)?:''),'number',false,'min="1900" max="'.date('Y').'"'):'').$this->genderField((string)($p->gender??'')).($allow('B11')?$this->field('DWZ','dwz',$p->dwz??0,'number').$this->field('ELO klassisch','elo',$p->elo??0,'number',false,'min="0" max="5000"').$this->field('Rapid-ELO','rapid_elo',$p->rapid_elo??0,'number',false,'min="0" max="5000"').$this->field('Blitz-ELO','blitz_elo',$p->blitz_elo??0,'number',false,'min="0" max="5000"'):'').($allow('B12')?$this->ratingFields($current):'').'</div>'
-            .($allow('B10')?$this->visibilityField($p->public_visibility ?? 'full'):'')
+            .($allow('B10')?$this->visibilityField($p->public_visibility ?? 'full').PlayerProfile::visibilityFields($p):'')
             .($allow('B08')?$this->playerFlag('active', 'COM_MATEMATE_AVAILABLE', (bool)($p->active ?? true)):'')
             .$this->playerFlag('age_prizes', 'COM_MATEMATE_AGE_PRIZES', (bool)($p->age_prizes ?? true))
             .'<button class="btn btn-primary">Speichern</button></form>';
@@ -659,10 +666,19 @@ class AdminRenderer
         $html.=CatalogPanel::render($user,$app->getInput(),$editId);
         $year = PickerAge::year();
         $html.='<div class="card matemate-player-list" data-picker="players"><div class="card-header">Spielerbestand ('.count($list).')</div><div class="p-2">'.PlayerPicker::controls($list,$year).'</div><div class="table-responsive"><table class="table table-sm table-striped mb-0"><thead><tr><th>Name / Kampfname</th><th>Jahrgang</th><th>Geschlecht</th><th>DWZ</th><th>Tandem-ELO</th><th>Chess960-ELO</th><th>Status</th><th>Aktionen</th></tr></thead><tbody>';
-        foreach($list as $x)$html.=PlayerPicker::row($x,$year,$x->dwz ?? 0,$states[$x->id]).'<td>'.S::h($x->first_name.' '.$x->last_name).($x->nickname!==''?' <small>('.S::h($x->nickname).')</small>':'').(!empty($x->club)?'<br><small>'.S::h($x->club).'</small>':'').'</td><td>'.S::h((int)($x->birth_year??0)?:'–').'</td><td>'.S::h(PlayerPicker::gender($x)).'</td><td>'.(int)$x->dwz.'</td><td>'.Ratings::number($states[$x->id]['openskill']).'</td><td>'.Ratings::number($states[$x->id]['glicko2']).'</td><td>'.((int)$x->active?'Aktiv':'Inaktiv').'<br>'.($x->membership_status===''?'':PlayerProfile::label($x->membership_status)).($x->permissionState===''?'':'<br>'.PlayerProfile::label('permit_'.$x->permissionState))
+        foreach($list as $x)$html.=PlayerPicker::row($x,$year,$x->dwz ?? 0,$states[$x->id]).'<td>'
+            .($x->bulkVisibility?'<input type="checkbox" class="form-check-input" form="mm-visibility" name="visibility['.(int)$x->id.']" value="'.PlayerProfile::visibilityRevision($x).'" aria-label="'.S::h(PlayerProfile::label('visibility').' '.$x->first_name.' '.$x->last_name).'"> ':'')
+            .S::h($x->first_name.' '.$x->last_name).($x->nickname!==''?' <small>('.S::h($x->nickname).')</small>':'').(!empty($x->club)?'<br><small>'.S::h($x->club).'</small>':'').'</td><td>'.S::h((int)($x->birth_year??0)?:'–').'</td><td>'.S::h(PlayerPicker::gender($x)).'</td><td>'.(int)$x->dwz.'</td><td>'.Ratings::number($states[$x->id]['openskill']).'</td><td>'.Ratings::number($states[$x->id]['glicko2']).'</td><td>'.((int)$x->active?'Aktiv':'Inaktiv').'<br>'.($x->membership_status===''?'':PlayerProfile::label($x->membership_status)).($x->permissionState===''?'':'<br>'.PlayerProfile::label('permit_'.$x->permissionState))
             .'<br>DSB · '.PlayerProfile::label($x->linkStatus['dsb']).'<br>FIDE · '.PlayerProfile::label($x->linkStatus['fide']).'</td><td><a class="btn btn-sm btn-primary" href="'.$this->url('players',(int)$x->id).'">Bearbeiten</a>'.($can('B09',$x->id) && Rights::sport($user,'core.delete')?'<form method="post" class="d-inline" onsubmit="return confirm(\'Spieler/-in löschen?\')">'.$this->form('delete_player','players').'<input type="hidden" name="id" value="'.(int)$x->id.'"><button class="btn btn-sm btn-danger">Löschen</button></form>':'').'</td></tr>';
         if(!$list)$html.='<tr><td colspan="8">Noch keine Spieler.</td></tr>';
-        return $html.'</tbody></table></div></div>';
+        $html.='</tbody></table></div>';
+        if (array_any($list,static fn($player)=>$player->bulkVisibility)) {
+            $html.='<form id="mm-visibility" method="post" class="p-3 d-flex align-items-end flex-wrap gap-2">'
+                .$this->form('player_visibility','players').PlayerProfile::visibilityFields(null,true)
+                .'<label><input type="checkbox" name="confirmed" value="1" required> '.PlayerProfile::label('visibility_confirm').'</label>'
+                .'<button class="btn btn-primary">'.PlayerProfile::label('visibility').'</button></form>';
+        }
+        return $html.'</div>';
     }
     private function filterOverview(array $rows): array
     {
@@ -791,6 +807,7 @@ class AdminRenderer
             .self::section('MORE').$this->nameMode($kind==='tandem'?1:2).OpeningBook::commentField(null)
             .'<h3 data-event-section="PUBLISH" class="h5 mt-3 pt-3 border-top">'.$l('PUBLISH').'</h3><div class="form-check mb-3"><input class="form-check-input" type="checkbox" name="published" id="pub" value="1">'
             .'<label class="form-check-label" for="pub">'.$l('PUBLISH').'</label></div>'
+            .TournamentCalendar::fields(null)
             .($templates?TemplateDesk::review():'').'<button class="btn btn-secondary" name="close_event" value="1">'.(str_starts_with(Factory::getApplication()->getLanguage()->getTag(),'de')?'Speichern und schließen':'Save and close').'</button> <a class="btn btn-link" href="'.$this->url('tournaments').'">'.Text::_('JCANCEL').'</a> <button class="btn btn-primary">'.$l('CREATE').'</button></form>'
             .'<div class="order-first">'.($templates?TemplateDesk::actions(null,$sid):'').'</div></div></div></div>';
         $create=!Rights::configured() || Rights::allows($user,'C02');

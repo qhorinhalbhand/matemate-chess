@@ -60,6 +60,9 @@ final class PlayerPicker
             $html .= '<label>'.S::h(self::label($key)).'<input class="form-control form-control-sm" data-filter="'.$key.'" '
                 .($key==='search' ? 'type="search"' : 'type="text" inputmode="numeric" maxlength="4"').'></label>';
         }
+        $visibility=$rating===null && array_any($players,static fn($p)=>!empty($p->canSeeVisibility));
+        $bulk=$rating===null && array_any($players,static fn($p)=>!empty($p->bulkVisibility));
+        $options=$all+[1=>Text::_('JYES'),0=>Text::_('JNO')];
         $sort = ['last'=>self::label('last'),'first'=>self::label('first'),'born'=>self::label('born'),
             'rating'=>$rating ?? 'DWZ','club'=>self::label('club')];
         if ($rating === null) {
@@ -71,6 +74,7 @@ final class PlayerPicker
             .($rating===null ? self::select('membership',$all+self::labels([...PlayerProfile::STATUS,'planned']))
                 .self::select('permit',$all+array_combine(Membership::STATES,array_map(static fn($v)=>self::label('permit_'.$v),Membership::STATES)))
                 .self::select('activity',$all+self::labels(['active','inactive']))
+                .($visibility?self::select('directory',$options).self::select('ranking',$options):'')
                 .self::select('dsb',$all+self::labels(['linked','unlinked','missing','conflict']))
                 .self::select('fide',$all+self::labels(['linked','unlinked','missing','conflict'])) : '')
             .self::select('sort', $sort)
@@ -80,11 +84,11 @@ final class PlayerPicker
             $html .= '<button type="button" class="btn btn-sm btn-secondary" data-action="'.$action.'">'.S::h(self::label($action)).'</button>';
         }
         $html .= '</div><div role="status" aria-atomic="true">';
-        foreach ($rating === null ? ['found'] : ['found','selected','hidden'] as $count) {
+        foreach ($rating === null && !$bulk ? ['found'] : ['found','selected','hidden'] as $count) {
             $html .= '<span class="me-3">'.S::h(self::label($count)).' <strong data-count="'.$count.'">0</strong></span>';
         }
         $html .= '<span hidden data-empty>'.S::h(self::label('empty')).'</span></div>';
-        if ($rating !== null) {
+        if ($rating !== null || $bulk) {
             $html .= '<details hidden data-hidden-list><summary>'.S::h(self::label('hidden')).'</summary><ul></ul></details>';
         }
         return $html.'</div>';
@@ -98,6 +102,7 @@ final class PlayerPicker
             .'" data-nick="'.S::h($p->nickname ?? '').'" data-club="'.S::h($club !== '' ? 'club:'.$club : 'unknown')
             .'" data-born="'.$born.'" data-gender="'.S::h(($p->gender ?? '') ?: 'unknown')
             .'" data-age="'.S::h(implode(' ', AgeClass::keys($born,$year))).'" data-rating="'.$rating.'"'
+            .(!empty($p->canSeeVisibility)?' data-directory="'.(int)($p->show_directory??1).'" data-ranking="'.(int)($p->show_ranking??1).'"':'')
             .(isset($p->linkStatus) ? ' data-permit="'.S::h($p->permissionState??'').'" data-membership="'.S::h($p->membership_status).'" data-activity="'.($p->active?'active':'inactive')
                 .'" data-dsb="'.$p->linkStatus['dsb'].'" data-fide="'.$p->linkStatus['fide'].'"' : '')
             .($states ? ' data-openskill="'.(float)$states['openskill']['rating'].'" data-glicko2="'.(float)$states['glicko2']['rating'].'"' : '').'>';

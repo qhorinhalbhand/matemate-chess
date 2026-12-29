@@ -26,6 +26,17 @@ trait CalendarListing
         return implode(', ',array_filter(array_map(fn($k)=>$v[$k]??'',['name','room','street','postal_code','city','country','directions'])));
     }
 
+    /** A legacy start inside a daylight-saving gap must not break the entire feed. */
+    private static function validStart(string $date,string $time): bool
+    {
+        try {
+            D::local($date,$time);
+            return true;
+        } catch (\DomainException) {
+            return false;
+        }
+    }
+
     /** A reserved, undated slot is not a public playing day. Keep local ISO dates. */
     private static function schedule(object $t): array
     {
@@ -38,9 +49,11 @@ trait CalendarListing
         }
         if (!$days && !empty($t->event_date)) $days[]=['date'=>$t->event_date,'uid'=>'event','times'=>[],'events'=>[]];
         foreach ($days as $day) {
+            if (!preg_match('/^([1-9]\d{3})-(\d{2})-(\d{2})$/D',$day['date'],$m) || !checkdate($m[2],$m[3],$m[1])) continue;
             $times=array_values(array_filter($day['times']));
             $notes=[$day['note']??''];
-            if ($day['date']===($t->event_date??'') && !empty($t->event_time)) {
+            if ($day['date']===($t->event_date??'') && !empty($t->event_time)
+                && self::validStart($day['date'],substr($t->event_time,0,5))) {
                 $time=substr($t->event_time,0,5);
                 $times[]=$time;
                 if (!empty($t->registration_minutes)) $notes[]=self::tr('registration').' '.$time;
@@ -88,16 +101,17 @@ trait CalendarListing
             if (!$source) return null;
             foreach (SeriesService::events($id,true) as $item) {
                 $t=S::tournament((int)$item->id);
-                if (!$t || !$t->published) continue;
+                if (!$t || !self::calendarTournament($t,$e)) continue;
                 foreach (self::schedule($t) as $p) {
                     $p['label']=trim($t->title.' '.$p['label']);
                     $e['parts'][]=$p;
                 }
             }
         } else {
-            $source=S::tournament($id);
-            if (!$source || !$source->published) return null;
+            $source=$e['automatic']??S::tournament($id);
+            if (!$source || !self::calendarTournament($source,$e)) return null;
             $e['parts']=self::schedule($source);
+            unset($e['automatic']);
         }
         $e['title']=($e['custom_title']??'')?:$source->title;
         $e['snapshot']=$source->venue_snapshot??'';
@@ -105,6 +119,59 @@ trait CalendarListing
         $e['room']='';
         $e['origin']='index.php?option=com_matemate&view='.$kind.'&id='.$id;
         return $e;
+    }
+
+    private static function calendarTournament(object $t,array $row): bool
+    {
+        return !empty($t->published) && ($t->show_calendar??1)
+            && (($row['visibility']??'')==='groups' || empty(Rights::youth()['private']) || !Rights::youthEvent((int)$t->id));
+    }
+
+    /** Read-only fallback. Negative event IDs cannot collide with stored calendar IDs. */
+    private static function automaticTournaments(array $rows,array $cats,int $event): array
+    {
+        $protected=$defaults=$out=[];
+        foreach ($rows as $row) {
+            if ($row['source_key'] && ($row['visibility']!=='public' || !empty($row['archived'])
+                || !self::visible($row,true))) $protected[$row['source_key']]=true;
+        }
+        $active=array_filter($cats,fn($c)=>empty($c['disabled']));
+        foreach ($active as $id=>$cat) {
+            if (isset($cat['default_key'])) $defaults[$cat['section']][$cat['default_key']]=$id;
+        }
+        $sql='SELECT t.id,t.title,t.event_date,t.event_time,t.registration_minutes,t.round_days,t.round_times,
+            t.venue_snapshot,t.modified,t.published,t.show_calendar,t.calendar_config,
+            e.series_id,s.title AS series_title,s.calendar_config AS series_config
+            FROM #__matemate_tournaments t
+            LEFT JOIN #__matemate_series_events e ON e.tournament_id=t.id
+            LEFT JOIN #__matemate_series s ON s.id=e.series_id AND s.published=1
+            WHERE t.published=1 AND t.show_calendar=1'.($event?' AND t.id='.abs($event):'').' ORDER BY t.id,s.id IS NULL,s.id';
+        foreach (S::db()->setQuery($sql)->loadObjectList() as $t) {
+            $id=(int)$t->id;
+            $source='tournament:'.$id;
+            if (isset($protected['series:'.$t->series_id])) {
+                $protected[$source]=true;
+                unset($out[-$id]);
+            }
+            if (isset($protected[$source]) || isset($out[-$id])) continue;
+            $youth=Rights::youthEvent($id);
+            $individual=json_decode($t->calendar_config??'',true)?:[];
+            $series=json_decode($t->series_config??'',true)?:[];
+            $color=($individual['color']??'')?:($series['color']??'');
+            $categories=[];
+            foreach ([$individual,$series] as $config) {
+                $categories=array_values(array_intersect($config['categories']??[],array_keys($active)));
+                if ($categories) break;
+            }
+            if (!$categories) $categories=array_values(array_filter([
+                $defaults['kind']['tournament']??null,$defaults['level']['club']??null,
+                $defaults['audience'][$youth?'youth':'all']??null
+            ]));
+            $out[-$id]=['automatic'=>$t,'source_key'=>$source,
+                'visibility'=>'public','status'=>'confirmed','revision'=>1,'youth'=>$youth,'links'=>[],
+                'categories'=>$categories,'color'=>$color,'season'=>'','description'=>$t->series_title??'']+array_fill_keys(self::META,'');
+        }
+        return $out;
     }
 
     private static function menuMismatch(object $params,array $ids,array $sections): string
@@ -145,6 +212,8 @@ trait CalendarListing
         $results=[];
         $boardSources=[];
         $sources=array_filter((array)$params->get('cc_sources',[]));
+        if ($event<=0 && $fixtures===null && (!$sources || in_array('tournament',$sources,true)))
+            $rows+=self::automaticTournaments($rows,$cats,$event);
         foreach ($rows as $id=>$row) {
             if (($event && $event!==$id) || !self::visible($row,$feed)) continue;
             $kind=$row['source_key']?explode(':',$row['source_key'])[0]:($row['external']?'external':'manual');
@@ -174,7 +243,7 @@ trait CalendarListing
                 if ($search!=='' && mb_stripos(implode(' ',[$title,$short,$description,$location,...$names]),$search)===false) continue;
                 // Only deduplicate visible, matching candidates. Prefer a direct link over a series.
                 $key=in_array($kind,['series','tournament'],true)?$p['uid']:$id.':'.$p['uid'];
-                if ($kind==='series' && isset($results[$key])) continue;
+                if (($kind==='series' || isset($row['automatic'])) && isset($results[$key])) continue;
                 $color=self::colour($p['color']??'')===($p['color']??'')?$p['color']:$fallback;
                 if (!$feed && $kind==='match' && $status!=='cancelled')
                     $boardSources[(int)substr($row['source_key'],6)]=$key;
@@ -342,7 +411,7 @@ trait CalendarListing
         $event=$module?0:$input->getInt('event',0);
         $part=$event?$input->getCmd('part',''):'';
         $filterable=!$module && $params->get('cc_filters',1);
-        $serverFilters=$filterable && !$event && ($feed || $input->getCmd('ccmode',$params->get('cc_view','list'))!=='month');
+        $serverFilters=$filterable && !$event;
         $filters=$serverFilters?$input->get('category',[],'array'):[];
         if (!is_array($filters) || array_filter($filters,fn($i)=>!is_scalar($i) || !ctype_digit((string)$i))) $filters=[-1];
         $search=$serverFilters?trim($input->getString('q','')):'';

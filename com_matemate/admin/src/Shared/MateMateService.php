@@ -337,6 +337,33 @@ final class MateMateService
         return self::fetchAll($query);
     }
 
+    public static function playerVisibility(object $user,object $post):void
+    {
+        $rows=(array)$post->get('visibility',[],'array');
+        $changes=[];
+        foreach (PlayerProfile::VISIBILITY as $field) {
+            $value=$post->get($field,'','raw');
+            if ($value!=='') $changes[$field]=$value;
+        }
+        if (!$rows || count($rows)>250 || !$changes || $post->getInt('confirmed')!==1
+            || !TournamentRules::canManagePlayers($user) || !Rights::sport($user,'core.edit')) {
+            throw new \DomainException('COM_MATEMATE_CATALOG_INVALID');
+        }
+        ksort($rows,SORT_NUMERIC);
+        self::transactional(static function()use($rows,$changes,$user){
+            foreach ($rows as $id=>$rev) {
+                if (!is_int($id) || $id<1) throw new \DomainException('COM_MATEMATE_CATALOG_INVALID');
+                $before=self::fetchOne('SELECT * FROM #__matemate_players WHERE id='.$id.' FOR UPDATE');
+                if (!$before || $rev!==PlayerProfile::visibilityRevision($before)) throw new \DomainException('COM_MATEMATE_CATALOG_INVALID');
+                $allowed=PlayerProfile::authorize($user,$id,$changes);
+                if ($allowed!==$changes) throw new \DomainException('COM_MATEMATE_CATALOG_DENIED');
+                $patch=(object)['id'=>$id,'modified'=>Factory::getDate()->toSql()];
+                PlayerProfile::fields($allowed,$patch);
+                self::update('players',$patch);
+            }
+        });
+    }
+
     public static function memberships(object $user,object $post):void
     {
         $rows=(array)$post->get('members',[],'array');
@@ -646,6 +673,8 @@ final class MateMateService
             'expected_entries' => PlayingDays::expectation((object)['format'=>$format], (int)($data['expected_entries'] ?? 0)),
             'rounds' => $rounds,
             'published' => !empty($data['published']) ? 1 : 0,
+            'show_calendar'=>(int)($data['show_calendar']??1),
+            'calendar_config'=>$data['calendar_config']??null,
             'rule_profile'=>$profile,
             'rotation_config'=>$rotation===null?null:json_encode($rotation,JSON_THROW_ON_ERROR),
             'ranking_config'=>json_encode(Ranking::initial((object)['format'=>$format,'rule_profile'=>$profile],$data),JSON_THROW_ON_ERROR),
@@ -753,9 +782,9 @@ final class MateMateService
     }
 
     public static function setEventDetails(int $id, string $date, string $time, string $control, ?string $roundDays=null, ?int $expectedEntries=null,
-        ?string $period=null, ?array $officials=null, array $ages=[]): void
+        ?string $period=null, ?array $officials=null, array $ages=[], array $calendar=[]): void
     {
-        self::transactional(static function () use ($id, $date, $time, $control, $roundDays, $expectedEntries, $period, $officials, $ages): void {
+        self::transactional(static function () use ($id, $date, $time, $control, $roundDays, $expectedEntries, $period, $officials, $ages, $calendar): void {
             $t = self::lockTournament($id);
             if ($t->status === 'completed') {
                 throw new \RuntimeException(\Joomla\CMS\Language\Text::_('COM_MATEMATE_EVENT_LOCKED'));
@@ -766,6 +795,7 @@ final class MateMateService
             }
             $row = ['id'=>$id, 'event_date'=>$date, 'modified'=>Factory::getDate()->toSql()]
                 + EventDetails::validate($time, $control) + AgeClass::settings($ages);
+            $row+=array_intersect_key($calendar,['show_calendar'=>true,'calendar_config'=>true]);
             $row['registration_minutes']=EventDetails::registration($time,$period??($row['event_time']===null?0:($t->registration_minutes??0)));
             if ($officials!==null) $row['officials']=EventDetails::officials($officials);
             if (StrictRules::active($t) && $row['time_control']!==$t->time_control) {
@@ -875,6 +905,15 @@ final class MateMateService
     }
 
     /** Delete only an unfinished event and its own dependent rows, never player profiles. */
+    /** Keep editorial content private and recoverable when its source is removed. Called under the deletion lock. */
+    public static function archiveCalendarSource(string $kind, int $id): void
+    {
+        $db = self::db();
+        $db->setQuery("UPDATE #__matemate_calendar SET source_key=NULL, revision=revision+1,
+            payload=JSON_SET(payload, '$.visibility', 'draft', '$.archived', 1)
+            WHERE source_key=".$db->quote($kind.':'.$id))->execute();
+    }
+
     public static function deleteTournament(int $id): void
     {
         self::transactional(static function()use($id):void{
@@ -884,7 +923,8 @@ final class MateMateService
             $db->setQuery('SELECT COUNT(*) FROM '.$db->quoteName('#__matemate_rating_history').' WHERE tournament_id = '.$id);
             if((int)$db->loadResult()>0)throw new \RuntimeException('Turnier besitzt bereits Wertungshistorie.');
             ModernRatings::cancel($id);
-            foreach(['single_games','matches','individual_byes','byes','teams','rounds','tournament_players'] as $table){
+            self::archiveCalendarSource('tournament',$id);
+            foreach(['series_events','single_games','matches','individual_byes','byes','teams','rounds','tournament_players'] as $table){
                 $db->setQuery('DELETE FROM '.$db->quoteName('#__matemate_'.$table).' WHERE tournament_id = '.$id)->execute();
             }
             $db->setQuery('DELETE FROM '.$db->quoteName('#__matemate_tournaments').' WHERE id = '.$id)->execute();
@@ -924,7 +964,7 @@ final class MateMateService
     {
         $db = self::db();
         $query = $db->createQuery()
-            ->select('tp.*, p.active AS player_active, p.first_name AS public_first_name, COALESCE(p.public_visibility, '.$db->quote('hidden').') AS public_visibility')
+            ->select('tp.*, p.active AS player_active, p.show_directory, p.first_name AS public_first_name, COALESCE(p.public_visibility, '.$db->quote('hidden').') AS public_visibility')
             ->from($db->quoteName('#__matemate_tournament_players', 'tp'))
             ->join('LEFT', $db->quoteName('#__matemate_players', 'p') . ' ON p.id = tp.player_id')
             ->where('tp.tournament_id = ' . (int) $tournamentId)

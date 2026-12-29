@@ -77,7 +77,10 @@ final class ClubCalendar
             unset($row['payload']);
             $row['id']=(int)$row['id'];
             if ($cats) $data['color']=self::colour($data['color']??'',!empty($data['translate'])?$row['title']:'');
-            if ($cats && !empty($data['translate'])) $row['title']=self::tr($row['title']==='all' && $row['section']==='audience'?'all_ages':$row['title']);
+            if ($cats && !empty($data['translate'])) {
+                $row['default_key']=$row['title'];
+                $row['title']=self::tr($row['title']==='all' && $row['section']==='audience'?'all_ages':$row['title']);
+            }
             $rows[$row['id']]=$row+$data;
         }
         if ($cats) uasort($rows,static fn($a,$b)=>($a['position']??0)<=>($b['position']??0));
@@ -132,6 +135,12 @@ final class ClubCalendar
                 $out[$item['uuid']]=$item['title'].' · '.substr($item['uuid'],0,8);
             return $out;
         }
+        return self::categoryLabels($sections,$group);
+    }
+
+    public static function categoryLabels(bool $sections=false,string $group=''): array
+    {
+        $out=[];
         foreach (self::categories(true) as $id=>$row) {
             if ($group!=='' && $row['section']!==$group) continue;
             $section=self::section($row['section']);
