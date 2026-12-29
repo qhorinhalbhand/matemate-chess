@@ -11,7 +11,8 @@ final class ReleaseInfo
     private const PLAN = [
         ['PREVIEW111','1.1.1','1.1.1'],
         ['BACKUP','1.1.0','1.1.0'], ['CALENDAR','1.1.0','1.1.0'],
-        ['GROUPS','1.2.0',null], ['LEAGUE','1.3.0',null],
+        ['PHASES','1.1.2',null], ['TEAMS','1.1.3',null],
+        ['SIGNUPS','1.2.0',null], ['LEAGUE','1.3.0',null],
         ['ANALYSIS','1.4.0',null], ['DUTCH','1.5.0',null], ['FUTURE','2.0.0',null],
     ];
 

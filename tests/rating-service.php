@@ -96,6 +96,7 @@ s=re.sub(r'(?m)^  UNIQUE KEY `[^`]+` (\([^\n]+?\)),?$',r'  UNIQUE \1,',s)
 s=re.sub(r',\s*\) ENGINE=[^;]+;', '\n);',s)
 s=re.sub(r'\) ENGINE=[^;]+;', ');',s)
 c.executescript(s)
+c.execute('ALTER TABLE test_matemate_tournaments ADD COLUMN template_token TEXT')
 c.execute('CREATE TABLE test_matemate_calendar(id INTEGER PRIMARY KEY, title TEXT, source_key TEXT UNIQUE, payload TEXT, revision INTEGER)')
 c.execute('CREATE TABLE test_matemate_categories(id INTEGER PRIMARY KEY, title TEXT, section TEXT, payload TEXT)')
 for line in sys.stdin:
@@ -1036,7 +1037,6 @@ PY;
         require __DIR__.'/fixtures/venues.php';
         require __DIR__.'/fixtures/venue-access.php';
         check('Venue snapshots and series defaults',static fn()=>venueScenario('sample'));
-        require __DIR__.'/fixtures/calendar-settings.php';
         require __DIR__.'/fixtures/privacy.php';
         require __DIR__.'/fixtures/catalog-refresh.php';
         require __DIR__.'/fixtures/registration-ratings.php';
@@ -1090,6 +1090,7 @@ PY;
             return true;
         });
         require __DIR__.'/integration/registration115.php';
+        require __DIR__.'/fixtures/calendar-settings.php';
     } catch(Throwable $e){++$failed;echo 'FAIL: fixture/service setup: '.$e->getMessage()."\n";}
     exit($failed?1:0);
 }

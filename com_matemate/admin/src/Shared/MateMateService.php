@@ -599,7 +599,7 @@ final class MateMateService
         self::transactional(static function () use ($id,$choice): void {
             $t=self::lockTournament($id);
             if ($t->status==='completed' || $t->archived) throw new \DomainException('COM_MATEMATE_VENUE_INVALID');
-            self::update('tournaments',(object)['id'=>$id,'venue_snapshot'=>Venues::resolve($choice)]);
+            self::update('tournaments',(object)['id'=>$id,'venue_snapshot'=>Venues::resolve($choice),'modified'=>Factory::getDate()->toSql()]);
         });
     }
 

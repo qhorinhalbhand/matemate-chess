@@ -19,6 +19,9 @@ final class ProjectionFixture extends CalendarFixture {
     public static function getInstance(){return new self();}
     public function getHost(){return 'local';}
     public function loadObjectList() {
+        if (str_contains($this->query,'SELECT e.tournament_id,e.series_id')) {
+            return [(object)['tournament_id'=>42,'series_id'=>3]];
+        }
         return str_contains($this->query,'#__matemate_tournaments') ? MateMateService::$tournaments : [];
     }
     public function loadAssocList() {
@@ -106,6 +109,39 @@ $f->data=['ccmode'=>'month','month'=>'2030-01','category'=>[1]];
 $month=ClubCalendar::site();
 checkResult(str_contains($month,'Series · Open') && !str_contains($month,'Edited'));
 $f->data=[];
+$original=$f->events;
+$canonical='UID:'.$day['id'].'-'.$day['uid'].'@local';
+foreach (['cancelled','moved','tentative'] as $state) {
+    foreach ([5,6] as $sourceId) {
+        $f->events=$original;
+        $source=&$f->events[$sourceId];
+        $source['revision']=9;
+        $source['payload']=json_encode(['status'=>$state,'template'=>$sourceId===5?17:0]+json_decode($source['payload'],true));
+        unset($source);
+        foreach ([$view(),$view(-42),$view(5),$view(6),$view(0,[6]),$view(0,[1]),
+            $events->invoke(null,$f,true,[],'Open',0,'')] as $selected) {
+            checkResult(count($selected)===2 && $selected[1]['status']===$state && $selected[1]['revision']===9);
+            if ($state==='cancelled') checkResult($selected[0]['status']==='cancelled');
+        }
+        unset($f->events[$sourceId===5?6:5]);
+        checkResult($view(-42)[1]['status']===$state);
+        checkResult(count($view())===2);
+    }
+}
+$f->events=$original;
+foreach ([$view(5),$view(6),$view(-42)] as $selected) {
+    checkResult(str_contains(CalendarDates::feed($selected,'local'),$canonical));
+}
+$f->events[5]['payload']=json_encode(['status'=>'cancelled']+$local);
+checkResult($view(6)[1]['status']==='confirmed');
+$detached=['visibility'=>'public','parts'=>[['uid'=>$day['uid'],'start'=>$moved['start'],'end'=>$moved['start'],
+    'time'=>'','until'=>'','label'=>'','status'=>'','place'=>'','note'=>'','snapshot'=>'']]]+$local;
+$f->events=[5=>['source_key'=>null,'payload'=>json_encode($detached)]+$manual];
+checkResult(count($view())===2 && $view()[0]['kind']==='manual');
+$detached['parts'][0]['start']=$detached['parts'][0]['end']='2030-01-02';
+$f->events[5]['payload']=json_encode($detached);
+checkResult(count($view())===3);
+$f->events=$original;
 $t->show_calendar=0;
 checkResult(!$view());
 $f->events=[];

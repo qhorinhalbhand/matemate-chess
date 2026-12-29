@@ -203,11 +203,39 @@ trait CalendarListing
         return $matches;
     }
 
+    /** A filter can select another title or category, but cannot undo a public cancellation. */
+    private static function tournamentNotices(array $rows): array
+    {
+        $notices=$series=[];
+        $merge=static function(int $id,array $row) use (&$notices): void {
+            $priority=['confirmed'=>0,'tentative'=>1,'moved'=>2,'cancelled'=>3];
+            $notice=$notices[$id]??['status'=>'confirmed','revision'=>1];
+            if ($priority[$row['status']]>$priority[$notice['status']]) $notice['status']=$row['status'];
+            $notice['revision']=max($notice['revision'],(int)$row['revision']);
+            $notices[$id]=$notice;
+        };
+        foreach ($rows as $row) {
+            if (!preg_match('/^(series|tournament):([1-9]\d*)$/D',$row['source_key']??'',$m)
+                || !self::visible($row,true)) continue;
+            if ($m[1]==='series') $series[(int)$m[2]]=$row;
+            else $merge((int)$m[2],$row);
+        }
+        if ($series) {
+            $sql='SELECT e.tournament_id,e.series_id FROM #__matemate_series_events e
+                JOIN #__matemate_series s ON s.id=e.series_id AND s.published=1
+                WHERE e.series_id IN ('.implode(',',array_keys($series)).')';
+            foreach (S::db()->setQuery($sql)->loadObjectList() as $pair)
+                $merge((int)$pair->tournament_id,$series[$pair->series_id]);
+        }
+        return $notices;
+    }
+
     private static function events(object $params,bool $feed,array $filters,string $search,int $event,string $part): array
     {
         $cats=self::categories();
         $sections=array_column($cats,'section','id');
         $rows=self::rows();
+        $notices=self::tournamentNotices($rows);
         $fixtures=self::teamFilter($params);
         $results=[];
         $boardSources=[];
@@ -235,20 +263,25 @@ trait CalendarListing
             $links=array_filter($links,fn($link)=>!$link['season'] || $link['season']===$e['season']);
             foreach ($e['parts'] as $p) {
                 if ($part!=='' && $p['uid']!==$part) continue;
-                $status=$e['status']==='cancelled'?'cancelled':(($p['status']??'')?:$e['status']);
+                $linked=in_array($kind,['series','tournament'],true);
+                $tid=$kind!=='match' && preg_match('/^t([1-9]\d*)-/D',$p['uid'],$match)?(int)$match[1]:0;
+                $notice=$linked?($notices[$tid]??null):null;
+                $state=$notice && ($notice['status']==='cancelled' || $e['status']==='confirmed')?$notice['status']:$e['status'];
+                $status=$state==='cancelled'?'cancelled':(($p['status']??'')?:$state);
                 $location=($p['place']??'')?:self::address(($p['snapshot']??'')?:$e['snapshot']);
                 $location=implode(' · ',array_filter([$location?:$e['location'],$e['room']]));
                 $title=implode(' · ',array_filter([$e['title'],$p['label']??'']));
                 $description=implode("\n",array_filter([$e['description'],$p['note']??'']));
                 if ($search!=='' && mb_stripos(implode(' ',[$title,$short,$description,$location,...$names]),$search)===false) continue;
-                // Only deduplicate visible, matching candidates. Prefer a direct link over a series.
-                $key=in_array($kind,['series','tournament'],true)?$p['uid']:$id.':'.$p['uid'];
+                // Detached copies keep the original day UID, but may be moved independently.
+                $key=$tid?$tid.':'.$p['start']:$id.':'.$p['uid'];
                 if (($kind==='series' || isset($row['automatic'])) && isset($results[$key])) continue;
                 $color=self::colour($p['color']??'')===($p['color']??'')?$p['color']:$fallback;
                 if (!$feed && $kind==='match' && $status!=='cancelled')
                     $boardSources[(int)substr($row['source_key'],6)]=$key;
                 $results[$key]=['isPublic'=>$e['visibility']==='public']+compact('id','color','short','status','title','description','location','links','names','ids','kind')
-                    +['revision'=>(int)$e['revision']+($p['modified']??0),'caption'=>self::tr($status),'origin'=>$e['origin']??'']
+                    +['revision'=>max((int)$e['revision'],$notice['revision']??0)+($p['modified']??0),
+                      'ics_id'=>$linked && $tid?-$tid:$id,'caption'=>self::tr($status),'origin'=>$e['origin']??'']
                     +array_intersect_key($p,array_flip(['start','end','time','until','uid','end_stamp']))
                     +array_intersect_key($e,array_flip([...self::META,'unknownTime','unknownEnd']));
             }

@@ -83,7 +83,17 @@ check('Profile privacy is live across rankings, partners, events and series, ind
             if (S::player($a)->show_directory) return false;
         }
         $save($batch);
-        return S::player($a)->show_directory && !S::player($a)->show_ranking && S::player($b)->show_ranking;
+        if (!S::player($a)->show_directory || S::player($a)->show_ranking || !S::player($b)->show_ranking) return false;
+        $edit=static fn($post)=>\MateMate\Component\MateMate\Administrator\Shared\TournamentActions::execute(
+            'save_player',new \Joomla\CMS\TestInput([], $post+['id'=>$a,'membership_status'=>'unknown','permit_status'=>'unknown','show_directory'=>'1','show_ranking'=>'0']+$data));
+        $old=$revision($a);
+        $save(['visibility'=>[$a=>$old],'confirmed'=>1,'show_directory'=>'0']);
+        foreach ([['visibility_revision'=>$old],[]] as $stale) {
+            try { $edit($stale); throw new RuntimeException('Stale edit accepted'); } catch (DomainException $expected) {}
+            if (S::player($a)->show_directory) return false;
+        }
+        $edit(['visibility_revision'=>$revision($a)]);
+        return S::player($a)->show_directory && !S::player($a)->show_ranking;
     } finally {
         Factory::$rights=$oldRights;
         Factory::$guest=$oldGuest;
