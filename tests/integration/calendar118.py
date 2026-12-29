@@ -89,7 +89,8 @@ try:
             assert set(first).isdisjoint(cards.locator("h3 a").evaluate_all("a=>a.map(e=>e.href)"))
             pages.locator("a").last.click()
             expect(cards).to_have_count(9)
-            expect(cards.first).to_contain_text(tag+"Adult")
+            expect(cards.first).to_contain_text(tag+"Club")
+            expect(cards.filter(has_text=tag+"Adult")).to_have_count(7)
             expect(cards.last).to_contain_text(tag+"Future")
             detail = cards.last.locator("h3 a").evaluate("a=>a.href")
             assert "event=-"+str(ids["future"]) in detail
