@@ -116,7 +116,7 @@ final class UpdatePanel
             $candidate = S::db()->setQuery('SELECT * FROM #__updates WHERE extension_id='.(int)$site->extension_id
                 .' AND update_site_id='.(int)$site->update_site_id." AND element='com_matemate' AND type='component'")->loadObject();
             if ($candidate && Guard::upgrade(ReleaseInfo::VERSION,$candidate->version)
-                && (!str_contains($candidate->version,'-rc.') || ($rc && self::stability()<=Updater::STABILITY_RC))) {
+                && (!Guard::preview($candidate->version) || ($rc && self::stability()<=Updater::STABILITY_RC))) {
                 $version = $candidate->version;
             }
             $checked = (int)$site->last_check_timestamp;

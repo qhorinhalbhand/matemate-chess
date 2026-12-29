@@ -1,4 +1,6 @@
 CREATE TABLE IF NOT EXISTS `#__matemate_players` (
+  `show_ranking` TINYINT NOT NULL DEFAULT 1,
+  `show_directory` TINYINT NOT NULL DEFAULT 1,
   `membership_status` VARCHAR(16) NOT NULL DEFAULT 'unknown',
   `joined_on` DATE NULL,
   `eligible_from` DATE NULL,
@@ -29,6 +31,8 @@ CREATE TABLE IF NOT EXISTS `#__matemate_players` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS `#__matemate_tournaments` (
+  `calendar_config` TEXT NULL,
+  `show_calendar` TINYINT NOT NULL DEFAULT 1,
   decisions_json MEDIUMTEXT NULL,
   rating_approval_requested TINYINT NOT NULL DEFAULT 0,
   `rotation_config` MEDIUMTEXT NULL,
@@ -204,6 +208,7 @@ CREATE TABLE IF NOT EXISTS `#__matemate_single_games` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS `#__matemate_series` (
+  `calendar_config` TEXT NULL,
   `venue_snapshot` TEXT NULL,
   `ranking_order` VARCHAR(80) NULL,
   `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,

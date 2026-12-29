@@ -8,6 +8,7 @@ use MateMate\Component\MateMate\Administrator\Shared\Rights;
 use MateMate\Component\MateMate\Administrator\Shared\RightsPanel;
 use MateMate\Component\MateMate\Administrator\Shared\TaskRights;
 use MateMate\Component\MateMate\Administrator\Shared\Venues;
+use MateMate\Component\MateMate\Administrator\Shared\TournamentCalendar;
 use Joomla\CMS\HTML\HTMLHelper;
 use Joomla\CMS\Language\Text;
 use Joomla\CMS\MVC\Controller\BaseController;
@@ -82,6 +83,9 @@ class DisplayController extends BaseController
                 } elseif ($task==='opponent') {
                     \MateMate\Component\MateMate\Administrator\Shared\Opponents::execute($input->post);
                     $app->enqueueMessage(Text::_('COM_MATEMATE_DATA_DONE'),'message');
+                } elseif ($task==='player_visibility') {
+                    Service::playerVisibility($app->getIdentity(),$input->post);
+                    $app->enqueueMessage(Text::_('COM_MATEMATE_DATA_DONE'),'message');
                 } elseif ($task==='memberships') {
                     Service::memberships($app->getIdentity(),$input->post);
                     $app->enqueueMessage(Text::_('COM_MATEMATE_DATA_DONE'),'message');
@@ -110,7 +114,8 @@ class DisplayController extends BaseController
                             $snapshot=($venue['mode']??'keep')==='keep' ? null : Venues::resolve($venue);
                             $seriesId = SeriesService::save($seriesId, $post->getString('title'),
                                 $post->getString('planned'), $post->getString('drops'), $post->getString('bonus'),
-                                $post->getString('placement_points'), $post->getInt('published') === 1, $post->get('ranking_order',null,'array'),$snapshot);
+                                $post->getString('placement_points'), $post->getInt('published') === 1, $post->get('ranking_order',null,'array'),$snapshot,
+                                TournamentCalendar::input($post)['calendar_config']??null);
                             break;
                         case 'series_archive':
                         case 'series_unarchive':
@@ -151,7 +156,7 @@ class DisplayController extends BaseController
                 if (($software ?? false) && !($e instanceof \DomainException)) {
                     $message = Text::_('COM_MATEMATE_UPDATE_FAILED');
                 }
-                if ($task==='memberships') $message=Text::_('COM_MATEMATE_CATALOG_INVALID');
+                if (in_array($task,['memberships','player_visibility'],true)) $message=Text::_('COM_MATEMATE_CATALOG_INVALID');
                 if ($task==='event_document') $message=Text::_('COM_MATEMATE_TRF_INVALID');
                 if (str_starts_with($task,'data_')) $message = Text::_('COM_MATEMATE_DATA_INVALID');
                 $app->enqueueMessage($message, 'error');

@@ -42,3 +42,7 @@ Bei einem Fehler die Website in Wartung lassen, Dateistand und Datenbank für di
 ## Datenschutz und Offlinebetrieb
 
 Die Joomla-Prüfung ruft abhängig vom Kanal [stable.xml](https://qhorinhalbhand.github.io/matemate-chess/updates/stable.xml) oder [rc.xml](https://qhorinhalbhand.github.io/matemate-chess/updates/rc.xml) über GitHub Pages ab. Änderungen, Dokumentation und Downloads können weitere HTTPS-Anfragen an GitHub und dessen Auslieferungsdienste auslösen. Dabei fallen technisch übliche Daten wie IP-Adresse, Zeitpunkt, angeforderter Pfad und HTTP-Header an. Externe Links im Browser können zusätzlich Referrer übertragen. MateMate fügt keine Vereins-, Spieler-, Turnier- oder Wertungsdaten hinzu. Der Turnierbetrieb benötigt keine Verbindung zum Updateserver, Registrierung, Lizenzaktivierung, Telemetrie oder Token.
+
+## Testreihe ab 1.1.1
+
+1.1.1 bis 1.1.7 sind trotz numerischer Kennung ausschließlich Testversionen. Sie erscheinen nur im RC-Kanal. Stable bleibt 1.1.0. Jede Stufe frisch oder direkt auf einer gesicherten Testkopie von 1.1.0 prüfen. Keine Garantie für Migrationen zwischen Testversionen. [Checkliste](abnahme-111.md).

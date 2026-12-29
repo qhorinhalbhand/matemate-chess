@@ -85,11 +85,11 @@ wait "$server" || true
 trap - EXIT
 
 # Only the published production version is a mandatory upgrade base.
-for scenario in 1.0.7; do
+for scenario in 1.1.0; do
   base=$scenario
   port=18081
   prefix=up_
-  checksum=f0cda0a4e058b81572f1e721048c2ab66deb578b7c9d1266e1f15e22e5ac517d
+  checksum=abfb2c4873ecbef95a0fc202ff7b3661e42157869cbff64b8494270508e672bb
   install_core "$upgrade" "$prefix"
   php tests/integration/platform-ci.php "$upgrade" "$1" "$2" disable
   curl -fsSL --retry 3 "https://github.com/qhorinhalbhand/matemate-chess/releases/download/v$base/MateMate_Chess_$base.zip" -o "$upgrade.zip"

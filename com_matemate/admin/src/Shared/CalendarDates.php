@@ -98,7 +98,7 @@ final class CalendarDates
         foreach ($events as $e) {
             $status=$e['status'];
             $lines[]='BEGIN:VEVENT';
-            $lines[]='UID:'.$e['id'].'-'.$e['uid'].'@'.$host;
+            $lines[]='UID:'.($e['ics_id']??$e['id']).'-'.$e['uid'].'@'.$host;
             $lines[]='DTSTAMP:'.gmdate('Ymd\THis\Z');
             $lines[]='SEQUENCE:'.(int)$e['revision'];
             $lines[]='STATUS:'.match($status){'cancelled'=>'CANCELLED','tentative'=>'TENTATIVE',default=>'CONFIRMED'};

@@ -11,6 +11,29 @@ require_once __DIR__.'/Membership.php';
 final class PlayerProfile
 {
     public const STATUS = ['unknown','member','guest','trial','former','other'];
+    public const VISIBILITY = ['show_directory','show_ranking'];
+
+    public static function visibilityFields(?object $p, bool $bulk=false): string
+    {
+        $html=$p && !$bulk ? '<input type="hidden" name="visibility_revision" value="'.self::visibilityRevision($p).'">' : '';
+        foreach (self::VISIBILITY as $field) {
+            $html.='<label>'.self::label($field).'<select class="form-select" name="'.$field.'">';
+            if ($bulk) $html.='<option value="">'.Text::_('COM_MATEMATE_MEMBERS_KEEP').'</option>';
+            foreach ([1=>'JYES',0=>'JNO'] as $value=>$label) {
+                $selected=!$bulk && (int)($p->$field??1)===$value;
+                $html.='<option value="'.$value.'"'.($selected?' selected':'').'>'.Text::_($label).'</option>';
+            }
+            $html.='</select></label>';
+        }
+        return $html;
+    }
+
+    public static function visibilityRevision(object $p): string
+    {
+        return hash('sha256',json_encode([$p->id,$p->uuid??null,$p->active,$p->public_visibility??'full',
+            $p->show_directory??1,$p->show_ranking??1]));
+    }
+
     public const RATINGS = ['dwz','elo','rapid_elo','blitz_elo'];
 
     public static function authorize(object $user, int $id, array $data): array
@@ -21,7 +44,7 @@ final class PlayerProfile
             throw new \DomainException('COM_MATEMATE_CATALOG_DENIED');
         }
         foreach ([
-            'B04'=>['birth_year'], 'B05'=>['birth_date'], 'B08'=>['active'], 'B10'=>['public_visibility','nickname'],
+            'B04'=>['birth_year'], 'B05'=>['birth_date'], 'B08'=>['active'], 'B10'=>['public_visibility','nickname','show_directory','show_ranking','visibility_revision'],
             'B11'=>self::RATINGS, 'B12'=>['tandem_elo','chess960_elo','reset_tandem','reset_chess960','estimate_960'],
         ] as $code=>$fields) {
             if (!$allow($code)) $data=array_diff_key($data,array_flip($fields));
@@ -37,6 +60,11 @@ final class PlayerProfile
 
     public static function fields(array $data, object $record): void
     {
+        foreach (self::VISIBILITY as $field) {
+            if (!isset($data[$field])) continue;
+            if (!in_array($data[$field],[0,1,'0','1'],true)) throw new \DomainException('COM_MATEMATE_CATALOG_INVALID');
+            $record->$field=(int)$data[$field];
+        }
         if (isset($data['membership_status'])) {
             if (!in_array($data['membership_status'],self::STATUS,true)) throw new \DomainException('COM_MATEMATE_CATALOG_INVALID');
             $record->membership_status = $data['membership_status'];

@@ -16,6 +16,11 @@ NUMBER = r'(0|[1-9][0-9]*)'
 FORMAT = re.compile(r'\.'.join([NUMBER]*3) + r'(?:-rc\.([1-9][0-9]*))?')
 
 
+def preview(version):
+    # The 1.2 development series deliberately uses numeric Joomla versions.
+    return '-' in version or bool(re.fullmatch(r'1[.]1[.][1-7]', version))
+
+
 def order(version):
     match = FORMAT.fullmatch(version)
     if not match:
@@ -77,7 +82,7 @@ def write(out, records):
     for record in sorted(records, key=lambda x: order(x['version'])):
         validate_platform(record)
         v = record['version']
-        stage = 'rc' if '-' in v else 'stable'
+        stage = 'rc' if preview(v) else 'stable'
         change = ET.SubElement(log, 'changelog')
         update = ET.Element('update')
         for node in [change, update]:
@@ -121,7 +126,7 @@ def published(release, fetch=get):
     version = release['tag_name'][1:]
     name = package(version)
     if (release['draft'] or not release['published_at'] or not release['immutable']
-            or release['prerelease'] != ('-' in version) or not release['body'].strip()):
+            or release['prerelease'] != preview(version) or not release['body'].strip()):
         raise ValueError(f'Invalid release v{version}')
     assets = {asset['name']: asset for asset in release['assets']}
     files = []

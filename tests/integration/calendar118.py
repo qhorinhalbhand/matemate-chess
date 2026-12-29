@@ -77,22 +77,28 @@ try:
                 ids.update(menus)
             general()
             search.fill(tag)
-            expect(pages.locator("strong")).to_contain_text("271")
+            expect(pages.locator("strong")).to_contain_text("273")
             assert tag+"Private" not in page.content() and tag+"Hidden" not in page.content()
             raw = page.request.get(feed.input_value()).text()
-            assert raw.count("BEGIN:VEVENT") == 288 and tag+"Private" not in raw and tag+"Hidden" not in raw
+            assert raw.count("BEGIN:VEVENT") == 291 and tag+"Private" not in raw and tag+"Hidden" not in raw
+            for name in ("Future", "Today", "Old"):
+                assert raw.count("SUMMARY:"+tag+name) == 1
             first = cards.locator("h3 a").evaluate_all("a=>a.map(e=>e.href)")
             pages.locator('[data-cc-page="2"]').first.click()
             expect(search).to_have_value(tag)
             assert set(first).isdisjoint(cards.locator("h3 a").evaluate_all("a=>a.map(e=>e.href)"))
             pages.locator("a").last.click()
-            expect(cards).to_have_count(7)
-            expect(cards.first).to_contain_text(tag+"Adult")
+            expect(cards).to_have_count(9)
+            expect(cards.first).to_contain_text(tag+"Club")
+            expect(cards.filter(has_text=tag+"Adult")).to_have_count(7)
+            expect(cards.last).to_contain_text(tag+"Future")
+            detail = cards.last.locator("h3 a").evaluate("a=>a.href")
+            assert "event=-"+str(ids["future"]) in detail
             root.locator("[data-cc-sort]").click()
             expect(cards).to_have_count(12)
-            expect(cards.first).to_contain_text(tag+"Adult")
+            expect(cards.first).to_contain_text(tag+"Future")
             root.locator("[data-cc-sort]").click()
-            expect(cards.first).not_to_contain_text(tag+"Adult")
+            expect(cards.first).to_contain_text(tag+"Today")
             for key in ["training", "club"]:
                 box = root.locator(f'[data-cc-group][value="{ids[key]}"]')
                 box.locator("xpath=ancestor::details[1]/summary").click()
@@ -106,9 +112,27 @@ try:
             expect(pages.locator('[aria-current="page"]')).to_have_text("1")
             root.locator(".mm-tabs a").last.click()
             search.fill(tag)
-            expect(pages.locator("strong")).to_contain_text("17")
+            expect(pages.locator("strong")).to_contain_text("18")
             pages.locator("a").last.click()
-            expect(cards).to_have_count(5)
+            expect(cards).to_have_count(6)
+            page.goto(detail)
+            expect(cards).to_have_count(1)
+            expect(cards.first).to_contain_text(tag+"Future")
+            single_feed = cards.first.get_by_text("ICS", exact=True).evaluate("a=>a.href")
+            uid = f'UID:-{ids["future"]}-t{ids["future"]}-event@'
+            for width in (375, 768, 1366, 1920):
+                page.set_viewport_size({"width":width, "height":900})
+                expect(cards.first.locator("summary")).to_be_visible()
+                assert root.evaluate("el=>el.scrollWidth <= el.clientWidth + 2")
+            page.set_viewport_size({"width":1280, "height":900})
+            for action in ("unpublish", "optout", "publish"):
+                fixture(action)
+                page.reload()
+                visible = int(action == "publish")
+                expect(cards).to_have_count(visible)
+                data = page.request.get(single_feed).text()
+                assert data.count("BEGIN:VEVENT") == data.count(uid) == visible
+                assert (tag+"Future" in data) == bool(visible)
             for key, count in [("junior", 6), ("other", 26), ("custom", 17), ("one", 1), ("two", 1)]:
                 page.goto(menu(key))
                 search.fill(tag)

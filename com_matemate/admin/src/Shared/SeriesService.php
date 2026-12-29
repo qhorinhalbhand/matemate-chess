@@ -83,7 +83,7 @@ final class SeriesService
         return $events;
     }
 
-    public static function save(int $id, string $title, mixed $planned, mixed $drops, mixed $bonus, string $points, bool $published, ?array $order=null, ?string $venue=null): int
+    public static function save(int $id, string $title, mixed $planned, mixed $drops, mixed $bonus, string $points, bool $published, ?array $order=null, ?string $venue=null, ?string $calendar=null): int
     {
         $title = trim($title);
         if ($id < 0 || !preg_match('/\A.{1,190}\z/us', $title)) {
@@ -96,6 +96,7 @@ final class SeriesService
             'published' => (int) $published,
         ];
         if ($venue!==null) $row->venue_snapshot=$venue;
+        if ($calendar!==null) $row->calendar_config=$calendar;
         if ($order!==null) $row->ranking_order = implode(',',SeriesScoring::order($order));
         if ($id === 0) {
             MateMateService::db()->insertObject('#__matemate_series', $row, 'id');

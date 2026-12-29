@@ -70,6 +70,8 @@ with sync_playwright() as pw:
 
     visible, draft, private = [create(v) for v in ("public", "draft", "groups")]
     guest.goto(site)
+    # Automatic tournament dates may push the two occurrences onto later pages.
+    guest.locator(".matemate-public [data-cc-search]").fill(marker)
     cards = guest.locator(".matemate-public [data-cc-item]").filter(has_text=marker)
     expect(cards).to_have_count(2)
     expect(cards.first).to_contain_text("05-06-91")
@@ -132,7 +134,8 @@ with sync_playwright() as pw:
         values = module.evaluate("el=>Object.fromEntries(new FormData(el))")
         values.update({"task": "module.save", "jform[title]": marker + "Module" + str(i),
                        "jform[position]": "sidebar-right", "jform[published]": "1",
-                       "jform[assignment]": "0", "jform[params][cc_count]": str(i)})
+                       "jform[assignment]": "0", "jform[params][cc_sources][]": "manual",
+                       "jform[params][cc_count]": str(i)})
         page.request.post(module.evaluate("el=>el.action"), form=values)
     guest.goto(base + "/")
     for i in (1, 2):

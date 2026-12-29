@@ -18,6 +18,11 @@ final class UpdateGuard
             && $user->authorise('core.manage', 'com_installer');
     }
 
+    public static function preview(string $version): bool
+    {
+        return str_contains($version, '-rc.') || preg_match('/^1[.]1[.][1-7]$/D', $version) === 1;
+    }
+
     public static function release(string $version): bool
     {
         return (bool)preg_match('/^\d+\.\d+\.\d+(?:-rc\.[1-9]\d*)?$/D', $version);

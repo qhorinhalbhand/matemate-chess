@@ -96,6 +96,9 @@ s=re.sub(r'(?m)^  UNIQUE KEY `[^`]+` (\([^\n]+?\)),?$',r'  UNIQUE \1,',s)
 s=re.sub(r',\s*\) ENGINE=[^;]+;', '\n);',s)
 s=re.sub(r'\) ENGINE=[^;]+;', ');',s)
 c.executescript(s)
+c.execute('ALTER TABLE test_matemate_tournaments ADD COLUMN template_token TEXT')
+c.execute('CREATE TABLE test_matemate_calendar(id INTEGER PRIMARY KEY, title TEXT, source_key TEXT UNIQUE, payload TEXT, revision INTEGER)')
+c.execute('CREATE TABLE test_matemate_categories(id INTEGER PRIMARY KEY, title TEXT, section TEXT, payload TEXT)')
 for line in sys.stdin:
  try:
   q=json.loads(line); cur=c.execute(q['sql'],q.get('args',[])); rows=[dict(r) for r in cur.fetchall()] if cur.description else []
@@ -116,7 +119,7 @@ PY;
         }
         public function createQuery(){return new QueryDouble();}
         public function getPrefix(){return 'test_';}
-        public function loadAssocList($key,$column){return array_column($this->sql($this->query)['rows'],$column,$key);}
+        public function loadAssocList($key=null,$column=null){$rows=$this->sql($this->query)['rows'];return $key===null?$rows:array_column($rows,$column,$key);}
         public function quoteName($n,$a=null){return '`'.$n.'`'.($a?' AS `'.$a.'`':'');}
         public function quote($v){return "'".str_replace("'","''",$v)."'";}
         public function setQuery($q){$this->query=(string)$q;return $this;}
@@ -513,7 +516,11 @@ PY;
             $tid=S::createTournament(['title'=>'Delete me','format'=>'single_swiss','rounds'=>1],1);
             S::addParticipants($tid,array_slice($ids,0,3));S::nextRound($tid);
             if(!S::rounds($tid)||!S::singleGames($tid))return false;
+            $db->sql('INSERT INTO #__matemate_calendar (title,source_key,payload,revision) VALUES (?,?,?,1)', ['Editorial','tournament:'.$tid,json_encode(['visibility'=>'public','description'=>'Keep me'])]);
             S::deleteTournament($tid);
+            $row=$db->sql("SELECT * FROM #__matemate_calendar WHERE title='Editorial'")['rows'][0];
+            $editorial=json_decode($row['payload'],true);
+            if ($row['source_key']!==null || $row['revision']!=2 || $editorial['visibility']!=='draft' || empty($editorial['archived']) || $editorial['description']!=='Keep me') return false;
             foreach(['single_games','matches','individual_byes','byes','teams','rounds','tournament_players'] as $table)if((int)$db->sql('SELECT COUNT(*) AS n FROM #__matemate_'.$table.' WHERE tournament_id=?',[$tid])['rows'][0]['n']!==0)return false;
             return S::tournament($tid)===null&&S::player($ids[0])!==null;
         });
@@ -1083,6 +1090,7 @@ PY;
             return true;
         });
         require __DIR__.'/integration/registration115.php';
+        require __DIR__.'/fixtures/calendar-settings.php';
     } catch(Throwable $e){++$failed;echo 'FAIL: fixture/service setup: '.$e->getMessage()."\n";}
     exit($failed?1:0);
 }

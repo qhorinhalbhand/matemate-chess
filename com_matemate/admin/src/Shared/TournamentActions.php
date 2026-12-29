@@ -69,6 +69,9 @@ final class TournamentActions
                     'reset_tandem'=>(bool)$input->post->getInt('reset_tandem',0),
                     'active' => $input->post->getInt('active', 0),
                     'age_prizes' => $input->post->getInt('age_prizes', 0),
+                    'visibility_revision'=>$input->post->get('visibility_revision','','raw'),
+                    'show_directory'=>$input->post->get('show_directory',null,'raw'),
+                    'show_ranking'=>$input->post->get('show_ranking',null,'raw'),
                     'public_visibility' => $input->post->getString('public_visibility', '') ?: null,
                 ]),$id);
                 break;
@@ -130,7 +133,7 @@ final class TournamentActions
                 $sid=$input->post->getInt('new_series');
                 if ($sid && !TournamentRules::canManageSeries($user)) throw new \DomainException('COM_MATEMATE_VENUE_INVALID');
                 if ($input->post->getString('ranking_template','')!=='') TaskRights::demand($user,'J06');
-                $id = Service::createTournament([
+                $id = Service::createTournament(TournamentCalendar::input($input->post)+[
                     'opening_config'=>$input->post->getCmd('discipline')==='opening'?OpeningPlan::input($input->post):null,
                     'mode960'=>$input->post->getCmd('mode960','round'),'position960'=>self::positionNumber($input->post),'confirm960'=>$input->post->getInt('confirm960')===1,
                     'publish960'=>$input->post->getCmd('publish960','pairs'),
@@ -260,7 +263,8 @@ final class TournamentActions
                     $input->post->getInt('expected_entries',0),
                     $input->post->get('registration_minutes',null,'raw'),(!Rights::configured() || Rights::allows(Factory::getApplication()->getIdentity(),'C13',['tournament'=>$input->post->getInt('tournament_id')]))
                         ?$input->post->get('officials',null,'array'):null,
-                    ['age_year'=>$input->post->get('age_year',null,'raw'),'age_group'=>$input->post->get('age_group',null,'raw')]);
+                    ['age_year'=>$input->post->get('age_year',null,'raw'),'age_group'=>$input->post->get('age_group',null,'raw')],
+                    TournamentCalendar::input($input->post));
                 break;
             case 'change_ranking':
                 Service::setRanking($input->post->getInt('tournament_id'),(array)$input->post->get('ranking',[],'array'),

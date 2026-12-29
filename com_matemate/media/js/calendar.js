@@ -65,20 +65,28 @@
             }
         }
         let request, debounce;
-        // Keep the search field and focus while refreshing all matching dates on the server.
-        function updateList() {
-            filter();
-            const results = root.querySelector('[data-cc-results]');
-            if (!results) return;
-            clearTimeout(debounce);
-            request?.abort();
-            request = new AbortController();
-            const url = new URL(location.href);
+        function filteredUrl(href) {
+            const url = new URL(href, location.href);
             for (const key of [...url.searchParams.keys()]) {
                 if (/^category(?:\[\d*\])?$/.test(key) || key === 'ccpage' || key === 'q') url.searchParams.delete(key);
             }
             if (search?.value.trim()) url.searchParams.set('q', search.value.trim());
             for (const box of root.querySelectorAll('[data-cc-group]:checked')) url.searchParams.append('category[]', box.value);
+            return url;
+        }
+        // The server chooses between linked and automatic dates after applying filters.
+        function updateList() {
+            filter();
+            clearTimeout(debounce);
+            request?.abort();
+            if (root.querySelector('[data-cc-month-view]')) {
+                debounce = setTimeout(() => navigate(location.href, false, true), 160);
+                return;
+            }
+            const results = root.querySelector('[data-cc-results]');
+            if (!results) return;
+            request = new AbortController();
+            const url = filteredUrl(location.href);
             const desc = root.querySelector('[data-cc-sort]').getAttribute('aria-pressed') === 'true';
             url.searchParams.set('ccsort', desc ? 'desc' : 'asc');
             results.setAttribute('aria-busy', 'true');
@@ -100,21 +108,35 @@
                 }
             }, 160);
         }
-        async function navigate(href, push) {
+        async function navigate(href, push, refresh = false) {
+            clearTimeout(debounce);
             request?.abort();
             request = new AbortController();
+            const {signal} = request;
+            const url = filteredUrl(href);
             try {
-                const response = await fetch(href, {signal: request.signal});
+                const response = await fetch(url, {signal});
                 const doc = new DOMParser().parseFromString(await response.text(), 'text/html');
                 const view = doc.querySelector('[data-cc-public] [data-cc-month-view]');
+                if (signal.aborted) return;
                 if (!response.ok || !view) throw Error();
+                const selected = root.querySelector('[data-cc-day].is-selected')?.dataset.ccDay;
                 root.querySelector('[data-cc-month-view]').replaceWith(view);
-                if (push) history.pushState(null, '', href);
+                if (push) history.pushState(null, '', url);
+                else history.replaceState(history.state, '', url);
                 filter();
+                if (refresh) {
+                    if (selected) {
+                        view.querySelector(`[data-cc-day="${selected}"]`)?.classList.add('is-selected');
+                        const day = view.querySelector(`[data-cc-date="${selected}"]`);
+                        if (day) day.hidden = false;
+                    }
+                    return;
+                }
                 view.querySelector('h3').setAttribute('tabindex', '-1');
                 view.querySelector('h3').focus({preventScroll: true});
             } catch (error) {
-                if (error.name !== 'AbortError') location.assign(href);
+                if (!signal.aborted) location.assign(url);
             }
         }
         if (root.querySelector('[data-cc-month-view]')) window.addEventListener('popstate', () => navigate(location.href, false));

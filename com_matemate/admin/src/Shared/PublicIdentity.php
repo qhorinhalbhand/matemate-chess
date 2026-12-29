@@ -21,7 +21,13 @@ final class PublicIdentity
         return in_array($player->public_visibility ?? 'full', ['full', 'first'], true);
     }
 
-    /** Null permits the existing tournament name mode and a profile link.
+    public static function visible(object $player, bool $ranking = false): bool
+    {
+        $field = $ranking ? 'show_ranking' : 'show_directory';
+        return self::listed($player) && (int)($player->$field ?? 1) === 1;
+    }
+
+    /** Null permits the existing tournament name mode. Profile links also require directory visibility.
      * All other values are plain text. Escape them at the HTML boundary. */
     public static function restrictedLabel(object $player): ?string
     {

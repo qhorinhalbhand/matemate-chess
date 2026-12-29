@@ -22,7 +22,9 @@ function venueScenario(string $suffix): bool
     if (count(SeriesService::events($sid))!==3 || Venues::html(S::tournament($none))!=='') return false;
     if (!in_array($custom['name'],array_column(Venues::active(),'name'),true)) return false;
     Venues::save($id,['street'=>'New address']+$input);
+    S::db()->setQuery("UPDATE #__matemate_tournaments SET modified='2001-01-01 00:00:00' WHERE id=".(int)$other)->execute();
     S::setVenue($other,$choice);
+    if (S::tournament($other)->modified==='2001-01-01 00:00:00') return false;
     if (!str_contains(Venues::html(S::tournament($other)),'New address')) return false;
     S::setVenue($other,['mode'=>'none']);
     SeriesService::save($sid,'Series '.$suffix,3,0,1,'10',true,null,'');
