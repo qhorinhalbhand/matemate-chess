@@ -1,5 +1,12 @@
 # MateMate Chess
 
+## 1.1.1 Pre-Release · nur Testbetrieb
+
+- [Versionshinweise](docs/releases/1.1.1.md) · [Testcheckliste](docs/abnahme-111.md)
+- Kalenderprojektion für veröffentlichte Turniere mit Spieltagen, Serienvorgaben, Vorlagen und Opt-out. Kalenderhinweise und Absagen berücksichtigen, verknüpfte Redaktion bei Löschung als archivierten Entwurf erhalten.
+- Öffentliche Verzeichnis- und Ranglistenfreigabe getrennt steuern. Profilzugriff, Mehrfachbearbeitung und veraltete Änderungen prüfen.
+- Numerische Testversionen 1.1.1–1.1.7 nur im RC-Feed. Neuinstallation und Direktupdate von 1.1.0 sind die Testpfade.
+
 ## 1.1.0 Stable
 
 - [Alle Neuerungen seit 1.0.7](docs/releases/1.1.0.de.md) · [English](docs/releases/1.1.0.md)

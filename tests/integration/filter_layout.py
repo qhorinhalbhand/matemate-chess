@@ -19,7 +19,7 @@ def check_layout(page, area, public=False):
     for theme in ("light", "dark"):
         page.emulate_media(color_scheme=theme)
         page.evaluate("mode => document.documentElement.dataset.bsTheme = mode", theme)
-        for width, height in [(1920,1080), (1024,768), (390,844), (320,640)]:
+        for width, height in [(1920,1080), (1366,768), (1024,768), (768,1024), (390,844), (375,812), (320,640)]:
             page.set_viewport_size({"width":width, "height":height})
             assert page.evaluate("devicePixelRatio") == 1
             m = page.locator(selector).first.evaluate("""grid => {
@@ -41,7 +41,7 @@ def check_layout(page, area, public=False):
                 };
             }""")
             case = (area, theme, width, m)
-            assert m["count"] == (1 if area == "directory" else 4 if public else 13 if area == "roster" else 8), case
+            assert m["count"] == (1 if area == "directory" else 4 if public else 15 if area == "roster" else 8), case
             assert m["width"] >= 140 and m["min"] >= min(110 if public else 150, m["width"]-2), case
             assert m["fits"] and m["labels"], case
             if not public:

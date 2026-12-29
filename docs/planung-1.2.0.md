@@ -862,3 +862,18 @@ Für 1.2.0 ist insbesondere der direkte Updatepfad von einer unveränderten prod
 # 11. Version 1.2.0 – Stable
 
 Die finale Version soll die zuvor beschriebenen Funktionsbereiche vollständig integriert enthalten.
+
+## Zuordnung der Arbeitspakete
+
+| Stufe | GitHub-Issues |
+|---|---|
+| 1.1.1 | #111 und #112 |
+| 1.1.2 | #45, #47 und #52 |
+| 1.1.3 | #46, #48, #49, #50 und #113 |
+| 1.1.4 | #114 und #115 |
+| 1.1.5 | #116 |
+| 1.1.6 | #117 |
+| 1.1.7 | #118 |
+| 1.2.0 | #119 |
+
+Die noch laufende praktische Abnahme von 1.1.0 in #94 bleibt unabhängig. Die konkrete Ligaentscheidung #53 ist außerhalb der Roadmap. Die Sammelplanung ersetzt keine Einzelabnahme.

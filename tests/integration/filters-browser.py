@@ -100,7 +100,7 @@ with sync_playwright() as pw:
     expect(management.locator('[data-player]:visible')).to_contain_text("Šarić")
     management.locator('[data-filter=sort]').select_option("born")
     same_page()
-    for key, value in [("membership","unknown"),("permit","unknown"),("activity","active"),("dsb","unlinked"),("fide","unlinked")]:
+    for key, value in [("directory","1"),("ranking","1"),("membership","unknown"),("permit","unknown"),("activity","active"),("dsb","unlinked"),("fide","unlinked")]:
         management.locator("[data-filter="+key+"]").select_option(value)
         expect(management.locator('[data-player]:visible')).to_have_count(1)
     same_page()
