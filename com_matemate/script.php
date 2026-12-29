@@ -182,6 +182,8 @@ return new class implements InstallerScriptInterface {
                 'seed_audit' => "MEDIUMTEXT NULL",
             ],
             'players'=>[
+                'show_ranking' => "TINYINT NOT NULL DEFAULT 1",
+                'show_directory' => "TINYINT NOT NULL DEFAULT 1",
                 'membership_status' => "VARCHAR(16) NOT NULL DEFAULT 'unknown'",
                 'joined_on' => "DATE NULL",
                 'eligible_from' => "DATE NULL",
@@ -195,10 +197,13 @@ return new class implements InstallerScriptInterface {
                 'ko_winner' => "INT UNSIGNED NULL",
             ],
             'series'=>[
+                'calendar_config' => "TEXT NULL",
                 'venue_snapshot' => "TEXT NULL",
                 'ranking_order' => "VARCHAR(80) NULL",
             ],
             'tournaments'=>[
+                'calendar_config' => "TEXT NULL",
+                'show_calendar' => "TINYINT NOT NULL DEFAULT 1",
                 'template_token'=>'CHAR(64) NULL',
                 'decisions_json'=>'MEDIUMTEXT NULL',
                 'rating_approval_requested'=>'TINYINT NOT NULL DEFAULT 0',

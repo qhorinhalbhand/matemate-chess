@@ -26,6 +26,17 @@ class Release(unittest.TestCase):
         self.assertEqual(list(feeds['releases'](pages, verify)), ['v1.0.0-rc.4', 'v1.0.0'])
         self.assertEqual(len(seen), 2)
 
+    def test_numeric_previews(self):
+        feeds = runpy.run_path(str(TOOLS / 'feeds.py'))
+        current = json.loads((ROOT / 'com_matemate/release.json').read_bytes())
+        versions = [f'1.1.{i}' for i in range(8)] + ['1.2.0']
+        with tempfile.TemporaryDirectory() as output:
+            feeds['write'](Path(output), [dict(current, version=v, sha256='a'*64) for v in versions])
+            self.assertEqual([x.text for x in ET.parse(Path(output)/'stable.xml').findall('update/version')],
+                             ['1.1.0', '1.2.0'])
+            self.assertEqual([x.text for x in ET.parse(Path(output)/'rc.xml').findall('update/tags/tag')],
+                             ['stable'] + ['rc'] * 7 + ['stable'])
+
     def test_build(self):
         with tempfile.TemporaryDirectory() as output:
             subprocess.run([sys.executable, TOOLS / 'build.py', output], check=True)
@@ -51,9 +62,9 @@ class Release(unittest.TestCase):
             assets = [dict(name=url.split('/')[-1], browser_download_url=url, state='uploaded',
                            digest='sha256:' + hashlib.sha256(data).hexdigest()) for url, data in files.items()]
             release = dict(tag_name='v'+version, published_at='test', body='Test', draft=False,
-                           prerelease='-' in version, immutable=True, assets=assets)
+                           prerelease=feeds['preview'](version), immutable=True, assets=assets)
             self.assertEqual(feeds['published'](release, files.__getitem__), record)
-            for override in [dict(draft=True), dict(immutable=False), dict(prerelease='-' not in version)]:
+            for override in [dict(draft=True), dict(immutable=False), dict(prerelease=not feeds['preview'](version))]:
                 with self.assertRaises(ValueError):
                     feeds['published'](dict(release, **override), files.__getitem__)
             with self.assertRaises(TimeoutError):

@@ -40,7 +40,7 @@ jobs:
           test -s "docs/releases/$version.md"
           test -z "$(git ls-remote --tags origin "refs/tags/$tag")"
           flag=()
-          if [[ $version == *-rc.* ]]; then flag+=(--prerelease); fi
+          if [[ $version == *-rc.* || $version =~ ^1[.]1[.][1-7]$ ]]; then flag+=(--prerelease); fi
           gh release create "$tag" dist/* --draft "${flag[@]}" --target "$GITHUB_SHA" \
             --title "MateMate Chess $version" --notes-file "docs/releases/$version.md"
           gh release view "$tag" --json isDraft,assets,targetCommitish > draft.json

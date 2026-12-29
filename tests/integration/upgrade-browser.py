@@ -71,7 +71,7 @@ with sync_playwright() as pw:
         print('PASS: forced update refused with incompatible event')
         browser.close()
         sys.exit(0)
-    assert new+(' Release Candidate' if '-rc.' in new else ' Stable') in page.locator('.matemate-release').text_content()
+    assert new+(' Release Candidate' if '-rc.' in new else ' Pre-Release' if new in {f'1.1.{i}' for i in range(1,8)} else ' Stable') in page.locator('.matemate-release').text_content()
     assert page.locator('select[name=channel]').input_value()=='rc'
     assert not page.locator('input[name=automatic]').is_checked()
     print('PASS: explicit update and channel retained')

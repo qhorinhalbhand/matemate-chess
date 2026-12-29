@@ -4,11 +4,27 @@
 
 [Neuerungen gegenüber 1.0.7](releases/1.1.0.de.md) · [Abnahme](abnahme-110.md) · [Tests](tests-1.1.0.md) · [Planungsarchiv](planung-1.1.0.md)
 
-Veröffentlicht sind die optionale Kartei, Rollen, interne Mannschaftsplanung, Vereinskalender, Chess960, Turnierwerkzeuge und Datenaustausch. Grenzen einzelner Formate siehe [Datenmatrix](datenverwaltung-110.md). Die Vereinsprüfung [#94](https://github.com/qhorinhalbhand/matemate-chess/issues/94) bleibt vom technischen Abschluss getrennt. Künftige Patches dienen Fehlerkorrekturen und Stabilisierung.
+Veröffentlicht sind die optionale Kartei, Rollen, interne Mannschaftsplanung, Vereinskalender, Chess960, Turnierwerkzeuge und Datenaustausch. Grenzen einzelner Formate siehe [Datenmatrix](datenverwaltung-110.md). Die Vereinsprüfung [#94](https://github.com/qhorinhalbhand/matemate-chess/issues/94) bleibt vom technischen Abschluss getrennt.
 
 Für spätere Versionen Rückmeldungen zur Kartei, Beitragssätze mit Gültigkeit und aggregierte Jahresübersichten prüfen. Keine Buchhaltung oder Bankdaten. Vollständiger Ligabetrieb, Verbandsmeldungen, Festspielregeln und Protestverfahren sind ohne feste Zielversion zurückgestellt. Die Produktentscheidung bleibt offen. Mannschaftsturniere sind davon unabhängig.
 
-## 1.2.0 · Turnierformate
+## Testreihe für 1.2.0
+
+[Detailplan, Abhängigkeiten und Abnahmekriterien](planung-1.2.0.md)
+
+1. 1.1.1 · automatische Kalenderintegration und unabhängige öffentliche Spielerschalter
+2. 1.1.2 · Gruppen und erweiterte Ausscheidungsphasen
+3. 1.1.3 · Mannschaftsturniere, Berliner Wertung, Sitzpläne und Tandem
+4. 1.1.4 · gemeinsamer Anmeldekern mit Warteliste und Joomla-Mail
+5. 1.1.5 · öffentliche Turniervoranmeldung mit kontrollierter Zuordnung
+6. 1.1.6 · Veranstaltungsanmeldung getrennt von Spielerdaten
+7. 1.1.7 · Integration, Stabilisierung und letzter Testkandidat
+
+Abweichend vom üblichen SemVer-Zyklus sind 1.1.1 bis 1.1.7 ausschließlich GitHub-Pre-Releases für Tests. Stable bleibt 1.1.0. Direkter Ausgangspunkt für alle Installationsproben ist 1.1.0. Keine Pflicht zur Übernahme experimenteller Daten. Keine weiteren Stufen ohne Auftrag.
+
+Bis einschließlich 2.0.0 kein Ligabetrieb. Keine Zahlungsanbieter, Startgeldverwaltung, Rechnungen, Quittungen, QR-Tickets oder QR-Check-in. Auch ein manueller Bezahlmarker gehört nicht zu 1.2.0.
+
+## 1.2.0 · Turnierformate und Anmeldungen nach gesonderter Freigabe
 
 - Gruppen mit anschließender Finalrunde oder K.-o.-Phase, Mannschaftsblitz und reguläre Mannschaftsschachturniere ermöglichen.
 - K.-o.-Duelle, Qualifikationsstichkämpfe und weitere Phasenkombinationen vervollständigen. Trostrunden automatisch synchronisieren. Double Elimination für feste Tandemteams mit beiden Finalvarianten praktisch abnehmen.
@@ -20,7 +36,7 @@ Maßstab für die Paarungssuche sind Regelkonformität, Zuverlässigkeit, Laufze
 ## 1.3.0 · Spieltage, Ressourcen und Profile
 
 - Abschlusskommentare für Turniere vorsehen. Kader, Ligen, Tabellen, Staffelentscheidungen und ligaspezifische Abschlusskommentare ohne Versionsbindung zurückstellen.
-- Mannschaftstermine mit dem Vereinskalender verknüpfen. Spieltage und Ressourcen planen, bedingte Termine nach Ergebnissen und Korrekturen aktualisieren, Konflikte früher erkennen und den Spielplanassistenten verbessern.
+- Bestehende Kalenderverknüpfung der Mannschaftstermine nutzen. Spieltage und Ressourcen planen, bedingte Termine nach Ergebnissen und Korrekturen aktualisieren, Konflikte früher erkennen und den Spielplanassistenten verbessern.
 - [Spielerprofilbilder](planung-aufwand.md#spielerprofilbilder-für-130) unter Berücksichtigung der Sichtbarkeit des jeweiligen Profils einführen.
 
 ## 1.4.0 · Statistiken, Analysen und Schnittstellen
@@ -54,7 +70,7 @@ Beispiel für die Reihenfolge im Releasezyklus
 
 „Stable“ kennzeichnet den Status. Die technische Version lautet etwa `1.1.0`. Der [Stable-Kanal](https://qhorinhalbhand.github.io/matemate-chess/updates/stable.xml) bietet stabile Versionen an, der [RC-Kanal](https://qhorinhalbhand.github.io/matemate-chess/updates/rc.xml) zusätzlich Release Candidates. Beibehalten werden GitHub Actions, automatisierter Paketbau und Release-Entwurf, ausdrückliche Freigabe, unveränderliche Releases, SHA-256-Prüfung und [Update-Schutz](updates.md). Die Ausnahme für laufende Turniere darf inkompatible Datenbestände nicht übergehen.
 
-Test- und Produktivinstallationen bleiben getrennt. Bestehende Daten, Berechtigungen, abgeschlossene Turniere und Wertungshistorien sind bei Updates zu erhalten. Praktische Tests erfolgen auf getrennten Systemen mit künstlichen Daten.
+Test- und Produktivinstallationen bleiben getrennt.Bestehende Daten, Berechtigungen, abgeschlossene Turniere und Wertungshistorien sind bei Updates zu erhalten. Praktische Tests erfolgen auf getrennten Systemen mit künstlichen Daten.
 
 ## Fortschritt auf GitHub
 
