@@ -15,7 +15,7 @@ final class PlayerProfile
 
     public static function visibilityFields(?object $p, bool $bulk=false): string
     {
-        $html='';
+        $html=$p && !$bulk ? '<input type="hidden" name="visibility_revision" value="'.self::visibilityRevision($p).'">' : '';
         foreach (self::VISIBILITY as $field) {
             $html.='<label>'.self::label($field).'<select class="form-select" name="'.$field.'">';
             if ($bulk) $html.='<option value="">'.Text::_('COM_MATEMATE_MEMBERS_KEEP').'</option>';
@@ -44,7 +44,7 @@ final class PlayerProfile
             throw new \DomainException('COM_MATEMATE_CATALOG_DENIED');
         }
         foreach ([
-            'B04'=>['birth_year'], 'B05'=>['birth_date'], 'B08'=>['active'], 'B10'=>['public_visibility','nickname','show_directory','show_ranking'],
+            'B04'=>['birth_year'], 'B05'=>['birth_date'], 'B08'=>['active'], 'B10'=>['public_visibility','nickname','show_directory','show_ranking','visibility_revision'],
             'B11'=>self::RATINGS, 'B12'=>['tandem_elo','chess960_elo','reset_tandem','reset_chess960','estimate_960'],
         ] as $code=>$fields) {
             if (!$allow($code)) $data=array_diff_key($data,array_flip($fields));

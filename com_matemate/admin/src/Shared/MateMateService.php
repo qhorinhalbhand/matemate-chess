@@ -427,6 +427,12 @@ final class MateMateService
         if ($id > 0) {
             $old = self::fetchOne('SELECT * FROM ' . $db->quoteName('#__matemate_players') . ' WHERE id = ' . $id . ' FOR UPDATE');
             if (!$old) throw new \RuntimeException('Spieler/-in nicht gefunden.');
+            // Compare against the locked profile before changing ratings or any other fields.
+            if (array_key_exists('visibility_revision',$data)
+                && (isset($data['show_directory']) || isset($data['show_ranking']) || isset($data['public_visibility']))
+                && $data['visibility_revision']!==PlayerProfile::visibilityRevision($old)) {
+                throw new \DomainException(\Joomla\CMS\Language\Text::_('COM_MATEMATE_VISIBILITY_STALE'));
+            }
             if (defined('JPATH_ROOT') && (Membership::enabled() || Membership::managed($db,$id))) {
                 unset($data['membership_status'],$data['joined_on'],$data['eligible_from'],$data['permit_status']);
             }

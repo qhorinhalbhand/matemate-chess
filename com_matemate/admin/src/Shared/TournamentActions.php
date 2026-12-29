@@ -69,6 +69,7 @@ final class TournamentActions
                     'reset_tandem'=>(bool)$input->post->getInt('reset_tandem',0),
                     'active' => $input->post->getInt('active', 0),
                     'age_prizes' => $input->post->getInt('age_prizes', 0),
+                    'visibility_revision'=>$input->post->get('visibility_revision','','raw'),
                     'show_directory'=>$input->post->get('show_directory',null,'raw'),
                     'show_ranking'=>$input->post->get('show_ranking',null,'raw'),
                     'public_visibility' => $input->post->getString('public_visibility', '') ?: null,
