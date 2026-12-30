@@ -156,6 +156,22 @@ with sync_playwright() as pw:
     state.update(scene='position',revision='960b',panels=[])
     page.wait_for_function("document.querySelector('output').textContent==='1 / 1'",timeout=6500)
     assert page.locator('figure').is_visible() and not page.locator('table').count()
+    pools=[dict(title=f'Pool {n}',ranking=True,head=['#','Name','Points'],
+                rows=[[1,'✓ Sam',3],[2,'Alex',2]]) for n in range(4)]
+    state.update(scene='groups',revision='groups',panels=pools,board=None)
+    for w,h in [(1920,1080),(1366,768),(768,1024),(375,812)]:
+        page.set_viewport_size(dict(width=w,height=h))
+        page.reload()
+        page.wait_for_selector('caption')
+        count=page.locator('caption').count()
+        if w==1920:
+            assert count==2
+        seen=[]
+        for i in range(4//count):
+            seen+=page.locator('caption').all_text_contents()
+            assert page.locator('table').evaluate_all('(tables)=>tables.every(t=>t.getBoundingClientRect().right<=innerWidth+1)')
+            page.keyboard.press('ArrowRight')
+        assert seen==[p['title'] for p in pools]
     status=503
     page.wait_for_selector('text=stale',timeout=6000)
     status=200

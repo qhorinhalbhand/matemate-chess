@@ -61,7 +61,7 @@ class DisplayController extends BaseController
                 if ($task==='opening_preview') {
                     TaskRights::demand($app->getIdentity(),'J01');
                     $post=$input->post;
-                    $result=\MateMate\Component\MateMate\Administrator\Shared\OpeningPosition::parse($post->get('moves','','raw'),$post->getCmd('notation'));
+                    $result=\MateMate\Component\MateMate\Administrator\Shared\OpeningPosition::parse($post->get('moves','','raw'),$post->getCmd('notation','auto'));
                     $app->setHeader('Content-Type','application/json',true);
                     $app->setHeader('Cache-Control','no-store',true);
                     $app->sendHeaders();
@@ -144,7 +144,7 @@ class DisplayController extends BaseController
                 if ($task==='maintenance_purge' && !($e instanceof \DomainException)) {
                     $message=Text::_('COM_MATEMATE_PURGE_INVALID');
                 }
-                if (str_starts_with($message,'COM_MATEMATE_RANK_')) $message = Text::_($message);
+                if (str_starts_with($message,'COM_MATEMATE_PHASE_') || str_starts_with($message,'COM_MATEMATE_RANK_') || str_starts_with($message,'COM_MATEMATE_DUEL_')) $message = Text::_($message);
                 if (str_starts_with($task,'catalog_') && str_starts_with($message,'COM_MATEMATE_CATALOG_')) {
                     $message = Text::_($message);
                 }
@@ -193,8 +193,8 @@ class DisplayController extends BaseController
             if (!isset($e) && $view==='tournaments' && $input->post->getInt('close_event')) $id=0;
             $url = 'index.php?option=com_matemate&view=' . rawurlencode($view) . ($id ? '&id=' . $id : '');
             if (!empty($created)) $url='index.php?option=com_matemate&view=tournaments&id='.(int)$created;
-            if ($task==='rights_save') $url.='&section='.rawurlencode($input->post->getCmd('section')).'&pane='.rawurlencode($input->post->getCmd('pane')).'&role='.$input->post->getInt('role');
-            if (str_starts_with($task,'data_')) $url.='&tab='.rawurlencode($input->post->getCmd('tab'));
+            if ($task==='rights_save') $url.='&section='.rawurlencode($input->post->getCmd('section','')).'&pane='.rawurlencode($input->post->getCmd('pane','')).'&role='.$input->post->getInt('role');
+            if (str_starts_with($task,'data_')) $url.='&tab='.rawurlencode($input->post->getCmd('tab',''));
             if (($e??null) instanceof \MateMate\Component\MateMate\Administrator\Shared\PrizeValidationException) {
                 if ($task==='change_prizes') $url.='&prize_error=edit';
                 if ($task==='create_tournament') {

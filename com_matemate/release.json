@@ -1,6 +1,6 @@
 {
-  "version": "1.1.1",
-  "summary": "Test only. Automatic tournament calendar and separate public directory and rating visibility. Back up your 1.1.0 test site first.",
+  "version": "1.1.2",
+  "summary": "Test only. Group stages, knockout refinements and player editor fixes. Back up your 1.1.0 test site first.",
   "security": 0,
   "php": "8.4.0",
   "mysql": "8.0.13",

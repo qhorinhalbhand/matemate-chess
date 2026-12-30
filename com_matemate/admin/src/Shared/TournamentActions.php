@@ -82,7 +82,7 @@ final class TournamentActions
                 Service::deletePlayer($input->post->getInt('id'));
                 break;
             case 'save_venue':
-                Venues::saveFromForm(Factory::getApplication()->getIdentity(),$input->post->getInt('id'),(array)$input->post->get('venue',[],'raw'));
+                Venues::saveFromForm(Factory::getApplication()->getIdentity(),$input->post->getInt('id',0),(array)$input->post->get('venue',[],'raw'));
                 break;
             case 'status_venue':
                 Venues::status(Factory::getApplication()->getIdentity(),$input->post->getInt('id'),$input->post->getInt('active',-1));
@@ -95,7 +95,7 @@ final class TournamentActions
                     Venues::choice($input->post,Factory::getApplication()->getIdentity(),true));
                 break;
             case 'save_opening':
-                OpeningBook::save($input->post->getInt('id'),$input->post->getString('opening_name'),$input->post->get('opening_moves','','raw'),
+                OpeningBook::save($input->post->getInt('id',0),$input->post->getString('opening_name'),$input->post->get('opening_moves','','raw'),
                     $input->post->getString('eco',''),$input->post->getCmd('notation','auto'));
                 break;
             case 'delete_opening':
@@ -212,7 +212,7 @@ final class TournamentActions
             case 'add_point_adjustment':
                 Service::addPointAdjustment($input->post->getInt('tournament_id'),$input->post->getInt('player_id'),EventDetails::points($input->post->getString('points')),$input->post->getString('reason'),$userId);break;
             case 'correct_single_pairings':
-                Service::correctSinglePairings($input->post->getInt('tournament_id'),$input->post->getInt('round_id'),(array)$input->post->get('correct_pairs',[],'array'),$input->post->getInt('correct_bye'),$input->post->getString('revision'));break;
+                Service::correctSinglePairings($input->post->getInt('tournament_id'),$input->post->getInt('round_id'),(array)$input->post->get('correct_pairs',[],'array'),$input->post->getInt('correct_bye',0),$input->post->getString('revision'));break;
             case 'withdraw_player':
                 $post=$input->post;
                 if ($post->getInt('confirmed')!==1) throw new \RuntimeException('Confirmation required.');
@@ -225,7 +225,7 @@ final class TournamentActions
                 Service::setParticipantActive($input->post->getInt('tournament_id'),$input->post->getInt('player_id'),(bool)$active,$input->post->getInt('expected_rounds',-1));
                 break;
             case 'create_fixed_team':
-                Service::createFixedTeam($input->post->getInt('tournament_id'), $input->post->getInt('player1_id'), $input->post->getInt('player2_id'), $input->post->getString('team_name'));
+                Service::createFixedTeam($input->post->getInt('tournament_id'), $input->post->getInt('player1_id'), $input->post->getInt('player2_id'), $input->post->getString('team_name',''));
                 break;
             case 'delete_team':
                 Service::deleteTeam($input->post->getInt('team_id'));
@@ -246,6 +246,10 @@ final class TournamentActions
                 Service::setStartNumbers($input->post->getInt('tournament_id'),(array)$input->post->get('start_numbers',[],'array'),$input->post->getCmd('number_mode'));
                 break;
             case 'generate_round':
+                if ($phase=$input->post->get('phase_action',[],'array')) {
+                    Service::phaseAction($input->post->getInt('tournament_id',0),$userId,$phase);
+                    break;
+                }
                 $mode=$input->post->getCmd('pairing_mode','swiss');
                 $expected=$input->post->getInt('expected_rounds',-1);
                 if($mode!=='swiss'&&$expected<0)throw new \RuntimeException('Ungültiger Rundenstand.');
@@ -269,7 +273,7 @@ final class TournamentActions
             case 'change_ranking':
                 Service::setRanking($input->post->getInt('tournament_id'),(array)$input->post->get('ranking',[],'array'),
                     $input->post->getInt('confirm_ranking')===1,$userId,$input->post->getString('ranking_revision'),
-                    $input->post->getString('ranking_template'),$input->post->getString('ranking_title'));
+                    $input->post->getString('ranking_template',''),$input->post->getString('ranking_title',''));
                 break;
             case 'change_seed':
                 Service::changeSeed($input->post->getInt('tournament_id'),(array)$input->post->get('seed',[],'array'),

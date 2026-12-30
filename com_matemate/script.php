@@ -202,6 +202,7 @@ return new class implements InstallerScriptInterface {
                 'ranking_order' => "VARCHAR(80) NULL",
             ],
             'tournaments'=>[
+                'phase_plan' => "MEDIUMTEXT NULL",
                 'calendar_config' => "TEXT NULL",
                 'show_calendar' => "TINYINT NOT NULL DEFAULT 1",
                 'template_token'=>'CHAR(64) NULL',

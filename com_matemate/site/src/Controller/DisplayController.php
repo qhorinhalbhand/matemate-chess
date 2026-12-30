@@ -88,7 +88,9 @@ class DisplayController extends BaseController
                 }
                 $tid = $input->post->getInt('tournament_id');
                 TaskRights::check($user,$task,$input->post);
-                if ($task === 'generate_round') {
+                if ($task==='generate_round' && ($phase=$input->post->get('phase_action',[],'array'))) {
+                    Service::phaseAction($tid,(int)$user->id,$phase,true);
+                } elseif ($task === 'generate_round') {
                     $expected = $input->post->getInt('expected_rounds', -1);
                     if ($expected < 0) throw new \RuntimeException('Ungültiger Rundenstand.');
                     $mode=$input->post->getCmd('pairing_mode','swiss');
@@ -112,7 +114,7 @@ class DisplayController extends BaseController
                 }
             } catch (\Throwable $e) {
                 $message = $task==='event_document' ? \Joomla\CMS\Language\Text::_('COM_MATEMATE_TRF_INVALID') : $e->getMessage();
-                $app->enqueueMessage((str_starts_with($message,'COM_MATEMATE_RANK_') || str_starts_with($message,'COM_MATEMATE_VENUE_')) ? \Joomla\CMS\Language\Text::_($message) : $message, 'error');
+                $app->enqueueMessage((str_starts_with($message,'COM_MATEMATE_PHASE_') || str_starts_with($message,'COM_MATEMATE_RANK_') || str_starts_with($message,'COM_MATEMATE_VENUE_')) ? \Joomla\CMS\Language\Text::_($message) : $message, 'error');
             } finally {
                 if ($locked ?? false) UpdateGuard::unlock(Service::db());
             }

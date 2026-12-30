@@ -19,7 +19,7 @@ final class Withdrawal
     public static function supported(object $t,array $rounds): bool
     {
         return $t->status==='active' && $rounds && count($rounds)<(int)$t->rounds
-            && empty($t->rule_profile) && empty($t->ko_plan) && !$t->archived
+            && empty($t->phase_plan) && empty($t->rule_profile) && empty($t->ko_plan) && !$t->archived
             && !BergerSchedule::fixed($t) && !MateMateService::isSingleKnockout($t)
             && !MateMateService::isRoundRobin($t) && !MateMateService::isSingleRoundRobin($t)
             && !in_array($t->format,['team_ko','monster_whist'],true);

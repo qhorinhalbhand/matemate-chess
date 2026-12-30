@@ -810,6 +810,7 @@ PY;
             return (int)S::standings($tid)[0]->player->player_id===$b;
         });
         require __DIR__.'/fixtures/consolation.php';
+        require __DIR__.'/fixtures/ko112.php';
         check('KO protects played downstream games, including pairing corrections',function()use($ids){
             [$a,$b,$c,$d]=array_slice($ids,0,4);
             $tid=S::createTournament(['title'=>'KO corrections','format'=>'single_ko'],1);
@@ -1091,6 +1092,7 @@ PY;
         });
         require __DIR__.'/integration/registration115.php';
         require __DIR__.'/fixtures/calendar-settings.php';
+        require __DIR__.'/integration/phase-service.php';
     } catch(Throwable $e){++$failed;echo 'FAIL: fixture/service setup: '.$e->getMessage()."\n";}
     exit($failed?1:0);
 }

@@ -31,6 +31,7 @@ CREATE TABLE IF NOT EXISTS `#__matemate_players` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS `#__matemate_tournaments` (
+  `phase_plan` MEDIUMTEXT NULL,
   `calendar_config` TEXT NULL,
   `show_calendar` TINYINT NOT NULL DEFAULT 1,
   decisions_json MEDIUMTEXT NULL,

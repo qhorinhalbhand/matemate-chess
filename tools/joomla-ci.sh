@@ -32,8 +32,8 @@ install_core "$site" ci_
 php tests/integration/platform-ci.php "$site" "$1" "$2" disable
 php "$site/cli/joomla.php" extension:install --path="$(realpath dist/*.zip)"
 test -f "$site/media/com_matemate/images/branding/matemate-chess-icon.png"
-for suite in matemate ratings rounds registration update-lock openings knockout team-ko strict club stable101 venues chess107; do
-  MM_PROFILE_FILE="$site.player" php "tests/integration/joomla-$suite.php" "$site" --synthetic-local-test
+for suite in matemate ratings rounds registration update-lock openings knockout ko112 phase112 team-ko strict club stable101 venues chess107; do
+  MM_PHASE_FILE="$site.phase" MM_PROFILE_FILE="$site.player" php "tests/integration/joomla-$suite.php" "$site" --synthetic-local-test
 done
 
 python tests/integration/concurrent-writes.py "$site" --synthetic-local-test
@@ -69,6 +69,8 @@ python tests/integration/tournament-browser.py http://127.0.0.1:18080
 python tests/integration/squads-browser.py http://127.0.0.1:18080 "$site"
 php tests/integration/squad-restore.php "$site" --synthetic-local-test
 python tests/integration/desk-browser.py http://127.0.0.1:18080
+python tests/integration/player112-browser.py http://127.0.0.1:18080 --synthetic-local-test
+python tests/integration/groups112-browser.py http://127.0.0.1:18080 "$(cat "$site.phase")"
 read -r assigned foreign < <(php tests/integration/rights-site.php "$site" --synthetic-local-test | tail -1)
 for helper in helper110a helper110b; do
   php "$site/cli/joomla.php" user:add --no-interaction --username="$helper" --name="$helper" --password="$MM_QA_PASSWORD" --email="$helper@example.org" --usergroup=Turnierleiter

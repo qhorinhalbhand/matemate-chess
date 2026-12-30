@@ -17,14 +17,20 @@ namespace MateMate\Component\MateMate\Administrator\Shared {
         public static string $plan='';
         public static string $status='running';
         public static array $awards=[];
+        public static array $phase=[], $ko=[], $fixtures=[];
+        public static function phaseState($t) { return self::$phase; }
         public static function db() { return new self(); }
         public function setQuery($query) { return $this; }
         public function loadRow() { return [1]; }
         public static function tournament($id) {
-            return (object)['discipline'=>self::$plan?'960':'','opening_plan'=>self::$plan,'id'=>$id,'published'=>0,'status'=>self::$status,'prize_results'=>json_encode(self::$awards),'nickname_only'=>2,'title'=>'Test','rounds'=>3,'time_control'=>'5+3'];
+            return (object)['discipline'=>self::$plan?'960':'','opening_plan'=>self::$plan,'id'=>$id,'published'=>0,'status'=>self::$status,'prize_results'=>json_encode(self::$awards),'nickname_only'=>2,'title'=>'Test','rounds'=>3,'time_control'=>'5+3',
+                'phase_plan'=>self::$phase?json_encode(self::$phase['plan']):null,'ko_plan'=>self::$ko?json_encode(self::$ko):null];
         }
         public static function rounds($id) {
-            return [(object)['id'=>1,'round_no'=>1,'status'=>'open','phase'=>'running']];
+            if (self::$fixtures) return array_map(static fn($g)=>(object)['id'=>$g->round_id,'round_no'=>$g->round_no,
+                'status'=>$g->status??'completed','phase'=>($g->status??'')==='open'?'published':'ended'],self::$fixtures);
+            return [(object)['id'=>1,'round_no'=>1,'status'=>'open','phase'=>'running'],
+                (object)['id'=>2,'round_no'=>2,'status'=>'open','phase'=>'draft']];
         }
         public static function tournamentPlayers($id,$t) {
             self::$loads++;
@@ -43,13 +49,16 @@ namespace MateMate\Component\MateMate\Administrator\Shared {
                     (object)['team1_id'=>4,'team2_id'=>5,'forfeit'=>1]];
         }
         public static function singleGames($id) {
+            if (self::$fixtures) return self::$fixtures;
             if ($id===43) return [
                 (object)['round_id'=>2,'white_id'=>1,'black_id'=>2,'result'=>'white'],
                 (object)['round_id'=>2,'white_id'=>2,'black_id'=>1,'result'=>''],
                 (object)['round_id'=>2,'white_id'=>3,'black_id'=>4,'result'=>'white_forfeit'],
                 (object)['round_id'=>1,'white_id'=>3,'black_id'=>4,'result'=>'white']
             ];
-            return [(object)['round_id'=>1,'board_no'=>2,'white_id'=>1,'black_id'=>2,'result'=>'white','reported_by'=>7123]];
+            return [(object)['round_id'=>1,'round_no'=>1,'board_no'=>2,'white_id'=>1,'black_id'=>2,'result'=>'white','reported_by'=>7123,
+                'ko_meta'=>self::$ko?'{"place":3,"stage":1,"mode":"armageddon"}':null],
+                (object)['round_id'=>2,'round_no'=>2,'board_no'=>99,'white_id'=>1,'black_id'=>2,'result'=>'black']];
         }
         public static function individualByes($id) { return []; }
         public static function visibleStandings($id) {
@@ -183,6 +192,55 @@ namespace {
         $snapshot=$poll();
         check(count($snapshot['panels'])===$tables && $snapshot['board']['number']===869,'board independent of paginated tables '.$mode);
     }
+    require_once __DIR__.'/../com_matemate/admin/src/Shared/Knockout.php';
+    require_once __DIR__.'/../com_matemate/admin/src/Shared/KnockoutDuel.php';
+    require_once __DIR__.'/../com_matemate/admin/src/Shared/DoubleElimination.php';
+    require_once __DIR__.'/../com_matemate/admin/src/Shared/Qualification.php';
+    require_once __DIR__.'/../com_matemate/admin/src/Shared/PairingEngine.php';
+    $service::$plan='';
+    $input->mode='combined';
+    $service::$phase=['plan'=>['started'=>true,'labels'=>['Alfa','Beta'],'mode'=>'ko','pools'=>[[1],[2]],'finals'=>[],
+        'map'=>[1=>['stage'=>'pool','group'=>1,'local'=>2,'places'=>[]]],'quota'=>[1,1]],
+        'pool'=>[['rows'=>$service::visibleStandings(42)],['rows'=>[(object)['rank'=>1,'player'=>(object)['player_id'=>2],'points'=>3]]]],
+        'transition'=>['qualified'=>[1,2],'ties'=>[]],'final'=>[],'complete'=>false];
+    $phase=$poll();
+    check(count($phase['panels'])===3 && str_contains($phase['panels'][0]['title'],'Beta'),'Local pool pairings and both standings');
+    check($phase['panels'][2]['rows'][0]===[1,'✓ Sam',3] && !str_contains(json_encode($phase),'Private'),'Qualifiers use public names');
+    $service::$phase['transition']=['qualified'=>[],'ties'=>[['ids'=>[2]]]];
+    $input->mode='standings';
+    check($poll()['panels'][1]['rows'][0][1]==='? Sam','Unresolved qualification');
+    $service::$phase['plan']['started']=false;
+    check(!str_contains(json_encode($poll()),'Alfa'),'Group previews are private');
+    $input->mode='bracket';
+    $service::$phase['plan']['started']=true;
+    $service::$phase['plan']['finals']=[[1,2]];
+    foreach (['draw','white'] as $i=>$result) {
+        $service::$phase['plan']['map'][$i+1]=['stage'=>'final','local'=>$i+1,'group'=>0,'places'=>[1]];
+        $service::$fixtures[]=(object)['id'=>$i+1,'round_no'=>$i+1,'round_id'=>$i+1,'board_no'=>1,
+            'white_id'=>$i+1,'black_id'=>2-$i,'result'=>$result];
+    }
+    $replay=$poll()['panels'];
+    check(str_contains($replay[0]['title'],'STAGE_2') && str_contains($replay[0]['title'],'DUEL_STAGE')
+        && str_contains($replay[1]['title'],'STAGE_2'),'Final and reversed-colour replay');
+    $input->mode='auto';
+    foreach ($service::$fixtures as $i=>$fixture) {
+        $service::$phase['plan']['map'][$i+1]=['stage'=>'pool','local'=>1,'group'=>$i,'places'=>[]];
+        $fixture->status='open';
+    }
+    check(count($poll()['panels'])===4,'All open group rounds rotate with the standings');
+    $service::$fixtures[1]->status='completed';
+    check(count($poll()['panels'])===3,'Earlier open group remains on screen');
+    $input->mode='bracket';
+    $service::$phase=[];
+    $service::$ko=['seeds'=>[1,2],'double'=>'reset','reseed'=>false];
+    foreach (['white','black','white'] as $i=>$result) $service::$fixtures[$i]=(object)['id'=>$i+1,'round_no'=>$i+1,
+        'round_id'=>$i+1,'board_no'=>1,'white_id'=>1,'black_id'=>2,'result'=>$result];
+    check(array_column($poll()['panels'],'title')===['COM_MATEMATE_KO_RESET 3','COM_MATEMATE_KO_GRAND 2','COM_MATEMATE_KO_UPPER 1'],'Double elimination stages');
+    $service::$fixtures=[];
+    $service::$ko=['seeds'=>[1,2],'offset'=>0];
+    $input->mode='bracket';
+    $bracket=$poll()['panels'];
+    check(count($bracket)===1 && str_contains($bracket[0]['title'],'DUEL_BRONZE') && str_contains($bracket[0]['title'],'ARMAGEDDON'),'Only published knockout games with decision stage');
     $user->guest=true;
     check(!Presentation::allowed($user),'guest denied');
     $t=(object)['status'=>'running'];

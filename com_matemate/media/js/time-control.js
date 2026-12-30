@@ -85,17 +85,25 @@ for (const panel of document.querySelectorAll('[data-duel]')) {
             const stages = [];
             for (const [index,row] of Array.from(list.children).entries()) {
                 row.querySelector('legend span').textContent = String(index + 1);
-                const arm = row.querySelector('[data-key="mode"]').value === 'armageddon';
+                const mode = row.querySelector('[data-key="mode"]').value;
+                const arm = mode === 'armageddon';
+                const decision = mode === 'decision';
+                for (const select of row.querySelectorAll(':scope > label select:not([data-key="mode"])')) {
+                    select.closest('label').hidden = select.disabled = decision;
+                }
                 for (const selector of ['[data-normal]', '[data-arm]']) {
                     const group = row.querySelector(selector);
-                    group.hidden = selector === '[data-arm]' ? !arm : arm;
-                    for (const input of group.querySelectorAll('input')) input.disabled = group.hidden;
+                    group.hidden = decision || (selector === '[data-arm]' ? !arm : arm);
+                    for (const input of group.querySelectorAll('[data-key]')) input.disabled = group.hidden;
                 }
                 const color = row.querySelector('[data-key="color"]');
                 for (const option of color.options) {
                     option.disabled = arm ? option.value === 'same' : ['manual','higher','lower','bid'].includes(option.value);
                 }
                 if (color.selectedOptions[0].disabled) color.value = 'alternate';
+                const odds = row.querySelector('[data-key="odds"]');
+                if (arm && color.value === 'bid') odds.value = 'black';
+                odds.disabled = !arm || color.value === 'bid';
                 const stage = {};
                 for (const input of row.querySelectorAll('[data-key]')) {
                     if (!input.disabled) stage[input.dataset.key] = input.type === 'checkbox' ? input.checked : input.value;

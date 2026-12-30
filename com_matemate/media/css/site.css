@@ -49,6 +49,8 @@
 .matemate-admin .matemate-single-game { margin: .5rem 0; padding: .8rem 1rem; }
 .matemate-admin .matemate-single-game p { margin: .35rem 0; }
 .matemate-single-game .matemate-result-buttons { display: flex; flex-wrap: wrap; gap: .35rem; }
+/** Do not let the directory table set Atum's intrinsic flex width beside the sidebar. */
+.matemate-admin:has(.matemate-player-editor) {container-type:inline-size;overflow-wrap:anywhere;}
 .matemate-admin .matemate-player-editor {
     margin-bottom: 1rem;
     border: 1px solid var(--bs-border-color, currentColor);
@@ -63,6 +65,15 @@
     gap: .5rem 1rem;
 }
 .matemate-admin .matemate-player-fields > .mb-3 { margin-bottom: .35rem !important; min-width: 0; }
+.matemate-admin .matemate-player-fields { margin-bottom: 1rem; }
+.matemate-admin .matemate-player-visibility {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+    gap: 1rem 1.25rem;
+    align-items: end;
+}
+.matemate-admin .matemate-player-visibility > label { min-width: 0; overflow-wrap: anywhere; }
+.matemate-admin .matemate-player-visibility select { margin-top: .25rem; width: 100%; }
 .matemate-admin .matemate-player-list table { width: 100%; }
 .matemate-admin .matemate-player-list td, .matemate-admin .matemate-player-list th { padding: .35rem .5rem; vertical-align: middle; }
 .matemate-admin .matemate-player-list td:first-child { overflow-wrap: anywhere; }
@@ -70,18 +81,27 @@
 .matemate-admin .matemate-player-list .btn { padding: .2rem .45rem; }
 
 /* Scroll the bracket locally on desktop, stack rounds on narrow screens. */
-.matemate-bracket {display:flex;gap:1rem;overflow:auto;max-width:100%;padding-bottom:.5rem;}
-.matemate-bracket > section {flex:1 0 15rem;min-width:0;display:flex;flex-direction:column;}
-.matemate-bracket ol {display:flex;flex:1;flex-direction:column;justify-content:space-around;gap:.55rem;list-style:none;padding:0;margin:0;}
-.matemate-bracket li {border:1px solid currentColor;border-radius:.5rem;padding:.45rem .7rem;overflow-wrap:anywhere;position:relative;}
-.matemate-bracket > section:not(:last-child) li::after {content:"";position:absolute;top:50%;left:100%;width:1rem;border-top:1px solid currentColor;}
+.matemate-bracket {display:flex;gap:2rem;overflow:auto;max-width:100%;padding-block:.25rem .75rem;}
+.matemate-bracket > section {flex:1 0 16rem;min-width:0;display:flex;flex-direction:column;}
+.matemate-bracket ol {display:flex;flex:1;flex-direction:column;list-style:none;padding:0;margin:0;}
+.matemate-bracket li {display:flex;align-items:center;flex:1 0 auto;padding-block:.3rem;position:relative;}
+.matemate-bracket li > div {border:1px solid currentColor;border-radius:.5rem;padding:.45rem .7rem;overflow-wrap:anywhere;width:100%;min-width:0;box-sizing:border-box;}
+.matemate-bracket strong {background:color-mix(in srgb,currentColor 10%,transparent);}
 .matemate-bracket small {font-variant-numeric:tabular-nums;}
+@media(min-width:701px) {
+  .matemate-fixed-tree h4 {min-height:2.5em;}
+  .matemate-fixed-tree li {flex-basis:0;}
+  .matemate-fixed-tree > section:not(:last-child) li::after {content:"";position:absolute;left:100%;width:1rem;height:50%;border-right:1px solid currentColor;}
+  .matemate-fixed-tree > section:not(:last-child) li:nth-child(odd)::after {top:50%;border-top:1px solid currentColor;}
+  .matemate-fixed-tree > section:not(:last-child) li:nth-child(even)::after {bottom:50%;border-bottom:1px solid currentColor;}
+  .matemate-fixed-tree > section:not(:first-child) li::before {content:"";position:absolute;right:100%;width:1rem;top:50%;border-top:1px solid currentColor;}
+}
 .matemate-ko-seeds {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr));gap:.5rem;flex:1 0 100%;}
 .matemate-ko-seeds label {display:flex;align-items:center;justify-content:space-between;gap:.5rem;}
 .matemate-ko-seeds input {max-width:6rem;}
 @media(max-width: 700px) {
   .matemate-bracket {display:block;}
-  .matemate-bracket > section:not(:last-child) li::after {display:none;}
+  .matemate-bracket li > div {padding:.3rem .5rem;font-size:.95em;}
   .matemate-bracket h4 {margin-top:1rem;}
 }
 

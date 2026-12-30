@@ -40,7 +40,7 @@ final class RoundPanel
 
     public static function render(object $t,array $rounds,array $players,string $url,bool $edit,bool $correct): string
     {
-        if (!$rounds || $t->status!=='active' || $t->archived || (!$edit && !$correct)) return '';
+        if (!empty($t->phase_plan) || !$rounds || $t->status!=='active' || $t->archived || (!$edit && !$correct)) return '';
         $tid=(int)$t->id;
         $single=S::isSingle($t);
         $games=$single?S::singleGames($tid):S::matches($tid);
