@@ -61,7 +61,7 @@ namespace MateMate\Component\MateMate\Administrator\Shared {
         public function updateObject($table,$event,$key,$nulls){
             $this->events[$event->id]=(array)$event;
         }
-        public function getInt($key){return (int)($this->data[$key]??0);}
+        public function getInt($key,$default=null){return isset($this->data[$key])?(int)$this->data[$key]:$default;}
         public function get($key,$default,$filter=null){return $this->data[$key]??$default;}
     }
     function checkResult($condition) {if (!$condition) throw new \Exception('Unexpected calendar visibility');}
@@ -70,6 +70,10 @@ namespace MateMate\Component\MateMate\Administrator\Shared {
     $html=$editor->invoke(null,['youth'=>false],false);
     checkResult(str_contains($html,'data-cc-preview') && str_contains($html,'data-cc-find') && !str_contains($html,' multiple'));
     $input=(object)['post'=>$f];
+    $f->data=['cc'=>['complete'=>1,'section'=>'level','title'=>'New category']];
+    ClubCalendar::manage('calendar_category',$input);
+    checkResult($f->events[1]['title']==='New category');
+    $f->events=[];
     $events=new \ReflectionMethod(ClubCalendar::class,'events');
     $list=fn(bool $feed,int $id=0)=>$events->invoke(null,$f,$feed,[],'',$id,'');
     $cc=['complete'=>1,'title'=>'Test','categories'=>[1],'status'=>'confirmed','parts'=>[['start'=>'2031-06-05','end'=>'2031-06-06']],

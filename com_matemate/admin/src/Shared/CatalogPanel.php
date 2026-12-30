@@ -349,7 +349,8 @@ final class CatalogPanel
         if (!self::allowed($user)) return '';
         $query = trim($input->getString('catalog_q', ''));
         $review = $input->getInt('catalog_review')===1;
-        $open = $input->getInt('duplicate') || $review || $query !== '' || $input->getString('club_search','') !== '' || $input->getCmd('club_key','') !== '';
+        $duplicate = $input->getInt('duplicate', 0);
+        $open = $duplicate || $review || $query !== '' || $input->getString('club_search','') !== '' || $input->getCmd('club_key','') !== '';
         $html = '<details class="card p-3 mb-3"'.($open ? ' open' : '').'><summary>'.self::t('TITLE').'</summary>'
             .'<p>'.self::t('HELP').'</p>';
         if (Rights::allows($user,'B16')) {
@@ -381,7 +382,7 @@ final class CatalogPanel
         $profile = null;
         if ($player && ($profile = MateMateService::player($player))) {
             $html .= '<h3 class="h6">'.MateMateService::h($profile->first_name.' '.$profile->last_name).' (#'.$player.')</h3>';
-            if (self::permits($user,self::MERGE)) $html.=self::duplicates($player,$input->getInt('duplicate'));
+            if (self::permits($user,self::MERGE)) $html.=self::duplicates($player,$duplicate);
             foreach (CatalogService::links($player) as $row) $html .= self::result($user,$row, $profile, true, false);
         } else {
             $player = 0;

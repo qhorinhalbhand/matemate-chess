@@ -11,10 +11,17 @@ namespace Joomla\CMS\Component {
 }
 /** Executes the real administrator player renderer with a tiny Joomla/DB test double. */
 namespace Joomla\CMS {
-    class Factory { public static function getApplication(){return new class {
-        function getInput(){return new class {function getCmd($key,$default=''){return $default;} function getString($key,$default=''){return $default;} function getInt($key,$default=0){return $default;}};}
+    class Factory {
+        public static bool $admin=true;
+        public static array $query=[];
+        public static function getApplication(){return new class {
+        function getInput(){return new class {
+            function getCmd($key,$default=null){return $default;}
+            function getString($key,$default=null){return $default;}
+            function getInt($key,$default=null){return Factory::$query[$key]??$default;}
+        };}
         function getDocument(){return new class {function getWebAssetManager(){return $this;} function registerAndUseScript(...$args){} function registerAndUseStyle(...$args){}};}
-        function getIdentity(){return new class {function authorise($a,$c){return $a!=="core.admin";}};}
+        function getIdentity(){return new class {function authorise($a,$c){return Factory::$admin || $a!=="core.admin";}};}
     };} }
 }
 namespace Joomla\CMS\HTML { class HTMLHelper {public static function _($name){return '<input type="hidden" name="test-token" value="1">';}} }
@@ -41,6 +48,7 @@ namespace MateMate\Component\MateMate\Administrator\Shared {
             public function setQuery($sql){$this->sql=$sql;return $this;}
             public function loadColumn(){if ($this->sql==='SELECT id FROM #__matemate_members') return [1]; throw new \LogicException($this->sql);}
             public function loadObjectList(){
+                if (str_contains($this->sql,'FROM #__matemate_catalog_status')) return [];
                 if (str_contains($this->sql,'FROM #__matemate_players')) return MateMateService::players();
                 if (str_contains($this->sql,'FROM #__matemate_catalog_links') || str_contains($this->sql,'FROM #__matemate_external_history')) return [];
                 throw new \LogicException($this->sql);
@@ -60,11 +68,20 @@ namespace {
     require __DIR__.'/../com_matemate/admin/src/Service/AdminRenderer.php';
     $renderer=new \MateMate\Component\MateMate\Administrator\Service\AdminRenderer();
     $html=$renderer->render('players',1);
+    \Joomla\CMS\Factory::$query=['duplicate'=>0];
+    $zero=$renderer->render('players',1);
+    \Joomla\CMS\Factory::$admin=false;
+    \Joomla\CMS\Factory::$query=['duplicate'=>2];
+    $limited=$renderer->render('players',1);
+    \Joomla\CMS\Factory::$query=[];
     require __DIR__.'/../com_matemate/site/src/Service/SiteRenderer.php';
     $site=new \MateMate\Component\MateMate\Site\Service\SiteRenderer();
     $directory=(new ReflectionMethod($site,'directory'))->invoke($site,true);
     $new = $renderer->render('players');
     $checks=[
+        'admin can compare without a duplicate or with zero'=>str_contains($html,'name="duplicate"') && $zero===$html,
+        'restricted user cannot compare'=>str_contains($limited,'name="public_visibility"') && !str_contains($limited,'name="duplicate"'),
+        'visibility selectors share a responsive row'=>str_contains($html,'matemate-player-visibility'),
         'visibility revision only when editing'=>preg_match('/name="visibility_revision" value="[a-f0-9]{64}"/',$html) && !str_contains($new,'name="visibility_revision"'),
         'independent public settings'=>str_contains($html,'name="show_directory"') && str_contains($html,'name="show_ranking"'),
         'visibility filters and bulk'=>str_contains($new,'data-filter="directory"') && str_contains($new,'data-filter="ranking"') && str_contains($new,'name="visibility[1]"'),
@@ -88,7 +105,7 @@ namespace {
         'nickname escaped'=>str_contains($html,'&lt;script&gt;') && !str_contains($html,'<script>'),
         'player experience statistics'=>str_contains($html,'COM_MATEMATE_RATED_GAMES') && str_contains($html,'COM_MATEMATE_ESTABLISHED') && str_contains($html,'2400'),
         'player list uses full width and collapsible form'=>str_contains($html,'matemate-player-fields') && str_contains($html,'matemate-player-list') && str_contains($html,'<details class="matemate-player-editor" open>') && str_contains($renderer->render('players'),'<details class="matemate-player-editor">'),
-        'primary actions use solid buttons'=>!str_contains($html,'btn-outline-primary') && str_contains($html,'btn-primary'),
+        'primary actions use solid buttons'=>!str_contains($limited,'btn-outline-primary') && str_contains($limited,'btn-primary'),
     ];
     define('JPATH_ROOT',__DIR__);
     $protected=$renderer->render('players');
