@@ -532,7 +532,7 @@ final class ClubCalendar
     {
         $post=$input->post;
         $db=S::db();
-        $id=$post->getInt('calendar_id');
+        $id=$post->getInt('calendar_id',0);
         $data=$post->get('cc',[],'raw');
         if (isset($data['parts_json'])) {
             self::check(is_string($data['parts_json']) && !isset($data['parts']));

@@ -252,15 +252,22 @@
             return Math.ceil(d.chunks.length / d.tables.length);
         });
         const boardPage = figure && !pinned ? 1 : 0;
-        const pages = boardPage + (separate ? lengths.reduce((a,b) => a+b) : Math.max(0,...lengths));
+        // Keep adjacent pool tables side by side. A long table retains its lane
+        // until its final page, even when its neighbour has fewer rows.
+        const starts = [];
+        let pages = boardPage;
+        const lanes = separate ? columns : Math.max(1, deck.length);
+        for (let i = 0; i < deck.length; i += lanes) {
+            const batch = lengths.slice(i, i + lanes);
+            batch.forEach(() => starts.push(pages));
+            pages += Math.max(...batch);
+        }
         return {pages, render(step) {
             page = step ? (page + step + pages) % pages : Math.min(page, pages - 1);
-            let offset = boardPage;
             grid.replaceChildren();
             deck.forEach(({tables,chunks},i) => {
                 if (page < boardPage) return;
-                const local = separate ? page - offset : (page - boardPage) % lengths[i];
-                offset += lengths[i];
+                const local = separate ? page - starts[i] : (page - boardPage) % lengths[i];
                 tables.forEach((table,j) => {
                     const chunk = chunks[local * tables.length + j];
                     if (!chunk) return;

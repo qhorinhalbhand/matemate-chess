@@ -8,7 +8,7 @@
 
 MateMate Chess ist eine quelloffene Joomla-Erweiterung für Schachvereine, Jugendabteilungen und Turnierveranstalter. Die Daten bleiben auf eurem Server. Mit den vorhandenen Joomla-Konten könnt ihr Turniere direkt auf der Website leiten, Begegnungen am Beamer zeigen und die Saison eurer Mannschaften planen.
 
-**Testreihe.** [1.1.1 Pre-Release](docs/releases/1.1.1.md) ergänzt automatische Turniertermine und getrennte Freigaben für Spielerverzeichnis und Wertungslisten. Nur auf isolierten Testsystemen verwenden. Stable bleibt 1.1.0. [Entwicklungsplan](docs/planung-1.2.0.md).
+**Testreihe.** [1.1.2 Pre-Release](docs/releases/1.1.2.md) ergänzt Gruppenphasen, erweitert K.-o.-Turniere und korrigiert den Spielereditor. Nur auf isolierten Testsystemen verwenden. Stable bleibt 1.1.0. [Entwicklungsplan](docs/planung-1.2.0.md).
 
 ## Turniere und Wertungen
 

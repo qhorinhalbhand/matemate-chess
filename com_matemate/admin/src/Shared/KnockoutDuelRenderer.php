@@ -46,13 +46,14 @@ final class KnockoutDuelRenderer
             .'<p class="small">'.self::label('help').'</p><div data-ko-stages></div>'
             .'<button type="button" class="btn btn-outline-secondary" data-ko-add>'.self::label('add').'</button>'
             .'<template data-ko-template><fieldset class="border rounded p-2 mb-2"><legend class="fs-6">'.self::label('stage').' <span></span></legend>';
-        foreach (['mode'=>self::options(['aggregate','sudden','armageddon']),'discipline'=>$disciplines,'rating'=>$ratings,'color'=>self::options(['alternate','same','random','manual','higher','lower','bid'])] as $key=>$options) {
+        foreach (['mode'=>self::options(['aggregate','sudden','armageddon','decision']),'discipline'=>$disciplines,'rating'=>$ratings,'color'=>self::options(['alternate','same','random','manual','higher','lower','bid'])] as $key=>$options) {
             $html.='<label class="d-block">'.self::label($key).'<select class="form-select" data-key="'.$key.'">'.$options.'</select></label>';
         }
         $html.='<div data-normal><label>'.self::label('games').'<input type="number" class="form-control" min="1" max="1000" value="1" data-key="games" required></label>'
             .'<label>'.self::label('time').'<input class="form-control" maxlength="160" placeholder="15+10" data-key="time"></label>'
             .'<label class="d-block"><input type="checkbox" data-key="repeat"> '.self::label('repeat').'</label></div>'
-            .'<div data-arm><small>'.self::label('armhelp').'</small>';
+            .'<div data-arm><label class="d-block">'.self::label('odds').'<select class="form-select" data-key="odds">'
+            .self::options(['black','white']).'</select></label><small>'.self::label('armhelp').'</small>';
         foreach (['white'=>300,'black'=>240] as $side=>$base) {
             $html.='<h6>'.self::label($side).'</h6>';
             foreach ([''=>$base,'_inc'=>0,'_from'=>1] as $suffix=>$default) {
@@ -85,12 +86,26 @@ final class KnockoutDuelRenderer
             foreach (['white','black'] as $side) {
                 $parts[]=self::label($side).' '.$m[$side].'s +'.$m[$side.'_inc'].'s '.self::label('_from').' '.$m[$side.'_from'];
             }
-            $parts[]=self::label('draw');
+            $parts[]=self::label(($m['odds']??'black')==='white'?'draw_white':'draw');
         } elseif ($m['time']!=='') $parts[]=MateMateService::h($m['time']);
         if (isset($m['discipline']) && $m['discipline']!=='armageddon') $parts[]=self::label('discipline').' '.self::label($m['discipline']);
         $parts[]=self::label('rating').' '.self::label($m['rating']);
+        if (!empty($m['decision'])) $parts[]=self::label('decision');
         if (!empty($g->ko_winner)) $parts[]=self::label('winner').' '.$name((int)$g->ko_winner);
         return implode(' · ',$parts);
+    }
+
+    public static function impact(object $game,array $games): string
+    {
+        $affected=[];
+        foreach ($games as $later) {
+            if ((int)$later->round_no<=(int)$game->round_no
+                || !array_intersect([$later->white_id,$later->black_id],[$game->white_id,$game->black_id])) continue;
+            $affected[]=(int)$later->round_no.' / '.(int)$later->board_no.' · '.(SingleEngine::RESULTS[$later->result??'']??'…');
+        }
+        if (!$affected) return '';
+        return '<p>'.Text::_('COM_MATEMATE_KO_PROTECTED').'</p><label><input type="checkbox" name="duel[confirm]" value="1"> '
+            .self::label('confirm').' '.implode(', ',$affected).'</label>';
     }
 
     public static function assign(object $g,callable $name,array $seeds): string

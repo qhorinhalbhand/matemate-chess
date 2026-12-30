@@ -21,6 +21,7 @@ trait RoundOperations
     {
         self::transactional(static function() use ($tid,$pid,$index,$revision) {
             $t=self::lockTournament($tid);
+            self::phaseGuard(empty($t->phase_plan));
             self::roundGuard(!StrictRules::active($t) && !$t->archived && $t->status!=='completed');
             $p=array_column(self::tournamentPlayers($tid),null,'player_id')[$pid]??null;
             self::roundGuard($p && hash_equals(self::adjustmentRevision($p),$revision));
@@ -76,6 +77,7 @@ trait RoundOperations
     {
         self::transactional(static function() use($tid,$rid,$op,$rev,$from,$to,$user){
             $t=self::lockTournament($tid);
+            self::phaseGuard(empty($t->phase_plan));
             $rounds=self::rounds($tid);
             $r=array_column($rounds,null,'id')[$rid]??null;
             self::roundGuard($r && $t->status==='active' && !$t->archived && hash_equals(self::roundRevision($tid,$rid,$rounds),$rev));

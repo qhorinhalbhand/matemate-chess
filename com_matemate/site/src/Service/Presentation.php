@@ -17,6 +17,10 @@ use Joomla\CMS\Language\Text;
 use Joomla\CMS\Router\Route;
 use MateMate\Component\MateMate\Administrator\Shared\BergerSchedule;
 use MateMate\Component\MateMate\Administrator\Shared\DrawScores;
+use MateMate\Component\MateMate\Administrator\Shared\DoubleElimination;
+use MateMate\Component\MateMate\Administrator\Shared\Knockout;
+use MateMate\Component\MateMate\Administrator\Shared\KnockoutDuel;
+use MateMate\Component\MateMate\Administrator\Shared\Qualification;
 use MateMate\Component\MateMate\Administrator\Shared\MateMateService as S;
 use MateMate\Component\MateMate\Administrator\Shared\PublicIdentity;
 use MateMate\Component\MateMate\Administrator\Shared\RatingRenderer;
@@ -43,6 +47,7 @@ final class Presentation
 
     private static function label(string $key): string
     {
+        if ($key==='bracket') return Text::_('COM_MATEMATE_KO_TREE');
         return Text::_('COM_MATEMATE_SCREEN_'.strtoupper($key));
     }
 
@@ -84,13 +89,21 @@ final class Presentation
         $html='<div class="mm-controls"'.self::assets($user,$id).'><a class="btn btn-primary" target="_blank" rel="noopener" href="'
             .self::url($id,false).'">'.self::label('open').'</a><details><summary>'.self::label('controls').'</summary>';
         $rounds=[0=>self::label('latest')];
+        $plan=self::publishedPlan($t);
         foreach (S::rounds($id) as $round) {
             $no=(int)$round->round_no;
-            if (ParticipantInfo::released($round)) $rounds[$no]=$no;
+            if (!ParticipantInfo::released($round)) continue;
+            $rounds[$no]=$no;
+            if ($r=$plan['map'][$round->id]??null) {
+                $label=$r['stage']==='final'?self::finalLabel($plan,$r['group']):$plan['labels'][$r['group']];
+                if ($r['stage']==='tie') $label.=' · '.Text::_('COM_MATEMATE_DUEL_STAGE');
+                $rounds[$no]=S::h($label.' · '.$r['local']);
+            }
         }
         $design=!Rights::configured() || Rights::allows($user,'F03',['tournament'=>$id]);
         $chess=in_array($t->discipline??'',['960','opening'],true) && (!Rights::configured() || Rights::allows($user,'F06',['tournament'=>$id]));
         $modes=$chess?self::MODES:array_diff(self::MODES,['position','pairs960']);
+        if (self::hasBracket($t)) $modes[]='bracket';
         if (Rights::configured() && !Rights::allows($user,'F02',['tournament'=>$id])) $modes=['auto'];
         if (!self::awards($t) || (Rights::configured() && !Rights::allows($user,'F05',['tournament'=>$id]))) $modes=array_values(array_diff($modes,['awards']));
         foreach (['mode'=>array_combine($modes,array_map(self::label(...),$modes)), 'round'=>$rounds,
@@ -155,15 +168,18 @@ final class Presentation
                 .'<span>'.self::label('page').' <output></output></span></footer></section>';
         }
         $mode=$input->getCmd('mode','auto');
-        if (!in_array($mode,self::MODES,true) || (Rights::configured() && !Rights::allows($user,'F02',['tournament'=>$id]))) $mode='auto';
+        if ((!in_array($mode,self::MODES,true) && !($mode==='bracket' && self::hasBracket($t)))
+            || (Rights::configured() && !Rights::allows($user,'F02',['tournament'=>$id]))) $mode='auto';
         if (!$can960 && in_array($mode,['position','pairs960'],true)) $mode='pairs';
         $number=$mode==='auto'?0:$input->getInt('round',0);
-        $ratings=$input->getInt('ratings')===1 && (!Rights::configured() || Rights::allows($user,'F04',['tournament'=>$id]));
+        $ratings=$input->getInt('ratings',0)===1 && (!Rights::configured() || Rights::allows($user,'F04',['tournament'=>$id]));
         $image=self::canSelectImage($user)?$input->getString('screenImage',''):'';
         if ($image==='') $image=(string)ComponentHelper::getParams('com_matemate')->get('screen_logo','');
         $revision=self::revision($t,[$can960,$prizes,$design,$user->id,$mode,$number,$ratings,$image]);
         if ($revision===$input->getCmd('revision','')) return '{}';
-        $round=self::selectRound($t,S::rounds($id),$number);
+        $rounds=S::rounds($id);
+        $round=self::selectRound($t,$rounds,$number);
+        $rotate=$mode==='auto' && self::publishedPlan($t);
         if ($mode==='auto') $mode=self::automatic($t,$round);
         $logo=$image!=='' && strlen($image)<=1024?Branding::localLogo($image):'';
         if ($mode==='awards' && (!self::awards($t) || (Rights::configured() && !Rights::allows($user,'F05',['tournament'=>$id])))) $mode='final';
@@ -177,10 +193,10 @@ final class Presentation
             }
             $board??=['pending'=>$round?sprintf(self::label('pending960'),(int)$round->round_no):self::label('waiting')];
         }
-        $panels=$mode==='position'?[]:self::panels($t,$round,$mode==='pairs960'?'pairs':$mode,$ratings,$prizes);
+        $panels=$mode==='position'?[]:self::panels($t,$round,$mode==='pairs960'?'pairs':$mode,$ratings,$prizes,$rounds,$rotate);
         $title=$t->title;
         $status=self::label(match ($t->status) {'completed'=>'completed','planned'=>'planned',default=>'running'});
-        $meta=$status.' · '.self::label('round').' '.(int)($round->round_no??0).'/'.(int)$t->rounds.' · '.$t->time_control;
+        $meta=$status.(self::publishedPlan($t)?'':' · '.self::label('round').' '.(int)($round->round_no??0).'/'.(int)$t->rounds).' · '.$t->time_control;
         $scene=$mode.'.'.($round->id??0);
         return json_encode(compact('revision','title','meta','scene','panels','logo','board','design'),JSON_THROW_ON_ERROR|JSON_HEX_TAG);
     }
@@ -192,7 +208,7 @@ final class Presentation
         $parts=[];
         foreach ([
             'rounds'=>'x.id,round_no,phase,status,draw_scores,opening_text',
-            'single_games'=>'x.id,round_id,board_no,white_id,black_id,result,ko_winner',
+            'single_games'=>'x.id,round_id,board_no,white_id,black_id,result,ko_winner,ko_meta',
             'matches'=>'x.id,round_id,match_no,team1_id,team2_id,winner_team_id,forfeit',
             'individual_byes'=>'x.id,round_id,player_id',
             'byes'=>'x.id,round_id,team_id',
@@ -208,12 +224,29 @@ final class Presentation
 
     public static function selectRound(object $t,array $rounds,int $number): ?object
     {
+        if (!$number && self::publishedPlan($t)) {
+            foreach ($rounds as $r) {
+                if (ParticipantInfo::released($r) && ParticipantInfo::automatic($t,$r)==='pairs') return $r;
+            }
+        }
         return ParticipantInfo::selectRound($t,$rounds,$number);
     }
 
     public static function automatic(object $t,?object $round): string
     {
-        return ParticipantInfo::automatic($t,$round);
+        $mode=ParticipantInfo::automatic($t,$round);
+        return self::publishedPlan($t) && $mode==='pairs'?'combined':$mode;
+    }
+
+    private static function publishedPlan(object $t): array
+    {
+        $plan=json_decode($t->phase_plan??'{}',true);
+        return empty($plan['started'])?[]:$plan;
+    }
+
+    private static function hasBracket(object $t): bool
+    {
+        return !empty($t->ko_plan) || (self::publishedPlan($t)['mode']??'')==='ko';
     }
 
     // Never re-run allocation here. The archived awards already resolve ties and eligibility.
@@ -223,7 +256,7 @@ final class Presentation
         return json_decode((string)($t->prize_results??''),true)?:[];
     }
 
-    private static function panels(object $t,?object $round,string $mode,bool $ratings,bool $prizes): array
+    private static function panels(object $t,?object $round,string $mode,bool $ratings,bool $prizes,array $rounds,bool $rotate): array
     {
         $tid=(int)$t->id;
         $players=S::tournamentPlayers($tid,$t);
@@ -253,12 +286,35 @@ final class Presentation
         $team=static fn(array $members): string=>implode(' + ',array_map($name,array_column($members,'id')));
         $panels=[];
         $single=S::isSingle($t);
-        if (in_array($mode,['pairs','combined'],true)) {
+        $phase=self::publishedPlan($t) && !in_array($mode,['final','awards'],true)?S::phaseState($t):null;
+        if ($mode==='bracket' || (($phase || !empty($t->ko_plan)) && in_array($mode,['pairs','combined'],true))) {
+            $panels=self::roundPanels($t,$rounds,$mode==='bracket'?null:$round,$phase,$name,$team,$ratings,$rotate);
+            if ($mode==='bracket' || $mode==='pairs') return $panels;
+        } elseif (in_array($mode,['pairs','combined'],true)) {
             $rows=$round?self::pairs($t,$round,$name,$team,$ratings):[];
             $panels[]=['title'=>self::label('pairs'),'head'=>[self::label('board'),self::label($single?'white':'team1'),
                 self::label($single?'black':'team2'),self::label('score')],'rows'=>$rows,'empty'=>self::label('waiting')];
         }
         if ($mode==='pairs') return $panels;
+        if ($phase) {
+            $qualified=array_fill_keys($phase['transition']['qualified']??[],true);
+            $pending=[];
+            foreach ($phase['transition']['ties']??[] as $tie) foreach ($tie['ids'] as $pid) $pending[$pid]=true;
+            foreach (['final','pool'] as $stage) foreach ($phase[$stage] as $i=>$group) {
+                $pool=$stage==='pool';
+                $title=$pool?$phase['plan']['labels'][$i]:self::finalLabel($phase['plan'],$i);
+                if ($pool) $title.=' · '.Text::_('COM_MATEMATE_KO_CUT').' '.(int)$phase['plan']['quota'][$i];
+                $rows=[];
+                foreach ($group['rows'] as $row) {
+                    $pid=(int)$row->player->player_id;
+                    $mark=!$pool?'':(isset($qualified[$pid])?'✓ ':(isset($pending[$pid])?'? ':''));
+                    $rows[]=[(int)$row->rank,$mark.$name($pid),$row->points];
+                }
+                $panels[]=['title'=>$title,'ranking'=>true,'head'=>['#',self::label('player'),self::label('points')],
+                    'rows'=>$rows,'empty'=>self::label('waiting')];
+            }
+            if ($panels) return $panels;
+        }
         $rows=$scores=[];
         foreach (S::visibleStandings($tid) as $row) {
             $ids=isset($row->player)?[$row->player->player_id]:array_column($row->players,'id');
@@ -287,14 +343,101 @@ final class Presentation
         return $panels;
     }
 
-    private static function pairs(object $t,object $round,callable $name,callable $team,bool $ratings): array
+    private static function finalLabel(array $plan,int $i): string
+    {
+        return match ($plan['mode']) {
+            'ko'=>self::label('bracket'),
+            'placement'=>Text::_('COM_MATEMATE_KO_PLACE').' '.($i+1),
+            'split'=>$i?Text::_('COM_MATEMATE_KO_PLACE'):Text::_('COM_MATEMATE_KO_STAGE_2'),
+            default=>Text::_('COM_MATEMATE_KO_STAGE_2'),
+        };
+    }
+
+    /** A single published round, or the bracket in reverse chronological order.
+     * Group games by stage so that bronze, regular games and playoffs never share a caption. */
+    private static function roundPanels(object $t,array $rounds,?object $selected,?array $phase,callable $name,callable $team,bool $ratings,bool $rotate): array
+    {
+        $single=S::isSingle($t);
+        $rounds=array_column(array_filter($rounds,ParticipantInfo::released(...)),null,'id');
+        $plan=$phase['plan']??json_decode($t->ko_plan??'{}',true);
+        $games=$panels=$titles=[];
+        $head=[self::label('board'),self::label($single?'white':'team1'),self::label($single?'black':'team2'),self::label('score')];
+        if (isset($phase['games'])) {
+            $games=$phase['games'];
+        } elseif ($single) {
+            $published=[];
+            foreach (S::singleGames((int)$t->id) as $game) {
+                if (!isset($rounds[$game->round_id])) continue;
+                $published[]=$game;
+                $games[$game->round_id][]=$game;
+            }
+            if (!empty($plan['double'])) {
+                $offset=$plan['offset']??0;
+                $tree=DoubleElimination::state($plan,Qualification::bracket($published,$offset));
+                foreach ([...$tree['frames'],$tree] as $i=>$frame) {
+                    if (isset($frame['kind'])) $titles[$offset+$i+1]=Text::_('COM_MATEMATE_KO_'.$frame['kind']).' '.($i+1);
+                }
+            }
+        }
+        $mode=$plan['mode']??'';
+        $seeds=$phase?($plan['finals'][0]??[]):($plan['seeds']??[]);
+        $total=count($seeds)>1?(int)ceil(log(count($seeds),2)):0;
+        $level=0;
+        $seen=[];
+        foreach ($rounds as $rid=>$round) {
+            $no=(int)$round->round_no;
+            $r=$plan['map'][$rid]??null;
+            $stage=$r['stage']??'';
+            $local=$no-($plan['offset']??0);
+            $extra=false;
+            if ($phase && $stage==='final' && $mode==='ko') {
+                // Replays get a new global round number but stay at the same bracket depth.
+                $first=$games[$rid][0]??null;
+                $extra=$first && isset($seen[$first->white_id][$first->black_id]);
+                foreach ($games[$rid]??[] as $g) $seen[$g->black_id][$g->white_id]=$seen[$g->white_id][$g->black_id]=true;
+                if (!$extra) ++$level;
+                $local=$level;
+            }
+            if ($rotate && ParticipantInfo::automatic($t,$round)!=='pairs') continue;
+            if (!$rotate && $selected && $rid!==(int)$selected->id) continue;
+            if (!$selected && ($stage==='pool' || (!$phase && $local<=0))) continue;
+            if (!$single) {
+                $title=html_entity_decode(S::teamRoundLabel($t,$no),ENT_QUOTES|ENT_HTML5,'UTF-8');
+            } elseif ($stage==='tie' || $stage==='pool') {
+                $title=$plan['labels'][$r['group']].' · '.($stage==='tie'?Text::_('COM_MATEMATE_DUEL_STAGE'):self::label('round')).' '.$r['local'];
+            } elseif ($phase && $mode!=='ko') {
+                $title=self::finalLabel($plan,$r['group']).' · '.self::label('round').' '.$r['local'];
+            } elseif ($local<1) {
+                $title=Text::_('COM_MATEMATE_KO_QUALIFICATION').' '.$no;
+            } else {
+                $title=$titles[$no]??($local<=$total?Knockout::roundName($local,$total,count($seeds)):self::label('round').' '.$no);
+            }
+            $sections=[];
+            foreach (self::pairs($t,$round,$name,$team,$ratings,$games[$rid]??[]) as $i=>$row) {
+                $meta=isset($games[$rid][$i])?KnockoutDuel::meta($games[$rid][$i]):[];
+                $place=$r['places'][$i]??$meta['place']??1;
+                $label=match ($place) {
+                    1=>$title,
+                    3=>Text::_('COM_MATEMATE_DUEL_BRONZE'),
+                    default=>Text::_('COM_MATEMATE_KO_PLACE').' '.$place,
+                };
+                if (($meta['mode']??'')==='armageddon') $label.=' · '.Text::_('COM_MATEMATE_DUEL_ARMAGEDDON');
+                elseif ($extra || !empty($meta['stage'])) $label.=' · '.Text::_('COM_MATEMATE_DUEL_STAGE').($extra?'':' '.$meta['stage']);
+                $sections[$label][]=$row;
+            }
+            foreach ($sections as $label=>$rows) $panels[]=['title'=>$label,'head'=>$head,'rows'=>$rows];
+        }
+        return $panels?array_reverse($panels):[['title'=>self::label('bracket'),'head'=>$head,'rows'=>[],'empty'=>self::label('waiting')]];
+    }
+
+    private static function pairs(object $t,object $round,callable $name,callable $team,bool $ratings,?array $games=null): array
     {
         $rid=(int)$round->id;
         $tid=(int)$t->id;
         $scored=static fn(int $pid): string=>$name($pid).DrawScores::label($round,$pid);
         $rows=[];
         if (S::isSingle($t)) {
-            foreach (S::singleGames($tid) as $g) {
+            foreach ($games??S::singleGames($tid) as $g) {
                 if ((int)$g->round_id!==$rid) continue;
                 $rows[]=[(int)$g->board_no,$scored($g->white_id),$scored($g->black_id),SingleEngine::RESULTS[(string)$g->result]??'…'];
             }

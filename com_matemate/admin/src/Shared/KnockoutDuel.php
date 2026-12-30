@@ -53,6 +53,10 @@ final class KnockoutDuel
         }
         $stage=compact('mode','games','color','rating','time')+['discipline'=>$arm?'armageddon':$actual];
         if ($arm) {
+            $stage['odds']=$input['odds']??'black';
+            if (!in_array($stage['odds'],['white','black'],true) || ($color==='bid' && $stage['odds']!=='black')) {
+                throw new \InvalidArgumentException('COM_MATEMATE_DUEL_ODDS_INVALID');
+            }
             foreach (['white'=>300,'black'=>240] as $side=>$default) {
                 $stage[$side]=self::number($input[$side]??$default,1,86400);
                 $stage[$side.'_inc']=self::number($input[$side.'_inc']??0,0,3600);
@@ -72,9 +76,16 @@ final class KnockoutDuel
         $rules=['main'=>self::stage($input,$discipline,true),'early'=>!empty($input['early']),'placements'=>$placements,'stages'=>[]];
         foreach ($stages as $i=>$entry) {
             if (!is_array($entry)) throw new \InvalidArgumentException('Ungültige Stichkampfstufe.');
+            // A director decision ends the preceding stage without an extra game.
+            if (($entry['mode']??'')==='decision') {
+                if ($i!==count($stages)-1) throw new \InvalidArgumentException('COM_MATEMATE_DUEL_DECISION_INVALID');
+                if ($i) $rules['stages'][$i-1]['manualOnTie']=true;
+                else $rules['main']['manualOnTie']=true;
+                break;
+            }
             $stage=self::stage($entry,$discipline,false);
             if (($i===count($stages)-1)!==($stage['mode']==='armageddon'||!empty($entry['repeat']))) {
-                throw new \InvalidArgumentException('Nur die letzte Stufe muss Armageddon sein oder bis zur Entscheidung wiederholt werden.');
+                throw new \InvalidArgumentException('COM_MATEMATE_DUEL_DECISION_INVALID');
             }
             $rules['stages'][]=$stage;
         }
@@ -147,7 +158,7 @@ final class KnockoutDuel
     /** Derive the winner from actual results, independently of any cached ko_winner. */
     public static function state(array $group,int $legs=1): array
     {
-        $winner=$deciding=$balance=0;
+        $winner=$deciding=$balance=$manual=0;
         $open=false;
         $obsolete=[];
         $a=(int)$group[0]->white_id;
@@ -165,19 +176,25 @@ final class KnockoutDuel
             [$w,$z]=SingleEngine::scores($g->result);
             $balance+=($w-$z)*((int)$g->white_id===$a?1:-1);
             $remaining=$m['games']-$m['game'];
-            if ($m['mode']==='armageddon' && $g->result==='draw') $winner=(int)$g->black_id;
-            elseif ($balance!=0 && (!$remaining || $m['mode']==='sudden' || ($m['early'] && abs($balance)>$remaining))) {
+            if ($m['mode']==='armageddon' && $g->result==='draw') {
+                $winner=($m['odds']??'black')==='white'?(int)$g->white_id:(int)$g->black_id;
+            } elseif (!$remaining && $balance==0 && !empty($m['manualOnTie'])) {
+                $manual=(int)$g->id;
+                $winner=match ($m['decision']??'') {
+                    'white'=>(int)$g->white_id,'black'=>(int)$g->black_id,default=>0,
+                };
+            } elseif ($balance!=0 && (!$remaining || $m['mode']==='sudden' || ($m['early'] && abs($balance)>$remaining))) {
                 $winner=$balance>0?$a:$b;
             }
             if ($winner) $deciding=(int)$g->id;
         }
-        return compact('winner','deciding','open','obsolete');
+        return compact('winner','deciding','open','obsolete','manual');
     }
 
     public static function next(array $group,array $rules,?array $state=null): array
     {
         $state??=self::state($group);
-        if ($state['open'] || $state['winner']) return [];
+        if ($state['open'] || $state['winner'] || !empty($state['manual'])) return [];
         $last=end($group);
         $m=self::meta($last);
         [$w,$b]=[(int)$last->black_id,(int)$last->white_id];

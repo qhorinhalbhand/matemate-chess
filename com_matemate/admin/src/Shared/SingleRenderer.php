@@ -9,6 +9,7 @@ use Joomla\CMS\HTML\HTMLHelper;
 
 /** Shared, escaped game and standing views; route and authorization supplied by caller. */
 require_once __DIR__.'/RoundPanel.php';
+require_once __DIR__.'/PhaseView.php';
 final class SingleRenderer
 {
     public static function form(string $task,int $tid,string $action,bool $admin): string
@@ -100,6 +101,7 @@ final class SingleRenderer
 
     public static function games(object $t,callable $name,string $action,bool $admin,bool $canReport,bool $canCorrect,bool $canPair,bool $canFinalize,bool $management=false): string
     {
+        if (!empty($t->phase_plan)) return PhaseView::render($t,$name,$action,$admin,$canReport,$canCorrect,$canPair,$canFinalize);
         $tid=(int)$t->id; $rounds=MateMateService::rounds($tid); $games=MateMateService::singleGames($tid);
         if (!$admin) {
             $rounds=MateMateService::visibleRounds($tid);
@@ -113,7 +115,8 @@ final class SingleRenderer
         $de=empty($plan['double'])?null:DoubleElimination::state($plan,Qualification::bracket($games,$offset));
         $reportRound=BergerSchedule::reportRound($t,$rounds);
         $closed=$t->status==='completed'; $latest=count($rounds); $ready=!$rounds||end($rounds)->status==='completed';
-        $html=KnockoutRenderer::tree($t,$rounds,$games,$name).(($admin||$rounds)?BergerSchedule::numbers($t,$name):'') . RankingView::header($t);
+        $html=(!$rounds && $canPair && MateMateService::phaseEligible($t)?PhaseView::editor($t,$name,$action,$admin):'')
+            .KnockoutRenderer::tree($t,$rounds,$games,$name).(($admin||$rounds)?BergerSchedule::numbers($t,$name):'') . RankingView::header($t);
         if ($qual && isset($plan['ranks'])) {
             $summary='<details><summary>'.Text::_('COM_MATEMATE_KO_QUALIFICATION').'</summary><ul>';
             foreach ($plan['ranks'] as $pid=>$rank) $summary.='<li>'.(int)$rank.'. '.$name((int)$pid).'</li>';
@@ -158,10 +161,12 @@ final class SingleRenderer
             if(($round->phase??'')!=='confirmed'&&!$qualification&&$admin&&!$closed&&$canCorrect&&!BergerSchedule::fixed($t)){$roundGames=array_values(array_filter($games,static fn($g)=>(int)$g->round_id===(int)$round->id));if($roundGames)$html.=self::correctionForm($round,$roundGames,MateMateService::individualByes((int)$round->id),$name,$tid,$action,MateMateService::isSingleDoubleSwiss($t),MateMateService::isSingleKnockout($t),!empty($t->ko_plan));}
             $rest=BergerSchedule::rest($t,(int)$round->round_no);
             if ($rest) $html.='<p>'.Text::_('COM_MATEMATE_RR_REST').' · '.$name($rest).' · '.Text::_('COM_MATEMATE_RR_ZERO').'</p>';
-            $labels=$blocked=[];
+            $labels=$blocked=$decisions=[];
             if ($ko && !$qualification) {
                 $rg=array_values(array_filter($games,static fn($g)=>(int)$g->round_id===(int)$round->id));
                 foreach (SingleEngine::knockoutGroups($rg) as $i=>$group) {
+                    $decision=KnockoutDuel::state($group)['manual'];
+                    if ($decision) $decisions[$decision]=true;
                     $wait=false;
                     foreach ($group as $g) {
                         $labels[(int)$g->id]=KnockoutDuelRenderer::game($g,$i+1,$name);
@@ -177,6 +182,23 @@ final class SingleRenderer
                 $html.='<article class="matemate-card matemate-single-game"><div><strong>'.($labels[(int)$g->id]??('Brett '.(int)$g->board_no)).'</strong> · '.($assign?'':Text::_('COM_MATEMATE_DUEL_WHITE').' ').$name((int)$g->white_id).DrawScores::label($round,(int)$g->white_id).' – '.($assign?'':Text::_('COM_MATEMATE_DUEL_BLACK').' ').$name((int)$g->black_id).DrawScores::label($round,(int)$g->black_id).'</div><p>'.MateMateService::h(SingleEngine::RESULTS[$current]??'Ergebnis offen').'</p>';
                 $html.='<details><summary>'.RatingRenderer::seedLabel($t).'</summary>'
                     .($ratings[$g->white_id]??'–').' / '.($ratings[$g->black_id]??'–').'</details>';
+                if (!$closed && $canCorrect && isset($decisions[(int)$g->id]) && !in_array($round->phase??'',['draft','confirmed'],true)) {
+                    $meta=KnockoutDuel::meta($g);
+                    $html.=self::form('single_correct',$tid,$action,$admin)
+                        .'<input type="hidden" name="game_id" value="'.(int)$g->id.'">'
+                        .'<input type="hidden" name="result" value="'.MateMateService::h($current).'">'
+                        .'<input type="hidden" name="expected_result" value="'.MateMateService::h($current).'">'
+                        .'<input type="hidden" name="duel[previous]" value="'.MateMateService::h($meta['decision']??'').'">'
+                        .'<fieldset><legend>'.Text::_('COM_MATEMATE_DUEL_DECISION').'</legend>'
+                        .KnockoutDuelRenderer::impact($g,$games);
+                    foreach (['white','black'] as $side) {
+                        if (($meta['decision']??'')===$side) continue;
+                        $person=MateMateService::h(html_entity_decode(strip_tags($name((int)$g->{$side.'_id'})),ENT_QUOTES|ENT_HTML5,'UTF-8'));
+                        $html.='<button type="submit" class="btn btn-primary" name="duel[decision]" value="'.$side.'">'
+                            .Text::_('COM_MATEMATE_DUEL_ADVANCES').' '.$person.'</button>';
+                    }
+                    $html.='</fieldset></form>';
+                }
                 $normal=!$closed&&$canReport&&(int)$round->round_no===$reportRound;
                 if (!empty($t->rule_profile) && $current!=='') $normal=false;
                 $history=!$qualification&&!$closed&&!$normal&&$canCorrect&&$current!=='';
@@ -186,14 +208,7 @@ final class SingleRenderer
                         $html.='<label>'.Text::_('COM_MATEMATE_STRICT_REASON').'<input class="form-control" name="duel[reason]" maxlength="500"'.($history?' required':'').'></label>';
                         foreach (['white','black'] as $side) $html.='<label><input type="checkbox" name="duel[withdraw_'.$side.']" value="1"> '.Text::_('COM_MATEMATE_STRICT_WITHDRAW').' '.Text::_('COM_MATEMATE_DUEL_'.strtoupper($side)).'</label>';
                     }
-                    if ($ko && $history) {
-                        $affected=[];
-                        foreach ($games as $later) if ((int)$later->round_no>(int)$round->round_no
-                            && array_intersect([$later->white_id,$later->black_id],[$g->white_id,$g->black_id])) {
-                            $affected[]=(int)$later->round_no.' / '.(int)$later->board_no;
-                        }
-                        if ($affected) $html.='<label><input type="checkbox" name="duel[confirm]" value="1"> '.Text::_('COM_MATEMATE_DUEL_CONFIRM').' '.implode(', ',$affected).'</label>';
-                    }
+                    if ($ko && $history) $html.=KnockoutDuelRenderer::impact($g,$games);
                     if ($assign) $html.=KnockoutDuelRenderer::assign($g,$name,$seeds);
                     else foreach (SingleEngine::RESULTS as $code=>$label) {
                         if ($code===$current || ($ko && !$qualification && $code==='double_forfeit')) continue;

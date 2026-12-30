@@ -16,6 +16,7 @@ final class PlayerProfile
     public static function visibilityFields(?object $p, bool $bulk=false): string
     {
         $html=$p && !$bulk ? '<input type="hidden" name="visibility_revision" value="'.self::visibilityRevision($p).'">' : '';
+        if (!$bulk) $html.='<div class="matemate-player-visibility mb-3">';
         foreach (self::VISIBILITY as $field) {
             $html.='<label>'.self::label($field).'<select class="form-select" name="'.$field.'">';
             if ($bulk) $html.='<option value="">'.Text::_('COM_MATEMATE_MEMBERS_KEEP').'</option>';
@@ -25,7 +26,7 @@ final class PlayerProfile
             }
             $html.='</select></label>';
         }
-        return $html;
+        return $bulk ? $html : $html.'</div>';
     }
 
     public static function visibilityRevision(object $p): string

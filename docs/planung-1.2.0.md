@@ -275,7 +275,7 @@ Vermeide eine unkontrollierte Ausweitung von 1.1.1 auf die nachfolgenden Entwick
 
 # 5. Version 1.1.2 – Gruppenphasen und erweiterte K.-o.-Turniere
 
-Geplant. Noch keine Entwicklungsfreigabe.
+Zur praktischen Abnahme. [Umsetzung, Grenzen und Prüfungen](abnahme-1.1.2.md) einschließlich #121. Die 1.1.1-Abnahme für #111 und #112 ist abgeschlossen.
 
 Gleiche die folgenden Anforderungen mit den bereits vorhandenen Turnierfunktionen und bisherigen Planungspunkten ab.
 
@@ -868,7 +868,7 @@ Die finale Version soll die zuvor beschriebenen Funktionsbereiche vollständig i
 | Stufe | GitHub-Issues |
 |---|---|
 | 1.1.1 | #111 und #112 |
-| 1.1.2 | #45, #47 und #52 |
+| 1.1.2 | #45, #47, #52 und #121 |
 | 1.1.3 | #46, #48, #49, #50 und #113 |
 | 1.1.4 | #114 und #115 |
 | 1.1.5 | #116 |

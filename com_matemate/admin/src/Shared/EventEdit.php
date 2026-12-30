@@ -77,7 +77,7 @@ trait EventEdit
             $t=self::lockTournament($id);
             self::assertEditable($t,$revision,$confirmed && isset(self::editTargets()[$target])
                 && $t->status==='planned' && !$t->archived && !StrictRules::active($t)
-                && empty($t->ko_plan) && !self::consolationLink($t)
+                && empty($t->phase_plan) && empty($t->ko_plan) && !self::consolationLink($t)
                 && (!self::isSingleKnockout($t) || !self::consolationChild($id))
                 && !self::rounds($id) && !self::singleGames($id) && !self::matches($id));
 

@@ -56,6 +56,15 @@ final class TaskRights
             'setup_roles','rights_save'=>'N08','maintenance_purge'=>'N14',
             default=>'-',
         };
+        if ($task==='generate_round' && ($phase=$post->get('phase_action',[],'array'))) {
+            $codes='E02 '.match($phase['op']??'') {
+                'preview','cancel'=>'C03 C09 C10 C11 E03',
+                'start'=>'E01 E05',
+                'advance'=>isset($phase['order'])?'E03 E05':'E05',
+                'decide'=>'E17 E20','play'=>'E17 E05',
+                'shorten'=>'C10','undo','revert'=>'E07','next'=>'E05',default=>'-',
+            };
+        }
         if (str_starts_with($task,'series_')) {
             $scope=['series'=>$post->getInt('series_id')];
             if ($post->getInt('event_id')) $scope['tournament']=$post->getInt('event_id');
@@ -76,7 +85,7 @@ final class TaskRights
             if (!$event || ($event->discipline??'')!=='960') throw new \RuntimeException('Chess960',403);
             if (!$event->published) $codes.=' C01';
         }
-        if ($task==='change_ranking' && $post->getString('ranking_title')!=='') $codes.=' J07';
+        if ($task==='change_ranking' && $post->getString('ranking_title','')!=='') $codes.=' J07';
         if ($task==='create_tournament') {
             if ($post->getCmd('discipline')==='opening') $codes.=' E19 J01 J05';
             if ($post->getCmd('discipline')==='960') $codes.=' E18';
@@ -100,7 +109,10 @@ final class TaskRights
             if ($post->getString('expected_result','')!=='' || $post->getInt('expected_winner')) $codes.=' E09';
             if ($post->getInt('forfeit') || str_contains($post->getCmd('result',''),'forfeit')) $codes.=' E10';
             if ($post->getCmd('result','')==='assign') $codes.=' E04';
-            if ((array)$post->get('duel',[],'array')) $codes.=' E09';
+            if ($duel=(array)$post->get('duel',[],'array')) {
+                $codes.=' E09';
+                if (isset($duel['decision'])) $codes.=' E20';
+            }
         }
         if (in_array($task,['delete_team','set_team_name'],true)
             && !in_array($post->getInt('team_id'),array_map('intval',array_column(MateMateService::fixedTeams($tid),'id')),true)) {

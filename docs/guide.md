@@ -97,3 +97,9 @@ Bei der Tabellenkonfiguration die gewünschten Kriterien aktivieren und ordnen, 
 [Installation und Update](updates.md) · [Chess960](chess960-114.md) · [Beamer](screen106.md) · [Spieler anmelden](registration115.md) · [Rechte](rechte110.md) · [Datensicherung](datenverwaltung-110.md)
 
 Die Gesamtrangliste bleibt nach der Meldung unabhängig von späteren DWZ-Änderungen. Vor Freigabe einer Saison die tatsächliche Besetzung, Stellvertretung und zeitliche Überschneidungen getrennt prüfen. Neu angemeldete Gäste erhalten keine automatische Vereinsmitgliedschaft.
+
+## Testbetrieb 1.1.2 · Gruppen und K.-o.
+
+[Gruppen einrichten, qualifizieren und abschließen](abnahme-1.1.2.md) · [Einzel-K.-o. und Entscheidungen](ko112.md) · [Spieler bearbeiten](player112.md)
+
+In English, create a free individual Swiss event in classical, rapid or blitz. Add at least four participants. Before pairing, open **Groups and finals**, choose the number of groups, pool format, qualifiers and final stage. Preview and switch to Manual to edit assignments. Confirm groups and publish rounds independently. Resolve boundary ties by playoff or authorized manual order. Preview final seeds before advancing. Carry uses prior direct games without duplicating them. Undo unplayed dependent rounds before correcting an earlier score. For double elimination or multi-game duels choose a standalone knockout tournament.

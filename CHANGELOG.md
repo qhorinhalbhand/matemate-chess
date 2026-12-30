@@ -1,5 +1,12 @@
 # MateMate Chess
 
+## 1.1.2 Pre-Release · nur Testbetrieb
+
+- Spielereditor ohne Dublettenparameter repariert, optionale Eingaben geprüft und Sichtbarkeitsschalter getrennt angeordnet (#121).
+- Gruppen mit Vorschau, eigener Rundenzählung, Stichkampf und Übergang in Finalgruppen oder K.-o. (#45).
+- K.-o.-Entscheidungen, Baumdarstellung und Schutz von Folgeergebnissen erweitert (#47, Teilbereich #52).
+- [Testplan und Einschränkungen](docs/abnahme-1.1.2.md). Stable bleibt 1.1.0.
+
 ## 1.1.1 Pre-Release · nur Testbetrieb
 
 - [Versionshinweise](docs/releases/1.1.1.md) · [Testcheckliste](docs/abnahme-111.md)

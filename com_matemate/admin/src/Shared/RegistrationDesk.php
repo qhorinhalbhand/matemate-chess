@@ -154,7 +154,7 @@ final class RegistrationDesk
             if ($tid<1 || $tid!==$post->getInt('return_id')
                 || ($app->isClient('site') && !TournamentRules::canFrontendManage($user))) throw new \RuntimeException('',403);
             if ($task==='registration_search') {
-                $result=['rows'=>self::search($user,$tid,$post->getString('query'),$post->getCmd('source'))];
+                $result=['rows'=>self::search($user,$tid,$post->getString('query',''),$post->getCmd('source',''))];
             } else {
                 UpdateGuard::lock(S::db());
                 try {
