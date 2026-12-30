@@ -25,16 +25,16 @@
 - Der DI-Provider registriert die MVC- und Dispatcher-Fabriken. Der Controller verwendet Joomla-Identitäten, ACL, POST-Token, Sitzung und ein Ereignis für den Cache-Ausschluss. Die Fehlerbehandlung des Installers trennt interne Protokolle von übersetzten Meldungen. Bei fachlichen Änderungen verbleibende statische Factory-Zugriffe schrittweise reduzieren und Ereignisverträge, Asset-Ladereihenfolge und Exception-Grenzen prüfen (#33). Keine vollständige MVC-Neuentwicklung.
 - Releaseüberprüfung und Wartung in #66 und #68. PHP 8.6 und spätere Stände nach bestätigter Joomla-Eignung isoliert testen. Erst nach Abnahme Unterstützung zusagen. Joomla 7 separat unter #65 verfolgen. Keine eigenständige Änderung der Mindeststände.
 
-## Nachweise und Grenzen
+## Prüfverfahren
 
-[Aktuelle MySQL-Prüfungen](tests-1.0.6.md)
+[Lokale Befehle](../CONTRIBUTING.md) · [CI-Matrix](../.github/workflows/ci.yml) · [Installationsablauf](../tools/joomla-ci.sh) · [Plattformtests](../tests/integration/platform-ci.php) · [Stable-Prüfbericht](tests-1.1.0.md)
 
-### Historische Prüfung von 1.0.3
+PHP 8.4 führt Syntax- und Fachtests aus. Der PHP-8.5-Lauf prüft zusätzlich Browser, Referenzmodelle und echte Joomla-Installationen auf MySQL. Er ermittelt die neueste stabile 6.x samt SHA-256 aus den offiziellen Releases. Fehlende Prüfsummen und PHP-Diagnosen sind Fehler. Bei Änderungen an `script.php` oder `platform-check.php` prüft der PR deren frühe Ablehnung zusätzlich auf PHP-8.3-Syntax. Das ist keine Laufzeitfreigabe.
 
-Nur isolierte Joomla-Installationen und synthetische Spieler. Die erste [GitHub-Prüfung](https://github.com/qhorinhalbhand/matemate-chess/actions/runs/50128583320) lief unter Joomla 6.2.2, PHP 8.5.14, MySQL 8.0.46 und MariaDB 11.4.14. Neuinstallation, HTTP-Spielerprofil und Update des unveränderten Pakets 1.0.2 über den Joomla-Installer erfolgreich. Der Test setzt behaviour/compat6 ausschließlich in CI auf 0 und prüft diesen Zustand nochmals. Die Mindestversion war zugleich die neueste stabile Joomla 6.
+Für 1.1.1 bis einschließlich 1.2.0 gelten auf isolierten Instanzen diese Prüfungen.
 
-Lokal mit MariaDB 11.4.8 und PHP 8.5.14 bestanden die Neuinstallation, elf Integrationsprogramme und das Update mit gesperrtem sowie explizit freigegebenem laufendem Turnier. 24 Tabellenprüfsummen blieben gleich. Separater Negativtest mit PHP 8.3.20 ergab eine verständliche Ablehnung bei Neuinstallation und manuellem ZIP-Update. Beim abgewiesenen Update blieben 96 Dateien und 24 Tabellen unverändert. Der Joomla-Adapter filterte beide synthetischen Testfeeds unter 8.3 und erkannte die Kandidaten unter 8.5. Diese Vorabprüfung erfolgte ohne Änderung der öffentlichen Feeds.
+1. Neuinstallation mit künstlichen Daten und deaktiviertem `behaviour/compat6`. Pluginstatus vor und nach der Installation sowie nach Updates kontrollieren.
+2. Direktupdate einer befüllten Kopie des veröffentlichten Pakets 1.1.0. Sperre bei laufendem Turnier, bewusst bestätigte Ausnahme, Updatekanal und Datenbestand vergleichen. Bei Schemaänderungen spezifische Vergleichsfälle hinzufügen.
+3. Identisches Kandidatenpaket erneut installieren und erneuten Installer-Durchlauf belegen. Auf einem Wegwerfsystem zusätzlich den Datenerhalt nach Deinstallation prüfen.
 
-Für lokale Regression alle tests/*.php per php und alle tests/*.py per Python ausführen. Für CI siehe .github/workflows/ci.yml, tools/joomla-ci.sh und tests/integration/platform-ci.php. Bei Änderungen an den beiden Dateien für die frühe Ablehnung prüft der PR zusätzlich nur deren Syntax über Standardeingabe im isolierten offiziellen PHP-8.3-CLI-Container. Es gibt keine ältere Joomla- oder PHP-Testmatrix. Die HTTP-Protokolle werden auf PHP-Diagnosen geprüft. Die verpflichtenden Jobs testen bei PRs, auf main, wöchentlich und vor Release-Entwürfen. Die Version der neuesten stabilen 6.x und ihr SHA-256-Digest stammen aus den offiziellen Joomla-GitHub-Releases. Ein fehlender Digest stoppt den Test. Bei künftigen Schemaänderungen den Tabellenvergleich gezielt um einen migrationsspezifischen Vergleich ergänzen.
-
-PHP 8.4, PHP 8.5.0, alte Joomla-Versionen und Datenbank-Untergrenzen sind Grenzwerttests, keine vollständigen Installationsmatrizen. Künftige Versionen, Drittanbieter-Plugins und die Vereinsserver sind nicht praktisch abgenommen. Vor jeder Veröffentlichung die Prüfung mit der endgültigen Version wiederholen und die Serverstände bestätigen lassen.
+Die früheren Upgrades und Versionsgrenzen sind im jeweiligen Prüfbericht dokumentiert. Keine Garantie für Migrationen zwischen Testpaketen. Die tatsächlich geprüften PHP-, Joomla- und MySQL-Versionen, fehlende Prüfungen und die gesonderte Serverbestätigung im Freigabebericht nennen.
