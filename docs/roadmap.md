@@ -13,7 +13,7 @@ Für spätere Versionen Rückmeldungen zur Kartei, Beitragssätze mit Gültigkei
 [Detailplan, Abhängigkeiten und Abnahmekriterien](planung-1.2.0.md)
 
 1. 1.1.1 · automatische Kalenderintegration und unabhängige öffentliche Spielerschalter
-2. 1.1.2 · Gruppen und erweiterte Ausscheidungsphasen
+2. [1.1.2 · Gruppen, erweiterte Ausscheidungsphasen und Spielereditor](abnahme-1.1.2.md) · Testversion
 3. 1.1.3 · Mannschaftsturniere, Berliner Wertung, Sitzpläne und Tandem
 4. 1.1.4 · gemeinsamer Anmeldekern mit Warteliste und Joomla-Mail
 5. 1.1.5 · öffentliche Turniervoranmeldung mit kontrollierter Zuordnung

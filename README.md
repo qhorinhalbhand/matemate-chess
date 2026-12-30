@@ -8,7 +8,7 @@
 
 MateMate Chess is a self-hosted, open-source extension for chess clubs and tournament organizers running Joomla 6. Run a club night from the frontend, publish pairings and standings on a projector, or plan a season of home and away matches. Your club controls its data and uses its existing Joomla accounts.
 
-**Test track.** [1.1.1 preview](docs/releases/1.1.1.md) adds automatic tournament dates and independent player directory and rating list settings. For isolated tests only. Stable remains 1.1.0. [Planned stages](docs/planung-1.2.0.md).
+**Test track.** [1.1.2 preview](docs/releases/1.1.2.md) adds group stages, extends knockout play and fixes the player editor. For isolated tests only. Stable remains 1.1.0. [Planned stages](docs/planung-1.2.0.md).
 
 ## Tournaments
 
