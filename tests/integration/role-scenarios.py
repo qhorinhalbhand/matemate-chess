@@ -214,7 +214,11 @@ with sync_playwright() as pw:
     expect(availability).to_be_visible()
     key = f"available[{player}]"
     expect(captain.locator(f'select[form="avail{fixture_id}"][name="{key}"]')).to_have_count(1)
-    captain.request.post(squads, form={**fields(availability), key: "1"}, max_redirects=0)
+    captain.evaluate("window.mmNoReload = true")
+    captain.locator(f'select[form="avail{fixture_id}"][name="{key}"]').select_option("1")
+    availability.locator("button").click()
+    expect(availability.locator('[role=status]')).to_contain_text("✓")
+    assert captain.evaluate("window.mmNoReload")
     captain.goto(squads)
     expect(captain.locator(f'select[form="avail{fixture_id}"][name="{key}"]')).to_have_value("1")
     retry = {**fields(availability), key: "2"}

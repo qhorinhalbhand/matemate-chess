@@ -88,20 +88,28 @@ final class Squads
         $input=$app->getInput();
         if (!Session::checkToken('post')) throw new \RuntimeException('403',403);
         $db=S::db();
+        $async=$input->post->getInt('mm_async') && $input->post->getCmd('action113')==='availability';
         $back=$input->getInt('entry',0);
         $pane=$input->getCmd('pane','overview');
         try {
             UpdateGuard::lock($db);
             try {
-                Archive::atomic($db,static function()use($input,&$back){
+                Archive::atomic($db,static function()use($input,&$back,$async,&$stamp){
                     $workspace=new self(true);
                     $back=$workspace->apply($input->post->getArray(array_fill_keys(array_keys($_POST),'raw')));
+                    if ($async) $stamp=(new self())->stamp;
                 });
             } finally {UpdateGuard::unlock($db);}
-        } catch (\InvalidArgumentException $ex) {
-            $app->enqueueMessage(S::h($ex->getMessage()),'warning');
-        } catch (\DomainException $ex) {
-            $app->enqueueMessage(S::h($ex->getMessage()),'warning');
+        } catch (\InvalidArgumentException|\DomainException $ex) {
+            if (!$async) $app->enqueueMessage(S::h($ex->getMessage()),'warning');
+        }
+        if ($async) {
+            $app->setHeader('Content-Type','application/json; charset=utf-8',true);
+            $app->setHeader('Cache-Control','private, no-store',true);
+            $app->sendHeaders();
+            echo json_encode(isset($ex)?['error'=>$ex->getMessage()]:['stamp'=>$stamp],JSON_THROW_ON_ERROR);
+            $app->close();
+            return;
         }
         $app->redirect(Route::_('index.php?option=com_matemate&view=squads&entry='.(int)$back.'&pane='.urlencode($pane),false));
     }
