@@ -723,7 +723,7 @@ final class MateMateService
                 $template=$post->getCmd('ranking_template','');
                 $order=$template!==''?RankingTemplates::apply($subject,$template)['active']
                     :array_values(array_filter($post->get('criteria',[],'array'),'strlen'));
-                $s=TeamState::start(['system'=>$system,'tandem'=>(bool)$post->getInt('fixed_tandem'),'chain'=>explode(',',$post->getString('chain','berlin,manual')),'boards'=>$post->getInt('boards'),'groups'=>$post->getInt('groups'),'quota'=>$post->getInt('quota'),
+                $s=TeamState::start(['system'=>$system,'tandem'=>false,'chain'=>explode(',',$post->getString('chain','berlin,manual')),'boards'=>$post->getInt('boards'),'groups'=>$post->getInt('groups'),'quota'=>$post->getInt('quota'),
                     'rounds'=>$post->getInt('rounds'),'pattern'=>$post->getCmd('pattern'),
                     'seats'=>$post->getCmd('seats'),'reverse'=>(bool)$post->getInt('reverse'),'custom'=>strtoupper($post->getCmd('custom')),
                     'lineup'=>$post->getCmd('lineup'),'order'=>$order,
@@ -732,10 +732,23 @@ final class MateMateService
                     $demand('J07');
                     RankingTemplates::save($subject,$title,['active'=>$s['cfg']['order'],'info'=>[]],(int)$user->id);
                 }
-                return self::insertTournament(['format'=>'team_boards','title'=>$post->getString('title'),
+                $sid=$post->getInt('new_series');
+                if ($sid && !TournamentRules::canManageSeries($user)) throw new \RuntimeException('G04',403);
+                $series=$sid?SeriesService::lockForCreation($sid):null;
+                $choice=Venues::choice($post,$user,true);
+                $snapshot=$series && ($choice['mode']??'inherit')==='inherit'?($series->venue_snapshot??''):Venues::resolve($choice);
+                $id=self::insertTournament(TournamentCalendar::input($post)+['format'=>'team_boards','title'=>$post->getString('title'),
+                    'event_time'=>$post->getString('event_time'),'registration_minutes'=>$post->get('registration_minutes','30','raw'),
+                    'officials'=>$post->get('officials',[],'array'),'event_comment'=>$post->getString('event_comment',''),
+                    'age_year'=>$post->get('age_year',null,'raw'),'age_group'=>$post->get('age_group',null,'raw'),
+                    'round_days'=>$post->get('round_days','','raw'),'seed'=>$post->get('seed',[],'array'),
+                    'nickname_only'=>$post->getInt('nickname_only',2),'prizes'=>$post->get('prizes',[],'array'),
+                    'published'=>$post->getInt('published'),
                     'time_control'=>$post->getString('time_control'),'event_date'=>$post->getString('event_date'),
-                    'show_calendar'=>0,'rating_mode'=>'unrated','rounds'=>$s['cfg']['rounds'],
-                    'ranking'=>array_fill_keys($s['cfg']['order'],'active')],(int)$user->id,'',$s);
+                    'show_calendar'=>1,'rating_mode'=>'unrated','rounds'=>$s['cfg']['rounds'],
+                    'ranking'=>array_fill_keys($s['cfg']['order'],'active')],(int)$user->id,$snapshot,$s);
+                if ($sid) self::db()->setQuery("INSERT INTO #__matemate_series_events (series_id,tournament_id) VALUES ($sid,$id)")->execute();
+                return $id;
             }
             $demand('C01');
             $t=self::lockTournament($id,true);

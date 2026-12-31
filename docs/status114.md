@@ -1,6 +1,6 @@
 # Arbeits- und Abnahmeplan 1.1.4
 
-- [ ] Frontend mit 16 aktiven Spielern, vier Mannschaften zu vier Brettern, drei Runden und 24 Ergebnissen durchspielen.
+- [x] Frontend mit 16 aktiven Spielern, vier Mannschaften zu vier Brettern, drei Runden und 24 Ergebnissen durchspielen.
 - [ ] Neuinstallation und Direktupdate von 1.1.0 getrennt prüfen.
 
 Ausgangspunkt ist 0cfb5c7. Der Test von 1.1.3 über den Backend-Kadereditor deckte die Frontend-Aufnahme nicht ab. Keine produktiven Daten verwenden.
@@ -86,3 +86,11 @@ Ausgangspunkt ist 0cfb5c7. Der Test von 1.1.3 über den Backend-Kadereditor deck
 - [ ] 12. Abgrenzung gegenüber späteren Entwicklungsstufen
 - [ ] 13. GitHub und Veröffentlichung
 - [ ] 14. Abschlussbericht
+
+## Prüfprotokoll zum ersten Durchlauf
+
+1.1.3 scheiterte mit 16 markierten Spielern im regulären Frontend an der Formatsperre. Die Auswahl wurde außerdem an den Tandemeditor weitergereicht. Das neue gemeinsame Panel trennt Pool, Mannschaftskader und rundenweise Besetzungen. Die Registrierung sperrt dieselbe Turnierzeile und prüft das Anmeldefenster gegen die tatsächlichen Mannschaftsrunden.
+
+Joomla 6.2.2, PHP 8.5.14, MySQL 8.4.10, synthetische Spieler und Superuser. tests/integration/boards114.py auf lokaler Entwicklungskopie bestanden. Gemeinsamer Editor, 5+3, Veröffentlichung, Gastdetail, Übersicht und automatischer Kalendereintrag geprüft. 16 Spieler in einer Aktion ohne Seitenwechsel. Zufallsvorschau mit 16 unterschiedlichen IDs, ausgeglichene Schlangenverteilung übernommen. Drei Runden zu acht Weißsiegen über das Frontend ohne Neuladen pro Meldung. Sechs Begegnungen zu 2:2, je Mannschaft 3 MP und 6 BP. Archiv und öffentliche Abschlusstabelle kontrolliert. Keine Aussage zu Serienwertung, eingeschränkten Rollen oder Paketinstallation.
+
+GitHub-Meilenstein 16 umfasst #114 und #115 für das Anmeldesystem sowie #132 bis #135 für Mannschaften, Namen, Serien und Abnahme. Offene Abnahme aus 1.1.3 insbesondere #46 und #113 in #132 weiterverfolgen. Die nächste Prüfung muss auch unterschiedliche Ergebnisse und manuelle Zuordnungen abdecken.

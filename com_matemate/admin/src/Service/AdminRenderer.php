@@ -759,16 +759,20 @@ class AdminRenderer
         $sid=Rules::canManageSeries(Factory::getApplication()->getIdentity()) ? Factory::getApplication()->getInput()->getInt('new_series',0) : 0;
         $series=$sid ? SeriesService::find($sid) : null;
         $query=$series ? '&new_series='.$sid : '';
-        $kind=Factory::getApplication()->getInput()->getCmd('kind','tandem')==='single'?'single':'tandem';
+        $de=str_starts_with(Factory::getApplication()->getLanguage()->getTag(),'de');
+        $kind=Factory::getApplication()->getInput()->getCmd('kind','tandem');
+        $boards=$kind==='boards' && !$this->frontend && Rights::allows($user,'C02') && Rights::allows($user,'C11');
+        if (!$boards && $kind!=='single') $kind='tandem';
         $l=static fn($k)=>Text::_('COM_MATEMATE_SETUP_'.$k);
-        $parts=$this->eventParts($kind);
+        $parts=$this->eventParts($boards?'single':$kind);
         $templates=class_exists(TemplateDesk::class);
         $html='<div class="row g-3 matemate-tournament-overview"><div class="col-12"><div class="card"><div class="card-header">'.$l('NEW').'</div>'
             .'<div class="card-body d-flex flex-column" data-event-setup>'
-            .'<form class="mm-editor" data-event-new method="post">'.$this->form('create_tournament','tournaments')
+            .'<form class="mm-editor" '.($boards?'data-seat-preview':'data-event-new').' method="post">'.$this->form($boards?'board_event':'create_tournament','tournaments')
             .'<input type="hidden" name="tournament_type" value="'.$kind.'">'.self::section('GENERAL')
             .'<p>'.$l('EMPTY').' · * '.$l('REQUIRED').'</p><div class="d-flex flex-wrap gap-2 mb-3">';
-        foreach (['tandem'=>'Tandem','single'=>$l('SINGLE')] as $value=>$label) {
+        foreach (['tandem'=>'Tandem','single'=>$l('SINGLE'),'boards'=>$de?'Mannschaft':'Team'] as $value=>$label) {
+            if ($value==='boards' && (!Rights::allows($user,'C11') || $this->frontend)) continue;
             $html.='<a data-switch class="btn '.($kind===$value?'btn-primary':'btn-outline-secondary').'" href="'
                 .Route::_('index.php?option=com_matemate&view=tournaments&kind='.$value.$query,false).'">'.$label.'</a>';
         }
@@ -788,6 +792,11 @@ class AdminRenderer
         }
         $special='';
         $html.='<!--youth-->'.self::section('DATE').$parts['date'].'<h3 class="h5 mt-3 pt-3 border-top" data-event-section="VENUE">'.Text::_('COM_MATEMATE_VENUES').'</h3>'.VenueView::picker($series,'create').self::section('MODE');
+        if ($boards) {
+            $html.='<input type="hidden" name="board_action" value="create">'.BoardPanel::settings($de)
+                .self::section('CLOCK').$parts['clock'].self::section('RANK')
+                .'<p>'.($de?'Ohne Rating · Ergebnisse ändern keine persönlichen Wertungszahlen.':'Unrated · Results do not change individual ratings.').'</p>';
+        } else {
         if ($kind==='single') {
             $html.=\MateMate\Component\MateMate\Administrator\Shared\StrictRules::fields()
                 .'<label class="d-block">'.$l('PAIR').'<select class="form-select" name="format">';
@@ -818,14 +827,16 @@ class AdminRenderer
         }
         $html.=$this->field(Text::_('COM_MATEMATE_DAYS_ROUNDS'),'rounds',5,'number',true,'min="1" max="30"')
             .self::section('CLOCK').$parts['clock'].'<div class="mm-event-special">'.$special.'</div>'.self::section('RANK').$this->ratingModeField()
-            .($templates?TemplateDesk::initialRanking():'').$this->seedFields(null).self::section('STAFF').$parts['staff']
+            .($templates?TemplateDesk::initialRanking():'');
+        }
+        $html.=$this->seedFields(null).self::section('STAFF').$parts['staff']
             .self::section('PRIZES').$parts['ages'].$this->prizeFields(null,$kind,Factory::getApplication()->getInput()->getCmd('prize_error')==='create')
             .self::section('MORE').$this->nameMode($kind==='tandem'?1:2).OpeningBook::commentField(null)
             .'<h3 data-event-section="PUBLISH" class="h5 mt-3 pt-3 border-top">'.$l('PUBLISH').'</h3><div class="form-check mb-3"><input class="form-check-input" type="checkbox" name="published" id="pub" value="1">'
             .'<label class="form-check-label" for="pub">'.$l('PUBLISH').'</label></div>'
             .TournamentCalendar::fields(null)
-            .($templates?TemplateDesk::review():'').'<button class="btn btn-secondary" name="close_event" value="1">'.(str_starts_with(Factory::getApplication()->getLanguage()->getTag(),'de')?'Speichern und schließen':'Save and close').'</button> <a class="btn btn-link" href="'.$this->url('tournaments').'">'.Text::_('JCANCEL').'</a> <button class="btn btn-primary">'.$l('CREATE').'</button></form>'
-            .'<div class="order-first">'.($templates?TemplateDesk::actions(null,$sid):'').'</div></div></div></div>';
+            .($templates && !$boards?TemplateDesk::review():'').'<button class="btn btn-secondary" name="close_event" value="1">'.(str_starts_with(Factory::getApplication()->getLanguage()->getTag(),'de')?'Speichern und schließen':'Save and close').'</button> <a class="btn btn-link" href="'.$this->url('tournaments').'">'.Text::_('JCANCEL').'</a> <button class="btn btn-primary">'.$l('CREATE').'</button></form>'
+            .'<div class="order-first">'.($templates && !$boards?TemplateDesk::actions(null,$sid):'').'</div></div></div></div>';
         $create=!Rights::configured() || Rights::allows($user,'C02');
         if (Rights::central() && Rights::allows($user,'C02',['area'=>1])) {
             $field='<div class="mm-youth"><label><input type="checkbox" name="youth_event" aria-describedby="mm-youth-help" value="1" '.($create?'':'checked required').'> '.Text::_('COM_MATEMATE_YOUTH_ASSIGN').'</label>'
@@ -839,11 +850,6 @@ class AdminRenderer
         $nav='<nav class="d-flex flex-wrap gap-2 mb-3"><a data-overview class="btn '.(!$new&&!$id?'btn-primary':'btn-outline-secondary').'" href="'.$this->url('tournaments').'">'.$overview.'</a>'
             .($create?'<a class="btn '.($new?'btn-primary':'btn-outline-secondary').'" href="'.$this->url('tournaments').'&amp;kind=tandem">'.$l('NEW').'</a>':'').'</nav>';
         if (!$this->frontend && class_exists(BoardPanel::class) && (Rights::configured() || $user->authorise('core.admin','com_matemate'))) {
-            if (!$id && Rights::allows($user,'C02') && Rights::allows($user,'C11')) {
-                $nav.='<a class="btn btn-outline-primary mb-3" href="'.$this->url('tournaments').'&amp;kind=boards">'.($de?'Mannschaftsturnier':'Team tournament').'</a>';
-                if (Factory::getApplication()->getInput()->getCmd('kind')==='boards')
-                    return $nav.BoardPanel::create($this->form('board_event','tournaments'),$de);
-            }
             if ($t && $t->format==='team_boards') return $nav.$this->boardDetail($t,$de,$user);
         }
         if ($t && $t->format==='team_boards') return $nav;

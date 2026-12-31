@@ -43,13 +43,9 @@ final class BoardPanel
             .'</div><input type="hidden" name="complete_roster" value="1">';
     }
 
-    public static function create(string $token,bool $de): string
+    public static function settings(bool $de): string
     {
-        return '<form method="post" class="card card-body" data-seat-preview><input type="hidden" name="board_action" value="create">'.$token
-            .'<h2>'.($de?'Mannschaftsturnier · intern, ohne Rating':'Team tournament · internal, unrated').'</h2><div>'
-            .self::input('title',$de?'Turnier':'Event').self::input('event_date',$de?'Datum':'Date','','date')
-            .self::input('time_control',$de?'Bedenkzeit':'Time control','5+0')
-            .'<label><input type="checkbox" name="fixed_tandem" value="1"> '.($de?'Feste Tandempaare · ein Teamergebnis, 1 Punkt je Sieg, keine Brettwertung':'Fixed bughouse pairs · one result per pair, one point per win, no board scores').'</label>'
+        return '<div class="d-flex flex-wrap gap-2">'
             .self::select('system','System',['rr'=>$de?'Rundenturnier':'Round robin','double'=>$de?'Doppelrunde':'Double round robin','swiss'=>$de?'Schweizer System':'Swiss','ko'=>'K.-o.',
                 'group_ko'=>$de?'Gruppen → K.-o.':'Groups → knockout','group_final'=>$de?'Gruppen → Finalgruppe':'Groups → final pool'])
             .self::input('groups',$de?'Gruppen':'Groups','2','number')
@@ -70,8 +66,7 @@ final class BoardPanel
                 'berlin,armageddon,manual'=>'Berlin → Armageddon',
                 'berlin,replay,armageddon,manual'=>'Berlin → '.($de?'Stichkampf':'replay').' → Armageddon',
                 'manual'=>$de?'Manuell':'Manual'])
-            .self::ranking($de).'</div>'
-            .'<button class="btn btn-primary">'.($de?'Anlegen':'Create').'</button></form>';
+            .self::ranking($de).'</div>';
     }
 
     public static function detail(object $t,string $token,bool $de,object $user,string $picker=''): string
@@ -85,7 +80,7 @@ final class BoardPanel
         $form='<form method="post" class="d-flex flex-wrap gap-1 align-items-end">'.$token
             .'<input type="hidden" name="tournament_id" value="'.(int)$t->id.'"><input type="hidden" name="revision" value="'.hash('sha256',$t->rotation_config).'">';
         $save=static fn($action,$label)=>'<button class="btn btn-primary" name="board_action" value="'.$action.'">'.$label.'</button></form>';
-        $html='<section id="mm-event-detail"><h2>'.S::h($t->title).'</h2><p>'.S::h($cfg['system']).' · '.(int)$cfg['boards'].' × '.S::h($t->time_control).' · '.implode('/',array_map('intval',$cfg['points'])).'</p>';
+        $html='<section id="mm-event-detail"><h2>'.S::h($t->title).'</h2><p>'.S::h(['rr'=>$de?'Rundenturnier':'Round robin','double'=>$de?'Doppelrunde':'Double round robin','swiss'=>$de?'Schweizer System':'Swiss','ko'=>'K.-o.','group_ko'=>$de?'Gruppen und K.-o.':'Groups and knockout','group_final'=>$de?'Gruppen und Finalgruppe':'Groups and final pool'][$cfg['system']]).' · '.(int)$cfg['boards'].' × '.S::h($t->time_control).' · '.implode('/',array_map('intval',$cfg['points'])).'</p>';
         if (Rights::allows($user,'C05',$scope)) {
             $html.=$form.'<input type="hidden" name="published" value="'.(int)$t->published.'">'
                 .$save('publish',$t->published?($de?'Freigabe zurücknehmen':'Unpublish'):($de?'Teams, Aufstellungen und Ergebnisse veröffentlichen':'Publish teams, lineups and results'));
@@ -144,7 +139,7 @@ final class BoardPanel
             if (!$table) continue;
             if (isset($s['pools'])) $html.='<h3>'.($de?'Gruppe ':'Group ').($group+1).'</h3>';
             $html.='<div class="table-responsive"><table class="table"><thead><tr><th>Team</th>';
-            foreach ($cfg['order'] as $key) $html.='<th>'.S::h($key).'</th>';
+            foreach ($cfg['order'] as $key) $html.='<th>'.S::h(\Joomla\CMS\Language\Text::_('COM_MATEMATE_RANK_'.strtoupper($key))).'</th>';
             $html.='</tr></thead><tbody>';
             foreach ($table as $row) {
                 $html.='<tr><th>'.S::h($teams[$row->team_id]['name']).'</th>';

@@ -524,6 +524,14 @@ for (const form of document.querySelectorAll('form[data-seat-preview]')) {
     const fields = form.elements;
     const target = form.querySelector('output');
     const renderSeats = () => {
+        if (fields.system) {
+            const mode=fields.system.value;
+            for (const [field,visible] of [[fields.rounds,mode==='swiss'],[fields.groups,mode.startsWith('group_')],
+                [fields.quota,mode.startsWith('group_')],[fields.chain,mode==='ko'||mode==='group_ko'],
+                [fields.custom,fields.pattern.value==='custom']]) {
+                field.closest('label').hidden=!visible;
+            }
+        }
         target.replaceChildren();
         const n = Number(fields.boards.value);
         if (!Number.isInteger(n) || n<1 || n>1000) return;
