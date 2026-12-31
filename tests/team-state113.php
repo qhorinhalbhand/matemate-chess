@@ -42,3 +42,7 @@ foreach (['ko','rr'] as $system) {
 $source=[21=>['order'=>2,'role'=>'regular'],14=>['order'=>1],19=>['role'=>'reserve','order'=>1]];
 $ids=State::copyIds($source);
 if ($ids!==[14,21,19] || array_keys($source)!==[21,14,19]) throw new RuntimeException('copy');
+
+$s=State::start(['system'=>'swiss','rounds'=>5]);
+foreach (range(1,4) as $id) $s=State::roster($s,$id,'N'.$id,[$id]);
+reject113(fn()=>State::draw($s));

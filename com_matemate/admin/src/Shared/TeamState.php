@@ -65,6 +65,8 @@ final class TeamState
     public static function draw(array $s): array
     {
         self::check(!$s['rounds'] && $s['winner']===null);
+        $n=count($s['teams']);
+        self::check($s['cfg']['system']!=='swiss' || $s['cfg']['rounds']<=$n-1+$n%2);
         return self::next($s,array_keys($s['teams']));
     }
 

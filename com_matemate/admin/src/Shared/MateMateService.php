@@ -714,6 +714,8 @@ final class MateMateService
             $scope=$id?['tournament'=>$id]:[];
             $demand=static fn($code)=>TaskRights::demand($user,$code,$scope);
             if (!$id && $op==='create') {
+                if ($post->getInt('youth_event')) throw new \DomainException('COM_MATEMATE_SETUP_INVALID');
+                TaskRights::check($user,'create_tournament',$post);
                 $demand('C02');
                 $demand('C11');
                 $system=$post->getCmd('system');
@@ -753,8 +755,14 @@ final class MateMateService
                 foreach (array_filter($players) as $pid) {
                     if (empty(self::player($pid)->active)) throw new \DomainException('COM_MATEMATE_SETUP_INVALID');
                 }
+                if ($op==='team' && array_diff($s['teams'][$post->getInt('team_id')]['ids']??[],$players)) $demand('D04');
+                if ($op==='lineup') {
+                    $demand('D09');
+                    $demand('E04');
+                }
                 $s=$op==='team'?TeamState::roster($s,$post->getInt('team_id'),$teamName,$players)
                     :TeamState::lineup($s,$index,$post->getInt('side',-1),$players);
+                if ($op==='team') self::capturePlayers($t,$players,count($s['rounds'])+1);
             } elseif ($op==='draw') {
                 $demand('E02');
                 if ($s['rounds']) $demand('E15');
@@ -918,7 +926,8 @@ final class MateMateService
             $record = (object)$row;
             self::db()->updateObject('#__matemate_tournaments', $record, 'id', true);
             if (isset($calendar['documentPost']) && class_exists(EventDocument::class))
-                EventDocument::save('tournament',$id,$calendar['documentPost']);
+                EventDocument::save('tournament',$id,$calendar['documentPost'],
+                    Rights::allows(Factory::getApplication()->getIdentity(),'C20',['tournament'=>$id]));
         });
     }
 
@@ -1134,6 +1143,18 @@ final class MateMateService
             }
             throw new \RuntimeException('Bei Zufallsteams ist die Teilnehmerliste nach der Auslosung gesperrt. Löschen Sie zuerst alle Teams, bevor Sie weitere Spieler hinzufügen.');
         }
+        $added=self::capturePlayers($t,$playerIds,count($rounds)+1);
+        if ($added && $rounds) {
+            ModernRatings::freeze($t);
+            if (self::isDyp($t)) self::freezeRotation($t);
+        }
+        return $added;
+    }
+
+    /** Keep roster history in the same protected entry table as other formats. */
+    private static function capturePlayers(object $t,array $playerIds,int $entryRound): int
+    {
+        $tournamentId=(int)$t->id;
         $added = 0;
         $db = self::db();
         $seeds = ($t->discipline==='960'||($t->discipline==='tandem' && SeedRating::config($t))) ? ModernRatings::states($playerIds) : [];
@@ -1147,14 +1168,10 @@ final class MateMateService
             self::insert('tournament_players', (object) (SeedRating::capture($t,$p,$seeds[$playerId] ?? []) + [
                 'tournament_id' => $tournamentId, 'player_id' => $playerId,
                 'snapshot_first' => $p->first_name, 'snapshot_last' => $p->last_name,
-                'snapshot_nickname' => $p->nickname, 'tournament_active'=>1, 'entry_round'=>count($rounds)+1,
+                'snapshot_nickname' => $p->nickname, 'tournament_active'=>1, 'entry_round'=>$entryRound,
                 'elo_change' => null, 'elo_before' => null, 'elo_after' => null,
             ]));
             $added++;
-        }
-        if ($added && $rounds) {
-            ModernRatings::freeze($t);
-            if (self::isDyp($t)) self::freezeRotation($t);
         }
         return $added;
     }

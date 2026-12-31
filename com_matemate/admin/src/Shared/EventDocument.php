@@ -133,6 +133,12 @@ final class EventDocument
             $row->{$kind.'_id'}=$id;
             $db->insertObject(self::TABLE,$row,'id');
         }
+        // Reject an oversized aggregate before the owning transaction commits.
+        if ($upload) {
+            $total=(int)$db->setQuery('SELECT SUM(LENGTH(content)) FROM '.self::TABLE)->loadResult();
+            self::check($total<ArchiveZip::SNAPSHOT_LIMIT);
+            Archive::validateCapacity($db);
+        }
         self::$metadata=null;
     }
 

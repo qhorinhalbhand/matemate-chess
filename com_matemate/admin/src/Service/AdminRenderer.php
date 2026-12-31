@@ -387,7 +387,7 @@ class AdminRenderer
                 .$this->form('change_event_details','tournaments',$id).'<input type="hidden" name="tournament_id" value="'.$id.'">'
                 .$this->eventFields($t->discipline ?? 'tandem', $t)
                 .TournamentCalendar::fields($t)
-                .(class_exists(\MateMate\Component\MateMate\Administrator\Shared\EventDocument::class)
+                .(class_exists(\MateMate\Component\MateMate\Administrator\Shared\EventDocument::class) && Rights::allows($user,'C20',$scope)
                     ?\MateMate\Component\MateMate\Administrator\Shared\EventDocument::fields('tournament',$id):'')
                 .'<button class="btn btn-primary">'.Text::_('COM_MATEMATE_EVENT_SAVE').'</button></form></details>';
         }

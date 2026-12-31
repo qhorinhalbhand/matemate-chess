@@ -63,8 +63,14 @@ with sync_playwright() as pw:
     assert len(loads)==1 and len(writes)==20
     expect(page.locator("#mm-event-detail")).to_have_text("20")
     page.locator('[name=first_name]').fill('Guest')
-    page.locator('#guest').click()
+    page.locator('#guest').evaluate('''button=>{
+        button.click();
+        const field=button.form.elements.first_name;
+        field.value='Next guest';
+        field.dispatchEvent(new Event('input',{bubbles:true}));
+    }''')
     expect(page.locator("#mm-event-detail")).to_have_text("21",timeout=2000)
     assert len(loads)==1
+    expect(page.locator('[name=first_name]')).to_have_value('Next guest')
     browser.close()
     print("PASS: registration search, safe text, double click, focus and registered state")

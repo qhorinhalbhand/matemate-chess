@@ -7,7 +7,7 @@
     for (const type of ['input', 'change']) {
         document.addEventListener(type, event => {
             if (event.target.closest('.mm-result-filter')) return;
-            const region = event.target.closest('#mm-results,#mm-event-detail,#mm-helper-detail');
+            const region = event.target.closest('#mm-results,#mm-event-detail,#mm-helper-detail,#mm-registration');
             if (region) {
                 const form = event.target.form || region;
                 dirty.add(form);
