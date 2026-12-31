@@ -1,0 +1,4 @@
+<metadata>
+  <layout title="COM_MATEMATE_N_SERIESLIST"><message>COM_MATEMATE_N_SERIESLIST</message></layout>
+  <fields name="params"><fieldset name="mm_navigation" label="COM_MATEMATE_N_TITLE"><field name="mm_hide_navigation" type="list" default="0" label="COM_MATEMATE_N_HIDE"><option value="0">JGLOBAL_USE_GLOBAL</option><option value="1">JYES</option></field></fieldset></fields>
+</metadata>

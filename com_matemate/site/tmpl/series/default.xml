@@ -8,4 +8,5 @@
       <field name="id" type="sql" label="COM_MATEMATE_MENU_SELECT_SERIES" query="SELECT id, title FROM #__matemate_series WHERE published = 1 ORDER BY title, id" key_field="id" value_field="title" required="true" header="JSELECT" />
     </fieldset>
   </fields>
+  <fields name="params"><fieldset name="mm_navigation" label="COM_MATEMATE_N_TITLE"><field name="mm_hide_navigation" type="list" default="0" label="COM_MATEMATE_N_HIDE"><option value="0">JGLOBAL_USE_GLOBAL</option><option value="1">JYES</option></field></fieldset></fields>
 </metadata>

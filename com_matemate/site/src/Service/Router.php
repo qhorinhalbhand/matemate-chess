@@ -35,6 +35,15 @@ final class Router implements RouterInterface
         if (!isset($query['view']) && !isset($query['id']) && isset($query['Itemid'])) {
             foreach ($items as $item) if ((int) $query['Itemid'] === (int) $item->id && $item->type === 'component') return $query;
         }
+        $preferred=(int)($query['Itemid']??(method_exists($this->menu,'getActive')?$this->menu->getActive()?->id:0));
+        if ($preferred && $view!=='calendar') {
+            foreach ($items as $item) {
+                if ((int)$item->id===$preferred && $this->matches($item,$view,$id)) {
+                    $query['Itemid']=$preferred;
+                    return $query;
+                }
+            }
+        }
         foreach ($items as $item) {
             // Only an explicitly selected calendar menu may impose its filters.
             if ($view !== 'calendar' && $this->matches($item, $view, $id)) {

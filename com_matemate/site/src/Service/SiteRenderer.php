@@ -119,9 +119,14 @@ class SiteRenderer
         $this->participantIndex = [];
         $showCalendar=!class_exists(\Joomla\CMS\Component\ComponentHelper::class) ||
             \Joomla\CMS\Component\ComponentHelper::getParams('com_matemate')->get('calendar_tab',1);
-        $calendarTab=$showCalendar?'<a href="'.$this->url('calendar').'">'.Text::_('COM_MATEMATE_CLUB_CALENDAR').'</a>':'';
-        if (method_exists(\MateMate\Component\MateMate\Administrator\Shared\Rights::class,'teamAccess') && \MateMate\Component\MateMate\Administrator\Shared\Rights::teamAccess(Factory::getApplication()->getIdentity()))
-            $calendarTab.='<a href="'.$this->url('squads').'">'.Text::_('COM_MATEMATE_SQUADS').'</a>';
+        $links=[];
+        if ($showCalendar) $links['calendar']=Text::_('COM_MATEMATE_CLUB_CALENDAR');
+        $user=Factory::getApplication()->getIdentity();
+        if (method_exists(Rights::class,'teamAccess') && Rights::teamAccess($user)) $links['squads']=Text::_('COM_MATEMATE_SQUADS');
+        $links+=$this->overviewLabels();
+        $links['players']=Text::_('COM_MATEMATE_PROFILE_DIRECTORY');
+        $links['ranking']='ELO · '.Text::_('COM_MATEMATE_PROFILE_RANKING');
+        if (Rules::canFrontendManage($user)) $links['manage']=Text::_('COM_MATEMATE_NAV_DIRECTOR');
         $body = match ($view) {
             'squads'=>\MateMate\Component\MateMate\Administrator\Shared\Squads::render(),
             'calendar' => \MateMate\Component\MateMate\Administrator\Shared\ClubCalendar::site(),
@@ -136,7 +141,7 @@ class SiteRenderer
             default => $this->tournaments(),
         };
 
-        return '<div class="matemate-public container">'.Branding::frontend('header').'<header class="matemate-head"><h1>'.S::h(Text::_('COM_MATEMATE_PUBLIC_TITLE')).'</h1><nav>'.$calendarTab.'<a href="' . $this->url('tournaments') . '">'.S::h(Text::_('COM_MATEMATE_NAV_CURRENT')).'</a><a href="' . $this->url('archive') . '">'.S::h(Text::_('COM_MATEMATE_COMPLETED_EVENTS')).'</a><a href="' . $this->url('serieslist') . '">' . S::h(Text::_('COM_MATEMATE_SERIES_CURRENT')) . '</a><a href="' . $this->url('seriesarchive') . '">' . S::h(Text::_('COM_MATEMATE_SERIES_ARCHIVED')) . '</a><a href="' . $this->url('players') . '">'.Text::_('COM_MATEMATE_PROFILE_DIRECTORY').'</a><a href="' . $this->url('ranking') . '">ELO · '.Text::_('COM_MATEMATE_PROFILE_RANKING').'</a>' . (Rules::canFrontendManage(Factory::getApplication()->getIdentity()) ? '<a href="'.$this->url('manage').'">'.S::h(Text::_('COM_MATEMATE_NAV_DIRECTOR')).'</a>' : '') . '</nav></header>' . $body . Branding::frontend('footer').'</div>';
+        return '<div class="matemate-public container">'.Branding::frontend('header').'<header class="matemate-head"><h1>'.S::h(Text::_('COM_MATEMATE_PUBLIC_TITLE')).'</h1>'.$this->navigation('nav',$links).'</header>' . $body . Branding::frontend('footer').'</div>';
     }
 
     private function management(int $id): string
@@ -149,9 +154,32 @@ class SiteRenderer
 
     private function overviewTabs(string $active): string
     {
-        $labels = ['tournaments' => Text::_('COM_MATEMATE_NAV_CURRENT'), 'archive' => Text::_('COM_MATEMATE_COMPLETED_EVENTS'),
+        return $this->navigation('tabs',$this->overviewLabels(),$active);
+    }
+
+    private function overviewLabels(): array
+    {
+        return ['tournaments' => Text::_('COM_MATEMATE_NAV_CURRENT'), 'archive' => Text::_('COM_MATEMATE_COMPLETED_EVENTS'),
             'serieslist' => Text::_('COM_MATEMATE_SERIES_CURRENT'), 'seriesarchive' => Text::_('COM_MATEMATE_SERIES_ARCHIVED')];
-        $html = '<nav class="matemate-tabs">';
+    }
+
+    private function navigation(string $area,array $labels,string $active=''): string
+    {
+        $app=Factory::getApplication();
+        if (method_exists($app,'getMenu')) {
+            $item=$app->getMenu()?->getActive();
+            if (($item->component??'')==='com_matemate' && $item->getParams()->get('mm_hide_navigation',0)) return '';
+        }
+        $params=class_exists(\Joomla\CMS\Component\ComponentHelper::class)
+            ? \Joomla\CMS\Component\ComponentHelper::getParams('com_matemate') : null;
+        $mode=$params?->get($area.'_mode','auto');
+        if ($mode==='off') return '';
+        if ($mode==='custom') {
+            $selected=(array)$params->get($area.'_items',[]);
+            $labels=array_filter($labels,static fn($key)=>in_array($key,$selected,true),ARRAY_FILTER_USE_KEY);
+        }
+        if (!$labels) return '';
+        $html=$area==='tabs'?'<nav class="matemate-tabs">':'<nav>';
         foreach ($labels as $view => $label) {
             $html .= '<a'.($active === $view ? ' class="is-active" aria-current="page"' : '')
                 .' href="'.$this->url($view).'">'.S::h($label).'</a>';
