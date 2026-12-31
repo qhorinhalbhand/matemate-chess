@@ -35,7 +35,7 @@ for (const select of scope.querySelectorAll('.matemate-admin select[name="format
                 hint.hidden = hint.dataset.rotationHint !== select.value;
             }
         }
-        field.disabled = ['rr_fixed','rr_random','single_rr','single_rr_double','team_ko','team_ko_random','single_ko','single_ko_double'].includes(select.value) || (select.value === 'monster_whist' && !shortened?.checked);
+        field.disabled = ['rr_fixed','rr_fixed_double','rr_random','single_rr','single_rr_double','team_ko','team_ko_random','single_ko','single_ko_double'].includes(select.value) || (select.value === 'monster_whist' && !shortened?.checked);
         field.parentElement.hidden = field.disabled;
     };
     select.addEventListener('change', refresh);

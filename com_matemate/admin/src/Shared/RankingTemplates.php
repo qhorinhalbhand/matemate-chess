@@ -15,7 +15,7 @@ final class RankingTemplates
             $t->format==='team_boards'=>['team_boards'],
             S::isDyp($t)=>array_keys(S::ROTATIONS),
             S::isSingle($t)=>['single_swiss','single_swiss_double','single_rr','single_rr_double'],
-            default=>['swiss_fixed','swiss_random','rr_fixed','rr_random'],
+            default=>['swiss_fixed','swiss_random','rr_fixed','rr_fixed_double','rr_random'],
         };
         return compact('profile','formats');
     }

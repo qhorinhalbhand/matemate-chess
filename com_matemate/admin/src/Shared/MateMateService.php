@@ -73,6 +73,7 @@ final class MateMateService
     use TandemRotation;
     use Consolation;
     public const FORMAT_SWISS_FIXED = 'swiss_fixed';
+    public const FORMAT_RR_FIXED_DOUBLE = 'rr_fixed_double';
     public const FORMAT_RR_FIXED = 'rr_fixed';
     public const FORMAT_SWISS_RANDOM = 'swiss_random';
     public const FORMAT_RR_RANDOM = 'rr_random';
@@ -266,6 +267,7 @@ final class MateMateService
         return [
             'team_ko' => 'Tandem – K.-o.',
             self::FORMAT_SWISS_FIXED => 'Schweizer System – feste Teams',
+            self::FORMAT_RR_FIXED_DOUBLE => \Joomla\CMS\Language\Text::_('COM_MATEMATE_TANDEM_RETURN'),
             self::FORMAT_RR_FIXED => 'Rundenturnier – feste Teams',
             self::FORMAT_SWISS_RANDOM => 'Schweizer System – zufällige Teams',
             self::FORMAT_RR_RANDOM => 'Rundenturnier – zufällige Teams',
@@ -327,7 +329,7 @@ final class MateMateService
 
     public static function isRoundRobin(object $tournament): bool
     {
-        return in_array($tournament->format, [self::FORMAT_RR_FIXED, self::FORMAT_RR_RANDOM], true);
+        return in_array($tournament->format, [self::FORMAT_RR_FIXED, self::FORMAT_RR_FIXED_DOUBLE, self::FORMAT_RR_RANDOM], true);
     }
 
     public static function isRandom(object $tournament): bool
@@ -1408,7 +1410,7 @@ final class MateMateService
         $scores=self::isSingle($t)
             ? self::singleScores(SingleEngine::standings(self::tournamentPlayers($tid),[],[]))
             : array_column(self::teamStandings($tid),'points','team_id');
-        $schedule=BergerSchedule::rounds($order,$t->format===self::FORMAT_SINGLE_RR_DOUBLE);
+        $schedule=BergerSchedule::rounds($order,in_array($t->format,[self::FORMAT_SINGLE_RR_DOUBLE,self::FORMAT_RR_FIXED_DOUBLE],true));
         $created=Factory::getDate()->toSql();
         $first=0;
         foreach ($schedule as $index=>$pairs) {

@@ -703,6 +703,19 @@ PY;
             if ($plan()['provisional'] || count(S::rounds($tid)) !== 3 || str_contains($public,'14:30') || !str_contains($staff,'14:30')) return false;
             return \MateMate\Component\MateMate\Administrator\Shared\PlayingDays::lines($t)===$calendar;
         });
+        check('Tandem return legs preserve fixed teams and reverse sides',function(){
+            $tid=S::createTournament(['title'=>'Return','format'=>'rr_fixed_double','rating_mode'=>'unrated'],1);
+            $players=array_slice(array_map('intval',array_column(S::players(true),'id')),0,8);
+            S::addParticipants($tid,$players);
+            foreach (array_chunk($players,2) as [$a,$b]) S::createFixedTeam($tid,$a,$b);
+            S::nextRound($tid);
+            $seen=[];
+            foreach (S::matches($tid) as $m) {
+                if (isset($seen[$m->team1_id][$m->team2_id]) || $m->team1_id===$m->team2_id) return false;
+                $seen[$m->team1_id][$m->team2_id]=true;
+            }
+            return count(S::rounds($tid))===6 && count($seen)===4 && array_sum(array_map('count',$seen))===12;
+        });
         check('Berger seed validation, fixed field, team rest, forfeit and multi-day public view',function()use($ids,$renderer){
             $tid=S::createTournament(['title'=>'Five weekends','format'=>'rr_fixed','published'=>1,'rating_mode'=>'unrated','event_date'=>'2027-01-09','time_control'=>'90 min + 30 sek','round_days'=>"09-01-2027 1\n10-01-2027 1\n17-01-2027 1"],1);
             if((int)S::tournament($tid)->rounds!==0)return false;

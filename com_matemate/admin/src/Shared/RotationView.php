@@ -16,7 +16,7 @@ final class RotationView
         $formats=S::formats();
         $formats['team_ko_random']=$formats['team_ko'];
         $html='';
-        foreach (['byp'=>['swiss_fixed','rr_fixed','team_ko'],'dyp'=>['swiss_random','rr_random','team_ko_random'],
+        foreach (['byp'=>['swiss_fixed','rr_fixed','rr_fixed_double','team_ko'],'dyp'=>['swiss_random','rr_random','team_ko_random'],
                   'changing'=>array_keys(S::ROTATIONS)] as $group=>$keys) {
             $html.='<optgroup label="'.self::label($group).'">';
             foreach ($keys as $key) $html.='<option value="'.$key.'">'.S::h($formats[$key]).'</option>';
