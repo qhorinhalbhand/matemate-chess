@@ -35,6 +35,17 @@
         const before = anchor.getBoundingClientRect().top;
         filters(next, current);
         const replacement = game && next.querySelector('[data-game="'+game+'"]');
+        if (current.querySelector('.mm-result-filter select:has(option:checked:not([value="0"]))')) {
+            // A second click must not land on the board that just moved up.
+            const guard = event => {
+                if (event.detail && next.contains(event.target) && event.target.closest('button')) {
+                    event.preventDefault();
+                    event.stopImmediatePropagation();
+                }
+            };
+            document.addEventListener('click',guard,true);
+            setTimeout(() => document.removeEventListener('click',guard,true),350);
+        }
         current.replaceWith(next);
         document.dispatchEvent(new CustomEvent('matemate:refresh', {detail: next}));
         if (replacement && !replacement.hidden) {
@@ -60,15 +71,16 @@
             search.type = 'search';
             search.placeholder = de ? 'Brett oder Name' : 'Board or name';
             search.setAttribute('aria-label', search.placeholder);
-            const label = document.createElement('label');
-            const check = document.createElement('input');
-            check.type = 'checkbox';
-            label.append(check, de ? ' Nur offene' : ' Open only');
+            const mode = document.createElement('select');
+            mode.setAttribute('aria-label', de ? 'Ergebnisse' : 'Results');
+            const choices = de ? ['Alle','Offen','Abgeschlossen','Stichkampf'] : ['All','Open','Completed','Playoff'];
+            if (!games[0].closest('.mm-duel')) choices.pop();
+            choices.forEach((text,i) => mode.add(new Option(text,String(i))));
             const count = document.createElement('output');
             search.value = old?.[index]?.querySelector('input').value || '';
-            check.checked = old?.[index]?.querySelector('[type=checkbox]').checked || false;
-            bar.append(search,label,count);
-            games[0].before(bar);
+            mode.value = old?.[index]?.querySelector('select').value || '0';
+            bar.append(search,mode,count);
+            (games[0].closest('.mm-duel') || games[0]).before(bar);
             const fold = value => value.toLocaleLowerCase().normalize('NFD').replace(/\p{M}/gu,'');
             const names = games.map(g => fold(g.firstElementChild.textContent));
             const open = games.filter(g => g.dataset.open === '1').length;
@@ -76,10 +88,16 @@
                 const term = fold(search.value.trim());
                 let hits = 0;
                 games.forEach((g,i) => {
-                    g.hidden = (check.checked && g.dataset.open !== '1') || !names[i].includes(term);
+                    const duel = g.closest('.mm-duel');
+                    const done = duel ? duel.dataset.decided === '1' : g.dataset.open !== '1';
+                    g.hidden = (mode.value==='1' && done) || (mode.value==='2' && !done)
+                        || (mode.value==='3' && duel?.dataset.tiebreak!=='1') || !names[i].includes(term);
                     if (!g.hidden) hits++;
                 });
-                count.textContent = (games.length-open)+' / '+games.length+(de?' gemeldet · ':' reported · ')+hits+(de?' sichtbar':' visible');
+                const duels = [...round.querySelectorAll('.mm-duel')];
+                for (const duel of duels) duel.hidden = !duel.querySelector('[data-game]:not([hidden])');
+                const decided = duels.filter(d => d.dataset.decided === '1').length;
+                count.textContent = (duels.length ? decided+'/'+duels.length+(de?' Duelle · ':' duels · ') : '') + (games.length-open)+' / '+games.length+(de?' gemeldet · ':' reported · ')+hits+(de?' sichtbar':' visible');
             }
             bar.addEventListener('input',filter);
             filter();

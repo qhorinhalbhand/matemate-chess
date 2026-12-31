@@ -412,6 +412,29 @@ final class Presentation
             } else {
                 $title=$titles[$no]??($local<=$total?Knockout::roundName($local,$total,count($seeds)):self::label('round').' '.$no);
             }
+            $duels=$single && !$phase && $local>0 && !empty($games[$rid][0]->ko_meta)
+                ? SingleEngine::knockoutGroups($games[$rid]) : [];
+            if (array_filter($duels,static fn($duel)=>count($duel)>1)) {
+                $rows=[];
+                foreach ($duels as $i=>$group) {
+                    $summary=KnockoutDuel::summary($group);
+                    $scores=$totals=[];
+                    foreach ($summary['stages'] as $stage=>$part) {
+                        $prefix=$stage?Text::_('COM_MATEMATE_DUEL_STAGE').' '.$stage.' ':'';
+                        if (($part['meta']['mode']??'')==='armageddon') $prefix='Armageddon ';
+                        $scores[]=$prefix.implode(' ',array_map(fn($colour,$score)=>$colour.$score,$part['colours'],$part['scores']));
+                        $totals[]=$part['total'];
+                    }
+                    $player=static fn($pid)=>($summary['winner']===$pid?'✓ ':'').$name($pid);
+                    $place=KnockoutDuel::meta($group[0])['place'];
+                    $rows[]=[$place>1?Text::_('COM_MATEMATE_KO_PLACE').' '.$place:$i+1,
+                        $player($summary['a']),$player($summary['b']),implode(' · ',$scores),
+                        implode(' · ',$totals).($summary['winner']?'':' …')];
+                }
+                foreach (S::individualByes($rid) as $bye) $rows[]=['–',$name($bye->player_id),self::label('bye'),'',''];
+                $panels[]=['title'=>$title,'head'=>['#','A','B',Text::_('COM_MATEMATE_DUEL_GAME').' (A ○/●)',self::label('score')],'rows'=>$rows];
+                continue;
+            }
             $sections=[];
             foreach (self::pairs($t,$round,$name,$team,$ratings,$games[$rid]??[]) as $i=>$row) {
                 $meta=isset($games[$rid][$i])?KnockoutDuel::meta($games[$rid][$i]):[];

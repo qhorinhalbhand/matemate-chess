@@ -75,3 +75,12 @@ foreach ([3,4,5,7,8,9,12,16,23,32,64,128,153,206,256,512,1025] as $n) {
     checkDuel(array_keys($places)===range(3,$n) && count(array_unique(array_merge(...array_values($places))))===$n-2,'complete placement '.$n);
 }
 echo "PASS: clinch, aggregate, Armageddon, corrections, complete placement brackets\n";
+
+$sample=[];
+play($sample,D::start(1,2,1,D::rules(['games'=>2,'time'=>'60+0'],1,'classic')));
+$sample[0]->result='white';
+$sample[1]->result='black';
+$display=D::summary($sample);
+checkDuel($display['stages'][0]['scores']===['1:0','1:0'] && $display['stages'][0]['total']==='2:0' && $display['winner']===1,'Stable perspective after colour reversal');
+$sample[1]->result=null;
+checkDuel(!D::summary($sample)['winner'],'Partial result cannot advance');
