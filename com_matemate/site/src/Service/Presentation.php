@@ -279,8 +279,8 @@ final class Presentation
         if ($t->format==='team_boards') {
             $state=json_decode($t->rotation_config,true,64,JSON_THROW_ON_ERROR);
             $panels=\MateMate\Component\MateMate\Administrator\Shared\TeamState::panels($state,static fn($pid)=>$names[$pid]??'–');
-            if (in_array($mode,['standings','final'],true)) return [end($panels)];
-            if ($mode==='pairs' && count($panels)>1) array_pop($panels);
+            if (in_array($mode,['standings','final'],true)) return array_values(array_filter($panels,static fn($p)=>!empty($p['table'])));
+            if ($mode==='pairs' && $state['rounds']) return array_values(array_filter($panels,static fn($p)=>empty($p['table'])));
             return $panels;
         }
         if ($mode==='participants') {

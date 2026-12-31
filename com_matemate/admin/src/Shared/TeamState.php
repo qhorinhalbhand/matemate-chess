@@ -4,6 +4,8 @@ namespace MateMate\Component\MateMate\Administrator\Shared;
 \defined('_JEXEC') or die;
 
 require_once __DIR__.'/TeamRounds.php';
+require_once __DIR__.'/PhaseEngine.php';
+require_once __DIR__.'/Knockout.php';
 
 /** One versioned competition. Only the current round may accept input. */
 final class TeamState
@@ -16,11 +18,11 @@ final class TeamState
     public static function start(array $options): array
     {
         $cfg=array_replace([
-            'system'=>'rr','boards'=>4,'lineup'=>'relative','rounds'=>5,
+            'groups'=>2,'quota'=>1,'system'=>'rr','boards'=>4,'lineup'=>'relative','rounds'=>5,
             'pattern'=>'alternating','seats'=>'team','custom'=>'','reverse'=>false,'points'=>[2,1,0],
             'chain'=>['berlin','manual'],'order'=>['mp','bp','bh_mp','sb_mp'],
         ],$options);
-        self::check(in_array($cfg['system'],['rr','double','swiss','ko'],true)
+        self::check(in_array($cfg['system'],['rr','double','swiss','ko','group_ko','group_final'],true)
             && is_int($cfg['rounds']) && $cfg['rounds']>0 && $cfg['rounds']<=255
             && is_array($cfg['chain']) && $cfg['chain'] && !array_diff($cfg['chain'],['berlin','manual','replay','armageddon'])
             && count(array_unique($cfg['chain']))===count($cfg['chain']));
@@ -56,7 +58,7 @@ final class TeamState
     public static function history(array $s): array
     {
         $history=[];
-        foreach ($s['rounds'] as $r=>$matches) {
+        foreach (array_slice($s['rounds'],$s['offset']??0) as $r=>$matches) {
             foreach ($matches as $m) $history[]=[$m['a'],$m['b'],$m['score'],$r+1];
         }
         return $history;
@@ -67,14 +69,43 @@ final class TeamState
         self::check(!$s['rounds'] && $s['winner']===null);
         $n=count($s['teams']);
         self::check($s['cfg']['system']!=='swiss' || $s['cfg']['rounds']<=$n-1+$n%2);
+        if (str_starts_with($s['cfg']['system'],'group_')) {
+            $count=$s['cfg']['groups'];
+            self::check($count>=2 && $s['cfg']['quota']>0 && $s['cfg']['quota']<=intdiv($n,$count));
+            $s['pools']=PhaseEngine::assign(array_keys($s['teams']),$count,'snake');
+        }
         return self::next($s,array_keys($s['teams']));
+    }
+
+    public static function tables(array $s): array
+    {
+        $cfg=$s['cfg'];
+        $history=self::history($s);
+        $tables=[];
+        foreach ($s['pools']??[$s['finalists']??array_keys($s['teams'])] as $ids) {
+            $games=array_filter($history,static fn($m)=>in_array($m[0],$ids,true));
+            $tables[]=TeamBoards::table($ids,$games,$cfg['order'],$cfg['system']==='double'?2:1);
+        }
+        return $tables;
+    }
+
+    private static function poolPairs(array $s): array
+    {
+        $pairs=[];
+        foreach ($s['pools'] as $ids) {
+            $round=count($s['rounds']);
+            if ($round>=count($ids)-1+count($ids)%2) continue;
+            $history=array_filter(self::history($s),static fn($m)=>in_array($m[0],$ids,true));
+            array_push($pairs,...TeamRounds::pair($ids,'rr',$history));
+        }
+        return $pairs;
     }
 
     private static function next(array $s,array $ids): array
     {
         $cfg=$s['cfg'];
         $n=$cfg['boards'];
-        $pairs=TeamRounds::pair($ids,$cfg['system'],self::history($s),$cfg['order']);
+        $pairs=isset($s['pools'])?self::poolPairs($s):TeamRounds::pair($ids,$cfg['system'],self::history($s),$cfg['order']);
         $round=[];
         foreach ($pairs as [$a,$b]) {
             if (!$b) {
@@ -176,23 +207,25 @@ final class TeamState
             if (!$history) break;
         }
         $cfg=$s['cfg'];
-        $rows=[];
-        foreach (TeamBoards::table(array_keys($teams),self::history($s),$cfg['order'],$cfg['system']==='double'?2:1) as $team) {
-            $row=[$team->rank,$teams[$team->team_id]['name']];
-            foreach ($cfg['order'] as $key) $row[]=$team->$key??'–';
-            $rows[]=$row;
+        foreach (self::tables($s) as $group=>$table) {
+            $rows=[];
+            foreach ($table as $team) {
+                $row=[$team->rank,$teams[$team->team_id]['name']];
+                foreach ($cfg['order'] as $key) $row[]=$team->$key??'–';
+                $rows[]=$row;
+            }
+            $title='Teams'.(isset($s['pools'])?' · '.($group+1):'');
+            foreach ($s['winners']??[] as $winner) $title.=' · 🏆 '.$teams[$winner]['name'];
+            $panels[]=['title'=>$title,'head'=>['#','Team',...$cfg['order']],'rows'=>$rows,'table'=>true];
         }
-        $title='Teams';
-        foreach ($s['winners']??[] as $winner) $title.=' · 🏆 '.$teams[$winner]['name'];
-        $panels[]=['title'=>$title,'head'=>['#','Team',...$cfg['order']],'rows'=>$rows];
         return $panels;
     }
 
-    public static function advance(array $s): array
+    public static function advance(array $s,array $decisions=[]): array
     {
         self::check($s['winner']===null && count($s['rounds'])>0);
         $cfg=$s['cfg'];
-        $ids=array_keys($s['teams']);
+        $ids=$s['finalists']??array_keys($s['teams']);
         $qualified=[];
         foreach ($s['rounds'][array_key_last($s['rounds'])] as $match) {
             self::check(!$match['score']['open']);
@@ -202,13 +235,26 @@ final class TeamState
             self::check(is_int($side));
             $qualified[]=$match[$side?'b':'a'];
         }
+        if (isset($s['pools'])) {
+            if (self::poolPairs($s)) return self::next($s,$ids);
+            $mode=$cfg['system']==='group_ko'?'ko':'final';
+            $transition=PhaseEngine::transition(self::tables($s),$cfg['quota'],$mode,$decisions);
+            self::check(!$transition['ties']);
+            $s['initialPools']=$s['pools'];
+            $s['offset']=count($s['rounds']);
+            $s['decisions']=$decisions;
+            unset($s['pools']);
+            $s['cfg']['system']=$mode==='ko'?'ko':'rr';
+            $s['finalists']=$transition['groups'][0];
+            return self::next($s,$s['finalists']);
+        }
         if ($cfg['system']==='ko') {
             if (count($qualified)>1) return self::next($s,$qualified);
             $s['winners']=$qualified;
         } else {
             $legs=$cfg['system']==='double'?2:1;
             $limit=$cfg['system']==='swiss'?$cfg['rounds']:(count($ids)-1+count($ids)%2)*$legs;
-            if (count($s['rounds'])<$limit) return self::next($s,$ids);
+            if (count($s['rounds'])-($s['offset']??0)<$limit) return self::next($s,$ids);
             $rows=TeamBoards::table($ids,self::history($s),$cfg['order'],$legs);
             $s['winners']=array_column(array_filter($rows,static fn($r)=>$r->rank===1),'team_id');
         }

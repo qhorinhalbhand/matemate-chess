@@ -25,7 +25,10 @@ final class BoardPanel
             .'<h2>'.($de?'Mannschaftsturnier · intern, ohne Rating':'Team tournament · internal, unrated').'</h2><div>'
             .self::input('title',$de?'Turnier':'Event').self::input('event_date',$de?'Datum':'Date','','date')
             .self::input('time_control',$de?'Bedenkzeit':'Time control','5+0')
-            .self::select('system','System',['rr'=>$de?'Rundenturnier':'Round robin','double'=>$de?'Doppelrunde':'Double round robin','swiss'=>$de?'Schweizer System':'Swiss','ko'=>'K.-o.'])
+            .self::select('system','System',['rr'=>$de?'Rundenturnier':'Round robin','double'=>$de?'Doppelrunde':'Double round robin','swiss'=>$de?'Schweizer System':'Swiss','ko'=>'K.-o.',
+                'group_ko'=>$de?'Gruppen → K.-o.':'Groups → knockout','group_final'=>$de?'Gruppen → Finalgruppe':'Groups → final pool'])
+            .self::input('groups',$de?'Gruppen':'Groups','2','number')
+            .self::input('quota',$de?'Weiter je Gruppe':'Qualifiers per group','1','number')
             .self::input('rounds',$de?'Runden (Schweizer System)':'Swiss rounds','5','number')
             .self::input('boards',$de?'Bretter':'Boards','4','number')
             .self::select('lineup',$de?'Aufstellung':'Lineup',['relative'=>$de?'Rangfolge':'Relative','fixed'=>$de?'Fest':'Fixed','free'=>$de?'Frei':'Free','random'=>$de?'Zufall':'Random'])
@@ -75,11 +78,13 @@ final class BoardPanel
             $html.='</details>';
         }
         foreach ($s['winners']??[] as $winner) $html.='<h3>🏆 '.S::h($teams[$winner]['name']).'</h3>';
-        if ($s['teams']) {
+        foreach (TeamState::tables($s) as $group=>$table) {
+            if (!$table) continue;
+            if (isset($s['pools'])) $html.='<h3>'.($de?'Gruppe ':'Group ').($group+1).'</h3>';
             $html.='<div class="table-responsive"><table class="table"><thead><tr><th>Team</th>';
             foreach ($cfg['order'] as $key) $html.='<th>'.S::h($key).'</th>';
             $html.='</tr></thead><tbody>';
-            foreach (TeamBoards::table(array_keys($s['teams']),TeamState::history($s),$cfg['order'],$cfg['system']==='double'?2:1) as $row) {
+            foreach ($table as $row) {
                 $html.='<tr><th>'.S::h($teams[$row->team_id]['name']).'</th>';
                 foreach ($cfg['order'] as $key) $html.='<td>'.S::h($row->$key??'–').'</td>';
                 $html.='</tr>';
@@ -116,6 +121,18 @@ final class BoardPanel
                 }
             }
             $html.='</details>';
+        }
+        if (isset($s['pools']) && $s['rounds'] && !array_filter(end($s['rounds']),static fn($m)=>$m['score']['open'])) {
+            $largest=max(array_map('count',$s['pools']));
+            if (count($s['rounds'])===$largest-1+$largest%2) {
+                $transition=\MateMate\Component\MateMate\Administrator\Shared\PhaseEngine::transition(
+                    TeamState::tables($s),$cfg['quota'],$cfg['system']==='group_ko'?'ko':'final');
+                foreach ($transition['ties'] as $tie) {
+                    $options=[];
+                    foreach ($tie['ids'] as $id) $options[]=$id.' '.$teams[$id]['name'];
+                    $form.=self::input('cut['.$tie['group'].']['.$tie['rank'].']',($de?'Reihenfolge der IDs, mit Komma trennen · ':'Order IDs separated by commas · ').implode(' / ',$options));
+                }
+            }
         }
         if ($edit && count($s['teams'])>=2 && Rights::allows($user,'E02',$scope)) $html.=$form.$save('draw',$de?'Nächste Runde oder Abschluss':'Next round or finish');
         return $html.'</section>';

@@ -719,7 +719,7 @@ final class MateMateService
                 $demand('C02');
                 $demand('C11');
                 $system=$post->getCmd('system');
-                $s=TeamState::start(['system'=>$system,'boards'=>$post->getInt('boards'),
+                $s=TeamState::start(['system'=>$system,'boards'=>$post->getInt('boards'),'groups'=>$post->getInt('groups'),'quota'=>$post->getInt('quota'),
                     'rounds'=>$post->getInt('rounds'),'pattern'=>$post->getCmd('pattern'),
                     'seats'=>$post->getCmd('seats'),'reverse'=>(bool)$post->getInt('reverse'),'custom'=>strtoupper($post->getCmd('custom')),
                     'lineup'=>$post->getCmd('lineup'),'order'=>explode(',',$post->getString('criteria')),
@@ -775,7 +775,16 @@ final class MateMateService
             } elseif ($op==='draw') {
                 $demand('E02');
                 if ($s['rounds']) $demand('E15');
-                $s=$s['rounds']?TeamState::advance($s):TeamState::draw($s);
+                $decisions=[];
+                foreach ((array)$post->get('cut',[],'array') as $group=>$ties) {
+                    $demand('E17');
+                    $demand('E20');
+                    foreach ((array)$ties as $rank=>$line) {
+                        if (!is_string($line) || !preg_match('/^\d+(?:,\d+)*$/D',$line)) throw new \DomainException('COM_MATEMATE_PHASE_INVALID');
+                        $decisions[$group][$rank]=array_map('intval',explode(',',$line));
+                    }
+                }
+                $s=$s['rounds']?TeamState::advance($s,$decisions):TeamState::draw($s);
             } elseif ($op==='decide') {
                 $demand('E17');
                 $demand('E20');
