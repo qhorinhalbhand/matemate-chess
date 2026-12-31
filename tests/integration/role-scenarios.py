@@ -193,8 +193,8 @@ with sync_playwright() as pw:
                 for width in (375, 768, 1366, 1920):
                     lead.set_viewport_size({"width": width, "height": 900})
                     region.screenshot(path=folder / f"registration-{width}.png")
-        with lead.expect_navigation(wait_until="domcontentloaded"):
-            button.press("Enter")
+        button.press("Enter")
+        expect(query).to_have_value("")
         expect(query).to_be_focused()
         query.fill(term)
         expect(region.locator("tbody tr")).to_have_count(1)

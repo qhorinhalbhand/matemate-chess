@@ -133,7 +133,7 @@ class AdminRenderer
                 $extra=EventDesk::render($account,$t,$this->url('tournaments',$id),$controls.$documents,str_starts_with(Factory::getApplication()->getLanguage()->getTag(),'de'));
                 if (!Rights::allows($account,'C03',['tournament'=>$id])) return $extra.$this->positionControls($t,S::rounds($id));
             }
-            return $extra.'<div class="matemate-admin"><p><a href="'.S::h($this->url('tournaments')).'">← Turnierverwaltung</a> · <a href="'.S::h(Route::_('index.php?option=com_matemate&view=tournament&id='.$id,false)).'">Öffentliche Ansicht</a></p>'.($t?$this->tournamentDetail($t):'<p>Turnier nicht gefunden.</p>').'</div>';
+            return $extra.'<div class="matemate-admin"><p><a href="'.S::h($this->url('tournaments')).'">← Turnierverwaltung</a> · <a href="'.S::h(Route::_('index.php?option=com_matemate&view=tournament&id='.$id,false)).'">Öffentliche Ansicht</a></p>'.($t?'<div id="mm-event-detail">'.$this->tournamentDetail($t).'</div>':'<p>Turnier nicht gefunden.</p>').'</div>';
         }
         $html='<h2>Turnierverwaltung</h2><p>Auch nicht veröffentlichte Turniere sind hier sichtbar.</p><ul>';
         foreach(S::tournaments(null,false) as $t) if ($t->status !== 'completed' && $available((int)$t->id,$t) && (!Rights::configured() || (!$t->archived && ($t->published || Rights::allows($account,'C01',['tournament'=>(int)$t->id]))))) $html.='<li><a href="'.S::h($this->url('tournaments',(int)$t->id)).'">'.S::h($t->title).'</a> · '.S::h(EventDetails::summary($t)).' · '.S::h(Text::_('COM_MATEMATE_FILTER_'.strtoupper($t->status))).'</li>';
@@ -827,7 +827,7 @@ class AdminRenderer
         $html.='<div class="col-12"><div class="card"><div class="card-header">'.$overview.'</div>'
             .$this->overviewFilters('tournaments').$this->tournamentTable($list).'</div></div></div>';
         if ($t) {
-            $html='<div class="matemate-tournament-overview">'.\MateMate\Component\MateMate\Administrator\Shared\RegistrationDesk::render(Factory::getApplication()->getIdentity(),$t,$this->url('tournaments',(int)$t->id)).$this->tournamentDetail($t).'</div>';
+            $html='<div class="matemate-tournament-overview">'.\MateMate\Component\MateMate\Administrator\Shared\RegistrationDesk::render(Factory::getApplication()->getIdentity(),$t,$this->url('tournaments',(int)$t->id)).'<div id="mm-event-detail">'.$this->tournamentDetail($t).'</div></div>';
             if (!$this->frontend && ($t->status==='completed' || $t->archived)) {
                 $html.=Maintenance::panel('event',$t,$this->form('maintenance_purge','tournaments'));
             }
