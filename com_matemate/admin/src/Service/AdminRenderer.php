@@ -834,6 +834,15 @@ class AdminRenderer
         $new=$create && !$id && ($sid || Factory::getApplication()->getInput()->getCmd('kind','')!=='');
         $nav='<nav class="d-flex flex-wrap gap-2 mb-3"><a data-overview class="btn '.(!$new&&!$id?'btn-primary':'btn-outline-secondary').'" href="'.$this->url('tournaments').'">'.$overview.'</a>'
             .($create?'<a class="btn '.($new?'btn-primary':'btn-outline-secondary').'" href="'.$this->url('tournaments').'&amp;kind=tandem">'.$l('NEW').'</a>':'').'</nav>';
+        if (!$this->frontend && class_exists(BoardPanel::class) && (Rights::configured() || $user->authorise('core.admin','com_matemate'))) {
+            if (!$id && Rights::allows($user,'C02') && Rights::allows($user,'C11')) {
+                $nav.='<a class="btn btn-outline-primary mb-3" href="'.$this->url('tournaments').'&amp;kind=boards">'.($de?'Mannschaftsturnier':'Team tournament').'</a>';
+                if (Factory::getApplication()->getInput()->getCmd('kind')==='boards')
+                    return $nav.BoardPanel::create($this->form('board_event','tournaments'),$de);
+            }
+            if ($t && $t->format==='team_boards') return $nav.BoardPanel::detail($t,$this->form('board_event','tournaments',$id),$de,$user);
+        }
+        if ($t && $t->format==='team_boards') return $nav;
         if ($new) return $nav.$html.'</div>';
         $html='<div class="row g-3 matemate-tournament-overview">';
         $html.='<div class="col-12"><div class="card"><div class="card-header">'.$overview.'</div>'

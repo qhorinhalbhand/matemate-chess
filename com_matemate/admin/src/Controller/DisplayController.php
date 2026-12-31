@@ -77,7 +77,9 @@ class DisplayController extends BaseController
                 if ($seriesAction || $software || in_array($task,['maintenance_purge','setup_roles'],true)) {
                     TaskRights::check($app->getIdentity(),$task,$input->post);
                 }
-                if (str_starts_with($task,'calendar_')) {
+                if ($task==='board_event') {
+                    $input->post->set('return_id',Service::boardEvent($input->post,$app->getIdentity()));
+                } elseif (str_starts_with($task,'calendar_')) {
                     $manage=static fn()=>\MateMate\Component\MateMate\Administrator\Shared\ClubCalendar::manage($task,$input);
                     if ($task==='calendar_save') {
                         \MateMate\Component\MateMate\Administrator\Shared\Archive::atomic(Service::db(),$manage);

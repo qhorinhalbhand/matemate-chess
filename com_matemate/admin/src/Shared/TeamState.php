@@ -116,8 +116,22 @@ final class TeamState
             if (!$m['players'][$white][$board]) self::check(in_array($value,['black_forfeit','double_forfeit'],true));
             if (!$m['players'][1-$white][$board]) self::check(in_array($value,['white_forfeit','double_forfeit'],true));
         }
+        unset($m['decision']);
         $m['results'][$board]=$value;
         $m['score']=TeamBoards::score($m['layout'],$m['results'],$s['cfg']['points']);
+        return $s;
+    }
+
+    public static function decide(array $s,int $index,int $side,string $reason): array
+    {
+        $reason=trim(strip_tags($reason));
+        $r=array_key_last($s['rounds']);
+        self::check($s['winner']===null && $s['cfg']['system']==='ko' && in_array($side,[0,1],true)
+            && !empty($s['rounds'][$r][$index]['b']) && $reason!=='' && mb_strlen($reason)<=255);
+        $m=&$s['rounds'][$r][$index];
+        $method=TeamBoards::decision($m['score'],$s['cfg']['chain']);
+        self::check(is_string($method) && !isset($m['decision']));
+        $m['decision']=compact('method','reason','side');
         return $s;
     }
 
@@ -131,18 +145,21 @@ final class TeamState
             self::check(!$match['score']['open']);
             if ($cfg['system']!=='ko') continue;
             $side=$match['b']?TeamBoards::decision($match['score'],$cfg['chain']):0;
+            if (is_string($side) && ($match['decision']['method']??null)===$side) $side=$match['decision']['side'];
             self::check(is_int($side));
             $qualified[]=$match[$side?'b':'a'];
         }
         if ($cfg['system']==='ko') {
             if (count($qualified)>1) return self::next($s,$qualified);
-            $s['winner']=$qualified[0];
+            $s['winners']=$qualified;
         } else {
             $legs=$cfg['system']==='double'?2:1;
             $limit=$cfg['system']==='swiss'?$cfg['rounds']:(count($ids)-1+count($ids)%2)*$legs;
             if (count($s['rounds'])<$limit) return self::next($s,$ids);
-            $s['winner']=TeamBoards::table($ids,self::history($s),$cfg['order'],$legs)[0]->team_id;
+            $rows=TeamBoards::table($ids,self::history($s),$cfg['order'],$legs);
+            $s['winners']=array_column(array_filter($rows,static fn($r)=>$r->rank===1),'team_id');
         }
+        $s['winner']=count($s['winners'])===1?$s['winners'][0]:0;
         return $s;
     }
 }

@@ -1,0 +1,106 @@
+<?php
+declare(strict_types=1);
+namespace MateMate\Component\MateMate\Administrator\Service;
+\defined('_JEXEC') or die;
+
+use MateMate\Component\MateMate\Administrator\Shared\{MateMateService as S,TeamState,TeamBoards,Ranking,Rights};
+
+final class BoardPanel
+{
+    private static function input(string $name,string $label,string $value='',string $type='text'): string
+    {
+        return '<label class="m-1">'.S::h($label).'<input class="form-control" type="'.$type.'" name="'.$name.'" value="'.S::h($value).'"></label>';
+    }
+
+    private static function select(string $name,string $label,array $values): string
+    {
+        $html='<label class="m-1">'.S::h($label).'<select class="form-select" name="'.$name.'">';
+        foreach ($values as $key=>$title) $html.='<option value="'.S::h($key).'">'.S::h($title).'</option>';
+        return $html.'</select></label>';
+    }
+
+    public static function create(string $token,bool $de): string
+    {
+        return '<form method="post" class="card card-body"><input type="hidden" name="board_action" value="create">'.$token
+            .'<h2>'.($de?'Mannschaftsturnier · intern, ohne Rating':'Team tournament · internal, unrated').'</h2><div>'
+            .self::input('title',$de?'Turnier':'Event').self::input('event_date',$de?'Datum':'Date','','date')
+            .self::input('time_control',$de?'Bedenkzeit':'Time control','5+0')
+            .self::select('system','System',['rr'=>$de?'Rundenturnier':'Round robin','double'=>$de?'Doppelrunde':'Double round robin','swiss'=>$de?'Schweizer System':'Swiss','ko'=>'K.-o.'])
+            .self::input('rounds',$de?'Runden (Schweizer System)':'Swiss rounds','5','number')
+            .self::input('boards',$de?'Bretter':'Boards','4','number')
+            .self::select('lineup',$de?'Aufstellung':'Lineup',['relative'=>$de?'Rangfolge':'Relative','fixed'=>$de?'Fest':'Fixed','free'=>$de?'Frei':'Free','random'=>$de?'Zufall':'Random'])
+            .self::select('pattern',$de?'Farben':'Colours',['alternating'=>'WBWB','reverse'=>'BWBW','blocks'=>'WWBB…','half'=>$de?'Hälften':'Halves','same'=>'WWWW','custom'=>$de?'Eigene':'Custom'])
+            .self::input('custom',$de?'Eigene Farben (W/B)':'Custom colours (W/B)')
+            .self::select('seats',$de?'Sitzordnung':'Seats',['team'=>'Team','white'=>$de?'Weiß':'White','alternating'=>$de?'Wechselnd':'Alternating','mirror'=>$de?'Gespiegelt':'Mirrored'])
+            .self::input('win',$de?'Sieg':'Win','2','number').self::input('draw',$de?'Remis':'Draw','1','number').self::input('loss',$de?'Niederlage':'Loss','0','number')
+            .self::input('criteria',$de?'Wertungen':'Ranking','mp,bp,bh_mp,sb_mp').'<small>'.implode(', ',Ranking::TEAM).'</small></div>'
+            .'<button class="btn btn-primary">'.($de?'Anlegen':'Create').'</button></form>';
+    }
+
+    public static function detail(object $t,string $token,bool $de,object $user): string
+    {
+        $s=json_decode($t->rotation_config,true,64,JSON_THROW_ON_ERROR);
+        $cfg=$s['cfg'];
+        $scope=['tournament'=>(int)$t->id];
+        $edit=$s['winner']===null && !$t->archived;
+        $roster=$edit && Rights::allows($user,'D10',$scope) && Rights::allows($user,'B01',$scope);
+        $form='<form method="post" class="d-flex flex-wrap gap-1 align-items-end">'.$token
+            .'<input type="hidden" name="tournament_id" value="'.(int)$t->id.'"><input type="hidden" name="revision" value="'.hash('sha256',$t->rotation_config).'">';
+        $save=static fn($action,$label)=>'<button class="btn btn-primary" name="board_action" value="'.$action.'">'.$label.'</button></form>';
+        $html='<section id="mm-event-detail"><h2>'.S::h($t->title).'</h2><p>'.S::h($cfg['system']).' · '.(int)$cfg['boards'].' × '.S::h($t->time_control).' · '.implode('/',array_map('intval',$cfg['points'])).'</p>';
+        $teams=$s['teams'];
+        if (!$s['rounds']) $teams[count($teams)+1]=['name'=>'','ids'=>[]];
+        if ($roster) {
+            $html.='<details'.(!$s['rounds']?' open':'').'><summary>'.($de?'Kader bearbeiten':'Edit rosters').'</summary>';
+            foreach ($teams as $id=>$row) {
+                $html.=$form.'<input type="hidden" name="team_id" value="'.(int)$id.'">'.self::input('team_name','Team',$row['name'])
+                    .self::input('players',$de?'Spieler-IDs in Brettfolge':'Player IDs in board order',implode(',',$row['ids'])).$save('team',$de?'Speichern':'Save');
+            }
+            $html.='</details>';
+        }
+        foreach ($s['winners']??[] as $winner) $html.='<h3>🏆 '.S::h($teams[$winner]['name']).'</h3>';
+        if ($s['teams']) {
+            $html.='<div class="table-responsive"><table class="table"><thead><tr><th>Team</th>';
+            foreach ($cfg['order'] as $key) $html.='<th>'.S::h($key).'</th>';
+            $html.='</tr></thead><tbody>';
+            foreach (TeamBoards::table(array_keys($s['teams']),TeamState::history($s),$cfg['order'],$cfg['system']==='double'?2:1) as $row) {
+                $html.='<tr><th>'.S::h($teams[$row->team_id]['name']).'</th>';
+                foreach ($cfg['order'] as $key) $html.='<td>'.S::h($row->$key??'–').'</td>';
+                $html.='</tr>';
+            }
+            $html.='</tbody></table></div>';
+        }
+        foreach (array_reverse($s['rounds'],true) as $r=>$matches) {
+            $current=$r===array_key_last($s['rounds']);
+            $html.='<details'.($current?' open':'').'><summary>'.($de?'Runde ':'Round ').($r+1).'</summary>';
+            foreach ($matches as $i=>$m) {
+                $html.='<h4>'.S::h($teams[$m['a']]['name']).' – '.S::h($teams[$m['b']]['name']??($de?'spielfrei':'bye')).' · '.implode(' : ',$m['score']['bp']).' · Berlin '.implode(' : ',$m['score']['berlin']).'</h4>';
+                if (!$m['b']) continue;
+                $begin=$form.'<input type="hidden" name="match_index" value="'.$i.'">';
+                if (isset($m['decision'])) {
+                    $html.='<p>'.S::h($teams[$m[$m['decision']['side']?'b':'a']]['name']).' · '.S::h($m['decision']['reason']).'</p>';
+                } elseif ($edit && $current && $cfg['system']==='ko' && Rights::allows($user,'E17',$scope)
+                    && Rights::allows($user,'E20',$scope) && TeamBoards::decision($m['score'],$cfg['chain'])==='manual') {
+                    $html.=$begin.self::select('side',$de?'Sieger':'Winner',[$teams[$m['a']]['name'],$teams[$m['b']]['name']])
+                        .self::input('reason',$de?'Begründung':'Reason').$save('decide',$de?'Entscheidung festhalten':'Record decision');
+                }
+                if ($current && $roster) foreach ($m['players'] as $side=>$ids)
+                    $html.=$begin.'<input type="hidden" name="side" value="'.$side.'">'.self::input('players',$teams[$m[$side?'b':'a']]['name'],implode(',',$ids)).$save('lineup',$de?'Aufstellen':'Set lineup');
+                foreach ($m['layout'] as $j=>$board) {
+                    $a=$board['firstWhite']?0:1;
+                    $value=$m['results'][$j];
+                    $labels=[''=>'–','white'=>'1:0','draw'=>'½:½','black'=>'0:1','white_forfeit'=>'+:−','black_forfeit'=>'−:+','double_forfeit'=>'−:−'];
+                    $html.='<div class="d-flex align-items-center gap-2 flex-wrap border-bottom p-1"><strong>#'.$board['board'].'</strong> · '.($de?'Platz ':'Seat ').$board['seat']
+                        .' ♔ '.(int)$m['players'][$a][$j].' – ♚ '.(int)$m['players'][1-$a][$j].' <b>'.$labels[$value??''].'</b>';
+                    if ($edit && $current && Rights::allows($user,$value===null?'E08':'E09',$scope)) {
+                        $html.=$begin.'<input type="hidden" name="board" value="'.$j.'">'.self::select('result',$de?'Ergebnis':'Result',[$value??''=>$labels[$value??'']]+$labels).$save('result',$de?'Speichern':'Save');
+                    }
+                    $html.='</div>';
+                }
+            }
+            $html.='</details>';
+        }
+        if ($edit && count($s['teams'])>=2 && Rights::allows($user,'E02',$scope)) $html.=$form.$save('draw',$de?'Nächste Runde oder Abschluss':'Next round or finish');
+        return $html.'</section>';
+    }
+}

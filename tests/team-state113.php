@@ -23,3 +23,18 @@ $s=State::advance($s);
 if ($s['winner']!==1 || $s['rounds'][0][0]['players'][0]!==[1,3,4,5]) throw new RuntimeException('snapshot');
 reject113(fn()=>State::result($s,0,3,'black'));
 echo "PASS rosters, lineup history, corrections and knockout winner\n";
+
+require_once __DIR__.'/../com_matemate/admin/src/Shared/MateMateService.php';
+if (!method_exists(\MateMate\Component\MateMate\Administrator\Shared\MateMateService::class,'boardEvent')) throw new RuntimeException('persistence');
+
+foreach (['ko','rr'] as $system) {
+    $s=State::start(['boards'=>1,'system'=>$system]);
+    foreach ([1,2] as $id) $s=State::roster($s,$id,'N'.$id,[$id]);
+    $s=State::result(State::draw($s),0,0,'draw');
+    if ($system==='ko') {
+        reject113(fn()=>State::advance($s));
+        $s=State::decide($s,0,1,'Lot');
+    }
+    $s=State::advance($s);
+    if ($system==='rr' ? $s['winners']!==[1,2] : $s['winner']!==2) throw new RuntimeException('tie');
+}
