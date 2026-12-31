@@ -15,14 +15,14 @@ final class AliasBook
         $topics=[
             'Weihnachtszeit'=>'Wichtelpost Christstollen Schneekugel Engelschor Rentierschlitten Nussknacker Spekulatius Adventskranz Keksdose Marzipan',
             'Halloween'=>'Kürbisgeist Spukschloss Fledermaus Nachtnebel Monsterparty Hexenbesen Mumie Zombieschreck Werwolf Gespenst Gruselkeks Vampir Spinnennetz Vollmond Geisterbahn Grabstein Zaubertrank Hexenhut Rabenfeder Kröte Knochenmann Schattenkater Zauberkessel Mitternacht Spukhaus Skelett Kürbislaterne Geisterstunde Poltergeist Nebelkrähe',
-            'Silvester'=>'Wunderkerzen Konfetti Raketen Krapfen Glücksklee Neujahrs Countdown Partyhut Luftschlangen Bleigieß Marzipanschwein Knallbonbon Feuerwerks Sektkorken Sternregen Glückspilz Tischfeuerwerk Berliner Böller Mitternachtsuhr Schornsteinfeger Glitzer Silvesterknaller Jahreswechsel Partytröten Knallfrosch Funkenregen Neujahrswunsch Wachsgieß Glücksbringer',
+            'Silvester'=>'Wunderkerzen Konfetti Raketen Krapfen Glücksklee Neujahr Countdown Partyhut Luftschlangen Glücksschwein Marzipanschwein Knallbonbon Feuerwerk Sektkorken Sternregen Glückspilz Tischfeuerwerk Berliner Böller Mitternachtsuhr Schornsteinfeger Glitzer Silvesterknaller Jahreswechsel Partytröten Knallfrosch Funkenregen Neujahrswunsch Wachsgießen Glücksbringer',
             'Ostern'=>'Osterhase Schokoei Weidenkätzchen Frühlingsnest Osterfeuer Küken Eiersuche Möhren Schokohase Osterlamm Osterglocken Eierbecher Hasenpfote Eierkorb Hoppelhase Osterinsel Dotter Eierfarbe Hasenohr Nestbau Ostersonntag Eierschale Hasenbau Karottenkuchen Eierlauf Blumenkranz Zuckerei Ostergras Pinselstrich Osterzopf',
-            'Frühling'=>'Krokus Tulpen Blütenstaub Märzsonne Regenbogen Amsel Bienenflug Gartenzaun Maiglöckchen Schmetterlings Pfützen Froschkonzert Schneeglöckchen Gänseblümchen Knospen Kirschblüten Schwalben Waldmeister Flieder Sonnenschein Vogelnest Storch Löwenzahn Hummel Maibaum Aprilwetter Marienkäfer Rhabarber Gartenbank Frühlingswind',
+            'Frühling'=>'Krokus Tulpen Blütenstaub Märzsonne Regenbogen Amsel Bienenflug Gartenzaun Maiglöckchen Schmetterling Pfützen Froschkonzert Schneeglöckchen Gänseblümchen Knospen Kirschblüten Schwalben Waldmeister Flieder Sonnenschein Vogelnest Storch Löwenzahn Hummel Maibaum Aprilwetter Marienkäfer Rhabarber Gartenbank Frühlingswind',
             'Sommer'=>'Freibad Eiswaffel Strandkorb Wassermelonen Sonnenhut Flipflop Seestern Bademeister Sonnencreme Hitzefrei Sandburg Grillzange Strandball Campingplatz Gartenschlauch Himbeereis Sonnenbrand Luftmatratze Kokosnuss Sonnenbrille Zitronenlimo Planschbecken Badeente Sonnenschirm Surfbretter Ferienlager Strandmuschel Schwimmring Nachtfalter Sommerregen',
             'Herbst'=>'Laub Kastanien Drachenwind Regentropfen Gummistiefel Apfelernte Eichelhäher Nebelbank Pilzkorb Kürbissuppe Herbststurm Eichhörnchen Regenschirm Ahornblatt Matschhose Buchecker Zimtapfel Igelbau Laternenzug Eulenruf Birnenkuchen Walnuss Windböe Maisfeld Blätterwirbel Erntedank Weintraube Regenjacke Vogelzug Haselnuss',
             'Winter'=>'Frost Eisbahn Schneeflocken Pinguin Wollmütze Schneemann Schlittschuh Eisbär Schlittenfahrt Eisblume Handschuh Rodelberg Gletscher Skiwachs Schneeball Eiszapfen Pudelmütze Winterstiefel Schneesturm Hüttenzauber Eisloch Schneeschuh Nordlicht Lawine Schneehase Kakao Winterschlaf Eisberg Kuscheldecke Wärmflasche',
             'Karneval'=>'Kamellen Pappnase Funkenmariechen Rosenmontag Narrenkappe Kostüm Jecken Konfettikanone Karnevalswagen Luftballon Clownsnase Maskenball Trommel Büttenrede Tanzgarde Prinzenpaar Bonbonregen Alaaf Helau Straßenumzug Trillerpfeife Zirkuszelt Piratenhut Luftschlange Zauberstab Schminke Federboa Narrenschiff Krachmacher Dreigestirn',
-            'Allgemeines Schach'=>'Zeitnot Gambit Schachbrett Damenflügel Springergabel Doppelbauer Königsmarsch Randbauer Zwischenzug Rochade Felderschwäche Pattfalle Läuferpaar Turmendspiel Abtausch Zugzwang Mattnetz Eröffnungs Buchzug Blitzpartie Bauernkette En-passant Zentrum Schachuhr Endspiel Turmverdopplung Remisangebot Freibauer Fianchetto Grundreihe',
+            'Allgemeines Schach'=>'Zeitnot Gambit Schachbrett Damenflügel Springergabel Doppelbauer Königsmarsch Randbauer Zwischenzug Rochade Felderschwäche Pattfalle Läuferpaar Turmendspiel Abtausch Zugzwang Mattnetz Eröffnung Buchzug Blitzpartie Bauernkette En-passant Zentrum Schachuhr Endspiel Turmverdopplung Remisangebot Freibauer Fianchetto Grundreihe',
         ];
         $suffix=explode(' ','Gambit Läufer Matt Turm Königsjagd Bauernopfer Springergabel Dame Zeitnot Rochade Endspiel Blitz Attacke Mattfalle Eröffnung Patt Konter Freibauer Springer König Zwickmühle Taktik Schachzug Doppelangriff Remis Kombination Zugzwang Damenfang Turmopfer Mattnetz');
         $out=['Weihnachtszeit'=>TournamentRules::CHRISTMAS_NAMES];
@@ -36,7 +36,7 @@ final class AliasBook
                         $name=match($j) {
                             0=>$word.'-'.$tail,
                             1=>$tail.'-mit-'.$word,
-                            2=>'Der-'.$word.'-'.$tail,
+                            2=>'Team-'.$word.'-'.$tail,
                             3=>$word.'-statt-'.$tail,
                         };
                     } while (isset($used[mb_strtolower($name)]));

@@ -7,10 +7,13 @@
         event.preventDefault();
         if (panel.hasAttribute('aria-busy')) return;
         panel.setAttribute('aria-busy','true');
+        const pending = new FormData(form,event.submitter);
+        const snapshot = [...panel.querySelectorAll('input,select,textarea,button')].map(field=>[field,field.disabled]);
+        for (const [field] of snapshot) field.disabled=true;
         const status=panel.querySelector('[role=status]');
         status.textContent='…';
         try {
-            const result=await window.MateMateActions.post(form,new FormData(form,event.submitter));
+            const result=await window.MateMateActions.post(form,pending);
             if (result.error) {status.textContent=result.error;return;}
             const next=new DOMParser().parseFromString(result.html,'text/html').querySelector('[data-signup]');
             if (!next) throw new Error();
@@ -19,7 +22,10 @@
             panel.replaceWith(next);
         } catch {
             status.textContent=document.documentElement.lang.startsWith('de')?'Stand unklar. Bitte neu laden.':'State uncertain. Reload.';
-        } finally {panel.removeAttribute('aria-busy');}
+        } finally {
+            for (const [field,disabled] of snapshot) field.disabled=disabled;
+            panel.removeAttribute('aria-busy');
+        }
     });
     document.addEventListener('click', event => {
         const button=event.target.closest('[data-preview=balanced],[data-preview=random]');

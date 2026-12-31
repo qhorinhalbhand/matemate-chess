@@ -73,6 +73,10 @@ final class SignupDesk
     /** Never publish contact data, raw wishes or administrative names. */
     public static function listing(string $kind,int $owner): string
     {
+        if ($kind==='tournament') {
+            $event=S::tournament($owner);
+            if (!$event || !$event->published || $event->archived || $event->status==='completed' || Rights::youthEvent($owner)) return '';
+        }
         $record=self::load($kind,$owner,false);
         if (!$record) return '';
         $s=self::state($record,'');
@@ -194,7 +198,8 @@ final class SignupDesk
         if ($public && !in_array($op,['verify','withdraw'],true)) throw new \DomainException('invalid');
         $db=S::db();
         $messages=[];
-        UpdateGuard::lock($db);
+        try { UpdateGuard::lock($db); }
+        catch (\DomainException $busy) { throw new \DomainException('stale'); }
         try {
             Archive::atomic($db,static function() use ($db,$kind,$owner,$op,$post,$public,$id,$now,&$messages) {
                 $record=self::load($kind,$owner,true);
@@ -245,7 +250,10 @@ final class SignupDesk
             });
         } finally { UpdateGuard::unlock($db); }
         $ok=true;
-        foreach ($messages as $key=>[$row,$tokens]) if (!self::mail($kind,$owner,$key,$row,$tokens)) $ok=false;
+        foreach ($messages as $key=>[$row,$tokens]) if (!self::mail($kind,$owner,$key,$row,$tokens)) {
+            $ok=false;
+            \Joomla\CMS\Log\Log::add("Mail delivery failed ($kind $owner, #$key)",\Joomla\CMS\Log\Log::WARNING,'com_matemate.signup');
+        }
         return $ok;
     }
 
