@@ -180,7 +180,7 @@ class DisplayController extends BaseController
                     return $this;
                 }
                 $error=$e instanceof \InvalidArgumentException || $e instanceof \DomainException
-                    ? Text::_($message) : Text::_('COM_MATEMATE_SETUP_INVALID');
+                    ? Text::_($message) : Text::_($quick ? ($e->getCode()===409?'COM_MATEMATE_SAVE_CONFLICT':'COM_MATEMATE_SAVE_FAILED') : 'COM_MATEMATE_SETUP_INVALID');
                 echo json_encode(['error'=>$error],JSON_THROW_ON_ERROR);
                 $app->close();
                 return $this;

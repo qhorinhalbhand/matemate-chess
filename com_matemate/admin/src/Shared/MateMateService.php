@@ -2119,7 +2119,7 @@ final class MateMateService
                 if ((string)$game->result===$result) return;
                 self::phaseCorrection($t,$game,$result,$expected,$userId,$historical,$options);
             }
-            if (!$game || (string)$game->result!==$expected || ($historical && $expected==='')) throw new \RuntimeException('Partie oder Ergebnisstand ungültig. Bitte neu laden.');
+            if (!$game || (string)$game->result!==$expected || ($historical && $expected==='')) throw new \RuntimeException('Partie oder Ergebnisstand ungültig. Bitte neu laden.',409);
             self::resultStarted($tid,(int)$game->round_id,$t);
             if (empty($t->phase_plan) && !$historical && (int)$game->round_no!==BergerSchedule::reportRound($t,self::rounds($tid))) throw new \RuntimeException('Ältere Ergebnisse sind gesperrt.');
             $ko=self::isSingleKnockout($t) && !empty($game->ko_meta);
@@ -2341,7 +2341,7 @@ final class MateMateService
         // An open-match form cannot overwrite a result, and a correction must
         // refer to the winner currently stored. Check under the tournament lock.
         if ((int) $m->winner_team_id !== $expectedWinner || (bool)$m->forfeit!==$expectedForfeit) {
-            throw new \RuntimeException('Das Ergebnis wurde inzwischen geändert. Bitte die Seite neu laden.');
+            throw new \RuntimeException('Das Ergebnis wurde inzwischen geändert. Bitte die Seite neu laden.',409);
         }
         if ($expectedWinner && !in_array($expectedWinner, [(int)$m->team1_id, (int)$m->team2_id], true)) throw new \RuntimeException('Ungültiges bisheriges Gewinnerteam.');
         if ($forfeit && !self::isDyp($tournament) && !BergerSchedule::fixed($tournament)) throw new \RuntimeException('Kampflose Tandemergebnisse sind nur im festen Rundenplan möglich.');

@@ -121,7 +121,7 @@ class DisplayController extends BaseController
             }
             if ($feedback && isset($e)) {
                 $this->editorReply(['error'=>\Joomla\CMS\Language\Text::_($e instanceof \DomainException || $e instanceof \InvalidArgumentException
-                    ? $message : 'COM_MATEMATE_SETUP_INVALID')]);
+                    ? $message : ($quick ? ($e->getCode()===409?'COM_MATEMATE_SAVE_CONFLICT':'COM_MATEMATE_SAVE_FAILED') : 'COM_MATEMATE_SETUP_INVALID'))]);
                 return $this;
             }
             if ($input->post->getCmd('return_view','') === 'tournaments') {
