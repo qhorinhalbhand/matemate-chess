@@ -835,6 +835,8 @@ final class MateMateService
             // Joomla skips nulls by default. Allow the organizer to clear either optional field.
             $record = (object)$row;
             self::db()->updateObject('#__matemate_tournaments', $record, 'id', true);
+            if (isset($calendar['documentPost']) && class_exists(EventDocument::class))
+                EventDocument::save('tournament',$id,$calendar['documentPost']);
         });
     }
 

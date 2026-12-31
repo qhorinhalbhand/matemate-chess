@@ -383,10 +383,12 @@ class AdminRenderer
         $scope=['tournament'=>$id];
         if ($this->canEdit() && !$t->archived && $t->status!=='completed' && (!Rights::configured()
             || (Rights::allows($user,'C10',$scope) && Rights::allows($user,'C15',$scope)))) {
-            $html .= '<details class="mb-3 mm-event-times"><summary>'.Text::_('COM_MATEMATE_EVENT_EDIT').'</summary><form method="post">'
+            $html .= '<details class="mb-3 mm-event-times"><summary>'.Text::_('COM_MATEMATE_EVENT_EDIT').'</summary><form method="post" enctype="multipart/form-data">'
                 .$this->form('change_event_details','tournaments',$id).'<input type="hidden" name="tournament_id" value="'.$id.'">'
                 .$this->eventFields($t->discipline ?? 'tandem', $t)
                 .TournamentCalendar::fields($t)
+                .(class_exists(\MateMate\Component\MateMate\Administrator\Shared\EventDocument::class)
+                    ?\MateMate\Component\MateMate\Administrator\Shared\EventDocument::fields('tournament',$id):'')
                 .'<button class="btn btn-primary">'.Text::_('COM_MATEMATE_EVENT_SAVE').'</button></form></details>';
         }
         $html.='</div>';

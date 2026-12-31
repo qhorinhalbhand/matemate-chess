@@ -79,7 +79,10 @@ class DisplayController extends BaseController
                     TaskRights::check($app->getIdentity(),$task,$input->post);
                 }
                 if (str_starts_with($task,'calendar_')) {
-                    \MateMate\Component\MateMate\Administrator\Shared\ClubCalendar::manage($task,$input);
+                    $manage=static fn()=>\MateMate\Component\MateMate\Administrator\Shared\ClubCalendar::manage($task,$input);
+                    if ($task==='calendar_save') {
+                        \MateMate\Component\MateMate\Administrator\Shared\Archive::atomic(Service::db(),$manage);
+                    } else $manage();
                 } elseif (str_starts_with($task,'template_')) {
                     $created=\MateMate\Component\MateMate\Administrator\Shared\TemplateDesk::execute($task,$input->post);
                 } elseif ($task==='opponent') {

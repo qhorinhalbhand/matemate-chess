@@ -35,6 +35,9 @@
       <option value="0">JNO</option><option value="1">JYES</option>
     </field>
   </fieldset>
+  <fieldset name="documents" label="COM_MATEMATE_PDF_TITLE">
+    <field name="pdf_mb" type="number" label="COM_MATEMATE_PDF_LIMIT" default="10" min="1" max="32" filter="integer" />
+  </fieldset>
   <fieldset name="dates" label="COM_MATEMATE_CC_FORMAT">
     <field name="date_format" type="list" label="COM_MATEMATE_CC_FORMAT" default="d-m-y" filter="string" validate="options">
       <option value="d-m-y">01-01-27</option>

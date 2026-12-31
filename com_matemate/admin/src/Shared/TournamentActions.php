@@ -268,7 +268,7 @@ final class TournamentActions
                     $input->post->get('registration_minutes',null,'raw'),(!Rights::configured() || Rights::allows(Factory::getApplication()->getIdentity(),'C13',['tournament'=>$input->post->getInt('tournament_id')]))
                         ?$input->post->get('officials',null,'array'):null,
                     ['age_year'=>$input->post->get('age_year',null,'raw'),'age_group'=>$input->post->get('age_group',null,'raw')],
-                    TournamentCalendar::input($input->post));
+                    TournamentCalendar::input($input->post)+['documentPost'=>$input->post]);
                 break;
             case 'change_ranking':
                 Service::setRanking($input->post->getInt('tournament_id'),(array)$input->post->get('ranking',[],'array'),

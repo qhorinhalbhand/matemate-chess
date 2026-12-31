@@ -149,6 +149,11 @@ class DisplayController extends BaseController
                 $app->setHeader('Cache-Control', 'private, no-store', true);
             }
         }
+        if ($view==='tournament' && $input->getCmd('format')==='raw' && $input->getInt('pdf')) {
+            $event=Service::tournament($id);
+            if (!$event || !$event->published || (!empty(Rights::youth()['private']) && Rights::youthEvent($id))) throw new \RuntimeException('404',404);
+            \MateMate\Component\MateMate\Administrator\Shared\EventDocument::send('tournament',$id);
+        }
         if ($view==='calendar' && $input->getCmd('format')==='raw' && $input->getInt('ics')===1) {
             $data=\MateMate\Component\MateMate\Administrator\Shared\ClubCalendar::site(null,true);
             $app->getDocument()->setMimeEncoding('text/calendar');

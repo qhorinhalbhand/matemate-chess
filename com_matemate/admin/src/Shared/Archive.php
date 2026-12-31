@@ -16,7 +16,7 @@ final class Archive
         'players','venues','openings','ranking_templates','tournaments','series',
         'series_events','series_archive','tournament_players','rounds','teams','matches',
         'byes','individual_byes','single_games','ratings','rating_starts','rating_history',
-        'model_history','predictions','catalog_links','external_history','migrations','history_imports','event_templates','calendar','categories','club_records','members','member_log',
+        'model_history','predictions','catalog_links','external_history','migrations','history_imports','event_templates','calendar','categories','club_records','members','member_log','event_documents',
     ];
     public const EXCLUDED = ['catalog','catalog_status','catalog_clubs','maintenance_log','archives','archive_log','archive_policy'];
     public const TRIGGERS = ['update','purge','club','final','round'];
@@ -108,7 +108,7 @@ final class Archive
                 if (isset($row['id'])) $ids[$table][$row['id']] = true;
             }
         }
-        $refs = ['player_id'=>'players','player1_id'=>'players','player2_id'=>'players',
+        $refs = ['calendar_id'=>'calendar','player_id'=>'players','player1_id'=>'players','player2_id'=>'players',
             'white_id'=>'players','black_id'=>'players','series_id'=>'series','tournament_id'=>'tournaments',
             'reserved'=>'tournaments','team1_id'=>'teams','team2_id'=>'teams','team_id'=>'teams',
             'winner_team_id'=>'teams','round_id'=>'rounds'];
