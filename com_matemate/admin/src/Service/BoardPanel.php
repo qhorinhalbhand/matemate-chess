@@ -48,6 +48,11 @@ final class BoardPanel
             .'<input type="hidden" name="tournament_id" value="'.(int)$t->id.'"><input type="hidden" name="revision" value="'.hash('sha256',$t->rotation_config).'">';
         $save=static fn($action,$label)=>'<button class="btn btn-primary" name="board_action" value="'.$action.'">'.$label.'</button></form>';
         $html='<section id="mm-event-detail"><h2>'.S::h($t->title).'</h2><p>'.S::h($cfg['system']).' · '.(int)$cfg['boards'].' × '.S::h($t->time_control).' · '.implode('/',array_map('intval',$cfg['points'])).'</p>';
+        $names=[0=>'–'];
+        foreach (S::tournamentPlayers((int)$t->id) as $player) {
+            $names[$player->player_id]=S::h(\MateMate\Component\MateMate\Administrator\Shared\PublicIdentity::restrictedLabel($player)
+                ??trim($player->snapshot_first.' '.$player->snapshot_last));
+        }
         $teams=$s['teams'];
         if (!$s['rounds']) $teams[count($teams)+1]=['name'=>'','ids'=>[]];
         if ($roster) {
@@ -96,9 +101,10 @@ final class BoardPanel
                     $value=$m['results'][$j];
                     $labels=[''=>'–','white'=>'1:0','draw'=>'½:½','black'=>'0:1','white_forfeit'=>'+:−','black_forfeit'=>'−:+','double_forfeit'=>'−:−'];
                     $html.='<div class="d-flex align-items-center gap-2 flex-wrap border-bottom p-1"><strong>#'.$board['board'].'</strong> · '.($de?'Platz ':'Seat ').$board['seat']
-                        .' ♔ '.(int)$m['players'][$a][$j].' – ♚ '.(int)$m['players'][1-$a][$j].' <b>'.$labels[$value??''].'</b>';
+                        .' ♔ '.($names[$m['players'][$a][$j]]??'–').' – ♚ '.($names[$m['players'][1-$a][$j]]??'–').' <b>'.$labels[$value??''].'</b>';
                     if ($edit && $current && Rights::allows($user,$value===null?'E08':'E09',$scope)) {
-                        $html.=$begin.'<input type="hidden" name="board" value="'.$j.'">'.self::select('result',$de?'Ergebnis':'Result',[$value??''=>$labels[$value??'']]+$labels).$save('result',$de?'Speichern':'Save');
+                        $html.=$begin.'<input type="hidden" name="board_revision" value="'.TeamState::revision($s,$i,$j).'">'
+                            .'<input type="hidden" name="board"  value="'.$j.'">'.self::select('result',$de?'Ergebnis':'Result',[$value??''=>$labels[$value??'']]+$labels).$save('result',$de?'Speichern':'Save');
                     }
                     $html.='</div>';
                 }

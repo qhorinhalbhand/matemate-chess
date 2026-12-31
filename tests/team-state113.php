@@ -46,3 +46,10 @@ if ($ids!==[14,21,19] || array_keys($source)!==[21,14,19]) throw new RuntimeExce
 $s=State::start(['system'=>'swiss','rounds'=>5]);
 foreach (range(1,4) as $id) $s=State::roster($s,$id,'N'.$id,[$id]);
 reject113(fn()=>State::draw($s));
+
+$s=State::start(['boards'=>2]);
+$s=State::draw(State::roster(State::roster($s,1,'A',[1,2]),2,'B',[3,4]));
+$a=State::revision($s,0,0);
+$b=State::revision($s,0,1);
+$s=State::result($s,0,0,'white');
+if ($a===State::revision($s,0,0) || $b!==State::revision($s,0,1)) throw new RuntimeException('board revision');

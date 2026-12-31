@@ -119,7 +119,8 @@
     if (detail) filters(detail);
     const active = new Set();
     const notices = new Map();
-    const keyOf = form => form.elements.game_id ? 'g' + form.elements.game_id.value : 'm' + form.elements.match_id?.value;
+    const keyOf = form => form.elements.board_revision
+        ? 'b'+form.elements.match_index.value+'-'+form.elements.board.value : form.elements.game_id ? 'g' + form.elements.game_id.value : 'm' + form.elements.match_id?.value;
     let generation = 0;
     const rosterTasks = new Set(['onsite_player','add_participants','remove_participant',
         'set_participant_active','withdraw_player','create_fixed_team','delete_team','set_team_name','set_start_numbers']);
@@ -189,8 +190,13 @@
             return;
         }
         if (!region) return;
-        if (!['single_result','single_correct','set_result','correct_result'].includes(task)) return;
-        if (!form.elements.return_id || !form.elements.game_id && !form.elements.match_id) return;
+        const board = task==='board_event' && form.elements.board_revision && event.submitter.value==='result';
+        if (task==='board_event' && !board && active.size) {
+            event.preventDefault();
+            return waitMessage(form);
+        }
+        if (!board && !['single_result','single_correct','set_result','correct_result'].includes(task)) return;
+        if (!form.elements.return_id || !board && !form.elements.game_id && !form.elements.match_id) return;
         event.preventDefault();
         const key = keyOf(form);
         if (active.has(key) || rosterBusy) return waitMessage(form);
@@ -212,7 +218,8 @@
                 status.textContent = result.error;
             } else if (Number(result.id) === Number(data.get('return_id')) && result.id) {
                 if (versions.get(form)===version) dirty.delete(form);
-                status.textContent = de ? '✓ Gespeichert' : '✓ Saved';
+                if (board) status.dataset.committed = '1';
+                else status.textContent = de ? '✓ Gespeichert' : '✓ Saved';
             } else throw new Error();
         } catch {
             status.textContent = de ? 'Speicherstatus unklar. Ergebnis prüfen.' : 'Save uncertain. Check the result.';
@@ -228,6 +235,7 @@
             for (const [id,notice] of notices) {
                 const target = [...updated.querySelectorAll('form')].find(f => keyOf(f) === id)
                     || updated.querySelector('[data-game="'+id.slice(1)+'"]') || updated;
+                if (notice.dataset.committed) notice.textContent = de ? '✓ Gespeichert' : '✓ Saved';
                 target.append(notice);
                 if (notice.textContent.startsWith('✓')) setTimeout(() => notice.remove(),2500);
             }
@@ -237,6 +245,7 @@
             if (revision !== generation) return;
             active.clear();
             for (const notice of notices.values()) {
+                if (notice.dataset.committed) notice.textContent = de ? '✓ Gespeichert' : '✓ Saved';
                 notice.closest('form')?.removeAttribute('aria-busy');
                 notice.textContent += de ? ' Ansicht veraltet. Bitte neu laden.' : ' View outdated. Please refresh.';
             }

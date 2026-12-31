@@ -731,7 +731,7 @@ final class MateMateService
             }
             $demand('C01');
             $t=self::lockTournament($id,true);
-            if ($t->status==='completed' || $t->archived || !hash_equals(hash('sha256',$t->rotation_config),$post->getString('revision')))
+            if ($t->status==='completed' || $t->archived || ($op!=='result' && !hash_equals(hash('sha256',$t->rotation_config),$post->getString('revision'))))
                 throw new \DomainException('COM_MATEMATE_SETUP_INVALID');
             $s=json_decode($t->rotation_config,true,64,JSON_THROW_ON_ERROR);
             $index=$post->getInt('match_index',-1);
@@ -774,6 +774,8 @@ final class MateMateService
             } elseif ($op==='result') {
                 $board=$post->getInt('board',-1);
                 $value=$post->getCmd('result','');
+                if (!hash_equals(TeamState::revision($s,$index,$board),$post->getString('board_revision')))
+                    throw new \RuntimeException('COM_MATEMATE_SAVE_CONFLICT',409);
                 $old=$s['rounds'][array_key_last($s['rounds'])][$index]['results'][$board]??null;
                 $demand('E08');
                 if (isset($s['rounds'][array_key_last($s['rounds'])][$index]['decision'])) $demand('E20');

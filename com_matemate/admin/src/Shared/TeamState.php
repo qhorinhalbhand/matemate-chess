@@ -115,6 +115,15 @@ final class TeamState
         return $s;
     }
 
+    public static function revision(array $s,int $index,int $board): string
+    {
+        $r=array_key_last($s['rounds']);
+        $m=$s['rounds'][$r][$index]??[];
+        self::check(isset($m['layout'][$board]));
+        return hash('sha256',json_encode([$r,$index,$board,$m['a'],$m['b'],$m['players'],
+            $m['layout'][$board],$m['results'][$board],$m['decision']??null],JSON_THROW_ON_ERROR));
+    }
+
     public static function result(array $s,int $index,int $board,?string $value): array
     {
         $r=array_key_last($s['rounds']);
