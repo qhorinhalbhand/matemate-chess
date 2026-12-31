@@ -1,0 +1,88 @@
+# Arbeits- und Abnahmeplan 1.1.4
+
+- [ ] Frontend mit 16 aktiven Spielern, vier Mannschaften zu vier Brettern, drei Runden und 24 Ergebnissen durchspielen.
+- [ ] Neuinstallation und Direktupdate von 1.1.0 getrennt prüfen.
+
+Ausgangspunkt ist 0cfb5c7. Der Test von 1.1.3 über den Backend-Kadereditor deckte die Frontend-Aufnahme nicht ab. Keine produktiven Daten verwenden.
+
+- [ ] MateMate Chess 1.1.4 – Integration der Mannschaftsturniere, Team-Turnierserien, Kampfnamen und zentrales Anmeldesystem
+- [ ] 1. Vorbereitung und grundlegende Entwicklungsstrategie
+- [ ] 1.1 Bestandsaufnahme
+- [ ] 1.2 Prioritäten
+- [ ] 1.3 Ausdrückliche Freiheit zur Umstrukturierung
+- [ ] 2. Arbeitspaket A – Nacharbeiten aus der praktischen Abnahme
+- [ ] 2.1 Kritischer Fehler bei der Spieleraufnahme in Mannschaftsturniere
+- [ ] 2.2 Falsche Benutzeroberfläche in der Turnierleiteransicht
+- [ ] 2.3 Unzureichende Platznutzung in der Spielerverwaltung
+- [ ] 2.4 Verständliche Fehlermeldungen
+- [ ] 2.5 Darkmode und Farbkontraste
+- [ ] 3. Arbeitspaket B – Vollständige Integration der Mannschaftsturniere
+- [ ] 3.1 Gemeinsame Turniererstellung
+- [ ] 3.2 Einheitliche organisatorische Funktionen
+- [ ] 3.3 Entfernung der Tandem-Sonderoption
+- [ ] 3.4 Mannschaftsspezifische Konfiguration
+- [ ] 3.5 Dynamische Formularsteuerung
+- [ ] 3.6 Verständliche Beschriftungen
+- [ ] 3.7 Wertungsmodus bei Mannschaftsturnieren
+- [ ] 4. Arbeitspaket C – Spielerpool und Mannschaftsbildung
+- [ ] 4.1 Turnier unabhängig von Teilnehmern anlegen
+- [ ] 4.2 Gemeinsamer Spielerpool
+- [ ] 4.3 Übersicht des Spielerpools
+- [ ] 4.4 Mannschaften zunächst auch ohne Kader anlegen
+- [ ] 4.5 Verfahren zur Mannschaftsbildung
+- [ ] 4.6 Vereinsmannschaften übernehmen
+- [ ] 4.7 Bedienung
+- [ ] 5. Arbeitspaket D – Veröffentlichung und vollständige organisatorische Integration
+- [ ] 5.1 Einheitliche Veröffentlichungssteuerung
+- [ ] 5.2 Öffentliche Turnierübersicht
+- [ ] 5.3 Vereinskalender
+- [ ] 5.4 Öffentliche Turnierdetailseite
+- [ ] 5.5 Beameransicht
+- [ ] 5.6 Organisatorische Gleichwertigkeit sämtlicher Turnierarten
+- [ ] 6. Arbeitspaket E – Kampfnamenverwaltung
+- [ ] 6.1 Neuer Stammdatenbereich
+- [ ] 6.2 Mitgelieferte Standardlisten
+- [ ] 6.3 Auswahl im Turniereditor
+- [ ] 6.4 Prioritäten der Namensvergabe
+- [ ] 6.5 Verwaltung innerhalb eines Turniers
+- [ ] 6.6 Dauerhafte Speicherung
+- [ ] 6.7 Migration bestehender Kampfnamen
+- [ ] 6.8 Erschöpfter Namensbestand
+- [ ] 7. Arbeitspaket F – Eigene Teamnamen
+- [ ] 7.1 Allgemeine Konfiguration
+- [ ] 7.2 Vergabe und Verwaltung
+- [ ] 7.3 Darstellung
+- [ ] 7.4 Vorbereitung auf Voranmeldungen
+- [ ] 8. Arbeitspaket G – Einzelspieler- und Team-Turnierserien
+- [ ] 8.1 Neue Auswahl der Wertungseinheit
+- [ ] 8.2 Einzelspielerwertung bei Mannschaftsturnieren
+- [ ] 8.3 Dedizierte Teamwertung
+- [ ] 8.4 Dauerhafte Serienteams
+- [ ] 8.5 Übernahme in weitere Turniere
+- [ ] 8.6 Konfigurierbare Besetzungsregeln
+- [ ] 8.7 Öffentliche Teamserienrangliste
+- [ ] 8.8 Mehrfachzuordnung von Turnieren zu Serien
+- [ ] 9. Arbeitspaket H – Zentrales Anmeldesystem
+- [ ] 9.1 Gemeinsame Architektur
+- [ ] 9.2 Konfiguration pro Veranstaltung
+- [ ] 9.3 Anmeldestatus
+- [ ] 9.4 Teilnehmerlimits und Wartelisten
+- [ ] 9.5 E-Mail-Verifikation
+- [ ] 9.6 Benachrichtigungen
+- [ ] 9.7 Berechtigungen
+- [ ] 9.8 Asynchrone Anmeldeverwaltung
+- [ ] 9.9 Vorbereitung der öffentlichen Anmeldefunktionen
+- [ ] 10. Arbeitspaket I – Bedienbarkeit, Performance und Tests
+- [ ] 10.1 Tatsächliche Bedienbarkeit als zentrales Abnahmekriterium
+- [ ] 10.2 Verbindlicher vollständiger Mannschaftsturniertest
+- [ ] 10.3 Weitere Mannschaftstests
+- [ ] 10.4 Kampfnamentests
+- [ ] 10.5 Teamserientests
+- [ ] 10.6 Anmeldesystemtests
+- [ ] 10.7 Asynchrone Bedienung und Performance
+- [ ] 10.8 Bildschirmbreiten und Darstellung
+- [ ] 10.9 Allgemeine Regressionstests
+- [ ] 11. Allgemeine technische Anforderungen
+- [ ] 12. Abgrenzung gegenüber späteren Entwicklungsstufen
+- [ ] 13. GitHub und Veröffentlichung
+- [ ] 14. Abschlussbericht
