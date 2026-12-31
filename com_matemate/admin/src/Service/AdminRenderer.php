@@ -113,6 +113,9 @@ class AdminRenderer
     private function canCorrect(): bool { $u=Factory::getApplication()->getIdentity(); return $this->frontend ? Rules::canFrontendManage($u) : (Rights::sport($u,'matemate.correct') || Rights::sport($u,'matemate.organize')); }
     public function renderManagement(int $id,string $controls=''): string
     {
+        if ($id) Factory::getApplication()->getDocument()->getWebAssetManager()->registerAndUseScript(
+            'com_matemate.actions','com_matemate/actions.js',['version'=>'auto'],['defer'=>true]);
+
         if (!Rules::canFrontendManage(Factory::getApplication()->getIdentity())) throw new \RuntimeException('Keine Berechtigung zur Turnierleitung.',403);
         $account=Factory::getApplication()->getIdentity();
         $available=static fn($tid,$event)=>!Rights::configured() || (($event->discipline??'')==='opening' && Rights::allows($account,'E19',['tournament'=>$tid]) && Rights::allows($account,'J01') && Rights::allows($account,'J05',['tournament'=>$tid])) || (($event->discipline??'')==='960' && Rights::allows($account,'E18',['tournament'=>$tid])) || Rights::allows($account,'E08',['tournament'=>$tid]) || Rights::allows($account,'C03',['tournament'=>$tid]) || Rights::allows($account,'D13',['tournament'=>$tid]) || Rights::allows($account,'D02',['tournament'=>$tid]);
@@ -131,7 +134,7 @@ class AdminRenderer
             if (Rights::configured()) {
                 $documents=\MateMate\Component\MateMate\Administrator\Shared\Documents::menu($account,$t,$this->form('event_document','tournaments',$id));
                 $extra=EventDesk::render($account,$t,$this->url('tournaments',$id),$controls.$documents,str_starts_with(Factory::getApplication()->getLanguage()->getTag(),'de'));
-                if (!Rights::allows($account,'C03',['tournament'=>$id])) return $extra.$this->positionControls($t,S::rounds($id));
+                if (!Rights::allows($account,'C03',['tournament'=>$id])) return '<div id="mm-helper-detail">'.$extra.'</div>'.$this->positionControls($t,S::rounds($id));
             }
             return $extra.'<div class="matemate-admin"><p><a href="'.S::h($this->url('tournaments')).'">← Turnierverwaltung</a> · <a href="'.S::h(Route::_('index.php?option=com_matemate&view=tournament&id='.$id,false)).'">Öffentliche Ansicht</a></p>'.($t?'<div id="mm-event-detail">'.$this->tournamentDetail($t).'</div>':'<p>Turnier nicht gefunden.</p>').'</div>';
         }
@@ -420,6 +423,9 @@ class AdminRenderer
 
     public function render(string $view,int $id=0): string
     {
+        if ($id) Factory::getApplication()->getDocument()->getWebAssetManager()->registerAndUseScript(
+            'com_matemate.actions','com_matemate/actions.js',['version'=>'auto'],['defer'=>true]);
+
         $assets = Factory::getApplication()->getDocument()->getWebAssetManager();
         $assets->registerAndUseStyle('com_matemate.site', 'com_matemate/site.css', ['version'=>'auto']);
         $assets->registerAndUseStyle('com_matemate.branding', 'com_matemate/branding.css', ['version'=>'auto']);

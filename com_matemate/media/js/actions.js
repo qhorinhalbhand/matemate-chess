@@ -1,10 +1,12 @@
 (() => {
     'use strict';
+    if (window.MateMateActions) return;
     const pending = new WeakMap();
     const dirty = new WeakSet();
     for (const type of ['input', 'change']) {
         document.addEventListener(type, event => {
-            const region = event.target.closest('#mm-event-detail');
+            if (event.target.closest('.mm-result-filter')) return;
+            const region = event.target.closest('#mm-event-detail,#mm-helper-detail');
             if (region) dirty.add(region);
         });
     }
@@ -27,13 +29,120 @@
         next.querySelectorAll('details').forEach((el,i) => {
             if (i < open.length) el.open = open[i];
         });
-        const before = current.getBoundingClientRect().top;
+        const focused = document.activeElement;
+        const game = focused.closest('[data-game]')?.dataset.game;
+        const anchor = game ? focused.closest('[data-game]') : current;
+        const before = anchor.getBoundingClientRect().top;
+        filters(next, current);
+        const replacement = game && next.querySelector('[data-game="'+game+'"]');
         current.replaceWith(next);
         document.dispatchEvent(new CustomEvent('matemate:refresh', {detail: next}));
-        window.scrollBy(0, next.getBoundingClientRect().top - before);
+        if (replacement && !replacement.hidden) {
+            replacement.tabIndex = -1;
+            replacement.focus({preventScroll:true});
+            window.scrollBy(0, replacement.getBoundingClientRect().top - before);
+        }
     }
     window.MateMateActions = {
         post: async (form, body, signal) => (await request(form.action, {method: 'POST', body, signal})).json(),
         refresh
     };
+
+    const de = document.documentElement.lang.startsWith('de');
+    function filters(scope, previous) {
+        const old = previous?.querySelectorAll('.mm-result-filter');
+        scope.querySelectorAll('.matemate-round').forEach((round,index) => {
+            const games = [...round.querySelectorAll('.matemate-single-game[data-game]')];
+            if (!games.length) return;
+            const bar = document.createElement('div');
+            bar.className = 'mm-result-filter';
+            const search = document.createElement('input');
+            search.type = 'search';
+            search.placeholder = de ? 'Brett oder Name' : 'Board or name';
+            search.setAttribute('aria-label', search.placeholder);
+            const label = document.createElement('label');
+            const check = document.createElement('input');
+            check.type = 'checkbox';
+            label.append(check, de ? ' Nur offene' : ' Open only');
+            const count = document.createElement('output');
+            search.value = old?.[index]?.querySelector('input').value || '';
+            check.checked = old?.[index]?.querySelector('[type=checkbox]').checked || false;
+            bar.append(search,label,count);
+            games[0].before(bar);
+            const fold = value => value.toLocaleLowerCase().normalize('NFD').replace(/\p{M}/gu,'');
+            const names = games.map(g => fold(g.firstElementChild.textContent));
+            const open = games.filter(g => g.dataset.open === '1').length;
+            function filter() {
+                const term = fold(search.value.trim());
+                let hits = 0;
+                games.forEach((g,i) => {
+                    g.hidden = (check.checked && g.dataset.open !== '1') || !names[i].includes(term);
+                    if (!g.hidden) hits++;
+                });
+                count.textContent = (games.length-open)+' / '+games.length+(de?' gemeldet · ':' reported · ')+hits+(de?' sichtbar':' visible');
+            }
+            bar.addEventListener('input',filter);
+            filter();
+        });
+    }
+    const detail = document.getElementById('mm-event-detail');
+    if (detail) filters(detail);
+    const active = new Set();
+    const notices = new Map();
+    const keyOf = form => form.elements.game_id ? 'g' + form.elements.game_id.value : 'm' + form.elements.match_id?.value;
+    let generation = 0;
+    document.addEventListener('submit', async event => {
+        const form = event.target;
+        const region = form.closest('#mm-event-detail,#mm-helper-detail');
+        if (!region || event.defaultPrevented || !event.submitter) return;
+        const task = form.elements.matemate_task?.value;
+        if (!['single_result','single_correct','set_result','correct_result'].includes(task)) return;
+        if (!form.elements.return_id || !form.elements.game_id && !form.elements.match_id) return;
+        event.preventDefault();
+        const key = keyOf(form);
+        if (active.has(key)) return;
+        active.add(key);
+        ++generation;
+        pending.get(region)?.abort();
+        const data = new FormData(form, event.submitter);
+        data.set('event_feedback', '1');
+        const status = document.createElement('span');
+        status.setAttribute('role','status');
+        status.textContent = de ? 'Speichern …' : 'Saving …';
+        form.querySelector('[role=status]')?.remove();
+        form.append(status);
+        form.setAttribute('aria-busy','true');
+        try {
+            const result = await window.MateMateActions.post(form,data);
+            if (result.error) {
+                status.textContent = result.error;
+            } else if (Number(result.id) === Number(data.get('return_id')) && result.id) {
+                status.textContent = de ? '✓ Gespeichert' : '✓ Saved';
+            } else throw new Error();
+        } catch {
+            status.textContent = de ? 'Speicherstatus unklar. Ergebnis prüfen.' : 'Save uncertain. Check the result.';
+        }
+        notices.set(key,status);
+        // Keep this game locked until the authoritative state has arrived.
+        if (notices.size !== active.size) return;
+        const revision = generation;
+        try {
+            await refresh(region.id);
+            if (revision !== generation) return;
+            const updated = document.getElementById(region.id);
+            for (const [id,notice] of notices) {
+                const target = [...updated.querySelectorAll('form')].find(f => keyOf(f) === id)
+                    || updated.querySelector('[data-game="'+id.slice(1)+'"]') || updated;
+                target.append(notice);
+                if (notice.textContent.startsWith('✓')) setTimeout(() => notice.remove(),2500);
+            }
+            notices.clear();
+            active.clear();
+        } catch {
+            if (revision !== generation) return;
+            for (const notice of notices.values()) {
+                notice.textContent += de ? ' Ansicht veraltet. Bitte neu laden.' : ' View outdated. Please refresh.';
+            }
+        }
+    });
 })();

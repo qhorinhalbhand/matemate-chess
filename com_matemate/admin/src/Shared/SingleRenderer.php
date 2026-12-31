@@ -179,7 +179,7 @@ final class SingleRenderer
                 if ((int)$g->round_id!==(int)$round->id) continue;
                 $current=(string)$g->result;
                 $assign=$ko && KnockoutDuel::pending(KnockoutDuel::meta($g));
-                $html.='<article class="matemate-card matemate-single-game"><div><strong>'.($labels[(int)$g->id]??('Brett '.(int)$g->board_no)).'</strong> · '.($assign?'':Text::_('COM_MATEMATE_DUEL_WHITE').' ').$name((int)$g->white_id).DrawScores::label($round,(int)$g->white_id).' – '.($assign?'':Text::_('COM_MATEMATE_DUEL_BLACK').' ').$name((int)$g->black_id).DrawScores::label($round,(int)$g->black_id).'</div><p>'.MateMateService::h(SingleEngine::RESULTS[$current]??'Ergebnis offen').'</p>';
+                $html.='<article class="matemate-card matemate-single-game" data-game="'.(int)$g->id.'" data-open="'.(int)($current==='').'"><div><strong>'.($labels[(int)$g->id]??('Brett '.(int)$g->board_no)).'</strong> · '.($assign?'':Text::_('COM_MATEMATE_DUEL_WHITE').' ').$name((int)$g->white_id).DrawScores::label($round,(int)$g->white_id).' – '.($assign?'':Text::_('COM_MATEMATE_DUEL_BLACK').' ').$name((int)$g->black_id).DrawScores::label($round,(int)$g->black_id).'</div><p>'.MateMateService::h(SingleEngine::RESULTS[$current]??'Ergebnis offen').'</p>';
                 $html.='<details><summary>'.RatingRenderer::seedLabel($t).'</summary>'
                     .($ratings[$g->white_id]??'–').' / '.($ratings[$g->black_id]??'–').'</details>';
                 if (!$closed && $canCorrect && isset($decisions[(int)$g->id]) && !in_array($round->phase??'',['draft','confirmed'],true)) {

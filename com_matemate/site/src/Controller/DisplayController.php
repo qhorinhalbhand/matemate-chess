@@ -31,8 +31,10 @@ class DisplayController extends BaseController
         $app = Factory::getApplication();
         $input = $app->getInput();
         $task = $input->post->getCmd('matemate_task', '');
+        $quick=$input->post->getInt('event_feedback') && $input->post->getCmd('return_view')==='tournaments'
+            && in_array($task,['single_result','single_correct','set_result','correct_result'],true);
         if ($task==='squads_save') {\MateMate\Component\MateMate\Administrator\Shared\Squads::submit();return $this;}
-        $feedback=$input->post->getInt('event_feedback') && $input->post->getCmd('return_view')==='tournaments'
+        $feedback=$quick || $input->post->getInt('event_feedback') && $input->post->getCmd('return_view')==='tournaments'
             && in_array($task,['change_event_details','change_format','change_prizes','change_ranking','change_venue','rename_event'],true);
         if ($task !== '') {
             try {
@@ -67,7 +69,7 @@ class DisplayController extends BaseController
                     if ($tid<1 || $tid!==$postedTid || !Service::tournament($tid)) throw new \RuntimeException('Ungültiges Turnier.');
                     if (in_array($task,['delete_team','set_team_name'],true) && !in_array($input->post->getInt('team_id'),array_map('intval',array_column(Service::fixedTeams($tid),'id')),true)) throw new \RuntimeException('Team gehört nicht zum Turnier.');
                     TournamentActions::execute($task,$input);
-                    $app->enqueueMessage('Änderung gespeichert.','message');
+                    if (!$quick) $app->enqueueMessage('Änderung gespeichert.','message');
                     if ($feedback) {
                         UpdateGuard::unlock(Service::db());
                         $locked=false;
@@ -114,7 +116,7 @@ class DisplayController extends BaseController
                 }
             } catch (\Throwable $e) {
                 $message = $task==='event_document' ? \Joomla\CMS\Language\Text::_('COM_MATEMATE_TRF_INVALID') : $e->getMessage();
-                $app->enqueueMessage((str_starts_with($message,'COM_MATEMATE_PHASE_') || str_starts_with($message,'COM_MATEMATE_RANK_') || str_starts_with($message,'COM_MATEMATE_VENUE_')) ? \Joomla\CMS\Language\Text::_($message) : $message, 'error');
+                if (!$quick) $app->enqueueMessage((str_starts_with($message,'COM_MATEMATE_PHASE_') || str_starts_with($message,'COM_MATEMATE_RANK_') || str_starts_with($message,'COM_MATEMATE_VENUE_')) ? \Joomla\CMS\Language\Text::_($message) : $message, 'error');
             } finally {
                 if ($locked ?? false) UpdateGuard::unlock(Service::db());
             }

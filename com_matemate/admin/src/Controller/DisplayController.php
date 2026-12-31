@@ -36,6 +36,8 @@ class DisplayController extends BaseController
         if ($directory) {
             if (!Rights::memberAccess($app->getIdentity())) throw new \RuntimeException(Text::_('JERROR_ALERTNOAUTHOR'),403);
         } elseif (Rights::configured()) TaskRights::demand($app->getIdentity(),'A04');
+        $quick=$input->post->getInt('event_feedback') && $input->post->getCmd('return_view')==='tournaments'
+            && in_array($task,['single_result','single_correct','set_result','correct_result'],true);
         if ($task==='squads_save') {\MateMate\Component\MateMate\Administrator\Shared\Squads::submit();return $this;}
         if ($task !== '') {
             $seriesAction = in_array($task, ['series_save', 'series_link', 'series_unlink', 'series_archive', 'series_unarchive'], true);
@@ -137,7 +139,7 @@ class DisplayController extends BaseController
                     throw new \RuntimeException('Für diese Aktion fehlt die erforderliche Berechtigung.');
                 } else {
                     TournamentActions::execute($task, $input);
-                    $app->enqueueMessage('Änderung gespeichert.', 'message');
+                    if (!$quick) $app->enqueueMessage('Änderung gespeichert.', 'message');
                 }
             } catch (\Throwable $e) {
                 $message = $e->getMessage();
@@ -159,11 +161,11 @@ class DisplayController extends BaseController
                 if (in_array($task,['memberships','player_visibility'],true)) $message=Text::_('COM_MATEMATE_CATALOG_INVALID');
                 if ($task==='event_document') $message=Text::_('COM_MATEMATE_TRF_INVALID');
                 if (str_starts_with($task,'data_')) $message = Text::_('COM_MATEMATE_DATA_INVALID');
-                $app->enqueueMessage($message, 'error');
+                if (!$quick) $app->enqueueMessage($message, 'error');
             } finally {
                 if ($locked ?? false) UpdateGuard::unlock(Service::db(), $scope);
             }
-            if ($input->post->getInt('event_feedback')
+            if ($quick || $input->post->getInt('event_feedback')
                 && in_array($task,['create_tournament','template_create','change_event_details','change_format','change_prizes','change_ranking','change_venue','rename_event'],true)) {
                 $app->setHeader('Content-Type','application/json',true);
                 $app->setHeader('Cache-Control','private, no-store',true);
