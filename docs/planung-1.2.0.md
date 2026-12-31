@@ -23,7 +23,7 @@ MP nach Vergleich der Brettpunktsummen (Standard 2/1/0), BP als Summe der Einzel
 
 # 4. Version 1.1.1 – Kalenderintegration und Spielersichtbarkeit
 
-Ziel des ersten Testpakets.
+Die Grundfunktionen wurden vom Betreiber in 1.1.1 bestätigt (#111, #112). Für die Korrekturen am Spielereditor siehe [1.1.2](player112.md).
 
 ## 4.1 Automatische Kalenderintegration von Turnieren
 
@@ -776,7 +776,7 @@ Unterstütze:
 
 Eine bestätigte Voranmeldung darf nicht automatisch dazu führen, dass ein abwesender Spieler ausgelost wird.
 
-Für durch öffentliche Anmeldungen neu erzeugte Gastspieler gelten die in 1.1.1 eingeführten restriktiven Standardwerte für die allgemeine öffentliche Spielersichtbarkeit.
+Für durch öffentliche Anmeldungen neu erzeugte Gastspieler gelten die in Abschnitt 4.2 vorgesehenen restriktiven Standardwerte für Gastspieler (Verzeichnis und Rangliste aus).
 
 ---
 

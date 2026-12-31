@@ -1,5 +1,27 @@
 # MateMate Chess · Technik und Datenhaltung
 
+## Einstieg für Änderungen
+
+[Arbeitsregeln](../AGENTS.md) · [Plattform](platform.md) · [Entwicklungsplan](planung-1.2.0.md) · [Releaseverfahren](github.md)
+
+Das Manifest [matemate.xml](../com_matemate/matemate.xml) und die Service Provider registrieren `com_matemate`. Die Controller unter `admin/src` und `site/src` verarbeiten die Anfragen. Gemeinsame Fachklassen liegen in [admin/src/Shared](../com_matemate/admin/src/Shared). Änderungen an der Turnierleitung auch über die Website prüfen. Versionsbezogene Abschnitte weiter unten erklären die Herkunft gespeicherter Daten.
+
+| Änderung | Einstieg und zu erhaltende Regeln |
+| --- | --- |
+| Rechte und Datenschutz | Joomla-ACL, `Rights`, `TaskRights` und [Rechtematrix](rechte110.md) zusammen prüfen. Zielobjekt, Turnierstatus und Zuständigkeit auf dem Server neu ermitteln. Die Freigabe eines Termins schaltet weder Aufstellungen noch Mitgliederdaten frei. |
+| Spieler und Kataloge | `PublicIdentity` wertet die heutige Namensfreigabe auch bei alten Turnierständen aus. `first` zeigt den Vornamen, `hidden` im Turnier nur die Initiale. Beide sperren öffentliche Detailprofile. Verzeichnis und Rangliste getrennt filtern. [Verbandskennungen](katalog.md) statt Namensgleichheit zur Zuordnung verwenden. Bei optionalem Joomla-Input den fehlenden Wert fachlich definieren und mit fehlendem Parameter testen, siehe [Spielereditor](player112.md). |
+| Turnierablauf | `TournamentRules` und `TournamentActions` prüfen, Schreibvorgänge über `MateMateService` koordinieren. Im gesperrten Turnier den erwarteten Stand erneut vergleichen. [Rundenfreigabe](rounds106.md) und Ergebnisvollständigkeit sind verschiedene Zustände. Alte Formulare, doppelte POSTs und konkurrierende Änderungen testen. |
+| Paarungen | `SingleEngine`, `BergerSchedule`, `PairingEngine` und [Rotation](rotation-rc4.md) weiterverwenden. BYP und einmalig gelostes DYP behalten die Partner. Bei wechselnden Partnern (Monster-DYP, Whist) kein K.-o. Das freie Schweizer System bleibt unabhängig vom eingeschränkten [Regelprofil](strict-rc4.md). Strenges FIDE-Dutch bleibt gesperrt, kein stiller Ersatz. |
+| Spielstärke | [Setzwerte bei Anmeldung](seed106.md), Turnierpunkte und Spielerwertung getrennt behandeln. DWZ sowie klassische, Rapid- und Blitz-ELO extern oder manuell pflegen. `ModernRatings` veröffentlicht [OpenSkill für Tandem und Glicko-2 für Chess960](wertungsmodelle.md) erst beim Abschluss. Tandem rundenweise berechnen, Chess960 als gemeinsame Periode. Eingefrorene Parameter verwenden, intern nicht auf Anzeigewerte runden. Freilose, kampflose Ergebnisse und administrative Punkte erzeugen keine persönliche Wertungsänderung. `MatchForecast` erfasst Prognosen vor dem Ergebnis auch bei ungewerteten Tandems. Korrekturen erhalten die ursprüngliche Prognose. |
+| Platzierung | `Ranking` und `RankingTemplates` für Feinwertungen nutzen. Technische Sortierung darf keinen sportlichen Gleichstand entscheiden. `SeriesService` und `SeriesScoring` werten die Turniere aus, ohne deren Ergebnisse, Preisvergaben oder Historien umzuschreiben. Altersgrenzen zentral über `AgeClass` gemäß [Arbeitsregeln](../AGENTS.md). |
+| Vereinsdaten | Bei jeder Schemaänderung [Datenmatrix](datenverwaltung-110.md), Exportumfang, Importvalidierung und Wiederherstellung einschließlich Referenzen und privater Felder prüfen. [Vereinsmannschaften](mannschaften-113.md) und die Aufstellung eines Turniers getrennt halten. |
+
+## Teststand 1.1.2 · Gruppen und K.-o.
+
+`PhaseEngine` berechnet mit IDs der Turniereinheiten. `PhaseOperations` speichert in `tournaments.phase_plan` die Zuordnung der realen Runden zu Phase, Gruppe und lokaler Nummer. Ohne Plan bleibt der normale Pfad erhalten. Übernommene Spiele zählen in der Finaltabelle, ohne eine weitere Partie zu erzeugen. Bereits gespielte Folgepartien sperren widersprechende Korrekturen. `PhaseView` und `Presentation` müssen dieselben freigegebenen Daten zeigen.
+
+[Abnahme 1.1.2](abnahme-1.1.2.md) und [K.-o.-Grenzen](ko112.md) vor Änderungen lesen. Regressionen in `tests/phases112.php`, `tests/knockout112.php`, `tests/integration/phase-service.php` und `tests/integration/joomla-ko112.php`. Die Datei `abnahme-112.md` ohne Versionspunkte gehört dagegen zu 1.1.0-rc.2.
+
 ## 1.1.0 Stable
 
 Die idempotente Migration 1.1.0.sql fasst Vereins- und Mitgliedstabellen zusammen. Der Installer ergänzt permit_status bei Spielern. Altdaten bleiben lesbar. Einträge, Ranggruppen und Spieltermine bleiben in club_records, Besetzung und Verfügbarkeit getrennt. Die Ausgabe der autorisierten Brettliste erfolgt nur im HTML. Die Vollsicherung enthält private Daten. [Datenmatrix](datenverwaltung-110.md).
@@ -22,15 +44,9 @@ Die Notfallaktion verlangt den Backend-POST mit Joomla-Token, globale Administra
 
 matches.forecast enthält pro neuer Begegnung einen JSON-Schnappschuss. matches.result_log protokolliert Meldungen und Korrekturen. [Details zur Datenbasis](planung-openskill.md).
 
-## Architektur und Änderungen
-
-Die technische Identität beginnt mit RC1 neu. com_matemate/matemate.xml registriert Namespace, Updatequelle, Installations-SQL, Medien und Sprachdateien. Service Provider registrieren die Joomla-Komponente und MVC. Die beiden DisplayController trennen Administrator- und Site-Aufgaben. TournamentRules ordnet Aktionen Rechten zu, TournamentActions verarbeitet Felder, MateMateService koordiniert Transaktionen. AdminRenderer und SiteRenderer bauen Ansichten. Gemeinsame Fachklassen liegen in com_matemate/admin/src/Shared. BergerSchedule, PairingEngine und SingleEngine kapseln die Paarungslogik, SeriesService die Serien. [OpenSkill und Glicko-2](wertungsmodelle.md) sind unabhängig testbar. Die historische K-Faktor-Berechnung und nachträgliche Beta-Initialisierung entfallen.
-
-Umsetzungsfolge für RC1 war zunächst der Vergleich des letzten Beta-Baums mit main und die Sicherung des Stands. Danach folgten Tests für die neuen Anforderungen, technische Umstellung und Schema, Veranstaltungs- und Katalogfunktionen, Update-Schutz, Installations- und Freigabeprüfung. Die Dokumentation älterer Versionen bleibt historisch.
-
 ## Datenbank
 
-Maßgeblich ist [install.mysql.utf8.sql](../com_matemate/admin/sql/install.mysql.utf8.sql). Alle 21 InnoDB-Tabellen erhalten das Joomla-Präfix und matemate_. IDs verbinden Stammdaten mit Turnierständen. Constraints und Indizes stehen an den jeweiligen Tabellen. Nicht jede fachliche Referenz ist ein Fremdschlüssel. Keine manuellen Löschungen im laufenden Betrieb.
+Maßgeblich ist [install.mysql.utf8.sql](../com_matemate/admin/sql/install.mysql.utf8.sql). Die folgende Auswahl nennt Tabellen ohne das Präfix `#__matemate_`. Zusätzlich die [Migrationen](../com_matemate/admin/sql/updates/mysql) und den [Installer](../com_matemate/script.php) prüfen. IDs verbinden Stammdaten mit Turnierständen. Constraints und Indizes stehen an den jeweiligen Tabellen. Nicht jede fachliche Referenz ist ein Fremdschlüssel. Keine manuellen Löschungen im laufenden Betrieb.
 
 | Tabellen | Zweck |
 | --- | --- |
@@ -45,7 +61,7 @@ Maßgeblich ist [install.mysql.utf8.sql](../com_matemate/admin/sql/install.mysql
 
 Spieltage werden als ISO-Datum → Anzahl und optional als ISO-Datum → Liste lokaler Uhrzeiten in round_days und round_times abgelegt. Das Eingabeformat bleibt TT-MM-JJJJ. Ergebnis- und Wertungsänderungen über die Services ausführen. Veraltete Modellstände verhindern den Abschluss. Bei Konflikten weder Snapshots überschreiben noch den Abschluss per SQL erzwingen. Vorher sichern und Ursache anhand der beiden Turnierverläufe klären. Überschneidende gewertete Turniere derselben Disziplin mit gleichen Personen bis dahin vermeiden.
 
-## RC3 – Update von RC2
+## 1.0.0 RC3 – Update von RC2
 
 Das PHP-Installationsskript prüft unter den vorhandenen Sperren vor dem Kopieren, ob alte Einzel-K.-o.-Turniere bestehen. Dann bricht es auch bei expliziter Updatefreigabe ab. Die Prüfung umfasst archivierte Datensätze und aufbewahrte ältere Tabellen bei Neuinstallation. Die Migration 1.0.0-rc.3.sql markiert die Version. Die Spalten ergänzt script.php über getTableColumns und ALTER TABLE, damit ein erneuter Versuch keine Spalten doppelt anlegt. Neuinstallationen verwenden das vollständige Schema.
 
@@ -59,7 +75,7 @@ Das bestehende ko_plan enthält die eingefrorenen Setznummern und gegebenenfalls
 
 [Abnahme](tests-rc3.md) · [Duellmodell](duels-rc3.md) · [Tabellen](rankings-rc3.md) · [Kalender](schedule-rc3.md)
 
-## RC2 – Update von RC1
+## 1.0.0 RC2 – Update von RC1
 
 Die Neuinstallation enthält alle Spalten und Tabellen. Bei einem Upgrade erzeugt das [versionierte SQL-Skript](../com_matemate/admin/sql/updates/mysql/1.0.0-rc.2.sql) die Eröffnungsliste. Die [Joomla-Installationsroutine](../com_matemate/script.php) prüft in update() je Tabelle die Spalten über getTableColumns und ergänzt nur fehlende Spalten. Damit ist der Ablauf auch bei erneuter Ausführung der DDL-Schritte auf MySQL möglich. Die Upgradeprüfung selbst verlangt weiterhin eine höhere Version. Es gibt keine Rückmigration.
 
@@ -70,27 +86,21 @@ Die Neuinstallation enthält alle Spalten und Tabellen. Bei einem Upgrade erzeug
 
 ## Migrationen und Pakete
 
-RC1 ist die Basis, keine Ausführung historischer Beta-Skripte. Das leere SQL-Versionsskript definiert die Ausgangsversion. Künftige Änderungen sowohl in der Neuinstallation als auch als aufsteigend versionierte Dateien in admin/sql/updates/mysql vorsehen. Zuerst additive Spalten mit sicheren Standards, Daten validieren, Indizes ergänzen, dann erst über den Abbau alter Felder entscheiden. Versionen mit PHP version_compare prüfen. Vergleich leerer Installation und aktualisierter Kopie einschließlich Tabellen, Indizes, Zeichensatz, Zähler, Berechtigungen und Historien ist Pflicht. MySQL-DDL kann implizit committen. Ein vollständiges Rollback durch Joomla wird nicht zugesichert. Vor Wiederholung Schema und Dateien mit der Sicherung vergleichen.
+Neuinstallation und Update müssen denselben Zielzustand erreichen. Aufsteigende SQL-Migrationen und idempotente Ergänzungen in `script.php` aufeinander abstimmen. Bei direkten Updates von Stable dürfen keine Zwischenschritte über Testversionen vorausgesetzt werden. Zuerst additive Spalten mit sicheren Standards, Daten validieren, Indizes ergänzen, dann erst über den Abbau alter Felder entscheiden. Versionen mit PHP version_compare prüfen. Vergleich leerer Installation und aktualisierter Kopie einschließlich Tabellen, Indizes, Zeichensatz, Zähler, Berechtigungen und Historien ist Pflicht. MySQL-DDL kann implizit committen. Ein vollständiges Rollback durch Joomla wird nicht zugesichert. Vor Wiederholung Schema und Dateien mit der Sicherung vergleichen.
 
-Python 3 führt im Projektstamm python tools/build.py aus. dist enthält ZIP und .zip.sha256. Das Manifest muss im ZIP-Stamm liegen. Es werden nur Komponentenressourcen und das SHA256SUMS.json-Inventar eingebunden. Für reproduzierbare Ergebnisse LF aus dem Git-Baum verwenden. Siehe [CI, Entwurf, Pages, Schutzregeln und Releasefolge](github.md) sowie [Updateverfahren](updates.md). Öffentliche Feeds sind bis zur Prüfung veröffentlichter Artefakte leer. Neue Versionen sind neue Tags. Keine Pakete eines veröffentlichten Tags ersetzen.
+Python 3 führt im Projektstamm python tools/build.py aus. dist enthält ZIP und .zip.sha256. Das Manifest muss im ZIP-Stamm liegen. Es werden nur Komponentenressourcen und das SHA256SUMS.json-Inventar eingebunden. Für reproduzierbare Ergebnisse LF aus dem Git-Baum verwenden. Siehe [CI, Entwurf, Pages, Schutzregeln und Releasefolge](github.md) sowie [Updateverfahren](updates.md). Neue Versionen sind neue Tags. Keine Pakete eines veröffentlichten Tags ersetzen.
 
 ## Sicherheit und Tests
 
-Die Schutzgrenzen sind Joomla-Identität, Komponenten-ACL, POST-Token und serverseitige Statusprüfung. Parameter typisieren, erlaubte Aufgaben, Werte und Kennungen explizit prüfen, SQL über Joomla mit quotierten Bezeichnern und Werten oder typisierten IDs ausführen. Benutzereingaben am Ausgabekontext maskieren. Kataloge als unvertrauenswürdige Eingaben behandeln, Größenlimits und feste Quellen beibehalten. Die Medienauswahl ersetzt keine Rechteprüfung der Medienverwaltung. Kein eigener Benutzer- oder Kennwortspeicher. Rechte möglichst eng setzen. Direkte URLs, Veröffentlichung, Exporte und Listen vor jeder Freigabe mit Gast und Jugendrolle kontrollieren. Updateprotokoll und Joomla-Logs vor öffentlichem Zugriff schützen und begrenzt aufbewahren. [Meldeweg](../SECURITY.md).
+Bei MySQL auch reservierte Bezeichner wie `system` mit `quoteName()` behandeln. SQLite akzeptiert manche in MySQL unzulässigen Abfragen. Die Schutzgrenzen sind Joomla-Identität, Komponenten-ACL, POST-Token und serverseitige Statusprüfung. Parameter typisieren, erlaubte Aufgaben, Werte und Kennungen explizit prüfen, SQL über Joomla mit quotierten Bezeichnern und Werten oder typisierten IDs ausführen. Benutzereingaben am Ausgabekontext maskieren. Kataloge als unvertrauenswürdige Eingaben behandeln, Größenlimits und feste Quellen beibehalten. Die Medienauswahl ersetzt keine Rechteprüfung der Medienverwaltung. Kein eigener Benutzer- oder Kennwortspeicher. Rechte möglichst eng setzen. Direkte URLs, Veröffentlichung, Exporte und Listen vor jeder Freigabe mit Gast und Jugendrolle kontrollieren. Updateprotokoll und Joomla-Logs vor öffentlichem Zugriff schützen und begrenzt aufbewahren. [Meldeweg](../SECURITY.md).
 
-Die Testmatrix und verbleibenden Grenzen stehen im [Prüfbericht](tests-rc2.md). Nur isolierte Kopien ohne produktive Daten verwenden. tests/integration/joomla-matemate.php ersetzt Katalogdaten. tests/integration/upgrade-browser.py installiert ausschließlich in einem lokalen Wegwerfsystem das RC3-Paket über RC2 und verändert dessen Schema. Niemals echte Zugangsdaten an Tests übergeben.
+Lokale [Tests](../CONTRIBUTING.md) durch echte Joomla-/MySQL-Läufe ergänzen. [joomla-ci.sh](../tools/joomla-ci.sh) erstellt Testbestände, ersetzt Katalogdaten, aktualisiert das Schema und deinstalliert die Komponente auf einem Wegwerfsystem. Ausschließlich isolierte Testinstallationen mit künstlichen Daten und eigenen Testkonten verwenden.
 
-## RC4
+## 1.0.0 RC4
 
 MateMateService koordiniert Turniersperren, Transaktionen und vorhandene Rollen. StrictRules begrenzt das Berger-Profil. Rotation berechnet Paarungen ohne Joomla, TandemRotation verarbeitet gespeicherte Runden und Modellstarts, RotationView zeigt die Kontrolle der Partnerwechsel. RankingTemplates kopiert validierte Rangfolgen ins Turnier. GameFacts ordnet Einzelpartien nach ihrer tatsächlichen Phase zu. ScheduleLinks leitet bedingte Termine aus den vorhandenen Duellen ab.
 
 Der Installer prüft inkompatible Bestände vor der Ausnahme für laufende Turniere. Er ergänzt tournaments.rule_profile und rotation_config, rounds.pairing_log sowie single_games.result_audit als nullable MEDIUMTEXT. Die SQL-Datei legt ranking_templates mit IF NOT EXISTS an. Alte Profile bleiben leer. Keine Neuberechnung historischer Ratings. Die Versionsdatei allein ersetzt das Installationsskript nicht. Bei Problemen Dateien und Datenbank gemeinsam aus der Sicherung wiederherstellen. [Prüfprotokoll](tests-rc4.md).
-
-## Age classes and interactive lists · 1.0.4
-
-Use the shared PHP class AgeClass for every sporting age decision, including new filters, prizes and future series rules. Use the event start year unless a season override applies. General lists use the current year. U-N includes birth years from reference year minus N onwards, N+ includes that year and earlier. Unknown birth years remain unclassified. Keep explicit birth-year cutoffs, actual birthdays and finalized awards distinct. Test both sides of each boundary and a change of year. Never recalculate archived awards.
-
-Prefer live filtering and sorting for comparable lists. Reuse the picker and Joomla Web Asset Manager. Keep selection independent of visibility and require explicit submission. Apply public visibility rules on the server before searching or sorting. Never send private fields to the browser to hide them there. Verify no navigation in a real browser and retain ACL, CSRF, eligibility and duplicate checks on submission.
 
 ## Testreihe ab 1.1.1
 

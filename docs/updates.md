@@ -45,4 +45,4 @@ Die Joomla-Prüfung ruft abhängig vom Kanal [stable.xml](https://qhorinhalbhand
 
 ## Testreihe ab 1.1.1
 
-1.1.1 bis 1.1.7 sind trotz numerischer Kennung ausschließlich Testversionen. Sie erscheinen nur im RC-Kanal. Stable bleibt 1.1.0. Jede Stufe frisch oder direkt auf einer gesicherten Testkopie von 1.1.0 prüfen. Keine Garantie für Migrationen zwischen Testversionen. [Checkliste](abnahme-111.md).
+1.1.1 bis 1.1.7 sind trotz numerischer Kennung ausschließlich Testversionen. Sie erscheinen nur im RC-Kanal. Stable bleibt 1.1.0. Jede Stufe frisch oder direkt auf einer gesicherten Testkopie von 1.1.0 prüfen. Keine Garantie für Migrationen zwischen Testversionen. [Kalender und Sichtbarkeit](abnahme-111.md) · [Gruppen und K.-o.](abnahme-1.1.2.md).

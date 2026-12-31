@@ -12,13 +12,15 @@ Für spätere Versionen Rückmeldungen zur Kartei, Beitragssätze mit Gültigkei
 
 [Detailplan, Abhängigkeiten und Abnahmekriterien](planung-1.2.0.md)
 
-1. 1.1.1 · automatische Kalenderintegration und unabhängige öffentliche Spielerschalter
+1. [1.1.1](releases/1.1.1.md) · Kalenderintegration und getrennte Spielersichtbarkeit praktisch bestätigt (#111, #112)
 2. [1.1.2 · Gruppen, erweiterte Ausscheidungsphasen und Spielereditor](abnahme-1.1.2.md) · Testversion
-3. 1.1.3 · Mannschaftsturniere, Berliner Wertung, Sitzpläne und Tandem
+3. 1.1.3 · Mannschaftsturniere, Berliner Wertung, Sitzpläne, Tandem und Whist
 4. 1.1.4 · gemeinsamer Anmeldekern mit Warteliste und Joomla-Mail
 5. 1.1.5 · öffentliche Turniervoranmeldung mit kontrollierter Zuordnung
 6. 1.1.6 · Veranstaltungsanmeldung getrennt von Spielerdaten
 7. 1.1.7 · Integration, Stabilisierung und letzter Testkandidat
+
+Vor dem nächsten Auftrag die [Abnahme von 1.1.2](abnahme-1.1.2.md) und [offene Kriterien](https://github.com/qhorinhalbhand/matemate-chess/milestone/14) auswerten. Zuletzt offen waren Serien und Preise (#45), Nachrücken und Trostrunden (#47) sowie übergreifende Sperren und administrative Wertungen (#52). Der Spielereditor wurde in 1.1.2 korrigiert (#121).
 
 Abweichend vom üblichen SemVer-Zyklus sind 1.1.1 bis 1.1.7 ausschließlich GitHub-Pre-Releases für Tests. Stable bleibt 1.1.0. Direkter Ausgangspunkt für alle Installationsproben ist 1.1.0. Keine Pflicht zur Übernahme experimenteller Daten. Keine weiteren Stufen ohne Auftrag.
 
