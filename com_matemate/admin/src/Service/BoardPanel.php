@@ -91,7 +91,9 @@ final class BoardPanel
                 .$save('publish',$t->published?($de?'Freigabe zurücknehmen':'Unpublish'):($de?'Teams, Aufstellungen und Ergebnisse veröffentlichen':'Publish teams, lineups and results'));
         }
         $names=[0=>'–'];
+        $ratings=[];
         foreach (S::tournamentPlayers((int)$t->id) as $player) {
+            if ($player->player_active && $player->tournament_active) $ratings[$player->player_id]=(int)($player->seed_rating??0);
             $names[$player->player_id]=S::h(\MateMate\Component\MateMate\Administrator\Shared\PublicIdentity::restrictedLabel($player)
                 ??trim($player->snapshot_first.' '.$player->snapshot_last));
         }
@@ -101,9 +103,17 @@ final class BoardPanel
             foreach ($s['teams'] as $team) foreach ($team['ids'] as $pid) $assigned[$pid]=$team['name'];
             $html.='<h3>'.($de?'Spielerpool':'Player pool').' ('.(count($names)-1).')</h3><ul>';
             foreach ($names as $pid=>$name) if ($pid) {
-                $html.='<li data-pool-player="'.$pid.'">'.$name.' · '.S::h($assigned[$pid]??($de?'Frei':'Free')).'</li>';
+                $html.='<li data-pool-player="'.$pid.'" data-seed="'.($ratings[$pid]??-1).'"><span>'.$name.'</span>'.' · '.S::h($assigned[$pid]??($de?'Frei':'Free')).'</li>';
             }
-            $html.='</ul>'.$picker;
+            $html.='</ul>';
+            if ($roster && !$s['teams'] && !$tandem && count($ratings)>=2) {
+                $html.=$form.'<label>'.($de?'Mannschaften':'Teams').'<input class="form-control" type="number" min="2" max="'.count($ratings).'" name="formation_count" value="'.max(2,intdiv(count($ratings),$cfg['boards'])).'"></label>'
+                    .'<button type="button" class="btn btn-secondary" data-preview="balanced">'.($de?'Vorschau nach Spielstärke':'Balance by strength').'</button>'
+                    .'<button type="button" class="btn btn-secondary" data-preview="random">'.($de?'Zufällig verteilen':'Shuffle players').'</button>'
+                    .'<div class="w-100" data-formation></div><input type="hidden" name="complete_formation" value="1">'
+                    .'<button hidden class="btn btn-primary" name="board_action" value="formation">'.($de?'Mannschaften übernehmen':'Use teams').'</button></form>';
+            }
+            $html.=$picker;
         }
         if ($roster && Rights::allows($user,'B02') && Rights::allows($user,'B03')) {
             $html.='<datalist id="mm-members">';

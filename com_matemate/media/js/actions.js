@@ -2,6 +2,45 @@
     'use strict';
     if (window.MateMateActions) return;
     document.addEventListener('click', event => {
+        const button=event.target.closest('[data-preview=balanced],[data-preview=random]');
+        if (!button || !button.form?.elements.formation_count) return;
+        const form=button.form, count=form.elements.formation_count;
+        if (!count.reportValidity()) return;
+        const n=Number(count.value);
+        const pool=[...form.closest('#mm-event-detail').querySelectorAll('[data-pool-player]')]
+            .filter(row=>Number(row.dataset.seed)>=0);
+        if (button.dataset.preview==='random') {
+            for(let i=pool.length-1;i>0;i--) {
+                const j=Math.floor(Math.random()*(i+1));
+                [pool[i],pool[j]]=[pool[j],pool[i]];
+            }
+        } else pool.sort((a,b)=>Number(b.dataset.seed)-Number(a.dataset.seed));
+        const squads=Array.from({length:n},()=>[]);
+        pool.forEach((row,i)=>squads[Math.floor(i/n)%2?n-1-i%n:i%n].push(row));
+        const out=form.querySelector('[data-formation]');
+        out.replaceChildren();
+        squads.forEach((group,i)=>{
+            const box=document.createElement('fieldset');
+            box.dataset.squadPreview=i;
+            const legend=document.createElement('legend');
+            const known=group.map(row=>Number(row.dataset.seed)).filter(Boolean);
+            legend.textContent='Team '+(i+1)+' · Ø '+(known.length?Math.round(known.reduce((a,b)=>a+b)/known.length):'–');
+            box.append(legend);
+            group.forEach(row=>{
+                const line=document.createElement('div'),id=row.dataset.poolPlayer;
+                line.textContent=row.querySelector('span').textContent;
+                const input=document.createElement('input');
+                input.type='hidden';
+                input.name='groups114['+i+'][]';
+                input.value=id;
+                line.append(input);
+                box.append(line);
+            });
+            out.append(box);
+        });
+        form.querySelector('button[value=formation]').hidden=false;
+    });
+    document.addEventListener('click', event => {
         const add = event.target.closest('[data-add-reserve]');
         if (!add) return;
         const copy = add.previousElementSibling.cloneNode(true);

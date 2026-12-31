@@ -779,6 +779,18 @@ final class MateMateService
                 $s=$op==='team'?TeamState::roster($s,$post->getInt('team_id'),$teamName,$players)
                     :TeamState::lineup($s,$index,$post->getInt('side',-1),$players);
                 if ($op==='team') self::capturePlayers($t,$players,count($s['rounds'])+1);
+            } elseif ($op==='formation') {
+                $demand('D10');
+                $demand('D02');
+                $demand('B03');
+                $pool=[];
+                foreach (self::tournamentPlayers($id) as $player) {
+                    if ($player->tournament_active && $player->player_active) $pool[]=(int)$player->player_id;
+                }
+                $groups=$post->get('groups114',[],'array');
+                if (count($groups)!==$post->getInt('formation_count') || !$post->getInt('complete_formation'))
+                    throw new \DomainException('COM_MATEMATE_SAVE_CONFLICT');
+                $s=TeamState::formation($s,$pool,array_map(static fn($ids)=>TeamState::entries($ids,false),$groups));
             } elseif ($op==='draw') {
                 $demand('E02');
                 if ($s['rounds']) $demand('E15');

@@ -52,7 +52,7 @@ final class TeamState
             self::check(preg_match('/(?:^| · #)([1-9][0-9]*)$/D',trim($value),$matches)===1);
             $ids[]=(int)$matches[1];
         }
-        self::check($ids!==[]);
+        self::check($ids!==[] || !$keepGaps);
         return $ids;
     }
 
@@ -78,6 +78,17 @@ final class TeamState
         return $s;
     }
 
+    public static function formation(array $s,array $pool,array $groups): array
+    {
+        self::check(!$s['teams'] && !$s['rounds'] && array_is_list($groups)
+            && count($groups)>=2 && count($groups)<=count($pool));
+        foreach ($groups as $i=>$group) {
+            self::check(is_array($group) && $group && !array_diff($group,$pool));
+            $s=self::roster($s,$i+1,'Team '.($i+1),$group);
+        }
+        return $s;
+    }
+
     public static function history(array $s): array
     {
         $history=[];
@@ -90,6 +101,7 @@ final class TeamState
     public static function draw(array $s): array
     {
         self::check(!$s['rounds'] && $s['winner']===null);
+        foreach ($s['teams'] as $team) self::check((bool)$team['ids']);
         $n=count($s['teams']);
         self::check($s['cfg']['system']!=='swiss' || $s['cfg']['rounds']<=$n-1+$n%2);
         if (str_starts_with($s['cfg']['system'],'group_')) {
