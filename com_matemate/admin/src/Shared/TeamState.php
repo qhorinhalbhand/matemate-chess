@@ -272,15 +272,38 @@ final class TeamState
                 foreach ($m['layout']??[] as $i=>$board) {
                     $w=$board['firstWhite']?0:1;
                     $label=static fn($side)=>!empty($s['cfg']['tandem'])?implode(' + ',array_map($name,$m['players'][$side])):(($id=$m['players'][$side][$i])?$name($id):'–');
-                    $rows[]=[($i+1).' / '.$board['seat'],$label($w),$label(1-$w),$labels[$m['results'][$i]??'']];
+                    $seat=($s['cfg']['seats']==='fixed'?$m['a'].'.':'').$board['seat'];
+                    $row=[($i+1).' / '.$seat,$label($w),$label(1-$w),$labels[$m['results'][$i]??'']];
+                    if (empty($s['cfg']['tandem'])) $row[]=$board['firstWhite']===$board['firstNear']?'♔':'♚';
+                    $rows[]=$row;
                 }
-                $panels[]=['title'=>$title,'head'=>!empty($s['cfg']['tandem'])?['#','A','B','±']:['# / ↔','♔','♚','±'],'rows'=>$rows];
+                foreach ($m['playoffs']??[] as $method=>$play) {
+                    foreach ($play['layout'] as $i=>$board) {
+                        $w=$board['firstWhite']?0:1;
+                        $player=static fn($side)=>($id=$m['players'][$side][$i])?$name($id):'–';
+                        $rows[]=[$method.' '.($i+1),$player($w),$player(1-$w),$labels[$play['results'][$i]],$board['firstWhite']===$board['firstNear']?'♔':'♚'];
+                    }
+                }
+                $panels[]=['title'=>$title,'head'=>!empty($s['cfg']['tandem'])?['#','A','B','±']:['# / ↔','♔','♚','±','↓'],'rows'=>$rows];
             }
             if (!$history) break;
         }
         $cfg=$s['cfg'];
         foreach (self::tables($s) as $group=>$table) {
             $rows=[];
+            if ($cfg['system']==='ko') {
+                $rank=[];
+                foreach (array_slice($s['rounds'],$s['offset']??0) as $matches) {
+                    $place=count($matches)+1;
+                    foreach ($matches as $match) {
+                        if (!$match['b']) continue;
+                        $side=self::outcome($s,$match);
+                        if (is_int($side)) $rank[$match[$side?'a':'b']]=$place;
+                    }
+                }
+                foreach ($table as $team) $team->rank=$rank[$team->team_id]??1;
+                usort($table,static fn($a,$b)=>$a->rank<=>$b->rank);
+            }
             foreach ($table as $team) {
                 $row=[$team->rank,$teams[$team->team_id]['name']];
                 foreach ($cfg['order'] as $key) $row[]=$team->$key??'–';

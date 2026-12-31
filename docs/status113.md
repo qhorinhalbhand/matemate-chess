@@ -5,8 +5,8 @@
 - [~] MateMate Chess 1.1.3 – Mannschaftsturniere, Tandem, Frontend-Integration und Optimierung des praktischen Turnierbetriebs
 - [~] 1. Vorbereitung und Arbeitsorganisation
 - [~] 2. Arbeitspaket A – Konfigurierbare Frontend-Navigation
-- [~] 2.1 Globale Navigationseinstellungen
-- [~] 2.2 Individuelle Navigationspunkte
+- [x] 2.1 Globale Navigationseinstellungen
+- [x] 2.2 Individuelle Navigationspunkte
 - [~] 2.3 Berechtigungen
 - [~] 2.4 Zusätzliche Turnierübersichtsreiter
 - [~] 2.5 Joomla-Menüeintragstypen
@@ -15,7 +15,7 @@
 - [~] 3.2 Kalenderkonfiguration der Mannschaften
 - [~] 3.3 Backend-Gesamtübersicht
 - [~] 3.4 Migration und bestehende Verknüpfungen
-- [~] 3.5 Dateianhang für Termine und Turniere
+- [x] 3.5 Dateianhang für Termine und Turniere
 - [~] Darstellung
 - [~] Sicherheit und Dateiverwaltung
 - [~] 4. Arbeitspaket C – Öffentliche Mannschaftsseiten
@@ -24,7 +24,7 @@
 - [~] 4.3 Darstellung der Mannschaft
 - [~] 4.4 Mannschaftstermine
 - [~] 4.5 Automatischer Saisonwechsel
-- [~] 4.6 Mannschaftsübersicht
+- [x] 4.6 Mannschaftsübersicht
 - [~] 4.7 Externe Ligaverlinkungen
 - [~] 4.8 Datenschutz
 - [~] 5. Arbeitspaket D – Asynchrone Bedienung und Performance
@@ -44,41 +44,41 @@
 - [ ] 1.1.5
 - [ ] 1.1.6
 - [~] 1.1.7
-- [ ] 6. Arbeitspaket E – Optimierung der Turnierleiter- und Beameransicht
-- [ ] 6.1 Allgemeine Optimierung der Turnierleiteransicht
+- [~] 6. Arbeitspaket E – Optimierung der Turnierleiter- und Beameransicht
+- [~] 6.1 Allgemeine Optimierung der Turnierleiteransicht
 - [~] 6.2 Schneller Zugriff auf relevante Bereiche
 - [~] 6.3 Schnellfilter und Ergebnissuche
 - [~] 6.4 Kompakte Ergebniseingabe
-- [ ] 6.5 Mehrpartienbegegnungen als gemeinsame Duelle
+- [x] 6.5 Mehrpartienbegegnungen als gemeinsame Duelle
 - [~] Beispiel für die Turnierleiteransicht
 - [~] 6.6 Stichkämpfe
 - [~] 6.7 Fortschrittsanzeige
-- [ ] 6.8 Beameransicht für Mehrpartienbegegnungen
+- [x] 6.8 Beameransicht für Mehrpartienbegegnungen
 - [~] 6.9 Neue Beameransicht „K.-o.-Turnierbaum kompakt“
 - [~] 6.10 Automatische Seiteneinteilung
 - [~] 7. Arbeitspaket F – Mannschaftsturniere
 - [~] 7.1 Allgemeine Mannschaftsturniere
 - [~] 7.2 Mannschaftsgröße und Aufstellungen
 - [~] 7.3 Mannschaftswertungen
-- [~] 7.4 Berliner Wertung
+- [x] 7.4 Berliner Wertung
 - [~] 7.5 Farbverteilungen und Sitzordnungen
 - [~] 7.6 Mannschaftsbezogene Ergebnisverwaltung
 - [~] 8. Arbeitspaket G – Tandem, Monster-DYP und Whist
 - [~] 8.1 Feste Tandemteams
 - [~] 8.2 Wechselnde Tandempartner
 - [~] 8.3 Optimierung der Paarungsqualität
-- [~] 8.4 Whist und Rotationspläne
+- [x] 8.4 Whist und Rotationspläne
 - [~] 8.5 Wertungsberechnung
 - [~] 9. Installation und Migration
 - [~] 10. Arbeitspaket H – Qualitätssicherung und Performance
 - [~] 10.1 Allgemeine Anforderungen
 - [~] 10.2 Praktische Performance- und Belastungstests
-- [ ] Verbindliche Bedienungsziele
+- [~] Verbindliche Bedienungsziele
 - [~] 10.3 Weitere verbindliche Testfälle
-- [ ] Navigation
-- [ ] Kalender und Dokumente
-- [~] Mannschaftsseiten
-- [~] Asynchrone Ergebniserfassung
+- [x] Navigation
+- [~] Kalender und Dokumente
+- [x] Mannschaftsseiten
+- [x] Asynchrone Ergebniserfassung
 - [~] K.-o.-Turniere und Beamer
 - [~] Mannschaftsturniere
 - [~] Tandem und DYP

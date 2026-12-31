@@ -69,6 +69,9 @@ reject113(fn()=>State::decide($s,0,0,'Override'));
 $s=State::playoff($s,0,['draw','draw']);
 reject113(fn()=>State::advance($s));
 $s=State::playoff($s,0,['draw']);
+$final=State::panels(State::advance($s),fn($id)=>'Name'.$id);
+if (count($final[0]['rows'])!==5 || $final[0]['rows'][2][1]!=='Name3' || $final[1]['rows'][0][1]!=='Y')
+    throw new RuntimeException('playoff boards and champion first');
 if (State::advance($s)['winner']!==2) throw new RuntimeException('armageddon black');
 reject113(fn()=>State::result($s,0,1,'white'));
 echo "PASS team replay and Armageddon draw odds\n";
@@ -82,3 +85,15 @@ if (State::advance($s)['winner']!==1) throw new RuntimeException('unoccupied rep
 if (State::entries(['Ana Ort · #91','','Ben · #55'],false)!==[91,55] ||
     State::entries(['Ana Ort · #91','','Ben · #55'],true)!==[91,0,55]) throw new RuntimeException('picks');
 reject113(fn()=>State::entries(['Unresolved'],false));
+
+$public=file_get_contents(__DIR__.'/../com_matemate/site/src/Service/SiteRenderer.php');
+$admin=file_get_contents(__DIR__.'/../com_matemate/admin/src/Service/BoardPanel.php');
+if (!str_contains($public,'$this->nicknameOnly ? ($this->eventAliases[$pid]') ||
+    !str_contains($admin,"Rights::allows(\$user,'B02') && Rights::allows(\$user,'B03')"))
+    throw new RuntimeException('team privacy');
+
+$s=State::start(['boards'=>2,'seats'=>'fixed']);
+$s=State::draw(State::roster(State::roster($s,1,'X',[1,2]),2,'Y',[3,4]));
+$rows=State::panels($s,strval(...))[0]['rows'];
+if ($rows[0][0] !== '1 / '.$s['rounds'][0][0]['a'].'.1' || $rows[0][4] !== '♔' || $rows[1][4] !== '♚')
+    throw new RuntimeException('fixed host row and near side');

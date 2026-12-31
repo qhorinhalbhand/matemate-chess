@@ -335,8 +335,8 @@ class SiteRenderer
             $state=json_decode($t->rotation_config,true,64,JSON_THROW_ON_ERROR);
             $html='<h2>'.S::h($t->title).'</h2>'.$paper;
             $participantsById=$this->participantIndex;
-            $safeName=static fn($pid)=>isset($participantsById[$pid])
-                ?(PublicIdentity::restrictedLabel($participantsById[$pid])??trim($participantsById[$pid]->snapshot_first.' '.$participantsById[$pid]->snapshot_last)):'–';
+            $safeName=fn($pid)=>isset($participantsById[$pid])
+                ?(PublicIdentity::restrictedLabel($participantsById[$pid])??($this->nicknameOnly ? ($this->eventAliases[$pid]??'–') : trim($participantsById[$pid]->snapshot_first.' '.$participantsById[$pid]->snapshot_last))):'–';
             foreach (\MateMate\Component\MateMate\Administrator\Shared\TeamState::panels($state,$safeName,true) as $panel) {
                 $html.='<div class="matemate-table-wrap"><table class="matemate-table"><caption>'.S::h($panel['title']).'</caption><thead><tr>';
                 foreach ($panel['head'] as $label) $html.='<th>'.S::h($label).'</th>';

@@ -286,6 +286,8 @@ final class TemplateDesk
         $keys=[];
         $formats=[];
         foreach (array_keys(S::formats()) as $format) {
+            // Team boards have a separate editor and criterion order.
+            if ($format==='team_boards') continue;
             $formats[$format]=Ranking::available((object)['format'=>$format]);
             $keys=array_merge($keys,$formats[$format]);
         }

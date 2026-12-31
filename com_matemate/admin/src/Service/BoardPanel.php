@@ -60,7 +60,7 @@ final class BoardPanel
             .self::select('pattern',$de?'Farben':'Colours',['alternating'=>'WBWB','reverse'=>'BWBW','blocks'=>'WWBB…','half'=>$de?'Hälften':'Halves','same'=>'WWWW','custom'=>$de?'Eigene':'Custom'])
             .'<label><input type="checkbox" name="reverse" value="1"> '.($de?'Farben umkehren':'Reverse colours').'</label>'
             .self::input('custom',$de?'Eigene Farben (W/B)':'Custom colours (W/B)')
-            .self::select('seats',$de?'Sitzordnung':'Seats',['team'=>'Team','white'=>$de?'Weiß':'White','alternating'=>$de?'Wechselnd':'Alternating','mirror'=>$de?'Gespiegelt':'Mirrored'])
+            .self::select('seats',$de?'Sitzordnung':'Seats',['team'=>'Team','fixed'=>$de?'Feste Heimreihe':'Fixed home row','white'=>$de?'Weiß':'White','alternating'=>$de?'Wechselnd':'Alternating','mirror'=>$de?'Gespiegelt':'Mirrored'])
             .'<h3 class="mt-3">'.($de?'Tischfolge und Brettnummern':'Table order and board numbers').'</h3><output class="d-flex flex-wrap gap-2 mb-3"></output>'
             .self::input('win',$de?'Sieg':'Win','2','number').self::input('draw',$de?'Remis':'Draw','1','number').self::input('loss',$de?'Niederlage':'Loss','0','number')
             .self::select('chain',$de?'K.-o. bei Gleichstand':'Knockout ties',[
@@ -96,7 +96,7 @@ final class BoardPanel
                 ??trim($player->snapshot_first.' '.$player->snapshot_last));
         }
         $options=[];
-        if ($roster) {
+        if ($roster && Rights::allows($user,'B02') && Rights::allows($user,'B03')) {
             $html.='<datalist id="mm-members">';
             $sql='SELECT id,first_name,last_name FROM #__matemate_players WHERE active=1 ORDER BY last_name,first_name,id';
             foreach (S::db()->setQuery($sql)->loadObjectList() as $p) {
@@ -171,7 +171,8 @@ final class BoardPanel
                         unset($labels['draw'],$labels['double_forfeit']);
                         $pair=static fn($side)=>implode(' + ',array_map(static fn($id)=>$names[$id]??'–',$m['players'][$side]));
                         $html.='<div class="d-flex align-items-center gap-2 flex-wrap border-bottom p-1">'.$pair(0).' – '.$pair(1).' · '.$labels[$value??''];
-                    } else $html.='<div class="d-flex align-items-center gap-2 flex-wrap border-bottom p-1"><strong>#'.$board['board'].'</strong> · '.($de?'Platz ':'Seat ').$board['seat']
+                    } else $html.='<div class="d-flex align-items-center gap-2 flex-wrap border-bottom p-1"><strong>#'.$board['board'].'</strong> · '.($de?'Platz ':'Seat ').($cfg['seats']==='fixed'?$m['a'].'.':'').$board['seat']
+                        .' ↓ '.($board['firstWhite']===$board['firstNear']?'♔':'♚').' · '
                         .' ♔ '.($names[$m['players'][$a][$j]]??'–').' – ♚ '.($names[$m['players'][1-$a][$j]]??'–').' <b>'.$labels[$value??''].'</b>';
                     if ($edit && $current && empty($m['playoffs']) && Rights::allows($user,$value===null?'E08':'E09',$scope)) {
                         $html.=$begin.'<input type="hidden" name="board_revision" value="'.TeamState::revision($s,$i,$j).'">'

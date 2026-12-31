@@ -22,7 +22,11 @@ Im Einzelturnier nach Namen oder Brett suchen und den Filter für offene Partien
 
 In der Administration unter Turniere den Eintrag Mannschaftsturnier wählen. Für einen Mannschaftsblitz 5+0, vier Bretter, relative Aufstellung und 2/1/0 eintragen. Die Kürzel mp,bp,bh_mp,sb_mp sortieren nach Mannschaftspunkten, Brettpunkten, Buchholz und Sonneborn-Berger. Mit berlin wird das erste Brett bei vier Brettern vierfach und das letzte einfach gewertet.
 
-Die Spieler-IDs in Brettreihenfolge mit Komma trennen oder einen zugelassenen Saisonkader kopieren. Für eine Lücke in der Aufstellung 0 verwenden. Der Stand einer Begegnung folgt der Mannschaftsreihenfolge. Das einzelne Ergebnis wird aus Weißsicht eingegeben. Erst nach allen Brettern zur nächsten Runde wechseln. Bei einem bereits gewerteten Brett vor einer Besetzungskorrektur das Ergebnis mit Korrekturberechtigung zurücknehmen.
+Spieler in Brettreihenfolge über die Namensvorschläge auswählen oder einen freigegebenen Saisonkader kopieren. Ohne Zugriff auf das Verzeichnis je Feld eine Spieler-ID eingeben. Eine Lücke in der Aufstellung leer lassen. Der Stand einer Begegnung folgt der Mannschaftsreihenfolge. Das einzelne Ergebnis wird aus Weißsicht eingegeben. Erst nach allen Brettern zur nächsten Runde wechseln. Bei einem bereits gewerteten Brett vor einer Besetzungskorrektur das Ergebnis mit Korrekturberechtigung zurücknehmen.
+
+Bei fester Heimreihe bezeichnet 3.2 den zweiten Platz an der Tischreihe von Mannschaft 3. Die jeweils erstgenannte Mannschaft empfängt dort den Gegner. Der Pfeil nach unten zeigt die Farbe auf der nahen Tischseite.
+
+Bei Gleichstand im K.-o. die konfigurierte Reihenfolge beachten. Die Wiederholung vertauscht die Farben. Beim Armageddon an Brett eins genügt Schwarz ein Remis. Die manuelle Entscheidung erfordert eine Begründung.
 
 Bei Gruppen mit anschließender Finalgruppe oder K.-o. Gruppenanzahl und Anzahl der Qualifikanten je Gruppe vorab festlegen. Bei punktgleichen Teams an der Qualifikationsgrenze die verlangten Team-IDs in entschiedener Reihenfolge eingeben. Feste Tandempaare verwenden genau zwei Spieler und eine gemeinsame Ergebnismeldung. Der neue Gruppenmodus ist ungewertet. Für das Doppelrundenturnier mit bisheriger Tandemwertung steht die entsprechende Auswahl im Tandemeditor bereit.
 
