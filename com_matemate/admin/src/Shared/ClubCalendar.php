@@ -391,7 +391,7 @@ final class ClubCalendar
         return $out;
     }
 
-    public static function fixtureCategories(int $teamCategory): array
+    public static function fixtureCategories(int $teamCategory,int $audience=0): array
     {
         $map=[];
         foreach (S::db()->setQuery('SELECT id,section,title,payload FROM '.self::CATS.' ORDER BY id')->loadAssocList() as $row) {
@@ -402,8 +402,9 @@ final class ClubCalendar
         $team=array_search($teamCategory,$map['team']??[],true);
         if ($team!==false) {
             $ids[]=$teamCategory;
-            if (preg_match('/^u(8|10|12|14|16|18|20)$/iD',$team)) $ids[]=$map['audience']['youth']??0;
+            if (!$audience && preg_match('/^u(8|10|12|14|16|18|20)$/iD',$team)) $ids[]=$map['audience']['youth']??0;
         }
+        if ($audience && in_array($audience,$map['audience']??[],true)) $ids[]=$audience;
         return array_values(array_filter($ids));
     }
 
@@ -431,7 +432,7 @@ final class ClubCalendar
             'recurring'=>false,'season'=>$data['season'],'snapshot'=>$data['snapshot'],'location'=>$data['location'],
             'room'=>$data['room'],'description'=>$data['description'],'color'=>self::customColour($data['color']),
             'unknownTime'=>$part['time']==='','unknownEnd'=>$part['until']==='',
-            'short_title'=>$old['short_title']??'','categories'=>$categories]+array_fill_keys(self::META,'');
+            'short_title'=>$data['short_title']??$old['short_title']??'','categories'=>$categories]+array_fill_keys(self::META,'');
         $title=self::clean($data['title'],400);
         if (mb_strlen($title)>190) {
             $e['parts'][0]['label']=mb_substr($title,190);
@@ -570,18 +571,7 @@ final class ClubCalendar
         }
         $old=self::rows()[$id]??[];
         self::check(!$id || ($old && self::editable($old) && (int)$old['revision']===$post->getInt('revision')),'stale');
-        if (str_starts_with($old['source_key']??'','match:')) {
-            // The match controls its own projection. Only its local display label is editable here.
-            self::check($task==='calendar_short' && self::can('H15',$old)
-                && ($old['visibility']==='draft' || self::can('H06',$old)));
-            if (isset($data['color'])) $old['color']=self::customColour($data['color']);
-            $old['short_title']=self::clean($data['short_title']??'');
-            $row=(object)['id'=>$id,'title'=>$old['title'],'source_key'=>$old['source_key'],'revision'=>(int)$old['revision']+1];
-            unset($old['uuid'],$old['title'],$old['source_key'],$old['revision'],$old['id']);
-            $row->payload=json_encode($old,JSON_THROW_ON_ERROR);
-            $db->updateObject(self::TABLE,$row,'id',true);
-            return;
-        }
+        self::check(!str_starts_with($old['source_key']??'','match:'));
         if ($task==='calendar_delete') {
             self::check($id && self::can('H10',$old) && ($old['visibility']==='draft' || self::can('H07',$old)));
             $db->setQuery('DELETE FROM #__matemate_calendar WHERE id='.$id)->execute();

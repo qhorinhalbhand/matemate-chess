@@ -260,6 +260,13 @@ trait SquadWorkspace
             if (!$manager) $this->refreshGrants($e);
         }
         $this->check(!$e['captain'] || $e['captain']!==$e['deputy']);
+        if (isset($in['audience'])) {
+            $e['audience']=$this->number($in,'audience');
+            if ($e['audience']!==($old['audience']??0)) {
+                $this->demand('O34',$e);
+                $this->check(!$e['audience'] || isset(ClubCalendar::categoryLabels(false,'audience')[$e['audience']]));
+            }
+        }
         if ($e['visibility']!==($old['visibility']??'none')) $this->demand('O34',$e);
         return $e;
     }
@@ -358,6 +365,18 @@ trait SquadWorkspace
             $this->check(in_array($m['state'],['planned','confirmed','postponed','cancelled'],true));
             $m['visibility']=$this->value($row,'visibility',12,$old['visibility']??'');
             if ($m['visibility']!==($old['visibility']??'')) $this->demand('O34',$e);
+            if (isset($row['short_title']) && $this->can('O34',$e)) {
+                $m['short_title']=$this->value($row,'short_title',190);
+            }
+            foreach (['category'=>'team','audience'=>'audience'] as $key=>$section) {
+                if (!isset($row[$key])) continue;
+                $choice=$this->number($row,$key);
+                if ($choice!==($old[$key]??0)) {
+                    $this->demand('O34',$e);
+                    $this->check(!$choice || isset(ClubCalendar::categoryLabels(false,$section)[$choice]));
+                    $m[$key]=$choice;
+                }
+            }
             $this->checkFields($m,true);
             $m['durationMode']=$this->value($row,'durationMode',6,isset($row['duration'])?'manual':($old['durationMode']??'auto'));
             $this->check(in_array($m['durationMode'],['auto','manual'],true));
@@ -420,9 +439,11 @@ trait SquadWorkspace
         }
         $info=implode(' · ',array_filter([$e['competition'],$m['round']!==''?$this->t('Runde ','Round ').$m['round']:'',
             $m['away']?$this->t('Auswärtsspiel','Away'):$this->t('Heimspiel','Home')]));
-        $categories=$this->fixtureCategories[$e['category']]??=ClubCalendar::fixtureCategories($e['category']);
+        $category=($m['category']??0)?:$e['category'];
+        $audience=($m['audience']??0)?:($e['audience']??0);
+        $categories=$this->fixtureCategories[$category.':'.$audience]??=ClubCalendar::fixtureCategories($category,$audience);
         $calendar=ClubCalendar::projectFixture($m['id'],$m['calendar'],$categories,[
-            'title'=>TeamOrder::title($e,$m),'description'=>trim($info."\n".$m['public']),
+            'title'=>TeamOrder::title($e,$m),'short_title'=>$m['short_title']??null,'description'=>trim($info."\n".$m['public']),
             'visibility'=>$visibility==='none'?'draft':$visibility,'season'=>$this->get('season',$e['season'])['title'],
             'links'=>[...array_values($e['links']),...array_values($m['links'])],
             'location'=>$m['place'],'room'=>$m['room'],'snapshot'=>$m['snapshot'],'youth'=>(bool)$e['youth'],

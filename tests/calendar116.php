@@ -62,7 +62,13 @@ $f->data=['calendar_id'=>$matchId,'revision'=>1,'cc'=>['complete'=>1,'short_titl
 Rights::$denied=['H06'];
 try { ClubCalendar::manage('calendar_short',$input); throw new \Exception('Missing publish right'); } catch (\DomainException) {}
 Rights::$denied=[];
-ClubCalendar::manage('calendar_short',$input);
+try { ClubCalendar::manage('calendar_short',$input); throw new \Exception('Competing fixture editor'); } catch (\DomainException) {}
+// Simulate the short title already present on a 1.1.0 calendar record.
+$row=$f->events[$matchId];
+$payload=json_decode($row['payload'],true);
+$payload['short_title']='PSV I';
+$f->events[$matchId]['payload']=json_encode($payload);
+
 ClubCalendar::syncMatch(23,$matchId,4,['title'=>'New name']+$match);
 checkResult($list(true,$matchId)[0]['short']==='PSV I' && $list(true,$matchId)[0]['title']==='New name');
 echo "Calendar RC6 OK\n";

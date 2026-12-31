@@ -82,6 +82,21 @@ final class Squads
         return (int)$o->id;
     }
 
+    public static function fixtureEditors(): array
+    {
+        if (!Rights::teamAccess(Factory::getApplication()->getIdentity())) return [];
+        $workspace=new self();
+        $entries=$workspace->clubEntries();
+        $links=[];
+        foreach ($workspace->rows['fixture']??[] as $fixture) {
+            $entry=$entries[$fixture['entry']]??null;
+            if ($entry && empty($entry['archived']) && $workspace->can('O33',$entry)) {
+                $links['match:'.$fixture['id']]=$workspace->url($entry['id'],'fixtures');
+            }
+        }
+        return $links;
+    }
+
     public static function submit(): void
     {
         $app=Factory::getApplication();
