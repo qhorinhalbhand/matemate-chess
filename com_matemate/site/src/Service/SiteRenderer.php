@@ -295,6 +295,7 @@ class SiteRenderer
 
     private function announcement(int $id,bool $icon=false): string
     {
+        if (class_exists(EventDocument::class) && !empty(Rights::youth()['private']) && Rights::youthEvent($id)) return '';
         return class_exists(EventDocument::class)?EventDocument::link('tournament',$id,
             $this->url('tournament','&id='.$id.'&format=raw&pdf=1'),$icon):'';
     }

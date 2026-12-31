@@ -91,7 +91,7 @@ final class EventDocument
     }
 
     /** Caller holds the owner write lock and has validated the action's token and ACL. */
-    public static function save(string $kind,int $id,object $post): void
+    public static function save(string $kind,int $id,object $post,bool $allowed=true): void
     {
         $revision=$post->get('pdf_revision',null,'raw');
         if ($revision===null) return;
@@ -100,6 +100,7 @@ final class EventDocument
         $old=$db->setQuery('SELECT id,token,url,label,bytes FROM '.self::TABLE.' WHERE '.$where.' FOR UPDATE')->loadObject();
         self::check(is_string($revision) && hash_equals($old->token??'',$revision));
         if ($post->getInt('pdf_remove')) {
+            self::check($allowed);
             $db->setQuery('DELETE FROM '.self::TABLE.' WHERE '.$where)->execute();
             self::$metadata=null;
             return;
@@ -111,6 +112,7 @@ final class EventDocument
         $upload=($file['error']??UPLOAD_ERR_NO_FILE)!==UPLOAD_ERR_NO_FILE;
         if (!$old && !$upload && $url==='') return;
         if (!$upload && $old && $old->url===$url && $old->label===$label) return;
+        self::check($allowed);
         $row=(object)['label'=>$label,'url'=>$url,'token'=>bin2hex(random_bytes(16))];
         if ($upload) {
             self::check($url==='' && $file['error']===UPLOAD_ERR_OK && is_uploaded_file($file['tmp_name'])

@@ -678,8 +678,7 @@ final class ClubCalendar
             $db->updateObject(self::TABLE,$row,'id',true);
         } else $db->insertObject(self::TABLE,$row,'id');
         if (!$source && class_exists(EventDocument::class)) {
-            if (!empty($old['recurring']) && $post->get('pdf_revision',null,'raw')!==null) self::check(self::can('H13',$e));
-            EventDocument::save('calendar',(int)$row->id,$post);
+            EventDocument::save('calendar',(int)$row->id,$post,empty($old['recurring']) || self::can('H13',$old));
         }
     }
 }

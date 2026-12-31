@@ -28,11 +28,11 @@ final class DataPanel
         return false;
     }
 
-    private static function upload(object $input): string
+    private static function upload(object $input,int $limit=ArchiveZip::LIMIT): string
     {
         $file = $input->files->get('archive');
         ArchiveZip::check(is_array($file) && $file['error']===UPLOAD_ERR_OK && is_uploaded_file($file['tmp_name'])
-            && filesize($file['tmp_name'])<=ArchiveZip::LIMIT);
+            && filesize($file['tmp_name'])<=$limit);
         return file_get_contents($file['tmp_name']);
     }
 
@@ -76,7 +76,7 @@ final class DataPanel
                 break;
             case 'upload':
                 ArchiveZip::check(count(array_filter(Archive::history($db),static fn($item)=>$item['component_version']===\MateMate\Component\MateMate\Administrator\Shared\ReleaseInfo::VERSION))<(int)Archive::policy($db)['keep']);
-                Archive::store($db,self::upload($input));
+                Archive::store($db,self::upload($input,ArchiveZip::SNAPSHOT_LIMIT));
                 break;
             case 'delete':
                 Archive::remove($db,$id);
