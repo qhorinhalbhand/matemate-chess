@@ -38,3 +38,7 @@ foreach (['ko','rr'] as $system) {
     $s=State::advance($s);
     if ($system==='rr' ? $s['winners']!==[1,2] : $s['winner']!==2) throw new RuntimeException('tie');
 }
+
+$source=[21=>['order'=>2,'role'=>'regular'],14=>['order'=>1],19=>['role'=>'reserve','order'=>1]];
+$ids=State::copyIds($source);
+if ($ids!==[14,21,19] || array_keys($source)!==[21,14,19]) throw new RuntimeException('copy');

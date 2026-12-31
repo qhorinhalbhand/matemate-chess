@@ -3,7 +3,7 @@ declare(strict_types=1);
 namespace MateMate\Component\MateMate\Administrator\Service;
 \defined('_JEXEC') or die;
 
-use MateMate\Component\MateMate\Administrator\Shared\{MateMateService as S,TeamState,TeamBoards,Ranking,Rights};
+use MateMate\Component\MateMate\Administrator\Shared\{MateMateService as S,TeamState,TeamBoards,Ranking,Rights,Squads};
 
 final class BoardPanel
 {
@@ -52,8 +52,13 @@ final class BoardPanel
         if (!$s['rounds']) $teams[count($teams)+1]=['name'=>'','ids'=>[]];
         if ($roster) {
             $html.='<details'.(!$s['rounds']?' open':'').'><summary>'.($de?'Kader bearbeiten':'Edit rosters').'</summary>';
+            $copies=[];
+            if (!$s['rounds'] && Rights::teamAccess($user)) {
+                foreach ((new Squads())->boardCopies() as $key=>$source) $copies[$key]=$source['label'];
+            }
             foreach ($teams as $id=>$row) {
                 $html.=$form.'<input type="hidden" name="team_id" value="'.(int)$id.'">'.self::input('team_name','Team',$row['name'])
+                    .(!$row['ids'] && $copies?self::select('copy_entry',$de?'Vereinskader kopieren':'Copy club roster',[''=>'–']+$copies):'')
                     .self::input('players',$de?'Spieler-IDs in Brettfolge':'Player IDs in board order',implode(',',$row['ids'])).$save('team',$de?'Speichern':'Save');
             }
             $html.='</details>';

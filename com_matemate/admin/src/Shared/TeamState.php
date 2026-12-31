@@ -32,6 +32,13 @@ final class TeamState
         return ['cfg'=>$cfg,'teams'=>[],'rounds'=>[],'winner'=>null];
     }
 
+    public static function copyIds(array $roster): array
+    {
+        $key=static fn(array $p)=>[($p['role']??'')==='reserve',(int)($p['order']??0)];
+        uasort($roster,static fn($a,$b)=>$key($a)<=>$key($b));
+        return array_map('intval',array_keys($roster));
+    }
+
     public static function roster(array $s,int $id,string $name,array $ids): array
     {
         $name=trim(strip_tags($name));

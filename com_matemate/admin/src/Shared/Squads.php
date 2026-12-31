@@ -36,6 +36,20 @@ final class Squads
         $this->stamp=hash('sha256',serialize($raw));
     }
 
+    /** Return a detached sporting projection, without contact details or availability. */
+    public function boardCopies(): array
+    {
+        $out=[];
+        foreach ($this->rows['entry']??[] as $id=>$entry) {
+            if (empty($entry['roster']) || !empty($entry['archived']) || !$this->can('O03',$entry)
+                || !$this->can('O04',$entry) || !isset($this->rows['team'][$entry['team']],$this->rows['season'][$entry['season']])) continue;
+            $name=$entry['clubTitle']??($entry['title']?:$this->rows['team'][$entry['team']]['title']);
+            $season=$this->rows['season'][$entry['season']]['title'];
+            $out[$id.'_'.$entry['rev']]=['name'=>$name,'label'=>$name.' · '.$season,'ids'=>TeamState::copyIds($entry['roster'])];
+        }
+        return $out;
+    }
+
     private function t(string $de,string $en): string {return $this->de?$de:$en;}
     private function check(bool $ok,string $why='invalid'): void
     {

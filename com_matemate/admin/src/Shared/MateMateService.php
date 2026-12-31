@@ -737,13 +737,23 @@ final class MateMateService
                 $demand('D10');
                 $demand('B01');
                 $demand($t->status==='planned'?'D02':'D06');
-                $raw=trim($post->getString('players'));
-                if (!preg_match('/^\d+(?:[ ,]+\d+)*$/D',$raw)) throw new \DomainException('COM_MATEMATE_SETUP_INVALID');
-                $players=array_map('intval',preg_split('/[ ,]+/',$raw));
+                $copy=$post->getCmd('copy_entry','');
+                $teamName=$post->getString('team_name');
+                if ($copy!=='') {
+                    if ($op!=='team' || $s['rounds']) throw new \DomainException('COM_MATEMATE_SETUP_INVALID');
+                    $source=(new Squads())->boardCopies()[$copy]??null;
+                    if (!$source) throw new \DomainException('COM_MATEMATE_SETUP_INVALID');
+                    $players=$source['ids'];
+                    if ($teamName==='') $teamName=$source['name'];
+                } else {
+                    $raw=trim($post->getString('players'));
+                    if (!preg_match('/^\d+(?:[ ,]+\d+)*$/D',$raw)) throw new \DomainException('COM_MATEMATE_SETUP_INVALID');
+                    $players=array_map('intval',preg_split('/[ ,]+/',$raw));
+                }
                 foreach (array_filter($players) as $pid) {
                     if (empty(self::player($pid)->active)) throw new \DomainException('COM_MATEMATE_SETUP_INVALID');
                 }
-                $s=$op==='team'?TeamState::roster($s,$post->getInt('team_id'),$post->getString('team_name'),$players)
+                $s=$op==='team'?TeamState::roster($s,$post->getInt('team_id'),$teamName,$players)
                     :TeamState::lineup($s,$index,$post->getInt('side',-1),$players);
             } elseif ($op==='draw') {
                 $demand('E02');
