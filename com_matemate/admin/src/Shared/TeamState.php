@@ -25,6 +25,7 @@ final class TeamState
         self::check(in_array($cfg['system'],['rr','double','swiss','ko','group_ko','group_final'],true)
             && is_int($cfg['rounds']) && $cfg['rounds']>0 && $cfg['rounds']<=255
             && is_array($cfg['chain']) && $cfg['chain'] && !array_diff($cfg['chain'],['berlin','manual','replay','armageddon'])
+            && array_is_list($cfg['chain']) && end($cfg['chain'])==='manual'
             && count(array_unique($cfg['chain']))===count($cfg['chain']));
         if (!empty($cfg['tandem'])) {
             $cfg=array_replace($cfg,['boards'=>1,'lineup'=>'fixed','pattern'=>'same','seats'=>'team',
@@ -165,6 +166,7 @@ final class TeamState
         $r=array_key_last($s['rounds']);
         self::check($s['winner']===null && isset($s['rounds'][$r][$index]['layout'][$board]));
         $m=&$s['rounds'][$r][$index];
+        self::check(empty($m['playoffs']));
         if (!empty($s['cfg']['tandem'])) self::check(in_array($value,[null,'white','black','white_forfeit','black_forfeit'],true));
         $white=$m['layout'][$board]['firstWhite']?0:1;
         if ($value!==null) {
@@ -177,6 +179,50 @@ final class TeamState
         return $s;
     }
 
+    public static function outcome(array $s,array $match): int|string|null
+    {
+        if (!$match['b']) return 0;
+        $score=$match['score'];
+        if ($score['open']) return null;
+        $side=TeamBoards::decision($score,[]);
+        if (is_int($side)) return $side;
+        foreach ($s['cfg']['chain'] as $method) {
+            if ($method==='berlin') {
+                $side=TeamBoards::decision($score,['berlin']);
+                if (is_int($side)) return $side;
+            } elseif ($method==='manual') {
+                return $match['decision']['side']??'manual';
+            } elseif (isset($match['playoffs'][$method])) {
+                $score=$match['playoffs'][$method]['score'];
+                $side=TeamBoards::decision($score,[]);
+                if (is_int($side)) return $side;
+                if ($method==='armageddon' && $match['playoffs'][$method]['results'][0]==='draw') return 1;
+            } else return $method;
+        }
+        return null;
+    }
+
+    public static function playoff(array $s,int $index,array $results): array
+    {
+        $r=array_key_last($s['rounds']);
+        self::check($s['winner']===null && $s['cfg']['system']==='ko' && !empty($s['rounds'][$r][$index]['b']));
+        $m=&$s['rounds'][$r][$index];
+        $method=self::outcome($s,$m);
+        self::check(in_array($method,['replay','armageddon'],true));
+        $layout=$method==='armageddon'?TeamBoards::layout(1,'same','team'):$m['layout'];
+        foreach ($layout as $i=>$board) {
+            if ($method==='replay') $layout[$i]['firstWhite']=!$board['firstWhite'];
+            $w=$layout[$i]['firstWhite']?0:1;
+            $value=$results[$i]??null;
+            self::check(in_array($value,['white','draw','black','white_forfeit','black_forfeit','double_forfeit'],true));
+            if (!$m['players'][$w][$i]) self::check(in_array($value,['black_forfeit','double_forfeit'],true));
+            if (!$m['players'][1-$w][$i]) self::check(in_array($value,['white_forfeit','double_forfeit'],true));
+        }
+        $score=TeamBoards::score($layout,$results,$s['cfg']['points']);
+        $m['playoffs'][$method]=compact('layout','results','score');
+        return $s;
+    }
+
     public static function decide(array $s,int $index,int $side,string $reason): array
     {
         $reason=trim(strip_tags($reason));
@@ -184,8 +230,8 @@ final class TeamState
         self::check($s['winner']===null && $s['cfg']['system']==='ko' && in_array($side,[0,1],true)
             && !empty($s['rounds'][$r][$index]['b']) && $reason!=='' && mb_strlen($reason)<=255);
         $m=&$s['rounds'][$r][$index];
-        $method=TeamBoards::decision($m['score'],$s['cfg']['chain']);
-        self::check(is_string($method) && !isset($m['decision']));
+        $method=self::outcome($s,$m);
+        self::check($method==='manual' && !isset($m['decision']));
         $m['decision']=compact('method','reason','side');
         return $s;
     }
@@ -202,6 +248,9 @@ final class TeamState
                 $title.=' · '.implode(':',$m['score']['bp']);
                 if ($m['score']['open']>0) $title.=' …';
                 elseif (empty($s['cfg']['tandem'])) $title.=' · Berlin '.implode(':',$m['score']['berlin']);
+                foreach ($m['playoffs']??[] as $method=>$play) $title.=' · '.$method.' '.implode(':',$play['score']['bp']);
+                if ($s['cfg']['system']==='ko' && $round>=($s['offset']??0) && is_int($side=self::outcome($s,$m)))
+                    $title.=' · ✓ '.$teams[$m[$side?'b':'a']]['name'];
                 $rows=[];
                 foreach ($m['layout']??[] as $i=>$board) {
                     $w=$board['firstWhite']?0:1;
@@ -236,8 +285,7 @@ final class TeamState
         foreach ($s['rounds'][array_key_last($s['rounds'])] as $match) {
             self::check(!$match['score']['open']);
             if ($cfg['system']!=='ko') continue;
-            $side=$match['b']?TeamBoards::decision($match['score'],$cfg['chain']):0;
-            if (is_string($side) && ($match['decision']['method']??null)===$side) $side=$match['decision']['side'];
+            $side=self::outcome($s,$match);
             self::check(is_int($side));
             $qualified[]=$match[$side?'b':'a'];
         }

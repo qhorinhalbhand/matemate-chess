@@ -39,6 +39,13 @@ final class BoardPanel
             .self::select('seats',$de?'Sitzordnung':'Seats',['team'=>'Team','white'=>$de?'Weiß':'White','alternating'=>$de?'Wechselnd':'Alternating','mirror'=>$de?'Gespiegelt':'Mirrored'])
             .'<h3 class="mt-3">'.($de?'Tischfolge und Brettnummern':'Table order and board numbers').'</h3><output class="d-flex flex-wrap gap-2 mb-3"></output>'
             .self::input('win',$de?'Sieg':'Win','2','number').self::input('draw',$de?'Remis':'Draw','1','number').self::input('loss',$de?'Niederlage':'Loss','0','number')
+            .self::select('chain',$de?'K.-o. bei Gleichstand':'Knockout ties',[
+                'berlin,manual'=>'Berlin → '.($de?'manuell':'manual'),
+                'berlin,replay,manual'=>'Berlin → '.($de?'Stichkampf → manuell':'replay → manual'),
+                'replay,berlin,manual'=>($de?'Stichkampf':'Replay').' → Berlin → '.($de?'manuell':'manual'),
+                'berlin,armageddon,manual'=>'Berlin → Armageddon',
+                'berlin,replay,armageddon,manual'=>'Berlin → '.($de?'Stichkampf':'replay').' → Armageddon',
+                'manual'=>$de?'Manuell':'Manual'])
             .self::input('criteria',$de?'Wertungen':'Ranking','mp,bp,bh_mp,sb_mp').'<small>'.implode(', ',Ranking::TEAM).'</small></div>'
             .'<button class="btn btn-primary">'.($de?'Anlegen':'Create').'</button></form>';
     }
@@ -100,10 +107,23 @@ final class BoardPanel
                 $html.='<h4>'.S::h($teams[$m['a']]['name']).' – '.S::h($teams[$m['b']]['name']??($de?'spielfrei':'bye')).' · '.implode(' : ',$m['score']['bp']).($tandem?'':' · Berlin '.implode(' : ',$m['score']['berlin'])).'</h4>';
                 if (!$m['b']) continue;
                 $begin=$form.'<input type="hidden" name="match_index" value="'.$i.'">';
+                $outcome=$cfg['system']==='ko' && $r>=($s['offset']??0)?TeamState::outcome($s,$m):null;
+                foreach ($m['playoffs']??[] as $mode=>$play) $html.='<p>'.S::h($mode).' · '.implode(':',$play['score']['bp']).'</p>';
+                if ($edit && $current && in_array($outcome,['armageddon','replay'],true) && Rights::allows($user,'E17',$scope)) {
+                    $arm=$outcome==='armageddon';
+                    $html.=$begin.'<b>'.($arm?($de?'Armageddon · Remis für Schwarz':'Armageddon · Black wins draws'):($de?'Stichkampf · Farbwechsel':'Replay · colours reversed')).'</b>';
+                    foreach ($m['layout'] as $k=>$position) {
+                        $w=$arm || !$position['firstWhite']?0:1;
+                        $pair=($names[$m['players'][$w][$k]]??'–').' – '.($names[$m['players'][1-$w][$k]]??'–');
+                        $html.=self::select('playoff[]',$pair,[''=>'–','white'=>'1:0','draw'=>'½:½','black'=>'0:1','white_forfeit'=>'+:−','black_forfeit'=>'−:+','double_forfeit'=>'−:−']);
+                        if ($arm) break;
+                    }
+                    $html.=$save('playoff',$de?'Stichkampf speichern':'Save playoff');
+                }
                 if (isset($m['decision'])) {
                     $html.='<p>'.S::h($teams[$m[$m['decision']['side']?'b':'a']]['name']).' · '.S::h($m['decision']['reason']).'</p>';
                 } elseif ($edit && $current && $cfg['system']==='ko' && Rights::allows($user,'E17',$scope)
-                    && Rights::allows($user,'E20',$scope) && TeamBoards::decision($m['score'],$cfg['chain'])==='manual') {
+                    && Rights::allows($user,'E20',$scope) && $outcome==='manual') {
                     $html.=$begin.self::select('side',$de?'Sieger':'Winner',[$teams[$m['a']]['name'],$teams[$m['b']]['name']])
                         .self::input('reason',$de?'Begründung':'Reason').$save('decide',$de?'Entscheidung festhalten':'Record decision');
                 }
@@ -119,7 +139,7 @@ final class BoardPanel
                         $html.='<div class="d-flex align-items-center gap-2 flex-wrap border-bottom p-1">'.$pair(0).' – '.$pair(1).' · '.$labels[$value??''];
                     } else $html.='<div class="d-flex align-items-center gap-2 flex-wrap border-bottom p-1"><strong>#'.$board['board'].'</strong> · '.($de?'Platz ':'Seat ').$board['seat']
                         .' ♔ '.($names[$m['players'][$a][$j]]??'–').' – ♚ '.($names[$m['players'][1-$a][$j]]??'–').' <b>'.$labels[$value??''].'</b>';
-                    if ($edit && $current && Rights::allows($user,$value===null?'E08':'E09',$scope)) {
+                    if ($edit && $current && empty($m['playoffs']) && Rights::allows($user,$value===null?'E08':'E09',$scope)) {
                         $html.=$begin.'<input type="hidden" name="board_revision" value="'.TeamState::revision($s,$i,$j).'">'
                             .'<input type="hidden" name="board"  value="'.$j.'">'.self::select('result',$de?'Ergebnis':'Result',[$value??''=>$labels[$value??'']]+$labels).$save('result',$de?'Speichern':'Save');
                     }

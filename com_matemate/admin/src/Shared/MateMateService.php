@@ -719,7 +719,7 @@ final class MateMateService
                 $demand('C02');
                 $demand('C11');
                 $system=$post->getCmd('system');
-                $s=TeamState::start(['system'=>$system,'tandem'=>(bool)$post->getInt('fixed_tandem'),'boards'=>$post->getInt('boards'),'groups'=>$post->getInt('groups'),'quota'=>$post->getInt('quota'),
+                $s=TeamState::start(['system'=>$system,'tandem'=>(bool)$post->getInt('fixed_tandem'),'chain'=>explode(',',$post->getString('chain','berlin,manual')),'boards'=>$post->getInt('boards'),'groups'=>$post->getInt('groups'),'quota'=>$post->getInt('quota'),
                     'rounds'=>$post->getInt('rounds'),'pattern'=>$post->getCmd('pattern'),
                     'seats'=>$post->getCmd('seats'),'reverse'=>(bool)$post->getInt('reverse'),'custom'=>strtoupper($post->getCmd('custom')),
                     'lineup'=>$post->getCmd('lineup'),'order'=>explode(',',$post->getString('criteria')),
@@ -785,6 +785,12 @@ final class MateMateService
                     }
                 }
                 $s=$s['rounds']?TeamState::advance($s,$decisions):TeamState::draw($s);
+            } elseif ($op==='playoff') {
+                $demand('E17');
+                $demand('E08');
+                $results=$post->get('playoff',[],'array');
+                foreach ($results as $item) if (is_string($item) && str_contains($item,'forfeit')) $demand('E10');
+                $s=TeamState::playoff($s,$index,$results);
             } elseif ($op==='decide') {
                 $demand('E17');
                 $demand('E20');

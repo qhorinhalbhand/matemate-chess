@@ -61,3 +61,20 @@ $s=State::start(['boards'=>3,'pattern'=>'blocks','reverse'=>true,'seats'=>'mirro
 $s=State::draw(State::roster(State::roster($s,1,'X',[1,2]),2,'Y',[3,4]));
 $rows=State::panels($s,fn($id)=>'Name'.$id)[0]['rows'];
 if ($rows[0][0]!=='1 / 3' || $rows[0][1]!=='Name3') throw new RuntimeException('mirrored seats');
+
+$s=State::start(['boards'=>2,'system'=>'ko','chain'=>['berlin','replay','armageddon','manual']]);
+$s=State::draw(State::roster(State::roster($s,1,'X',[1,2]),2,'Y',[3,4]));
+$s=State::result(State::result($s,0,0,'draw'),0,1,'draw');
+reject113(fn()=>State::decide($s,0,0,'Override'));
+$s=State::playoff($s,0,['draw','draw']);
+reject113(fn()=>State::advance($s));
+$s=State::playoff($s,0,['draw']);
+if (State::advance($s)['winner']!==2) throw new RuntimeException('armageddon black');
+reject113(fn()=>State::result($s,0,1,'white'));
+echo "PASS team replay and Armageddon draw odds\n";
+
+$s=State::start(['boards'=>2,'system'=>'ko','chain'=>['replay','manual']]);
+$s=State::draw(State::roster(State::roster($s,1,'X',[1]),2,'Y',[3]));
+$s=State::result(State::result($s,0,0,'draw'),0,1,'double_forfeit');
+$s=State::playoff($s,0,['black','double_forfeit']);
+if (State::advance($s)['winner']!==1) throw new RuntimeException('unoccupied replay');

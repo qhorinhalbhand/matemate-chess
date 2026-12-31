@@ -1,3 +1,4 @@
+(() => {
 function initializeMateMateEditor(scope) {
 const lifecycle = new AbortController();
 // The organizer's own entry is retained when the discipline changes.
@@ -550,3 +551,5 @@ for (const form of document.querySelectorAll('form[data-seat-preview]')) {
     form.addEventListener('input',renderSeats);
     renderSeats();
 }
+
+})();
