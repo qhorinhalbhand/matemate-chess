@@ -52,7 +52,7 @@ final class TeamState
             self::check(preg_match('/(?:^| · #)([1-9][0-9]*)$/D',trim($value),$matches)===1);
             $ids[]=(int)$matches[1];
         }
-        self::check($ids!==[]);
+        self::check($ids!==[] || !$keepGaps);
         return $ids;
     }
 
@@ -72,9 +72,20 @@ final class TeamState
             && array_is_list($ids) && count(array_unique($ids))===count($ids));
         foreach ($ids as $pid) self::check(is_int($pid) && $pid>0);
         foreach ($s['teams'] as $other=>$team) {
-            if ($other!==$id) self::check(!array_intersect($team['ids'],$ids) && $name!==$team['name']);
+            if ($other!==$id) self::check(!array_intersect($team['ids'],$ids) && mb_strtolower($name)!==mb_strtolower($team['name']));
         }
         $s['teams'][$id]=compact('name','ids');
+        return $s;
+    }
+
+    public static function formation(array $s,array $pool,array $groups): array
+    {
+        self::check(!$s['teams'] && !$s['rounds'] && array_is_list($groups)
+            && count($groups)>=2 && count($groups)<=count($pool));
+        foreach ($groups as $i=>$group) {
+            self::check(is_array($group) && $group && !array_diff($group,$pool));
+            $s=self::roster($s,$i+1,'Team '.($i+1),$group);
+        }
         return $s;
     }
 
@@ -90,6 +101,7 @@ final class TeamState
     public static function draw(array $s): array
     {
         self::check(!$s['rounds'] && $s['winner']===null);
+        foreach ($s['teams'] as $team) self::check((bool)$team['ids']);
         $n=count($s['teams']);
         self::check($s['cfg']['system']!=='swiss' || $s['cfg']['rounds']<=$n-1+$n%2);
         if (str_starts_with($s['cfg']['system'],'group_')) {
@@ -107,7 +119,21 @@ final class TeamState
         $tables=[];
         foreach ($s['pools']??[$s['finalists']??array_keys($s['teams'])] as $ids) {
             $games=array_filter($history,static fn($m)=>in_array($m[0],$ids,true));
-            $tables[]=TeamBoards::table($ids,$games,$cfg['order'],$cfg['system']==='double'?2:1);
+            $table=TeamBoards::table($ids,$games,$cfg['order'],$cfg['system']==='double'?2:1);
+            if ($cfg['system']==='ko') {
+                $rank=[];
+                foreach (array_slice($s['rounds'],$s['offset']??0) as $matches) {
+                    $place=count($matches)+1;
+                    foreach ($matches as $match) {
+                        if (!$match['b']) continue;
+                        $side=self::outcome($s,$match);
+                        if (is_int($side)) $rank[$match[$side?'a':'b']]=$place;
+                    }
+                }
+                foreach ($table as $team) $team->rank=$rank[$team->team_id]??1;
+                usort($table,static fn($a,$b)=>$a->rank<=>$b->rank);
+            }
+            $tables[]=$table;
         }
         return $tables;
     }
@@ -291,19 +317,6 @@ final class TeamState
         $cfg=$s['cfg'];
         foreach (self::tables($s) as $group=>$table) {
             $rows=[];
-            if ($cfg['system']==='ko') {
-                $rank=[];
-                foreach (array_slice($s['rounds'],$s['offset']??0) as $matches) {
-                    $place=count($matches)+1;
-                    foreach ($matches as $match) {
-                        if (!$match['b']) continue;
-                        $side=self::outcome($s,$match);
-                        if (is_int($side)) $rank[$match[$side?'a':'b']]=$place;
-                    }
-                }
-                foreach ($table as $team) $team->rank=$rank[$team->team_id]??1;
-                usort($table,static fn($a,$b)=>$a->rank<=>$b->rank);
-            }
             foreach ($table as $team) {
                 $row=[$team->rank,$teams[$team->team_id]['name']];
                 foreach ($cfg['order'] as $key) $row[]=$team->$key??'–';

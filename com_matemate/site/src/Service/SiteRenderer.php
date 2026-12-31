@@ -271,7 +271,7 @@ class SiteRenderer
         $html .= '<div class="matemate-table-wrap"><table class="table matemate-table"><thead><tr>';
         $criteria = explode(',',$series->ranking_order??'total');
         foreach (['RANK', 'PLAYER', 'PLACEMENT', 'BONUS'] as $label) {
-            $html .= '<th scope="col">'.$text($label).'</th>';
+            $html .= '<th scope="col">'.($label==='PLAYER' && !empty($results['team_unit'])?'Team':$text($label)).'</th>';
         }
         foreach ($criteria as $key) $html .= '<th scope="col">'.S::h(Text::_('COM_MATEMATE_RANK_'.strtoupper($key))).'</th>';
         $html .= '<th scope="col">'.$text('BREAKDOWN').'</th></tr></thead><tbody>';
@@ -330,13 +330,26 @@ class SiteRenderer
                 'com_matemate.print','com_matemate/print.js',['version'=>'auto'],['defer'=>true]);
             $paper='<button class="btn btn-outline-secondary" data-event-print type="button">'.S::h(Text::_('COM_MATEMATE_EVENT_PRINT')).'</button>';
         }
+        if (class_exists(\MateMate\Component\MateMate\Administrator\Shared\SignupDesk::class)
+            && !$t->archived && $t->status!=='completed' && !Rights::youthEvent($id))
+            $paper.=\MateMate\Component\MateMate\Administrator\Shared\SignupDesk::listing('tournament',$id);
         if ($t->format==='team_boards') {
             if (!empty(Rights::youth()['private']) && Rights::youthEvent($id)) return '';
             $state=json_decode($t->rotation_config,true,64,JSON_THROW_ON_ERROR);
-            $html='<h2>'.S::h($t->title).'</h2>'.$paper;
+            $html='<h2>'.S::h($t->title).'</h2>'.$this->announcement($id).'<p>'.S::h(EventDetails::summary($t)).'</p>'.$paper
+                .\MateMate\Component\MateMate\Administrator\Shared\Venues::html($t).EventDetails::contacts($t)
+                .OpeningBook::commentHtml($t).PlayingDays::summary($t).EventDetails::offers($t);
             $participantsById=$this->participantIndex;
             $safeName=fn($pid)=>isset($participantsById[$pid])
                 ?(PublicIdentity::restrictedLabel($participantsById[$pid])??($this->nicknameOnly ? ($this->eventAliases[$pid]??'–') : trim($participantsById[$pid]->snapshot_first.' '.$participantsById[$pid]->snapshot_last))):'–';
+            if ($state['teams']) {
+                $show=\MateMate\Component\MateMate\Administrator\Shared\AliasBook::showRoster($id);
+                $html.='<ul class="mm-public-rosters">';
+                foreach ($state['teams'] as $team) {
+                    $html.='<li><strong>'.S::h($team['name']).'</strong>'.($show?' · '.S::h(implode(', ',array_map($safeName,$team['ids']))):'').'</li>';
+                }
+                $html.='</ul>';
+            }
             foreach (\MateMate\Component\MateMate\Administrator\Shared\TeamState::panels($state,$safeName,true) as $panel) {
                 $html.='<div class="matemate-table-wrap"><table class="matemate-table"><caption>'.S::h($panel['title']).'</caption><thead><tr>';
                 foreach ($panel['head'] as $label) $html.='<th>'.S::h($label).'</th>';

@@ -1,5 +1,11 @@
 # Entwicklungsplan und Abnahmekriterien für 1.2.0
 
+## 1.1.4 · erneute Abnahme
+
+Die Abnahme von 1.1.3 wurde beim ersten Mannschaftsturnier abgebrochen. Die Nachprüfung für #46 und #113 läuft unter #132 und #135. Weitere Zuordnung in [Arbeitsliste](status114.md) und [Prüfbericht](entwicklung114.md). #133 umfasst Namen, #134 die Serien, #114 und #115 die Voranmeldung. Die praktische Freigabe bleibt beim Verein.
+
+1.1.5 bleibt für öffentliche Turnieranmeldungen vorgesehen, 1.1.6 für allgemeine Termine, 1.1.7 für Belastung, Rechte und Stabilisierung unter #130. Stable 1.2.0 erst nach Abnahme. Keine Implementierung der Folgestufen in diesem Stand.
+
 ## Zwischenstand 1.1.3
 
 Die praktische Erweiterung umfasst #124 bis #129 zusätzlich zu den bisherigen Mannschafts- und Tandemaufgaben. [Arbeitsliste](status113.md), [Messergebnisse](entwicklung113.md) und [Abnahme](abnahme-1.1.3.md) werden getrennt geführt. #130 bleibt für 1.1.7 vorgemerkt. Der Ligabetrieb bleibt deaktiviert. Die Freigabe der nächsten Entwicklungsstufe steht aus.

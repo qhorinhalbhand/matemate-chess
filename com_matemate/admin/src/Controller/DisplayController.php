@@ -37,9 +37,17 @@ class DisplayController extends BaseController
             if (!Rights::memberAccess($app->getIdentity())) throw new \RuntimeException(Text::_('JERROR_ALERTNOAUTHOR'),403);
         } elseif (Rights::configured()) TaskRights::demand($app->getIdentity(),'A04');
         $quick=$task!=='' && TournamentActions::quick($task,$input->post);
+        if ($task==='event_alias') {
+            \MateMate\Component\MateMate\Administrator\Shared\AliasBook::respond($app);
+            return $this;
+        }
+        if ($task==='signup_admin') {
+            \MateMate\Component\MateMate\Administrator\Shared\SignupDesk::respond($app,false);
+            return $this;
+        }
         if ($task==='squads_save') {\MateMate\Component\MateMate\Administrator\Shared\Squads::submit();return $this;}
         if ($task !== '') {
-            $seriesAction = in_array($task, ['series_save', 'series_link', 'series_unlink', 'series_archive', 'series_unarchive'], true);
+            $seriesAction = in_array($task, ['series_team','series_save', 'series_link', 'series_unlink', 'series_archive', 'series_unarchive'], true);
             $seriesId = $input->post->getInt('series_id', 0);
             try {
                 if (!Session::checkToken('post')) throw new \RuntimeException('Ungültiges Sicherheitstoken.');
@@ -77,7 +85,9 @@ class DisplayController extends BaseController
                 if ($seriesAction || $software || in_array($task,['maintenance_purge','setup_roles'],true)) {
                     TaskRights::check($app->getIdentity(),$task,$input->post);
                 }
-                if ($task==='board_event') {
+                if ($task==='alias_edit') {
+                    \MateMate\Component\MateMate\Administrator\Shared\AliasBook::edit($input->post);
+                } elseif ($task==='board_event') {
                     $input->post->set('return_id',Service::boardEvent($input->post,$app->getIdentity()));
                 } elseif (str_starts_with($task,'calendar_')) {
                     $manage=static fn()=>\MateMate\Component\MateMate\Administrator\Shared\ClubCalendar::manage($task,$input);
@@ -115,13 +125,16 @@ class DisplayController extends BaseController
                     }
                     $post = $input->post;
                     switch ($task) {
+                        case 'series_team':
+                            \MateMate\Component\MateMate\Administrator\Shared\SeriesTeams::update($seriesId,$post);
+                            break;
                         case 'series_save':
                             $venue=Venues::choice($post,$app->getIdentity(),false);
                             $snapshot=($venue['mode']??'keep')==='keep' ? null : Venues::resolve($venue);
                             $seriesId = SeriesService::save($seriesId, $post->getString('title'),
                                 $post->getString('planned'), $post->getString('drops'), $post->getString('bonus'),
                                 $post->getString('placement_points'), $post->getInt('published') === 1, $post->get('ranking_order',null,'array'),$snapshot,
-                                TournamentCalendar::input($post)['calendar_config']??null);
+                                TournamentCalendar::input($post)['calendar_config']??null,$post->getCmd('unit','player')==='team');
                             break;
                         case 'series_archive':
                         case 'series_unarchive':

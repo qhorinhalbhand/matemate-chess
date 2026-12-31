@@ -1,6 +1,28 @@
 (() => {
 function initializeMateMateEditor(scope) {
 const lifecycle = new AbortController();
+for (const el of scope.querySelectorAll('[data-team-names]')) {
+    const allow=el.querySelector('[name=team_alias]');
+    const refresh=()=>{
+        for (const child of el.querySelectorAll(':scope > label,:scope > fieldset'))
+            child.hidden=!child.contains(allow) && !allow.checked;
+    };
+    allow.addEventListener('change',refresh,{signal:lifecycle.signal});
+    refresh();
+}
+for (const el of scope.querySelectorAll('[data-count-themes]')) {
+    const mode=el.closest('form')?.elements.nickname_only;
+    const visibility=()=>el.hidden=mode?.value==='2';
+    mode?.addEventListener('change',visibility,{signal:lifecycle.signal});
+    visibility();
+    const groups=JSON.parse(el.dataset.countThemes);
+    const count=()=> {
+        const chosen=new Set([...el.querySelectorAll('[name="topics[]"]:checked')].map(e=>Number(e.value)));
+        el.querySelector('output').value=groups.filter(ids=>ids.some(id=>chosen.has(id))).length;
+    };
+    el.addEventListener('change',count,{signal:lifecycle.signal});
+    count();
+}
 // The organizer's own entry is retained when the discipline changes.
 for (const select of scope.querySelectorAll('.matemate-admin select[name="discipline"]')) {
     const field = select.form.elements.namedItem('time_control');
@@ -18,6 +40,12 @@ for (const select of scope.querySelectorAll('.matemate-admin select[name="discip
 }
 
 for (const select of scope.querySelectorAll('.matemate-admin select[name="format"]')) {
+    const names=select.form.querySelector('[data-team-names]');
+    if (names) {
+        const toggle=()=>names.hidden=!['rr_fixed','rr_fixed_double','swiss_fixed','team_ko'].includes(select.value);
+        select.addEventListener('change',toggle,{signal:lifecycle.signal});
+        toggle();
+    }
     const field = select.form.elements.namedItem('rounds');
     if (!field) continue;
     const bye = select.form.elements.namedItem('bye_points');
@@ -524,6 +552,14 @@ for (const form of document.querySelectorAll('form[data-seat-preview]')) {
     const fields = form.elements;
     const target = form.querySelector('output');
     const renderSeats = () => {
+        if (fields.system) {
+            const mode=fields.system.value;
+            for (const [field,visible] of [[fields.rounds,mode==='swiss'],[fields.groups,mode.startsWith('group_')],
+                [fields.quota,mode.startsWith('group_')],[fields.chain,mode==='ko'||mode==='group_ko'],
+                [fields.custom,fields.pattern.value==='custom']]) {
+                field.closest('label').hidden=!visible;
+            }
+        }
         target.replaceChildren();
         const n = Number(fields.boards.value);
         if (!Number.isInteger(n) || n<1 || n>1000) return;

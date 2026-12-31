@@ -31,3 +31,8 @@
  .matemate-admin [data-mm-list] th {width:auto}
  .matemate-admin [data-mm-list] :is(a,button){white-space:normal;max-width:100%}
 }
+
+/* Keep Joomla's side navigation outside the intrinsic width of the event forms. */
+.matemate-admin:has(#mm-event-detail) { contain: inline-size; min-width: 0; }
+.matemate-admin :is(#mm-event-detail,[data-signup]) form > * { min-width: 0; max-width: 100%; }
+.matemate-admin [data-signup] input { max-width: 100%; }

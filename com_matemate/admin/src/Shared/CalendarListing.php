@@ -404,6 +404,8 @@ trait CalendarListing
         foreach ($e['links'] as $link) if (preg_match('~^https?://~i',$link['url']))
             $html.='<a rel="noreferrer" href="'.S::h($link['url']).'">'.S::h($link['label']).'</a> ';
         if ($ics) $html.='<a href="'.self::feedUrl($query).'">ICS</a>';
+        if ($open && class_exists(SignupDesk::class) && !empty($e['ics_id']))
+            $html.=SignupDesk::listing($e['ics_id']<0?'tournament':'calendar',abs($e['ics_id']));
         return $html.'</div></details></article>';
     }
 

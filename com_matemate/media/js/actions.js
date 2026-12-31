@@ -1,6 +1,71 @@
 (() => {
     'use strict';
     if (window.MateMateActions) return;
+    document.addEventListener('submit',async event=>{
+        const form=event.target, panel=form.closest('[data-signup]');
+        if (!panel) return;
+        event.preventDefault();
+        if (panel.hasAttribute('aria-busy')) return;
+        panel.setAttribute('aria-busy','true');
+        const pending = new FormData(form,event.submitter);
+        const snapshot = [...panel.querySelectorAll('input,select,textarea,button')].map(field=>[field,field.disabled]);
+        for (const [field] of snapshot) field.disabled=true;
+        const status=panel.querySelector('[role=status]');
+        status.textContent='…';
+        try {
+            const result=await window.MateMateActions.post(form,pending);
+            if (result.error) {status.textContent=result.error;return;}
+            const next=new DOMParser().parseFromString(result.html,'text/html').querySelector('[data-signup]');
+            if (!next) throw new Error();
+            next.open=true;
+            next.querySelector('[role=status]').textContent=result.message;
+            panel.replaceWith(next);
+        } catch {
+            status.textContent=document.documentElement.lang.startsWith('de')?'Stand unklar. Bitte neu laden.':'State uncertain. Reload.';
+        } finally {
+            for (const [field,disabled] of snapshot) field.disabled=disabled;
+            panel.removeAttribute('aria-busy');
+        }
+    });
+    document.addEventListener('click', event => {
+        const button=event.target.closest('[data-preview=balanced],[data-preview=random]');
+        if (!button || !button.form?.elements.formation_count) return;
+        const form=button.form, count=form.elements.formation_count;
+        if (!count.reportValidity()) return;
+        const n=Number(count.value);
+        const pool=[...form.closest('#mm-event-detail').querySelectorAll('[data-pool-player]')]
+            .filter(row=>Number(row.dataset.seed)>=0);
+        if (button.dataset.preview==='random') {
+            for(let i=pool.length-1;i>0;i--) {
+                const j=Math.floor(Math.random()*(i+1));
+                [pool[i],pool[j]]=[pool[j],pool[i]];
+            }
+        } else pool.sort((a,b)=>Number(b.dataset.seed)-Number(a.dataset.seed));
+        const squads=Array.from({length:n},()=>[]);
+        pool.forEach((row,i)=>squads[Math.floor(i/n)%2?n-1-i%n:i%n].push(row));
+        const out=form.querySelector('[data-formation]');
+        out.replaceChildren();
+        squads.forEach((group,i)=>{
+            const box=document.createElement('fieldset');
+            box.dataset.squadPreview=i;
+            const legend=document.createElement('legend');
+            const known=group.map(row=>Number(row.dataset.seed)).filter(Boolean);
+            legend.textContent='Team '+(i+1)+' · Ø '+(known.length?Math.round(known.reduce((a,b)=>a+b)/known.length):'–');
+            box.append(legend);
+            group.forEach(row=>{
+                const line=document.createElement('div'),id=row.dataset.poolPlayer;
+                line.textContent=row.querySelector('span').textContent;
+                const input=document.createElement('input');
+                input.type='hidden';
+                input.name='groups114['+i+'][]';
+                input.value=id;
+                line.append(input);
+                box.append(line);
+            });
+            out.append(box);
+        });
+        form.querySelector('button[value=formation]').hidden=false;
+    });
     document.addEventListener('click', event => {
         const add = event.target.closest('[data-add-reserve]');
         if (!add) return;
@@ -16,6 +81,18 @@
     const versions = new WeakMap();
     for (const type of ['input', 'change']) {
         document.addEventListener(type, event => {
+            const filters=event.target.closest('[data-pool-filter]');
+            if (filters) {
+                const query=filters.querySelector('[name=pool_query]').value.trim().toLocaleLowerCase();
+                const role=filters.querySelector('[name=pool_role]').value;
+                const age=filters.querySelector('[name=pool_age]')?.value || 'all';
+                for (const row of filters.nextElementSibling.children) {
+                    row.hidden=!(row.textContent+' '+row.dataset.search).toLocaleLowerCase().includes(query)
+                        || role!=='all' && !row.dataset.role.split(' ').includes(role)
+                        || age!=='all' && !row.dataset.age.split(' ').includes(age);
+                }
+                return;
+            }
             if (event.target.closest('.mm-result-filter')) return;
             const region = event.target.closest('#mm-results,#mm-event-detail,#mm-helper-detail,#mm-registration');
             if (region) {
@@ -68,7 +145,12 @@
             document.addEventListener('click',guard,true);
             setTimeout(() => document.removeEventListener('click',guard,true),350);
         }
+        for (const el of current.querySelectorAll('[data-pool-filter] [name]')) {
+            const field=next.querySelector('[data-pool-filter] [name="'+el.name+'"]');
+            if (field && (field.tagName!=='SELECT' || [...field.options].some(o=>o.value===el.value))) field.value=el.value;
+        }
         current.replaceWith(next);
+        next.querySelector('[name=pool_query]')?.dispatchEvent(new Event('input',{bubbles:true}));
         document.dispatchEvent(new CustomEvent('matemate:refresh', {detail: next}));
         if (replacement && !replacement.hidden) {
             replacement.tabIndex = -1;
@@ -194,7 +276,8 @@
         if (event.defaultPrevented || !event.submitter) return;
         const task = form.elements.matemate_task?.value;
         const region = form.closest('#mm-results,#mm-event-detail,#mm-helper-detail');
-        if (rosterTasks.has(task) && form.elements.return_id && (region || form.closest('#mm-registration'))) {
+        const rosterBoard = task==='board_event' && ['team','formation','lineup'].includes(event.submitter.value);
+        if ((rosterTasks.has(task) || rosterBoard) && form.elements.return_id && (region || form.closest('#mm-registration'))) {
             event.preventDefault();
             await roster(form,event.submitter);
             return;

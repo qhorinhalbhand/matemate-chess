@@ -26,7 +26,7 @@ final class TournamentActions
     public static function quick(string $task,object $post): bool
     {
         return $post->getInt('event_feedback') && $post->getCmd('return_view')==='tournaments'
-            && (($task==='board_event' && $post->getCmd('board_action')==='result') || in_array($task,['single_result','single_correct','set_result','correct_result',
+            && (($task==='board_event' && in_array($post->getCmd('board_action'),['result','formation','team','lineup'],true)) || in_array($task,['single_result','single_correct','set_result','correct_result',
                 'onsite_player','add_participants','remove_participant','set_participant_active',
                 'withdraw_player','create_fixed_team','delete_team','set_team_name','set_start_numbers'],true));
     }
@@ -36,6 +36,10 @@ final class TournamentActions
         $userId = (int) Factory::getApplication()->getIdentity()->id;
         TaskRights::check(Factory::getApplication()->getIdentity(),$task,$input->post,true);
         switch ($task) {
+            case 'board_event':
+                if ($input->post->getInt('tournament_id')<1) throw new \RuntimeException('C01',403);
+                Service::boardEvent($input->post,Factory::getApplication()->getIdentity());
+                break;
             case 'record_decision':
                 if (!Rights::configured()) throw new \RuntimeException('E20',403);
                 Service::recordDecision($input->post->getInt('tournament_id'),$input->post->getString('reason'));
@@ -142,6 +146,7 @@ final class TournamentActions
                 if ($sid && !TournamentRules::canManageSeries($user)) throw new \DomainException('COM_MATEMATE_VENUE_INVALID');
                 if ($input->post->getString('ranking_template','')!=='') TaskRights::demand($user,'J06');
                 $id = Service::createTournament(TournamentCalendar::input($input->post)+[
+                    'alias_options'=>AliasBook::options($input->post),
                     'opening_config'=>$input->post->getCmd('discipline')==='opening'?OpeningPlan::input($input->post):null,
                     'mode960'=>$input->post->getCmd('mode960','round'),'position960'=>self::positionNumber($input->post),'confirm960'=>$input->post->getInt('confirm960')===1,
                     'publish960'=>$input->post->getCmd('publish960','pairs'),

@@ -1,5 +1,15 @@
 # MateMate Chess
 
+## 1.1.4 · Vorabversion
+
+- Frontend-Aufnahme für Mannschaftsturniere repariert. Gemeinsamer Editor, Spielerpool, manuelle und automatische Kader.
+- Themenkatalog, turniergebundene Kampfnamen, eigene Teamnamen und separate Teamserien.
+- Interne Voranmeldung mit Kapazität, Warteliste, Joomla-Mail und Testumleitung. [Prüfbericht](docs/entwicklung114.md).
+
+## 1.1.3 · abgebrochene Vereinsabnahme
+
+- [Veröffentlichter Zwischenstand](docs/releases/1.1.3.md). Die Aufnahme über die reguläre Frontend-Turnierleitung scheiterte bei Mannschaftsturnieren.
+
 ## 1.1.2 Pre-Release · nur Testbetrieb
 
 - Spielereditor ohne Dublettenparameter repariert, optionale Eingaben geprüft und Sichtbarkeitsschalter getrennt angeordnet (#121).

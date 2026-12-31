@@ -8,6 +8,7 @@ require_once __DIR__.'/../Shared/PlayerPicker.php';
 use MateMate\Component\MateMate\Administrator\Shared\ParticipantInfo;
 require_once __DIR__.'/../Shared/ParticipantInfo.php';
 use Joomla\CMS\Factory;
+use MateMate\Component\MateMate\Administrator\Shared\AliasBook;
 use MateMate\Component\MateMate\Administrator\Shared\MemberPanel;
 use MateMate\Component\MateMate\Administrator\Shared\Membership;
 use MateMate\Component\MateMate\Administrator\Shared\Rights;
@@ -131,6 +132,10 @@ class AdminRenderer
             $t=S::tournament($id);
             if (!$t || $t->status === 'completed' || (Rights::configured() && ($t->archived || (!$t->published && !Rights::allows($account,'C01',['tournament'=>$id]))))) return '<p>Turnier nicht gefunden.</p>';
             $extra=$controls!==''?'<div class="mm-tools">'.$controls.'</div>':'';
+            if ($t->format==='team_boards') {
+                $de=str_starts_with(Factory::getApplication()->getLanguage()->getTag(),'de');
+                return $extra.'<div class="matemate-admin">'.$this->boardDetail($t,$de,$account).'</div>';
+            }
             if (Rights::configured()) {
                 $documents=\MateMate\Component\MateMate\Administrator\Shared\Documents::menu($account,$t,$this->form('event_document','tournaments',$id));
                 $extra=EventDesk::render($account,$t,$this->url('tournaments',$id),$controls.$documents,str_starts_with(Factory::getApplication()->getLanguage()->getTag(),'de'));
@@ -313,7 +318,7 @@ class AdminRenderer
             .'<form method="post">'.$this->form('rename_event','tournaments',$id).$hidden
             .$this->field(Text::_('COM_MATEMATE_EDIT_NAME'),'title',$t->title,'text',true,'maxlength="190"')
             .'<button class="btn btn-primary">'.Text::_('JSAVE').'</button></form></details>';
-        if ($t->status!=='planned' || $t->archived || !empty($t->rule_profile) || !empty($t->ko_plan)
+        if ($t->format==='team_boards' || $t->status!=='planned' || $t->archived || !empty($t->rule_profile) || !empty($t->ko_plan)
             || isset(json_decode($t->ko_rules??'{}',true)['consolation'])) return $html;
         $current=($t->format==='team_ko' && S::isRandom($t)?'team_ko_random':$t->format).':'.$t->discipline;
         $label=Text::_('COM_MATEMATE_EDIT_FORMAT');
@@ -455,15 +460,16 @@ class AdminRenderer
             'rights'=>method_exists(RightsPanel::class,'available') && RightsPanel::available($user),
         ];
         if (!$view || ($view==='dashboard' && !$menu['dashboard'])) $view=array_key_first(array_filter($menu))??'';
-        $visible=$menu+['opponents'=>$can('I02'),'venues'=>$can('I02'),'openings'=>$can('J01'),'presets'=>$can('J06'),'templates'=>$can('C18') || $can('C02')];
+        $visible=$menu+['aliases'=>$user->authorise('core.admin','com_matemate'),'opponents'=>$can('I02'),'venues'=>$can('I02'),'openings'=>$can('J01'),'presets'=>$can('J06'),'templates'=>$can('C18') || $can('C02')];
         if (!($visible[$view]??false)) throw new \RuntimeException(Text::_('JERROR_ALERTNOAUTHOR'),403);
         if ($view==='players' && !$playerMenu && $memberMenu) {
             Factory::getApplication()->getInput()->set('members',1);
         }
         $body=match($view){
-            'master','venues','opponents','openings','presets','templates'=>$this->master($view,$id,$user),
+            'master','aliases','venues','opponents','openings','presets','templates'=>$this->master($view,$id,$user),
             'players'=>$this->players($id),
-            'tournaments'=>$this->tournaments($id),
+            'tournaments'=>$this->tournaments($id).($id && class_exists(AliasBook::class)?AliasBook::panel($id):'').($id && class_exists(\MateMate\Component\MateMate\Administrator\Shared\SignupDesk::class)
+                ?\MateMate\Component\MateMate\Administrator\Shared\SignupDesk::panel('tournament',$id):''),
             'series'=>$this->series($id),
             'data'=>DataPanel::render(S::db()),
             'rights'=>RightsPanel::render($user),
@@ -489,7 +495,11 @@ class AdminRenderer
             if ($view==='master') $view=$page;
             $html.='<a class="btn btn-primary"'.($page===$view?' aria-current="page"':'').' href="'.S::h($this->url($page)).'">'.Text::_('COM_MATEMATE_'.$label).'</a>';
         }
+        $de=str_starts_with(Factory::getApplication()->getLanguage()->getTag(),'de');
+        if ($user->authorise('core.admin','com_matemate'))
+            $html.='<a class="btn btn-primary" href="'.S::h($this->url('aliases')).'">'.($de?'Kampfnamen':'Aliases').'</a>';
         $html.='</div>';
+        if ($view==='aliases') return $html.AliasBook::library($this->form('alias_edit','aliases'),$de);
         if ($view==='opponents') return $html.\MateMate\Component\MateMate\Administrator\Shared\Opponents::library($id,fn($task)=>$this->form($task,'opponents'),fn($key)=>$this->url('opponents',$key));
         if ($view==='venues') return $html.VenueView::library($id,fn($task)=>$this->form($task,'venues'),fn($key)=>$this->url('venues',$key));
         if ($view==='openings') return $html.OpeningBook::library(fn($task)=>$this->form($task,'openings'),$user);
@@ -513,7 +523,9 @@ class AdminRenderer
             }
             $html .= '</ul><h3>'.$text('NEW').'</h3>';
         }
+        $de=str_starts_with(Factory::getApplication()->getLanguage()->getTag(),'de');
         $html .= '<form method="post" class="mb-4">'.$this->form('series_save', 'series', $id)
+            .($id?'':'<label>'.($de?'Wertungseinheit':'Scoring unit').'<select class="form-select" name="unit"><option value="player">'.($de?'Einzelspieler':'Player').'</option><option value="team">Team</option></select></label>')
             .'<input type="hidden" name="series_id" value="'.$id.'">'
             .$this->field(Text::_('COM_MATEMATE_SERIES_TITLE'), 'title', $series->title ?? '', 'text', true, 'maxlength="190"')
             .$this->field(Text::_('COM_MATEMATE_SERIES_PLANNED'), 'planned', $series->planned ?? 1, 'number', true, 'min="1" max="65535"')
@@ -531,6 +543,9 @@ class AdminRenderer
                 $html.='<a class="btn btn-primary my-2" href="'.S::h(Route::_('index.php?option=com_matemate&view=tournaments&new_series='.$id,false)).'">'.Text::_('COM_MATEMATE_VENUE_NEW_EVENT').'</a>';
             }
             $html .= $this->seriesEvents($series, $text);
+            if (class_exists(\MateMate\Component\MateMate\Administrator\Shared\SeriesTeams::class) &&
+                (!Rights::configured() || Rights::allows(Factory::getApplication()->getIdentity(),'G03',['series'=>$id])))
+                $html.=\MateMate\Component\MateMate\Administrator\Shared\SeriesTeams::panel($id,$this->form('series_team','series',$id),$de);
             if (!$this->frontend) $html.=Maintenance::panel('series',$series,$this->form('maintenance_purge','series'));
             $task = $series->archived ? 'series_unarchive' : 'series_archive';
             $html .= '<form method="post" class="mt-3">'.$this->form($task, 'series', $id)
@@ -755,16 +770,20 @@ class AdminRenderer
         $sid=Rules::canManageSeries(Factory::getApplication()->getIdentity()) ? Factory::getApplication()->getInput()->getInt('new_series',0) : 0;
         $series=$sid ? SeriesService::find($sid) : null;
         $query=$series ? '&new_series='.$sid : '';
-        $kind=Factory::getApplication()->getInput()->getCmd('kind','tandem')==='single'?'single':'tandem';
+        $de=str_starts_with(Factory::getApplication()->getLanguage()->getTag(),'de');
+        $kind=Factory::getApplication()->getInput()->getCmd('kind','tandem');
+        $boards=$kind==='boards' && !$this->frontend && Rights::allows($user,'C02') && Rights::allows($user,'C11');
+        if (!$boards && $kind!=='single') $kind='tandem';
         $l=static fn($k)=>Text::_('COM_MATEMATE_SETUP_'.$k);
-        $parts=$this->eventParts($kind);
+        $parts=$this->eventParts($boards?'single':$kind);
         $templates=class_exists(TemplateDesk::class);
         $html='<div class="row g-3 matemate-tournament-overview"><div class="col-12"><div class="card"><div class="card-header">'.$l('NEW').'</div>'
             .'<div class="card-body d-flex flex-column" data-event-setup>'
-            .'<form class="mm-editor" data-event-new method="post">'.$this->form('create_tournament','tournaments')
+            .'<form class="mm-editor" '.($boards?'data-seat-preview':'data-event-new').' method="post">'.$this->form($boards?'board_event':'create_tournament','tournaments')
             .'<input type="hidden" name="tournament_type" value="'.$kind.'">'.self::section('GENERAL')
             .'<p>'.$l('EMPTY').' · * '.$l('REQUIRED').'</p><div class="d-flex flex-wrap gap-2 mb-3">';
-        foreach (['tandem'=>'Tandem','single'=>$l('SINGLE')] as $value=>$label) {
+        foreach (['tandem'=>'Tandem','single'=>$l('SINGLE'),'boards'=>$de?'Mannschaft':'Team'] as $value=>$label) {
+            if ($value==='boards' && (!Rights::allows($user,'C11') || $this->frontend)) continue;
             $html.='<a data-switch class="btn '.($kind===$value?'btn-primary':'btn-outline-secondary').'" href="'
                 .Route::_('index.php?option=com_matemate&view=tournaments&kind='.$value.$query,false).'">'.$label.'</a>';
         }
@@ -784,6 +803,11 @@ class AdminRenderer
         }
         $special='';
         $html.='<!--youth-->'.self::section('DATE').$parts['date'].'<h3 class="h5 mt-3 pt-3 border-top" data-event-section="VENUE">'.Text::_('COM_MATEMATE_VENUES').'</h3>'.VenueView::picker($series,'create').self::section('MODE');
+        if ($boards) {
+            $html.='<input type="hidden" name="board_action" value="create">'.BoardPanel::settings($de)
+                .self::section('CLOCK').$parts['clock'].self::section('RANK')
+                .'<p>'.($de?'Ohne Rating · Ergebnisse ändern keine persönlichen Wertungszahlen.':'Unrated · Results do not change individual ratings.').'</p>';
+        } else {
         if ($kind==='single') {
             $html.=\MateMate\Component\MateMate\Administrator\Shared\StrictRules::fields()
                 .'<label class="d-block">'.$l('PAIR').'<select class="form-select" name="format">';
@@ -814,14 +838,16 @@ class AdminRenderer
         }
         $html.=$this->field(Text::_('COM_MATEMATE_DAYS_ROUNDS'),'rounds',5,'number',true,'min="1" max="30"')
             .self::section('CLOCK').$parts['clock'].'<div class="mm-event-special">'.$special.'</div>'.self::section('RANK').$this->ratingModeField()
-            .($templates?TemplateDesk::initialRanking():'').$this->seedFields(null).self::section('STAFF').$parts['staff']
+            .($templates?TemplateDesk::initialRanking():'');
+        }
+        $html.=$this->seedFields(null).self::section('STAFF').$parts['staff']
             .self::section('PRIZES').$parts['ages'].$this->prizeFields(null,$kind,Factory::getApplication()->getInput()->getCmd('prize_error')==='create')
-            .self::section('MORE').$this->nameMode($kind==='tandem'?1:2).OpeningBook::commentField(null)
+            .self::section('MORE').$this->nameMode($kind==='tandem'?1:2).(class_exists(AliasBook::class)?AliasBook::fields($de,$kind):'').OpeningBook::commentField(null)
             .'<h3 data-event-section="PUBLISH" class="h5 mt-3 pt-3 border-top">'.$l('PUBLISH').'</h3><div class="form-check mb-3"><input class="form-check-input" type="checkbox" name="published" id="pub" value="1">'
             .'<label class="form-check-label" for="pub">'.$l('PUBLISH').'</label></div>'
             .TournamentCalendar::fields(null)
-            .($templates?TemplateDesk::review():'').'<button class="btn btn-secondary" name="close_event" value="1">'.(str_starts_with(Factory::getApplication()->getLanguage()->getTag(),'de')?'Speichern und schließen':'Save and close').'</button> <a class="btn btn-link" href="'.$this->url('tournaments').'">'.Text::_('JCANCEL').'</a> <button class="btn btn-primary">'.$l('CREATE').'</button></form>'
-            .'<div class="order-first">'.($templates?TemplateDesk::actions(null,$sid):'').'</div></div></div></div>';
+            .($templates && !$boards?TemplateDesk::review():'').'<button class="btn btn-secondary" name="close_event" value="1">'.(str_starts_with(Factory::getApplication()->getLanguage()->getTag(),'de')?'Speichern und schließen':'Save and close').'</button> <a class="btn btn-link" href="'.$this->url('tournaments').'">'.Text::_('JCANCEL').'</a> <button class="btn btn-primary">'.$l('CREATE').'</button></form>'
+            .'<div class="order-first">'.($templates && !$boards?TemplateDesk::actions(null,$sid):'').'</div></div></div></div>';
         $create=!Rights::configured() || Rights::allows($user,'C02');
         if (Rights::central() && Rights::allows($user,'C02',['area'=>1])) {
             $field='<div class="mm-youth"><label><input type="checkbox" name="youth_event" aria-describedby="mm-youth-help" value="1" '.($create?'':'checked required').'> '.Text::_('COM_MATEMATE_YOUTH_ASSIGN').'</label>'
@@ -835,12 +861,7 @@ class AdminRenderer
         $nav='<nav class="d-flex flex-wrap gap-2 mb-3"><a data-overview class="btn '.(!$new&&!$id?'btn-primary':'btn-outline-secondary').'" href="'.$this->url('tournaments').'">'.$overview.'</a>'
             .($create?'<a class="btn '.($new?'btn-primary':'btn-outline-secondary').'" href="'.$this->url('tournaments').'&amp;kind=tandem">'.$l('NEW').'</a>':'').'</nav>';
         if (!$this->frontend && class_exists(BoardPanel::class) && (Rights::configured() || $user->authorise('core.admin','com_matemate'))) {
-            if (!$id && Rights::allows($user,'C02') && Rights::allows($user,'C11')) {
-                $nav.='<a class="btn btn-outline-primary mb-3" href="'.$this->url('tournaments').'&amp;kind=boards">'.($de?'Mannschaftsturnier':'Team tournament').'</a>';
-                if (Factory::getApplication()->getInput()->getCmd('kind')==='boards')
-                    return $nav.BoardPanel::create($this->form('board_event','tournaments'),$de);
-            }
-            if ($t && $t->format==='team_boards') return $nav.BoardPanel::detail($t,$this->form('board_event','tournaments',$id),$de,$user);
+            if ($t && $t->format==='team_boards') return $nav.$this->boardDetail($t,$de,$user);
         }
         if ($t && $t->format==='team_boards') return $nav;
         if ($new) return $nav.$html.'</div>';
@@ -985,6 +1006,25 @@ class AdminRenderer
         return $html.$results().'</div></div>';
     }
 
+    private function boardDetail(object $t,bool $de,object $user): string
+    {
+        $id=(int)$t->id;
+        $scope=['tournament'=>$id];
+        $picker='';
+        if ($t->status==='planned' && !$t->archived && Rights::allows($user,'D02',$scope)
+            && Rights::allows($user,'B03',$scope) && ($t->published || Rights::allows($user,'C01',$scope))) {
+            $players=S::tournamentPlayers($id,$t);
+            $picker='<form method="post">'.$this->form('add_participants','tournaments',$id)
+                .'<input type="hidden" name="tournament_id" value="'.$id.'"><input type="hidden" name="expected_rounds" value="0">'
+                .PlayerPicker::participants($t,$this->eventRoster($players),$players).'</form>';
+        }
+        $desk=$picker!==''?\MateMate\Component\MateMate\Administrator\Shared\RegistrationDesk::render($user,$t,
+            $this->frontend?Route::_('index.php?option=com_matemate&view=manage&id='.$id,false):$this->url('tournaments',$id)):'';
+        $settings=!$this->frontend && (!Rights::configured() || Rights::allows($user,'C03',$scope))
+            ?$this->eventControls($t).$this->prizeControls($t):'';
+        return $settings.$desk.BoardPanel::detail($t,$this->form('board_event','tournaments',$id),$de,$user,$picker);
+    }
+
     private function tournamentDetail(object $t): string
     {
         if ($t->status==='active' && empty($t->rule_profile)) {
@@ -1004,7 +1044,7 @@ class AdminRenderer
         } else {
             $archiveControl = '<button class="btn btn-sm btn-outline-secondary" disabled title="Erst nach Turnierabschluss möglich">Archivieren</button>';
         }
-        $html = '<div class="card mt-4"><div class="card-header d-flex justify-content-between flex-wrap"><strong>' . S::h($t->title) . ' · ' . S::h(EventDetails::summary($t)) . '</strong><div class="d-flex gap-2"><form method="post">' . $this->form('toggle_published', 'tournaments', $tid) . '<input type="hidden" name="tournament_id" value="' . $tid . '"><input type="hidden" name="value" value="' . ((int) $t->published ? 0 : 1) . '"><button class="btn btn-sm btn-outline-secondary">' . ((int) $t->published ? 'Web ausblenden' : 'Web freigeben') . '</button></form>' . $archiveControl . '</div></div><div class="card-body"><div class="row g-4"><div class="col-xl-5"><h3 class="h5">Teilnehmer</h3><p>'.S::h(ParticipantInfo::summary($t,$participants,ParticipantInfo::selectRound($t,$rounds,0))).'</p>';
+        $html = '<div class="card mt-4"><div class="card-header d-flex justify-content-between flex-wrap"><strong>' . S::h($t->title) . ' · ' . S::h(EventDetails::summary($t)) . '</strong><div class="d-flex gap-2"><form method="post">' . $this->form('toggle_published', 'tournaments', $tid) . '<input type="hidden" name="tournament_id" value="' . $tid . '"><input type="hidden" name="value" value="' . ((int) $t->published ? 0 : 1) . '"><button class="btn btn-sm btn-outline-secondary">' . ((int) $t->published ? 'Web ausblenden' : 'Web freigeben') . '</button></form>' . $archiveControl . '</div></div><div class="card-body"><div class="row g-4"><div class="col-12"><h3 class="h5">Teilnehmer</h3><p>'.S::h(ParticipantInfo::summary($t,$participants,ParticipantInfo::selectRound($t,$rounds,0))).'</p>';
         $html .= '<div class="alert alert-info py-2"><strong>Wertung:</strong> ' . S::h($this->ratingSummary($t)) . '</div>';
         $user = Factory::getApplication()->getIdentity();
         $canCorrect = $t->status !== 'completed' && $this->canCorrect();
@@ -1034,7 +1074,7 @@ class AdminRenderer
         if($canEdit&&S::participantWindow($t,$rounds)&&!S::isDyp($t)&&(!S::isRandom($t)||$rounds)){$eligible=[];foreach($participants as $p)if((int)$p->tournament_active&&!isset($used[(int)$p->player_id]))$eligible[]=$p;$html.='<hr><h3 class="h5">Feste Teams</h3><form method="post">'.$this->form('create_fixed_team','tournaments',$tid).'<input type="hidden" name="tournament_id" value="'.$tid.'"><label class="form-label">Spieler/-in 1</label><select class="form-select mb-2" name="player1_id">';foreach($eligible as $p)$html.='<option value="'.(int)$p->player_id.'">'.S::h($p->snapshot_first.' '.$p->snapshot_last).'</option>';$html.='</select><label class="form-label">Spieler/-in 2</label><select class="form-select mb-2" name="player2_id">';foreach($eligible as $p)$html.='<option value="'.(int)$p->player_id.'">'.S::h($p->snapshot_first.' '.$p->snapshot_last).'</option>';$html.='</select>'.$this->field('Teamname (optional)','team_name','').'<button class="btn btn-sm btn-primary">Team speichern</button></form>';}
         if(S::isRandom($t)&&$t->status==='planned'&&!$teams){$html.='<hr><h3 class="h5">Zufällige Teams</h3><p class="small text-muted">Die Spieler werden jetzt zufällig zu festen Teams zusammengelost. Danach können Sie Teamnamen vergeben.</p><form method="post">'.$this->form('randomize_teams','tournaments',$tid).'<input type="hidden" name="tournament_id" value="'.$tid.'"><button class="btn btn-sm btn-primary">Teams zufällig erstellen</button></form>';}
         if($teams){$html.='<ul class="mt-3 list-unstyled">';foreach($teams as $team){$memberNames=implode(' / ',array_map([S::class,'formatName'],S::teamPlayers((int)$team->id)));$html.='<li class="border-bottom py-2"><div><b>'.S::h($team->team_name?:'Team').'</b> – '.S::h($memberNames).'</div>';if($t->status==='planned')$html.='<div class="d-flex gap-2 mt-1"><form method="post" class="d-flex gap-2 flex-grow-1">'.$this->form('set_team_name','tournaments',$tid).'<input type="hidden" name="team_id" value="'.(int)$team->id.'"><input class="form-control form-control-sm" name="team_name" maxlength="120" placeholder="Teamname (optional)" value="'.S::h($team->team_name).'"><button class="btn btn-sm btn-outline-secondary">Name speichern</button></form><form method="post" onsubmit="return confirm(\'Team wirklich löschen?\')">'.$this->form('delete_team','tournaments',$tid).'<input type="hidden" name="team_id" value="'.(int)$team->id.'"><button class="btn btn-sm btn-danger">Entfernen</button></form></div>';$html.='</li>';}$html.='</ul>';}
-        $html.='</div><div class="col-xl-7"><h3 class="h5">Runden und Ergebnisse</h3>';
+        $html.='</div><div class="col-12"><h3 class="h5">Runden und Ergebnisse</h3>';
         if ($t->status !== 'completed' && $t->format!=='team_ko' && !S::isRoundRobin($t) && $t->format!=='monster_whist') {
             $html .= '<form method="post" class="mb-3 d-flex gap-2 flex-wrap align-items-end">' . $this->form('change_round_count','tournaments',$tid)
                 . '<input type="hidden" name="tournament_id" value="'.$tid.'"><div><label for="matemate-round-count" class="form-label">Geplante Runden</label><input id="matemate-round-count" class="form-control" type="number" name="rounds" value="'.(int)$t->rounds.'" min="'.max(1,count($rounds)).'" max="30" required></div><button class="btn btn-secondary">Rundenzahl ändern</button></form>';

@@ -1,5 +1,15 @@
 # MateMate Chess · Technik und Datenhaltung
 
+## Datenmodell und Schreibpfade 1.1.4
+
+Die Installation legt drei InnoDB-Tabellen mit JSON-Nutzdaten in MEDIUMTEXT an. #__matemate_aliases hält den vereinsweiten Katalog und je Turnier die vergebenen Namen mit Herkunft, Eintragskennung und Sperre. #__matemate_series_teams hält je Serie Kader, Regel und Zuordnungen nach Turnier und lokaler Mannschaft. #__matemate_signups hält je Turnier oder Kalendertermin Konfiguration, Einträge, Revision und Aktionshistorie. Fremdschlüssel binden die Daten an das jeweilige Elternobjekt. Der Mitglieds- und Spielerstamm bleibt von der Voranmeldung getrennt. Sicherungen vor Versionswechsel immer mit dem zugehörigen Dateistand aufbewahren.
+
+Die bestehende Turniersperre prüft das Format weiterhin bei sämtlichen sportartspezifischen Aktionen. Gemeinsame Vorgänge wie Aufnahme, Veranstaltungsdaten und Ort dürfen auch Mannschaftsturniere bearbeiten. TeamState bleibt die Quelle für Besetzungen und Ergebnisse. SeriesTeams liest tatsächliche Einsätze einschließlich Ersatz und entscheidet über die Zuordnung vor SeriesScoring. Beim Übergang aus Gruppen zählen Ausgeschiedene auf gemeinsamen Rängen hinter den Finalisten.
+
+Vor jeder Anmeldeänderung schützen UpdateGuard, Transaktion, FOR UPDATE und Revision die Kapazitätsentscheidung. E-Mail-Schlüssel stammen aus 32 Zufallsbytes. Nur die Prüfsumme wird gespeichert. Versand folgt dem Commit über Joomla MailerFactoryInterface. Pro Anmeldung liegen mindestens 120 Sekunden zwischen erneuten Sendungen. Pro Veranstaltung werden höchstens 100 Nachrichten in einer Stunde eingeplant. Ein Versandfehler wird gemeldet. Die Bestätigungs- und Rücknahmeseiten sind ohne Cache und ohne Referrer vorgesehen. Webserver-Protokolle mit URL-Parametern vertraulich behandeln.
+
+Die hier verwendeten Aggregate sind für Vereinsturniere ausgelegt. Last, Sicherung und Wiederherstellung großer Bestände, Altersklassen und rollenabhängige Ansichten vor Stable weiter prüfen.
+
 ## 1.1.3 · Entwicklung
 
 Der geschützte Formulardispatch bleibt der Schreibpfad. actions.js überträgt den angeklickten Submitter und das Joomla-Token, prüft die Antwort-ID und liest den autorisierten Bereich erneut. Fehlgeschlagene Anfragen werden nicht automatisch wiederholt. Ein vollständiger GET bleibt für Teilnehmerpflege und Mannschaftsbretter nötig. Die Einzelverwaltung kann mit mm_results=1 das Komponentenlayout einschränken.

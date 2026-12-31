@@ -102,7 +102,7 @@ final class TournamentRules
         $aliases = [];
         $key = static fn(string $name): string => function_exists('mb_strtolower') ? mb_strtolower($name, 'UTF-8') : strtolower($name);
         foreach ($participants as $p) {
-            $nickname = trim((string) $p->snapshot_nickname);
+            $nickname = trim((string) ($p->event_alias??$p->snapshot_nickname));
             if ($nickname !== '') {
                 $used[$key($nickname)] = true;
                 $aliases[(int) $p->player_id] = $nickname;
@@ -186,7 +186,7 @@ final class TournamentRules
     public static function canFrontendTask(object $user, string $task): bool
     {
         return self::canFrontendManage($user) && in_array($task, [
-            'onsite_player','record_decision','round_state','edit_round','remove_adjustment','add_participants','withdraw_player','set_participant_active','remove_participant','add_point_adjustment',
+            'board_event','onsite_player','record_decision','round_state','edit_round','remove_adjustment','add_participants','withdraw_player','set_participant_active','remove_participant','add_point_adjustment',
             'create_fixed_team','delete_team','randomize_teams','set_start_numbers','set_team_name','generate_round',
             'set_result','single_result','correct_result','single_correct','correct_single_pairings',
             'change_opening','change_position','rename_event','change_format','change_venue','change_event_details','finalize_tournament','change_ranking','change_prizes','change_seed','change_nickname_only','change_round_count','change_rating_mode',

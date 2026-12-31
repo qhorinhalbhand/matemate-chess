@@ -25,7 +25,7 @@ trait EventEdit
     public static function renameEvent(int $id,string $title,string $revision,bool $administrator): void
     {
         self::transactional(static function() use($id,$title,$revision,$administrator){
-            $t=self::lockTournament($id);
+            $t=self::lockTournament($id,null);
             self::assertEditable($t,$revision,$administrator || (!$t->archived && $t->status!=='completed'));
             $name=EventDetails::plain($title,190);
             if ($name==='') throw new \InvalidArgumentException(Text::_('COM_MATEMATE_EVENT_BAD_TEXT'));
@@ -37,6 +37,7 @@ trait EventEdit
     {
         $out=[];
         foreach (self::formats()+['team_ko_random'=>'Tandem DYP – K.-o.'] as $format=>$label) {
+            if ($format==='team_boards') continue;
             if (!self::isSingle((object)compact('format'))) {
                 $out[$format.':tandem']=Text::_('COM_MATEMATE_EDIT_'.strtoupper($format));
                 continue;
@@ -96,6 +97,10 @@ trait EventEdit
             }
             if ($draw) $rotation['fixed_draw']=true;
             $next->rotation_config=$rotation===null?null:json_encode($rotation,JSON_THROW_ON_ERROR);
+            if (class_exists(SeriesTeams::class) && !SeriesTeams::supported($next)) {
+                foreach (self::db()->setQuery("SELECT series_id FROM #__matemate_series_events WHERE tournament_id=$id")->loadColumn() as $sid)
+                    if (SeriesTeams::config((int)$sid)) throw new \DomainException('COM_MATEMATE_SERIES_EVENT_MISSING');
+            }
             $keepTeams=$sameTeams && self::isRandom($t)===self::isRandom($next);
             if ($t->format===$format && $t->discipline===$discipline && self::isRandom($t)===self::isRandom($next)) return;
 

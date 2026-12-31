@@ -3,7 +3,7 @@ declare(strict_types=1);
 namespace MateMate\Component\MateMate\Administrator\Service;
 \defined('_JEXEC') or die;
 
-use MateMate\Component\MateMate\Administrator\Shared\{MateMateService as S,TeamState,TeamBoards,Ranking,RankingTemplates,Rights,Squads};
+use MateMate\Component\MateMate\Administrator\Shared\{MateMateService as S,AgeClass,TeamState,SeriesTeams,TournamentRules,TeamBoards,Ranking,RankingTemplates,Rights,Squads};
 
 final class BoardPanel
 {
@@ -43,13 +43,9 @@ final class BoardPanel
             .'</div><input type="hidden" name="complete_roster" value="1">';
     }
 
-    public static function create(string $token,bool $de): string
+    public static function settings(bool $de): string
     {
-        return '<form method="post" class="card card-body" data-seat-preview><input type="hidden" name="board_action" value="create">'.$token
-            .'<h2>'.($de?'Mannschaftsturnier · intern, ohne Rating':'Team tournament · internal, unrated').'</h2><div>'
-            .self::input('title',$de?'Turnier':'Event').self::input('event_date',$de?'Datum':'Date','','date')
-            .self::input('time_control',$de?'Bedenkzeit':'Time control','5+0')
-            .'<label><input type="checkbox" name="fixed_tandem" value="1"> '.($de?'Feste Tandempaare · ein Teamergebnis, 1 Punkt je Sieg, keine Brettwertung':'Fixed bughouse pairs · one result per pair, one point per win, no board scores').'</label>'
+        return '<div class="d-flex flex-wrap gap-2">'
             .self::select('system','System',['rr'=>$de?'Rundenturnier':'Round robin','double'=>$de?'Doppelrunde':'Double round robin','swiss'=>$de?'Schweizer System':'Swiss','ko'=>'K.-o.',
                 'group_ko'=>$de?'Gruppen → K.-o.':'Groups → knockout','group_final'=>$de?'Gruppen → Finalgruppe':'Groups → final pool'])
             .self::input('groups',$de?'Gruppen':'Groups','2','number')
@@ -70,11 +66,10 @@ final class BoardPanel
                 'berlin,armageddon,manual'=>'Berlin → Armageddon',
                 'berlin,replay,armageddon,manual'=>'Berlin → '.($de?'Stichkampf':'replay').' → Armageddon',
                 'manual'=>$de?'Manuell':'Manual'])
-            .self::ranking($de).'</div>'
-            .'<button class="btn btn-primary">'.($de?'Anlegen':'Create').'</button></form>';
+            .self::ranking($de).'</div>';
     }
 
-    public static function detail(object $t,string $token,bool $de,object $user): string
+    public static function detail(object $t,string $token,bool $de,object $user,string $picker=''): string
     {
         $s=json_decode($t->rotation_config,true,64,JSON_THROW_ON_ERROR);
         $cfg=$s['cfg'];
@@ -85,21 +80,72 @@ final class BoardPanel
         $form='<form method="post" class="d-flex flex-wrap gap-1 align-items-end">'.$token
             .'<input type="hidden" name="tournament_id" value="'.(int)$t->id.'"><input type="hidden" name="revision" value="'.hash('sha256',$t->rotation_config).'">';
         $save=static fn($action,$label)=>'<button class="btn btn-primary" name="board_action" value="'.$action.'">'.$label.'</button></form>';
-        $html='<section id="mm-event-detail"><h2>'.S::h($t->title).'</h2><p>'.S::h($cfg['system']).' · '.(int)$cfg['boards'].' × '.S::h($t->time_control).' · '.implode('/',array_map('intval',$cfg['points'])).'</p>';
+        $html='<section id="mm-event-detail"><h2>'.S::h($t->title).'</h2><p>'.S::h(['rr'=>$de?'Rundenturnier':'Round robin','double'=>$de?'Doppelrunde':'Double round robin','swiss'=>$de?'Schweizer System':'Swiss','ko'=>'K.-o.','group_ko'=>$de?'Gruppen und K.-o.':'Groups and knockout','group_final'=>$de?'Gruppen und Finalgruppe':'Groups and final pool'][$cfg['system']]).' · '.(int)$cfg['boards'].' × '.S::h($t->time_control).' · '.implode('/',array_map('intval',$cfg['points'])).'</p>';
         if (Rights::allows($user,'C05',$scope)) {
             $html.=$form.'<input type="hidden" name="published" value="'.(int)$t->published.'">'
                 .$save('publish',$t->published?($de?'Freigabe zurücknehmen':'Unpublish'):($de?'Teams, Aufstellungen und Ergebnisse veröffentlichen':'Publish teams, lineups and results'));
         }
         $names=[0=>'–'];
-        foreach (S::tournamentPlayers((int)$t->id) as $player) {
+        $ratings=[];
+        $players=S::tournamentPlayers((int)$t->id);
+        $aliases=(int)($t->nickname_only??0)===1 && !Rights::allows($user,'B03',$scope) ? TournamentRules::eventAliases((int)$t->id,$players) : [];
+        foreach ($players as $player) {
+            if ($player->player_active && $player->tournament_active) $ratings[$player->player_id]=(int)($player->seed_rating??0);
             $names[$player->player_id]=S::h(\MateMate\Component\MateMate\Administrator\Shared\PublicIdentity::restrictedLabel($player)
-                ??trim($player->snapshot_first.' '.$player->snapshot_last));
+                ??$aliases[$player->player_id]??trim($player->snapshot_first.' '.$player->snapshot_last));
         }
         $options=[];
+        if ($picker!=='') {
+            $assigned=$roles=$lookup=[];
+            $filters=['all'=>$de?'Alle':'All','free'=>$de?'Frei':'Free','assigned'=>$de?'Zugeordnet':'Assigned',
+                'core'=>$de?'Stammspieler':'Core','reserve'=>$de?'Ersatz':'Reserve'];
+            foreach ($s['teams'] as $key=>$team) {
+                $filters['team'.$key]=$team['name'];
+                foreach ($team['ids'] as $i=>$pid) {
+                    $assigned[$pid]=$team['name'];
+                    $roles[$pid]='assigned team'.$key.' '.($i<$cfg['boards']?'core':'reserve');
+                }
+            }
+            $year=AgeClass::year($t);
+            if (Rights::allows($user,'B03') && Rights::allows($user,'B02')) {
+                $sql='SELECT p.id,p.club,p.birth_year FROM #__matemate_players p JOIN #__matemate_tournament_players tp ON tp.player_id=p.id WHERE tp.tournament_id='.(int)$t->id;
+                $lookup=S::db()->setQuery($sql)->loadObjectList('id');
+            }
+            $total=count($players);
+            $html.='<h3>'.($de?'Spielerpool':'Player pool').' ('.$total.')</h3><p>'.$filters['assigned'].' '.count($assigned).' · '.$filters['free'].' '.($total-count($assigned))
+                .' · '.($de?'Bretter':'Boards').' '.$cfg['boards'].' · '.($de?'Mögliche volle Teams':'Possible full teams').' '.intdiv(count($ratings),$cfg['boards'])
+                .' · '.($de?'Erstellt':'Created').' '.count($s['teams']).'</p><div data-pool-filter class="d-flex flex-wrap gap-2">'
+                .self::input('pool_query',$de?'Name, Kampfname, Verein oder Wertungszahl':'Name, alias, club or rating','','search')
+                .self::select('pool_role',$de?'Zuordnung':'Assignment',$filters)
+                .($lookup?self::select('pool_age',$de?'Altersklasse':'Age class',['all'=>$filters['all']]+AgeClass::options($year)):'').'</div><ul>';
+            foreach ($players as $p) {
+                $pid=(int)$p->player_id;
+                $age=implode(' ',AgeClass::keys((int)($lookup[$pid]->birth_year??0),$year));
+                $seed=$ratings[$pid]??-1;
+                $html.='<li data-pool-player="'.$pid.'" data-seed="'.$seed.'" data-role="'.($roles[$pid]??'free').'" data-age="'.$age.'" data-search="'
+                    .S::h(($p->event_alias??$p->snapshot_nickname).' '.($lookup[$pid]->club??'')).'"><span>'.$names[$pid].'</span> · '.($seed>0?$seed:'–')
+                    .' · '.S::h($assigned[$pid]??$filters['free']);
+                if (!isset($assigned[$pid]) && Rights::allows($user,'D04',$scope)) {
+                    $html.=str_replace('value="board_event"','value="remove_participant"',$form)
+                        .'<input type="hidden" name="player_id" value="'.$pid.'"><button class="btn btn-sm btn-outline-danger">'.($de?'Entfernen':'Remove').'</button></form>';
+                }
+                $html.='</li>';
+            }
+            $html.='</ul>';
+            if ($roster && !$s['teams'] && !$tandem && count($ratings)>=2) {
+                $html.=$form.'<label>'.($de?'Mannschaften':'Teams').'<input class="form-control" type="number" min="2" max="'.count($ratings).'" name="formation_count" value="'.max(2,intdiv(count($ratings),$cfg['boards'])).'"></label>'
+                    .'<button type="button" class="btn btn-secondary" data-preview="balanced">'.($de?'Vorschau nach Spielstärke':'Balance by strength').'</button>'
+                    .'<button type="button" class="btn btn-secondary" data-preview="random">'.($de?'Zufällig verteilen':'Shuffle players').'</button>'
+                    .'<div class="w-100" data-formation></div><input type="hidden" name="complete_formation" value="1">'
+                    .'<button hidden class="btn btn-primary" name="board_action" value="formation">'.($de?'Mannschaften übernehmen':'Use teams').'</button></form>';
+            }
+            $html.=$picker;
+        }
         if ($roster && Rights::allows($user,'B02') && Rights::allows($user,'B03')) {
             $html.='<datalist id="mm-members">';
             $sql='SELECT id,first_name,last_name FROM #__matemate_players WHERE active=1 ORDER BY last_name,first_name,id';
             foreach (S::db()->setQuery($sql)->loadObjectList() as $p) {
+                if (!$s['rounds'] && !isset($ratings[$p->id])) continue;
                 $options[$p->id]=trim($p->first_name.' '.$p->last_name).' · #'.$p->id;
                 $html.='<option value="'.S::h($options[$p->id]).'"></option>';
             }
@@ -111,11 +157,11 @@ final class BoardPanel
             $html.='<details'.(!$s['rounds']?' open':'').'><summary>'.($de?'Kader bearbeiten':'Edit rosters').'</summary>';
             $copies=[];
             if (!$s['rounds'] && Rights::teamAccess($user)) {
-                foreach ((new Squads())->boardCopies() as $key=>$source) $copies[$key]=$source['label'];
+                foreach ((new Squads())->boardCopies()+SeriesTeams::copies((int)$t->id) as $key=>$source) $copies[$key]=$source['label'];
             }
             foreach ($teams as $id=>$row) {
                 $html.=$form.'<input type="hidden" name="team_id" value="'.(int)$id.'">'.self::input('team_name','Team',$row['name'])
-                    .(!$row['ids'] && $copies?self::select('copy_entry',$de?'Vereinskader kopieren':'Copy club roster',[''=>'–']+$copies):'')
+                    .(!$row['ids'] && $copies?self::select('copy_entry',$de?'Vereins- oder Serienkader kopieren':'Copy club or series roster',[''=>'–']+$copies):'')
                     .self::members($row['ids'],$options,$tandem?2:max(count($row['ids']),$cfg['boards']+1),!$tandem,$de).$save('team',$de?'Speichern':'Save');
             }
             $html.='</details>';
@@ -125,7 +171,7 @@ final class BoardPanel
             if (!$table) continue;
             if (isset($s['pools'])) $html.='<h3>'.($de?'Gruppe ':'Group ').($group+1).'</h3>';
             $html.='<div class="table-responsive"><table class="table"><thead><tr><th>Team</th>';
-            foreach ($cfg['order'] as $key) $html.='<th>'.S::h($key).'</th>';
+            foreach ($cfg['order'] as $key) $html.='<th>'.S::h(\Joomla\CMS\Language\Text::_('COM_MATEMATE_RANK_'.strtoupper($key))).'</th>';
             $html.='</tr></thead><tbody>';
             foreach ($table as $row) {
                 $html.='<tr><th>'.S::h($teams[$row->team_id]['name']).'</th>';
@@ -155,7 +201,7 @@ final class BoardPanel
                     $html.=$save('playoff',$de?'Stichkampf speichern':'Save playoff');
                 }
                 if (isset($m['decision'])) {
-                    $html.='<p>'.S::h($teams[$m[$m['decision']['side']?'b':'a']]['name']).' · '.S::h($m['decision']['reason']).'</p>';
+                    $html.='<p>'.S::h($teams[$m[$m['decision']['side']?'b':'a']]['name']).(Rights::allows($user,'E20',$scope)?' · '.S::h($m['decision']['reason']):'').'</p>';
                 } elseif ($edit && $current && $cfg['system']==='ko' && Rights::allows($user,'E17',$scope)
                     && Rights::allows($user,'E20',$scope) && $outcome==='manual') {
                     $html.=$begin.self::select('side',$de?'Sieger':'Winner',[$teams[$m['a']]['name'],$teams[$m['b']]['name']])
