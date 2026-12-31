@@ -21,7 +21,7 @@ final class BoardPanel
 
     public static function create(string $token,bool $de): string
     {
-        return '<form method="post" class="card card-body"><input type="hidden" name="board_action" value="create">'.$token
+        return '<form method="post" class="card card-body" data-seat-preview><input type="hidden" name="board_action" value="create">'.$token
             .'<h2>'.($de?'Mannschaftsturnier · intern, ohne Rating':'Team tournament · internal, unrated').'</h2><div>'
             .self::input('title',$de?'Turnier':'Event').self::input('event_date',$de?'Datum':'Date','','date')
             .self::input('time_control',$de?'Bedenkzeit':'Time control','5+0')
@@ -30,8 +30,10 @@ final class BoardPanel
             .self::input('boards',$de?'Bretter':'Boards','4','number')
             .self::select('lineup',$de?'Aufstellung':'Lineup',['relative'=>$de?'Rangfolge':'Relative','fixed'=>$de?'Fest':'Fixed','free'=>$de?'Frei':'Free','random'=>$de?'Zufall':'Random'])
             .self::select('pattern',$de?'Farben':'Colours',['alternating'=>'WBWB','reverse'=>'BWBW','blocks'=>'WWBB…','half'=>$de?'Hälften':'Halves','same'=>'WWWW','custom'=>$de?'Eigene':'Custom'])
+            .'<label><input type="checkbox" name="reverse" value="1"> '.($de?'Farben umkehren':'Reverse colours').'</label>'
             .self::input('custom',$de?'Eigene Farben (W/B)':'Custom colours (W/B)')
             .self::select('seats',$de?'Sitzordnung':'Seats',['team'=>'Team','white'=>$de?'Weiß':'White','alternating'=>$de?'Wechselnd':'Alternating','mirror'=>$de?'Gespiegelt':'Mirrored'])
+            .'<h3 class="mt-3">'.($de?'Tischfolge und Brettnummern':'Table order and board numbers').'</h3><output class="d-flex flex-wrap gap-2 mb-3"></output>'
             .self::input('win',$de?'Sieg':'Win','2','number').self::input('draw',$de?'Remis':'Draw','1','number').self::input('loss',$de?'Niederlage':'Loss','0','number')
             .self::input('criteria',$de?'Wertungen':'Ranking','mp,bp,bh_mp,sb_mp').'<small>'.implode(', ',Ranking::TEAM).'</small></div>'
             .'<button class="btn btn-primary">'.($de?'Anlegen':'Create').'</button></form>';
@@ -48,6 +50,10 @@ final class BoardPanel
             .'<input type="hidden" name="tournament_id" value="'.(int)$t->id.'"><input type="hidden" name="revision" value="'.hash('sha256',$t->rotation_config).'">';
         $save=static fn($action,$label)=>'<button class="btn btn-primary" name="board_action" value="'.$action.'">'.$label.'</button></form>';
         $html='<section id="mm-event-detail"><h2>'.S::h($t->title).'</h2><p>'.S::h($cfg['system']).' · '.(int)$cfg['boards'].' × '.S::h($t->time_control).' · '.implode('/',array_map('intval',$cfg['points'])).'</p>';
+        if (Rights::allows($user,'C05',$scope)) {
+            $html.=$form.'<input type="hidden" name="published" value="'.(int)$t->published.'">'
+                .$save('publish',$t->published?($de?'Freigabe zurücknehmen':'Unpublish'):($de?'Teams, Aufstellungen und Ergebnisse veröffentlichen':'Publish teams, lineups and results'));
+        }
         $names=[0=>'–'];
         foreach (S::tournamentPlayers((int)$t->id) as $player) {
             $names[$player->player_id]=S::h(\MateMate\Component\MateMate\Administrator\Shared\PublicIdentity::restrictedLabel($player)

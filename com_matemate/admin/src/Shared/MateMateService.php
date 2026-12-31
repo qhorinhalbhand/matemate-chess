@@ -721,7 +721,7 @@ final class MateMateService
                 $system=$post->getCmd('system');
                 $s=TeamState::start(['system'=>$system,'boards'=>$post->getInt('boards'),
                     'rounds'=>$post->getInt('rounds'),'pattern'=>$post->getCmd('pattern'),
-                    'seats'=>$post->getCmd('seats'),'custom'=>$post->getCmd('custom'),
+                    'seats'=>$post->getCmd('seats'),'reverse'=>(bool)$post->getInt('reverse'),'custom'=>strtoupper($post->getCmd('custom')),
                     'lineup'=>$post->getCmd('lineup'),'order'=>explode(',',$post->getString('criteria')),
                     'points'=>[$post->getInt('win'),$post->getInt('draw'),$post->getInt('loss')]]);
                 return self::insertTournament(['format'=>'team_boards','title'=>$post->getString('title'),
@@ -731,6 +731,15 @@ final class MateMateService
             }
             $demand('C01');
             $t=self::lockTournament($id,true);
+            if ($op==='publish') {
+                $demand('C05');
+                $old=$post->getInt('published',-1);
+                if ($old!==(int)$t->published || !hash_equals(hash('sha256',$t->rotation_config),$post->getString('revision'))
+                    || (!$old && ($t->archived || (!empty(Rights::youth()['private']) && Rights::youthEvent($id)))))
+                    throw new \DomainException('COM_MATEMATE_SETUP_INVALID');
+                self::update('tournaments',(object)['id'=>$id,'published'=>1-$old,'modified'=>Factory::getDate()->toSql()]);
+                return $id;
+            }
             if ($t->status==='completed' || $t->archived || ($op!=='result' && !hash_equals(hash('sha256',$t->rotation_config),$post->getString('revision'))))
                 throw new \DomainException('COM_MATEMATE_SETUP_INVALID');
             $s=json_decode($t->rotation_config,true,64,JSON_THROW_ON_ERROR);

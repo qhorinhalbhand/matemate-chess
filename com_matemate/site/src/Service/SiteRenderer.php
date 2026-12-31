@@ -330,6 +330,26 @@ class SiteRenderer
                 'com_matemate.print','com_matemate/print.js',['version'=>'auto'],['defer'=>true]);
             $paper='<button class="btn btn-outline-secondary" data-event-print type="button">'.S::h(Text::_('COM_MATEMATE_EVENT_PRINT')).'</button>';
         }
+        if ($t->format==='team_boards') {
+            if (!empty(Rights::youth()['private']) && Rights::youthEvent($id)) return '';
+            $state=json_decode($t->rotation_config,true,64,JSON_THROW_ON_ERROR);
+            $html='<h2>'.S::h($t->title).'</h2>'.$paper;
+            $participantsById=$this->participantIndex;
+            $safeName=static fn($pid)=>isset($participantsById[$pid])
+                ?(PublicIdentity::restrictedLabel($participantsById[$pid])??trim($participantsById[$pid]->snapshot_first.' '.$participantsById[$pid]->snapshot_last)):'–';
+            foreach (\MateMate\Component\MateMate\Administrator\Shared\TeamState::panels($state,$safeName,true) as $panel) {
+                $html.='<div class="matemate-table-wrap"><table class="matemate-table"><caption>'.S::h($panel['title']).'</caption><thead><tr>';
+                foreach ($panel['head'] as $label) $html.='<th>'.S::h($label).'</th>';
+                $html.='</tr></thead><tbody>';
+                foreach ($panel['rows'] as $row) {
+                    $html.='<tr>';
+                    foreach ($row as $value) $html.='<td>'.S::h($value).'</td>';
+                    $html.='</tr>';
+                }
+                $html.='</tbody></table></div>';
+            }
+            return $html;
+        }
         $status=static fn($p)=>\MateMate\Component\MateMate\Administrator\Shared\Withdrawal::state($t,(int)$p->player_id)
             ?'<small>'.S::h(Text::_('COM_MATEMATE_EVENT_OUT')).'</small>':(!(int)$p->tournament_active?' <small>(pausiert)</small>':'');
         $offers=$paper.\MateMate\Component\MateMate\Administrator\Shared\Venues::html($t).EventDetails::contacts($t).OpeningBook::commentHtml($t).PlayingDays::summary($t).EventDetails::offers($t);

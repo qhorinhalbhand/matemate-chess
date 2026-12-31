@@ -518,3 +518,35 @@ document.addEventListener('matemate:refresh', event => {
     refreshedEditor?.abort();
     refreshedEditor = initializeMateMateEditor(event.detail);
 });
+
+for (const form of document.querySelectorAll('form[data-seat-preview]')) {
+    const fields = form.elements;
+    const target = form.querySelector('output');
+    const renderSeats = () => {
+        target.replaceChildren();
+        const n = Number(fields.boards.value);
+        if (!Number.isInteger(n) || n<1 || n>1000) return;
+        const custom = fields.custom.value.toUpperCase();
+        if (fields.pattern.value==='custom' && (!/^[WB]+$/.test(custom) || custom.length!==n)) {
+            target.textContent = n+' × W/B';
+            return;
+        }
+        const seats = fields.seats.value;
+        for (let seat=0;seat<n;seat++) {
+            const i = seats==='mirror' ? n-1-seat : seat;
+            const pattern = {alternating:i%2===0, reverse:i%2===1, blocks:i%4<2,
+                half:i<Math.ceil(n/2),same:true,custom:custom[i]==='W'};
+            const white = pattern[fields.pattern.value]!==fields.reverse.checked;
+            const near = seats==='white'?white:seats==='alternating'?i%2===0:true;
+            const a = white?'A ♔':'A ♚';
+            const b = white?'B ♚':'B ♔';
+            const card = document.createElement('span');
+            card.className = 'border rounded p-2 text-center';
+            card.style.whiteSpace = 'pre-line';
+            card.textContent = [near?b:a,'#'+(i+1),near?a:b].join('\n');
+            target.append(card);
+        }
+    };
+    form.addEventListener('input',renderSeats);
+    renderSeats();
+}

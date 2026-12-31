@@ -276,6 +276,13 @@ final class Presentation
             $names[$pid]=$private??((int)$t->nickname_only===1?$aliases[$pid]:trim($p->snapshot_first.' '.$p->snapshot_last));
             if ($ratings) $values[$pid]=$private===null?RatingRenderer::seedValue($t,$p,false):'–';
         }
+        if ($t->format==='team_boards') {
+            $state=json_decode($t->rotation_config,true,64,JSON_THROW_ON_ERROR);
+            $panels=\MateMate\Component\MateMate\Administrator\Shared\TeamState::panels($state,static fn($pid)=>$names[$pid]??'–');
+            if (in_array($mode,['standings','final'],true)) return [end($panels)];
+            if ($mode==='pairs' && count($panels)>1) array_pop($panels);
+            return $panels;
+        }
         if ($mode==='participants') {
             $head=[self::label('number'),self::label('player')];
             if ($ratings) $head[]=RatingRenderer::seedLabel($t);

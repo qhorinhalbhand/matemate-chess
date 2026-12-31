@@ -17,7 +17,7 @@ final class TeamState
     {
         $cfg=array_replace([
             'system'=>'rr','boards'=>4,'lineup'=>'relative','rounds'=>5,
-            'pattern'=>'alternating','seats'=>'team','custom'=>'','points'=>[2,1,0],
+            'pattern'=>'alternating','seats'=>'team','custom'=>'','reverse'=>false,'points'=>[2,1,0],
             'chain'=>['berlin','manual'],'order'=>['mp','bp','bh_mp','sb_mp'],
         ],$options);
         self::check(in_array($cfg['system'],['rr','double','swiss','ko'],true)
@@ -25,7 +25,7 @@ final class TeamState
             && is_array($cfg['chain']) && $cfg['chain'] && !array_diff($cfg['chain'],['berlin','manual','replay','armageddon'])
             && count(array_unique($cfg['chain']))===count($cfg['chain']));
         $n=$cfg['boards'];
-        $layout=TeamBoards::layout($n,$cfg['pattern'],$cfg['seats'],false,$cfg['custom']);
+        $layout=TeamBoards::layout($n,$cfg['pattern'],$cfg['seats'],$cfg['reverse'],$cfg['custom']);
         TeamBoards::lineup([],$n,$cfg['lineup'],[]);
         TeamBoards::score($layout,array_fill(0,$n,null),$cfg['points']);
         Ranking::validate((object)['format'=>'team_boards'],$cfg['order'],[]);
@@ -87,7 +87,7 @@ final class TeamState
                 if ($cfg['lineup']==='random') shuffle($roster);
                 $players[]=TeamBoards::lineup($roster,$n,$cfg['lineup'],array_slice($roster,0,$n));
             }
-            $layout=TeamBoards::layout($n,$cfg['pattern'],$cfg['seats'],false,$cfg['custom']);
+            $layout=TeamBoards::layout($n,$cfg['pattern'],$cfg['seats'],$cfg['reverse'],$cfg['custom']);
             $results=array_fill(0,$n,null);
             $score=TeamBoards::score($layout,$results,$cfg['points']);
             $round[]=compact('a','b','players','layout','results','score');
@@ -151,6 +151,41 @@ final class TeamState
         self::check(is_string($method) && !isset($m['decision']));
         $m['decision']=compact('method','reason','side');
         return $s;
+    }
+
+    /** Display data only. Callers apply current player visibility before returning names. */
+    public static function panels(array $s,callable $name,bool $history=false): array
+    {
+        $labels=[''=>'–','white'=>'1:0','draw'=>'½:½','black'=>'0:1','white_forfeit'=>'+:−','black_forfeit'=>'−:+','double_forfeit'=>'−:−'];
+        $panels=[];
+        $teams=$s['teams'];
+        foreach (array_reverse($s['rounds'],true) as $round=>$matches) {
+            foreach ($matches as $m) {
+                $title='R'.($round+1).' · '.$teams[$m['a']]['name'].' – '.($teams[$m['b']]['name']??'–');
+                $title.=' · '.implode(':',$m['score']['bp']);
+                if ($m['score']['open']>0) $title.=' …';
+                else $title.=' · Berlin '.implode(':',$m['score']['berlin']);
+                $rows=[];
+                foreach ($m['layout']??[] as $i=>$board) {
+                    $w=$board['firstWhite']?0:1;
+                    $label=static fn($side)=>($id=$m['players'][$side][$i])?$name($id):'–';
+                    $rows[]=[($i+1).' / '.$board['seat'],$label($w),$label(1-$w),$labels[$m['results'][$i]??'']];
+                }
+                $panels[]=['title'=>$title,'head'=>['# / ↔','♔','♚','±'],'rows'=>$rows];
+            }
+            if (!$history) break;
+        }
+        $cfg=$s['cfg'];
+        $rows=[];
+        foreach (TeamBoards::table(array_keys($teams),self::history($s),$cfg['order'],$cfg['system']==='double'?2:1) as $team) {
+            $row=[$team->rank,$teams[$team->team_id]['name']];
+            foreach ($cfg['order'] as $key) $row[]=$team->$key??'–';
+            $rows[]=$row;
+        }
+        $title='Teams';
+        foreach ($s['winners']??[] as $winner) $title.=' · 🏆 '.$teams[$winner]['name'];
+        $panels[]=['title'=>$title,'head'=>['#','Team',...$cfg['order']],'rows'=>$rows];
+        return $panels;
     }
 
     public static function advance(array $s): array

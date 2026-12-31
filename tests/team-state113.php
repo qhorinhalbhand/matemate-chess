@@ -53,3 +53,11 @@ $a=State::revision($s,0,0);
 $b=State::revision($s,0,1);
 $s=State::result($s,0,0,'white');
 if ($a===State::revision($s,0,0) || $b!==State::revision($s,0,1)) throw new RuntimeException('board revision');
+
+$panels=State::panels($s,fn($id)=>'Name'.$id);
+if ($panels[0]['rows'][0][1]!=='Name1' || $panels[0]['rows'][1][1]!=='Name4') throw new RuntimeException('names by colour');
+
+$s=State::start(['boards'=>3,'pattern'=>'blocks','reverse'=>true,'seats'=>'mirror']);
+$s=State::draw(State::roster(State::roster($s,1,'X',[1,2]),2,'Y',[3,4]));
+$rows=State::panels($s,fn($id)=>'Name'.$id)[0]['rows'];
+if ($rows[0][0]!=='1 / 3' || $rows[0][1]!=='Name3') throw new RuntimeException('mirrored seats');
