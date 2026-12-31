@@ -8,6 +8,7 @@ require_once __DIR__.'/../Shared/PlayerPicker.php';
 use MateMate\Component\MateMate\Administrator\Shared\ParticipantInfo;
 require_once __DIR__.'/../Shared/ParticipantInfo.php';
 use Joomla\CMS\Factory;
+use MateMate\Component\MateMate\Administrator\Shared\AliasBook;
 use MateMate\Component\MateMate\Administrator\Shared\MemberPanel;
 use MateMate\Component\MateMate\Administrator\Shared\Membership;
 use MateMate\Component\MateMate\Administrator\Shared\Rights;
@@ -459,15 +460,15 @@ class AdminRenderer
             'rights'=>method_exists(RightsPanel::class,'available') && RightsPanel::available($user),
         ];
         if (!$view || ($view==='dashboard' && !$menu['dashboard'])) $view=array_key_first(array_filter($menu))??'';
-        $visible=$menu+['opponents'=>$can('I02'),'venues'=>$can('I02'),'openings'=>$can('J01'),'presets'=>$can('J06'),'templates'=>$can('C18') || $can('C02')];
+        $visible=$menu+['aliases'=>$user->authorise('core.admin','com_matemate'),'opponents'=>$can('I02'),'venues'=>$can('I02'),'openings'=>$can('J01'),'presets'=>$can('J06'),'templates'=>$can('C18') || $can('C02')];
         if (!($visible[$view]??false)) throw new \RuntimeException(Text::_('JERROR_ALERTNOAUTHOR'),403);
         if ($view==='players' && !$playerMenu && $memberMenu) {
             Factory::getApplication()->getInput()->set('members',1);
         }
         $body=match($view){
-            'master','venues','opponents','openings','presets','templates'=>$this->master($view,$id,$user),
+            'master','aliases','venues','opponents','openings','presets','templates'=>$this->master($view,$id,$user),
             'players'=>$this->players($id),
-            'tournaments'=>$this->tournaments($id).($id && class_exists(\MateMate\Component\MateMate\Administrator\Shared\SignupDesk::class)
+            'tournaments'=>$this->tournaments($id).($id && class_exists(AliasBook::class)?AliasBook::panel($id):'').($id && class_exists(\MateMate\Component\MateMate\Administrator\Shared\SignupDesk::class)
                 ?\MateMate\Component\MateMate\Administrator\Shared\SignupDesk::panel('tournament',$id):''),
             'series'=>$this->series($id),
             'data'=>DataPanel::render(S::db()),
@@ -494,7 +495,11 @@ class AdminRenderer
             if ($view==='master') $view=$page;
             $html.='<a class="btn btn-primary"'.($page===$view?' aria-current="page"':'').' href="'.S::h($this->url($page)).'">'.Text::_('COM_MATEMATE_'.$label).'</a>';
         }
+        $de=str_starts_with(Factory::getApplication()->getLanguage()->getTag(),'de');
+        if ($user->authorise('core.admin','com_matemate'))
+            $html.='<a class="btn btn-primary" href="'.S::h($this->url('aliases')).'">'.($de?'Kampfnamen':'Aliases').'</a>';
         $html.='</div>';
+        if ($view==='aliases') return $html.AliasBook::library($this->form('alias_edit','aliases'),$de);
         if ($view==='opponents') return $html.\MateMate\Component\MateMate\Administrator\Shared\Opponents::library($id,fn($task)=>$this->form($task,'opponents'),fn($key)=>$this->url('opponents',$key));
         if ($view==='venues') return $html.VenueView::library($id,fn($task)=>$this->form($task,'venues'),fn($key)=>$this->url('venues',$key));
         if ($view==='openings') return $html.OpeningBook::library(fn($task)=>$this->form($task,'openings'),$user);
@@ -832,7 +837,7 @@ class AdminRenderer
         }
         $html.=$this->seedFields(null).self::section('STAFF').$parts['staff']
             .self::section('PRIZES').$parts['ages'].$this->prizeFields(null,$kind,Factory::getApplication()->getInput()->getCmd('prize_error')==='create')
-            .self::section('MORE').$this->nameMode($kind==='tandem'?1:2).OpeningBook::commentField(null)
+            .self::section('MORE').$this->nameMode($kind==='tandem'?1:2).(class_exists(AliasBook::class)?AliasBook::fields($de):'').OpeningBook::commentField(null)
             .'<h3 data-event-section="PUBLISH" class="h5 mt-3 pt-3 border-top">'.$l('PUBLISH').'</h3><div class="form-check mb-3"><input class="form-check-input" type="checkbox" name="published" id="pub" value="1">'
             .'<label class="form-check-label" for="pub">'.$l('PUBLISH').'</label></div>'
             .TournamentCalendar::fields(null)

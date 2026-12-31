@@ -584,6 +584,7 @@ final class MateMateService
                     if (!empty($defaults['private'])) $data['published']=0;
                 }
                 $id=self::insertTournament($data,$userId,$snapshot);
+                if (isset($data['alias_options'])) AliasBook::fill(self::db(),$id,$data['alias_options']);
                 if (!empty($data['youth_event'])) Rights::registerYouthEvent(self::db(),$id);
                 if ($sid) self::db()->setQuery("INSERT INTO #__matemate_series_events (series_id,tournament_id) VALUES ($sid,$id)")->execute();
                 return $id;
@@ -747,6 +748,7 @@ final class MateMateService
                     'time_control'=>$post->getString('time_control'),'event_date'=>$post->getString('event_date'),
                     'show_calendar'=>1,'rating_mode'=>'unrated','rounds'=>$s['cfg']['rounds'],
                     'ranking'=>array_fill_keys($s['cfg']['order'],'active')],(int)$user->id,$snapshot,$s);
+                AliasBook::fill(self::db(),$id,AliasBook::options($post));
                 if ($sid) self::db()->setQuery("INSERT INTO #__matemate_series_events (series_id,tournament_id) VALUES ($sid,$id)")->execute();
                 return $id;
             }
@@ -1136,7 +1138,9 @@ final class MateMateService
             ->join('LEFT', $db->quoteName('#__matemate_players', 'p') . ' ON p.id = tp.player_id')
             ->where('tp.tournament_id = ' . (int) $tournamentId)
             ->order(($seedOrder ? 'tp.'.RatingRenderer::seedField($seedOrder).' DESC, ' : '').'tp.snapshot_last ASC, tp.snapshot_first ASC, tp.player_id ASC');
-        return self::fetchAll($query);
+        $players=self::fetchAll($query);
+        if ($players && class_exists(AliasBook::class)) AliasBook::hydrate($db,$tournamentId,$players);
+        return $players;
     }
 
     /** Profile, both identities and the entry commit together. Controllers hold UpdateGuard. */
@@ -1238,6 +1242,7 @@ final class MateMateService
             ]));
             $added++;
         }
+        if ($added && class_exists(AliasBook::class)) AliasBook::fill($db,$tournamentId);
         return $added;
     }
 

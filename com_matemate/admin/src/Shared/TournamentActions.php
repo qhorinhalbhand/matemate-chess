@@ -146,6 +146,7 @@ final class TournamentActions
                 if ($sid && !TournamentRules::canManageSeries($user)) throw new \DomainException('COM_MATEMATE_VENUE_INVALID');
                 if ($input->post->getString('ranking_template','')!=='') TaskRights::demand($user,'J06');
                 $id = Service::createTournament(TournamentCalendar::input($input->post)+[
+                    'alias_options'=>AliasBook::options($input->post),
                     'opening_config'=>$input->post->getCmd('discipline')==='opening'?OpeningPlan::input($input->post):null,
                     'mode960'=>$input->post->getCmd('mode960','round'),'position960'=>self::positionNumber($input->post),'confirm960'=>$input->post->getInt('confirm960')===1,
                     'publish960'=>$input->post->getCmd('publish960','pairs'),

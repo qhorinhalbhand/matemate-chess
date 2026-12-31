@@ -102,7 +102,7 @@ final class TournamentRules
         $aliases = [];
         $key = static fn(string $name): string => function_exists('mb_strtolower') ? mb_strtolower($name, 'UTF-8') : strtolower($name);
         foreach ($participants as $p) {
-            $nickname = trim((string) $p->snapshot_nickname);
+            $nickname = trim((string) ($p->event_alias??$p->snapshot_nickname));
             if ($nickname !== '') {
                 $used[$key($nickname)] = true;
                 $aliases[(int) $p->player_id] = $nickname;

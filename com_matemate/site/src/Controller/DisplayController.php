@@ -32,7 +32,7 @@ class DisplayController extends BaseController
         $input = $app->getInput();
         $task = $input->post->getCmd('matemate_task', '');
         $quick=$task!=='' && TournamentActions::quick($task,$input->post);
-        if ($task==='signup_link' || $input->getCmd('signup_link')!=='') {
+        if ($task==='signup_link' || in_array($input->getCmd('signup_link',''),['verify','withdraw'],true)) {
             \MateMate\Component\MateMate\Administrator\Shared\SignupDesk::respond($app,true);
             return $this;
         }

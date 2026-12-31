@@ -281,6 +281,8 @@ return new class implements InstallerScriptInterface {
         \MateMate\Component\MateMate\Administrator\Shared\EventDocument::migrate($db);
         require_once JPATH_ADMINISTRATOR.'/components/com_matemate/src/Shared/SignupDesk.php';
         \MateMate\Component\MateMate\Administrator\Shared\SignupDesk::migrate($db);
+        require_once JPATH_ADMINISTRATOR.'/components/com_matemate/src/Shared/AliasBook.php';
+        \MateMate\Component\MateMate\Administrator\Shared\AliasBook::migrate($db);
         $db->setQuery('CREATE TABLE IF NOT EXISTS #__matemate_event_templates (
             id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, title VARCHAR(190) NOT NULL,
             definition LONGTEXT NOT NULL, uuid CHAR(36) NOT NULL DEFAULT (UUID()), UNIQUE KEY mm_template_uuid (uuid)

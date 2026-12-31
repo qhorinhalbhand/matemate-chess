@@ -37,6 +37,10 @@ class DisplayController extends BaseController
             if (!Rights::memberAccess($app->getIdentity())) throw new \RuntimeException(Text::_('JERROR_ALERTNOAUTHOR'),403);
         } elseif (Rights::configured()) TaskRights::demand($app->getIdentity(),'A04');
         $quick=$task!=='' && TournamentActions::quick($task,$input->post);
+        if ($task==='event_alias') {
+            \MateMate\Component\MateMate\Administrator\Shared\AliasBook::respond($app);
+            return $this;
+        }
         if ($task==='signup_admin') {
             \MateMate\Component\MateMate\Administrator\Shared\SignupDesk::respond($app,false);
             return $this;
@@ -81,7 +85,9 @@ class DisplayController extends BaseController
                 if ($seriesAction || $software || in_array($task,['maintenance_purge','setup_roles'],true)) {
                     TaskRights::check($app->getIdentity(),$task,$input->post);
                 }
-                if ($task==='board_event') {
+                if ($task==='alias_edit') {
+                    \MateMate\Component\MateMate\Administrator\Shared\AliasBook::edit($input->post);
+                } elseif ($task==='board_event') {
                     $input->post->set('return_id',Service::boardEvent($input->post,$app->getIdentity()));
                 } elseif (str_starts_with($task,'calendar_')) {
                     $manage=static fn()=>\MateMate\Component\MateMate\Administrator\Shared\ClubCalendar::manage($task,$input);
