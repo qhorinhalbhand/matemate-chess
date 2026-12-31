@@ -1,5 +1,29 @@
 # MateMate Chess · Vereinshandbuch / User guide
 
+## 1.1.4 · Testbetrieb
+
+[Abnahme mit 16 Spielern](abnahme-1.1.4.md) · [Prüfbericht](entwicklung114.md)
+
+Im Backend unter Turniere → Neu → Mannschaft zuerst Termin, Spielort, Bedenkzeit und System wählen. Speichern und bei Bedarf veröffentlichen. Die Aufnahme erfolgt in der Frontend-Turnierleitung oder im Backend. Spieler markieren und gemeinsam hinzufügen. Der Pool trennt die Anmeldung von der Zuordnung zu einem Team. Die Filter ändern die Anzeige. Eine automatische Verteilung berücksichtigt alle aktiven Poolspieler.
+
+Vor dem ersten Kader eine Vorschau per Zufall oder nach Spielstärke erstellen. Die Zahl der Mannschaften bestimmt die Größe der Gruppen. Bei vier Brettern bilden die ersten vier Plätze den Stamm. Weitere Spieler sind Ersatz. Nach Übernahme die Reihenfolge im Kader kontrollieren. Für manuelle Bildung zunächst einen Mannschaftsnamen speichern und anschließend die Kader befüllen. Vor dem Verschieben eines Spielers die alte Zuordnung lösen. Nach dem Start muss die Aufstellung der aktuellen Begegnung separat geprüft werden.
+
+Bei einem reinen Kampfnamenturnier unter Namensanzeige die Themen wählen. Im Stammdatenbereich eigene Namen zeilenweise hinzufügen. Die turnierbezogene Verwaltung erlaubt Neuauslosung und Fixierung. Für individuelle Teamnamen die separate Option einschalten. Das sportliche Team behält seine Kennung.
+
+Beim Anlegen der Serie die Wertungseinheit festlegen. Bei Teamwertung jedes Turnierteam ausdrücklich mit einem bestehenden Serienteam verbinden oder eine neue Identität anlegen. Ein gleichlautender Name allein genügt nicht. Die Regel für die Besetzung kontrollieren, bevor Ergebnisse veröffentlicht werden.
+
+### Interne Voranmeldung und Mail
+
+Unter den Komponentenoptionen zuerst Testmail und Empfänger setzen. Joomla muss den Versand über die globale Serverkonfiguration bereits beherrschen. Testmodus ohne gültiges Ziel verhindert die Zustellung. Pro Veranstaltung Voranmeldung aktivieren, Zeitraum in UTC, Limit, Gruppe, Prüfung und Warteliste einstellen. Null bedeutet unbegrenzt. Der Kalenderverweis eines Turniers verwendet die Turnierliste. Die Begleitung eines allgemeinen Termins zählt mit.
+
+Eine organisatorische Freigabe erfasst weder Anwesenheit noch Startlisteneintrag automatisch. Tatsächliche Aufnahme gesondert vornehmen. Bei unklarem Speicherausgang neu laden. Ein Bestätigungslink gilt 24 Stunden. Erneutes Senden ersetzt die bisherigen Links. Ein Aufruf allein bestätigt nichts. Im Fehlerfall Joomla-Mailversand und Testziel kontrollieren.
+
+### English · 1.1.4 testing
+
+Create an unrated board event through Tournaments → New, then add multiple players through frontend management. Preview balanced or random rosters before creating teams. Assign reserves after the starting boards. Check lineups and enter board results before advancing. Configure player aliases and fixed team names separately. For team series explicitly link each local side to a series identity.
+
+Use Joomla global mail settings and configure a controlled test recipient before enabling pre-registration. Times are UTC. A zero limit is unlimited. Email verification requires a POST within 24 hours. Review, attendance and actual entry are separate steps. Reload after a conflict. Public signup forms are deferred.
+
 ## 1.1.3 · Anleitung zum Entwicklungsstand
 
 Nur auf einer isolierten Testkopie mit gesicherten Dateien und Datenbank erproben. [Manuelle Abnahme](abnahme-1.1.3.md) · [Testprotokoll](entwicklung113.md)
