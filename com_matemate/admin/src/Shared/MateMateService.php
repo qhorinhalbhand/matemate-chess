@@ -719,7 +719,7 @@ final class MateMateService
                 $demand('C02');
                 $demand('C11');
                 $system=$post->getCmd('system');
-                $s=TeamState::start(['system'=>$system,'boards'=>$post->getInt('boards'),'groups'=>$post->getInt('groups'),'quota'=>$post->getInt('quota'),
+                $s=TeamState::start(['system'=>$system,'tandem'=>(bool)$post->getInt('fixed_tandem'),'boards'=>$post->getInt('boards'),'groups'=>$post->getInt('groups'),'quota'=>$post->getInt('quota'),
                     'rounds'=>$post->getInt('rounds'),'pattern'=>$post->getCmd('pattern'),
                     'seats'=>$post->getCmd('seats'),'reverse'=>(bool)$post->getInt('reverse'),'custom'=>strtoupper($post->getCmd('custom')),
                     'lineup'=>$post->getCmd('lineup'),'order'=>explode(',',$post->getString('criteria')),

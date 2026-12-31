@@ -25,6 +25,7 @@ final class BoardPanel
             .'<h2>'.($de?'Mannschaftsturnier · intern, ohne Rating':'Team tournament · internal, unrated').'</h2><div>'
             .self::input('title',$de?'Turnier':'Event').self::input('event_date',$de?'Datum':'Date','','date')
             .self::input('time_control',$de?'Bedenkzeit':'Time control','5+0')
+            .'<label><input type="checkbox" name="fixed_tandem" value="1"> '.($de?'Feste Tandempaare · ein Teamergebnis, 1 Punkt je Sieg, keine Brettwertung':'Fixed bughouse pairs · one result per pair, one point per win, no board scores').'</label>'
             .self::select('system','System',['rr'=>$de?'Rundenturnier':'Round robin','double'=>$de?'Doppelrunde':'Double round robin','swiss'=>$de?'Schweizer System':'Swiss','ko'=>'K.-o.',
                 'group_ko'=>$de?'Gruppen → K.-o.':'Groups → knockout','group_final'=>$de?'Gruppen → Finalgruppe':'Groups → final pool'])
             .self::input('groups',$de?'Gruppen':'Groups','2','number')
@@ -46,6 +47,7 @@ final class BoardPanel
     {
         $s=json_decode($t->rotation_config,true,64,JSON_THROW_ON_ERROR);
         $cfg=$s['cfg'];
+        $tandem=!empty($cfg['tandem']);
         $scope=['tournament'=>(int)$t->id];
         $edit=$s['winner']===null && !$t->archived;
         $roster=$edit && Rights::allows($user,'D10',$scope) && Rights::allows($user,'B01',$scope);
@@ -64,7 +66,7 @@ final class BoardPanel
         }
         $teams=$s['teams'];
         if (!$s['rounds']) $teams[count($teams)+1]=['name'=>'','ids'=>[]];
-        if ($roster) {
+        if ($roster && (!$tandem || !$s['rounds'])) {
             $html.='<details'.(!$s['rounds']?' open':'').'><summary>'.($de?'Kader bearbeiten':'Edit rosters').'</summary>';
             $copies=[];
             if (!$s['rounds'] && Rights::teamAccess($user)) {
@@ -95,7 +97,7 @@ final class BoardPanel
             $current=$r===array_key_last($s['rounds']);
             $html.='<details'.($current?' open':'').'><summary>'.($de?'Runde ':'Round ').($r+1).'</summary>';
             foreach ($matches as $i=>$m) {
-                $html.='<h4>'.S::h($teams[$m['a']]['name']).' – '.S::h($teams[$m['b']]['name']??($de?'spielfrei':'bye')).' · '.implode(' : ',$m['score']['bp']).' · Berlin '.implode(' : ',$m['score']['berlin']).'</h4>';
+                $html.='<h4>'.S::h($teams[$m['a']]['name']).' – '.S::h($teams[$m['b']]['name']??($de?'spielfrei':'bye')).' · '.implode(' : ',$m['score']['bp']).($tandem?'':' · Berlin '.implode(' : ',$m['score']['berlin'])).'</h4>';
                 if (!$m['b']) continue;
                 $begin=$form.'<input type="hidden" name="match_index" value="'.$i.'">';
                 if (isset($m['decision'])) {
@@ -105,13 +107,17 @@ final class BoardPanel
                     $html.=$begin.self::select('side',$de?'Sieger':'Winner',[$teams[$m['a']]['name'],$teams[$m['b']]['name']])
                         .self::input('reason',$de?'Begründung':'Reason').$save('decide',$de?'Entscheidung festhalten':'Record decision');
                 }
-                if ($current && $roster) foreach ($m['players'] as $side=>$ids)
+                if ($current && $roster && !$tandem) foreach ($m['players'] as $side=>$ids)
                     $html.=$begin.'<input type="hidden" name="side" value="'.$side.'">'.self::input('players',$teams[$m[$side?'b':'a']]['name'],implode(',',$ids)).$save('lineup',$de?'Aufstellen':'Set lineup');
                 foreach ($m['layout'] as $j=>$board) {
                     $a=$board['firstWhite']?0:1;
                     $value=$m['results'][$j];
                     $labels=[''=>'–','white'=>'1:0','draw'=>'½:½','black'=>'0:1','white_forfeit'=>'+:−','black_forfeit'=>'−:+','double_forfeit'=>'−:−'];
-                    $html.='<div class="d-flex align-items-center gap-2 flex-wrap border-bottom p-1"><strong>#'.$board['board'].'</strong> · '.($de?'Platz ':'Seat ').$board['seat']
+                    if ($tandem) {
+                        unset($labels['draw'],$labels['double_forfeit']);
+                        $pair=static fn($side)=>implode(' + ',array_map(static fn($id)=>$names[$id]??'–',$m['players'][$side]));
+                        $html.='<div class="d-flex align-items-center gap-2 flex-wrap border-bottom p-1">'.$pair(0).' – '.$pair(1).' · '.$labels[$value??''];
+                    } else $html.='<div class="d-flex align-items-center gap-2 flex-wrap border-bottom p-1"><strong>#'.$board['board'].'</strong> · '.($de?'Platz ':'Seat ').$board['seat']
                         .' ♔ '.($names[$m['players'][$a][$j]]??'–').' – ♚ '.($names[$m['players'][1-$a][$j]]??'–').' <b>'.$labels[$value??''].'</b>';
                     if ($edit && $current && Rights::allows($user,$value===null?'E08':'E09',$scope)) {
                         $html.=$begin.'<input type="hidden" name="board_revision" value="'.TeamState::revision($s,$i,$j).'">'

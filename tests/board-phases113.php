@@ -31,3 +31,14 @@ foreach ([[],[[1=>[4,4]],[1=>[2,3]]]] as $bad) {
 $s=S::advance($s,[[1=>[4,1]],[1=>[2,3]]]);
 if ($s['finalists']!==[4,2]) throw new RuntimeException('cut');
 echo "PASS explicit cut and stale tie rejection\n";
+
+$s=S::start(['tandem'=>true,'system'=>'group_final','groups'=>2,'quota'=>1]);
+foreach (range(1,4) as $id) $s=S::roster($s,$id,"N$id",[$id*10,$id*10+1]);
+$s=S::draw($s);
+if (count($s['rounds'][0][0]['results'])!==1 || S::panels($s,fn($id)=>'P'.$id)[0]['rows'][0][1]!=='P10 + P11') throw new RuntimeException('pair unit');
+try { S::roster($s,1,'N1',[10,12]); throw new RuntimeException('changed pair'); }
+catch (InvalidArgumentException $expected) {}
+$s=S::advance(S::result(S::result($s,0,0,'white'),1,0,'white'));
+$s=S::advance(S::result($s,0,0,'black'));
+if ($s['winner']!==2) throw new RuntimeException('final pool');
+echo "PASS fixed tandem groups and final pool\n";

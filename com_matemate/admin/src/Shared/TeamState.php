@@ -26,6 +26,10 @@ final class TeamState
             && is_int($cfg['rounds']) && $cfg['rounds']>0 && $cfg['rounds']<=255
             && is_array($cfg['chain']) && $cfg['chain'] && !array_diff($cfg['chain'],['berlin','manual','replay','armageddon'])
             && count(array_unique($cfg['chain']))===count($cfg['chain']));
+        if (!empty($cfg['tandem'])) {
+            $cfg=array_replace($cfg,['boards'=>1,'lineup'=>'fixed','pattern'=>'same','seats'=>'team',
+                'reverse'=>false,'chain'=>['manual'],'points'=>[1,0.5,0],'order'=>['mp','bh_mp','sb_mp','direct']]);
+        }
         $n=$cfg['boards'];
         $layout=TeamBoards::layout($n,$cfg['pattern'],$cfg['seats'],$cfg['reverse'],$cfg['custom']);
         TeamBoards::lineup([],$n,$cfg['lineup'],[]);
@@ -43,6 +47,7 @@ final class TeamState
 
     public static function roster(array $s,int $id,string $name,array $ids): array
     {
+        if (!empty($s['cfg']['tandem'])) self::check(count($ids)===2 && (!$s['rounds'] || ($s['teams'][$id]['ids']??null)===$ids));
         $name=trim(strip_tags($name));
         self::check($s['winner']===null && $name!=='' && mb_strlen($name)<=120 && $id>0
             && (isset($s['teams'][$id]) || (!$s['rounds'] && $id===count($s['teams'])+1))
@@ -116,7 +121,7 @@ final class TeamState
             foreach ([$a,$b] as $id) {
                 $roster=$s['teams'][$id]['ids'];
                 if ($cfg['lineup']==='random') shuffle($roster);
-                $players[]=TeamBoards::lineup($roster,$n,$cfg['lineup'],array_slice($roster,0,$n));
+                $players[]=!empty($cfg['tandem'])?$roster:TeamBoards::lineup($roster,$n,$cfg['lineup'],array_slice($roster,0,$n));
             }
             $layout=TeamBoards::layout($n,$cfg['pattern'],$cfg['seats'],$cfg['reverse'],$cfg['custom']);
             $results=array_fill(0,$n,null);
@@ -130,7 +135,7 @@ final class TeamState
     public static function lineup(array $s,int $index,int $side,array $ids): array
     {
         $r=array_key_last($s['rounds']);
-        self::check($s['winner']===null && !empty($s['rounds'][$r][$index]['b']) && in_array($side,[0,1],true));
+        self::check(empty($s['cfg']['tandem']) && $s['winner']===null && !empty($s['rounds'][$r][$index]['b']) && in_array($side,[0,1],true));
         $m=&$s['rounds'][$r][$index];
         $id=$m[$side?'b':'a'];
         $players=TeamBoards::lineup($s['teams'][$id]['ids'],$s['cfg']['boards'],$s['cfg']['lineup'],$ids);
@@ -160,6 +165,7 @@ final class TeamState
         $r=array_key_last($s['rounds']);
         self::check($s['winner']===null && isset($s['rounds'][$r][$index]['layout'][$board]));
         $m=&$s['rounds'][$r][$index];
+        if (!empty($s['cfg']['tandem'])) self::check(in_array($value,[null,'white','black','white_forfeit','black_forfeit'],true));
         $white=$m['layout'][$board]['firstWhite']?0:1;
         if ($value!==null) {
             if (!$m['players'][$white][$board]) self::check(in_array($value,['black_forfeit','double_forfeit'],true));
@@ -195,14 +201,14 @@ final class TeamState
                 $title='R'.($round+1).' · '.$teams[$m['a']]['name'].' – '.($teams[$m['b']]['name']??'–');
                 $title.=' · '.implode(':',$m['score']['bp']);
                 if ($m['score']['open']>0) $title.=' …';
-                else $title.=' · Berlin '.implode(':',$m['score']['berlin']);
+                elseif (empty($s['cfg']['tandem'])) $title.=' · Berlin '.implode(':',$m['score']['berlin']);
                 $rows=[];
                 foreach ($m['layout']??[] as $i=>$board) {
                     $w=$board['firstWhite']?0:1;
-                    $label=static fn($side)=>($id=$m['players'][$side][$i])?$name($id):'–';
+                    $label=static fn($side)=>!empty($s['cfg']['tandem'])?implode(' + ',array_map($name,$m['players'][$side])):(($id=$m['players'][$side][$i])?$name($id):'–');
                     $rows[]=[($i+1).' / '.$board['seat'],$label($w),$label(1-$w),$labels[$m['results'][$i]??'']];
                 }
-                $panels[]=['title'=>$title,'head'=>['# / ↔','♔','♚','±'],'rows'=>$rows];
+                $panels[]=['title'=>$title,'head'=>!empty($s['cfg']['tandem'])?['#','A','B','±']:['# / ↔','♔','♚','±'],'rows'=>$rows];
             }
             if (!$history) break;
         }
