@@ -10,7 +10,7 @@ html = """<!doctype html><meta charset="utf-8"><section id="mm-registration"
  <form method="post"><input type="hidden" name="tournament_id" value="15">
  <input type="hidden" name="matemate_task" value="registration_search">
  <input type="search" name="query"><select name="source"><option value="all">Alle</option></select></form>
- <p role="status"></p><div hidden><table><thead><tr><th>Heading</th><th>Heading</th><th>Heading</th><th>Heading</th><th>Heading</th><th>Heading</th><th>Heading</th></tr></thead><tbody></tbody></table></div></section><div id="mm-event-detail">COUNT</div><script>""" + script + "</script>"
+ <p role="status"></p><div hidden><table><thead><tr><th>Heading</th><th>Heading</th><th>Heading</th><th>Heading</th><th>Heading</th><th>Heading</th><th>Heading</th></tr></thead><tbody></tbody></table></div><form method="post"><input type="hidden" name="matemate_task" value="onsite_player"><input type="hidden" name="return_id" value="15"><input name="first_name"><button id="guest">Guest</button></form></section><div id="mm-event-detail">COUNT</div><script>""" + script + "</script>"
 writes = []
 loads = []
 
@@ -20,6 +20,9 @@ def server(route):
     if req.method == 'GET':
         if req.is_navigation_request(): loads.append(req.url)
         route.fulfill(content_type='text/html', body=html.replace('COUNT',str(len(writes))))
+    elif b'onsite_player' in req.post_data_buffer:
+        writes.append(req.post_data_buffer)
+        route.fulfill(json={'id':15})
     elif b'registration_submit' in req.post_data_buffer:
         writes.append(req.post_data_buffer)
         route.fulfill(json={'ok': True})
@@ -35,7 +38,7 @@ with sync_playwright() as pw:
     page.goto("http://registration.test/")
     query = page.locator("input[name=query]")
     query.fill("López")
-    button = page.locator("button")
+    button = page.locator("tbody button")
     expect(button).to_have_count(1)
     expect(page.locator("tbody")).to_contain_text("López <i>")
     assert not page.locator("i").count()
@@ -59,5 +62,9 @@ with sync_playwright() as pw:
         expect(query).to_be_focused()
     assert len(loads)==1 and len(writes)==20
     expect(page.locator("#mm-event-detail")).to_have_text("20")
+    page.locator('[name=first_name]').fill('Guest')
+    page.locator('#guest').click()
+    expect(page.locator("#mm-event-detail")).to_have_text("21",timeout=2000)
+    assert len(loads)==1
     browser.close()
     print("PASS: registration search, safe text, double click, focus and registered state")

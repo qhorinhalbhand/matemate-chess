@@ -3,11 +3,16 @@
     if (window.MateMateActions) return;
     const pending = new WeakMap();
     const dirty = new WeakSet();
+    const versions = new WeakMap();
     for (const type of ['input', 'change']) {
         document.addEventListener(type, event => {
             if (event.target.closest('.mm-result-filter')) return;
-            const region = event.target.closest('#mm-event-detail,#mm-helper-detail');
-            if (region) dirty.add(region);
+            const region = event.target.closest('#mm-results,#mm-event-detail,#mm-helper-detail');
+            if (region) {
+                const form = event.target.form || region;
+                dirty.add(form);
+                versions.set(form,(versions.get(form)||0)+1);
+            }
         });
     }
     async function request(url, options) {
@@ -15,16 +20,23 @@
         if (!response.ok) throw new Error('HTTP ' + response.status);
         return response;
     }
-    async function refresh(id) {
+    async function refresh(id, background=false) {
         const current = document.getElementById(id);
         if (!current) return;
         pending.get(current)?.abort();
         const controller = new AbortController();
         pending.set(current, controller);
-        const response = await request(location.href, {signal: controller.signal});
+        const url = new URL(location.href);
+        if (id === 'mm-results') {
+            url.searchParams.set('mm_results','1');
+            url.searchParams.set('tmpl','component');
+        }
+        const response = await request(url, {signal: controller.signal});
         const next = new DOMParser().parseFromString(await response.text(), 'text/html').getElementById(id);
-        if (dirty.has(current) || !next) throw new Error('Missing region');
-        if (controller.signal.aborted || !current.isConnected) return;
+        if (!next || dirty.has(current) || [...current.querySelectorAll('form,#mm-results')].some(f=>dirty.has(f)))
+            throw new Error('Stale region');
+        if (controller.signal.aborted || !current.isConnected) throw new Error('Superseded');
+        if (background && (current.contains(document.activeElement) || current.querySelector('[aria-busy=true], [role=status]'))) return;
         const open = [...current.querySelectorAll('details')].map(el => el.open);
         next.querySelectorAll('details').forEach((el,i) => {
             if (i < open.length) el.open = open[i];
@@ -109,16 +121,80 @@
     const notices = new Map();
     const keyOf = form => form.elements.game_id ? 'g' + form.elements.game_id.value : 'm' + form.elements.match_id?.value;
     let generation = 0;
+    const rosterTasks = new Set(['onsite_player','add_participants','remove_participant',
+        'set_participant_active','withdraw_player','create_fixed_team','delete_team','set_team_name','set_start_numbers']);
+    let rosterBusy = false;
+    async function synchronize() {
+        const region = document.getElementById('mm-results');
+        if (!region || active.size || rosterBusy || document.hidden || region.contains(document.activeElement)
+            || region.querySelector('[aria-busy=true], [role=status]') || dirty.has(region)
+            || [...region.querySelectorAll('form')].some(form=>dirty.has(form))) return;
+        try { await refresh(region.id,true); } catch { /* Leave local inputs intact. */ }
+    }
+    window.addEventListener('focus',synchronize);
+    if (document.getElementById('mm-results')) setInterval(synchronize,30000);
+    function waitMessage(form) {
+        if (form.querySelector('[role=status]')) return;
+        const note = document.createElement('span');
+        note.setAttribute('role','status');
+        note.textContent = de ? 'Bitte nach dem Speichern erneut versuchen.' : 'Please try again after saving.';
+        form.append(note);
+        setTimeout(()=>note.remove(),3000);
+    }
+    async function roster(form,submitter) {
+        if (rosterBusy || active.size) return waitMessage(form);
+        rosterBusy = true;
+        const data = new FormData(form,submitter);
+        data.set('event_feedback','1');
+        const version = versions.get(form);
+        const status = document.createElement('span');
+        status.setAttribute('role','status');
+        form.querySelector('[role=status]')?.remove();
+        form.append(status);
+        form.setAttribute('aria-busy','true');
+        status.textContent = de ? 'Speichern …' : 'Saving …';
+        let saved = false;
+        try {
+            const response = await window.MateMateActions.post(form,data);
+            if (response.error) {
+                status.textContent = response.error;
+                return;
+            }
+            if (!response.id || Number(response.id)!==Number(data.get('return_id'))) throw new Error();
+            saved = true;
+            if (versions.get(form)===version) {
+                dirty.delete(form);
+                if (data.get('matemate_task')==='onsite_player') form.reset();
+            }
+            await refresh('mm-event-detail');
+            if (!status.isConnected) document.getElementById('mm-event-detail')?.prepend(status);
+            status.textContent = de ? '✓ Gespeichert' : '✓ Saved';
+            setTimeout(()=>status.remove(),2500);
+        } catch {
+            status.textContent = saved ? (de?'Gespeichert. Ansicht veraltet.':'Saved. View outdated.')
+                : (de?'Stand unklar. Bitte neu laden.':'State uncertain. Please refresh.');
+        } finally {
+            form.removeAttribute('aria-busy');
+            rosterBusy = false;
+        }
+    }
     document.addEventListener('submit', async event => {
         const form = event.target;
-        const region = form.closest('#mm-event-detail,#mm-helper-detail');
-        if (!region || event.defaultPrevented || !event.submitter) return;
+        if (event.defaultPrevented || !event.submitter) return;
         const task = form.elements.matemate_task?.value;
+        const region = form.closest('#mm-results,#mm-event-detail,#mm-helper-detail');
+        if (rosterTasks.has(task) && form.elements.return_id && (region || form.closest('#mm-registration'))) {
+            event.preventDefault();
+            await roster(form,event.submitter);
+            return;
+        }
+        if (!region) return;
         if (!['single_result','single_correct','set_result','correct_result'].includes(task)) return;
         if (!form.elements.return_id || !form.elements.game_id && !form.elements.match_id) return;
         event.preventDefault();
         const key = keyOf(form);
-        if (active.has(key)) return;
+        if (active.has(key) || rosterBusy) return waitMessage(form);
+        const version=versions.get(form);
         active.add(key);
         ++generation;
         pending.get(region)?.abort();
@@ -135,6 +211,7 @@
             if (result.error) {
                 status.textContent = result.error;
             } else if (Number(result.id) === Number(data.get('return_id')) && result.id) {
+                if (versions.get(form)===version) dirty.delete(form);
                 status.textContent = de ? '✓ Gespeichert' : '✓ Saved';
             } else throw new Error();
         } catch {
@@ -158,9 +235,12 @@
             active.clear();
         } catch {
             if (revision !== generation) return;
+            active.clear();
             for (const notice of notices.values()) {
+                notice.closest('form')?.removeAttribute('aria-busy');
                 notice.textContent += de ? ' Ansicht veraltet. Bitte neu laden.' : ' View outdated. Please refresh.';
             }
+            notices.clear();
         }
     });
 })();

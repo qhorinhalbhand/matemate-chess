@@ -31,8 +31,7 @@ class DisplayController extends BaseController
         $app = Factory::getApplication();
         $input = $app->getInput();
         $task = $input->post->getCmd('matemate_task', '');
-        $quick=$input->post->getInt('event_feedback') && $input->post->getCmd('return_view')==='tournaments'
-            && in_array($task,['single_result','single_correct','set_result','correct_result'],true);
+        $quick=$task!=='' && TournamentActions::quick($task,$input->post);
         if ($task==='squads_save') {\MateMate\Component\MateMate\Administrator\Shared\Squads::submit();return $this;}
         $feedback=$quick || $input->post->getInt('event_feedback') && $input->post->getCmd('return_view')==='tournaments'
             && in_array($task,['change_event_details','change_format','change_prizes','change_ranking','change_venue','rename_event'],true);

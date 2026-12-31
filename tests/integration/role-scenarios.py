@@ -202,8 +202,8 @@ with sync_playwright() as pw:
     region.locator("summary").click()
     region.locator("[name=first_name]").fill("Manual115")
     region.locator("[name=last_name]").fill("Example")
-    with lead.expect_navigation(wait_until="domcontentloaded"):
-        region.locator("details button").click()
+    region.locator("details button").click()
+    expect(region.locator("details [role=status]")).to_contain_text("✓")
     stage("deskcheck", desk)
     lead.close()
 

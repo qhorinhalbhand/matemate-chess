@@ -23,6 +23,14 @@ final class TournamentActions
         return preg_match('/^[0-9]{1,3}$/D',$raw)?(int)$raw:-1;
     }
 
+    public static function quick(string $task,object $post): bool
+    {
+        return $post->getInt('event_feedback') && $post->getCmd('return_view')==='tournaments'
+            && in_array($task,['single_result','single_correct','set_result','correct_result',
+                'onsite_player','add_participants','remove_participant','set_participant_active',
+                'withdraw_player','create_fixed_team','delete_team','set_team_name','set_start_numbers'],true);
+    }
+
     public static function execute(string $task, $input): void
     {
         $userId = (int) Factory::getApplication()->getIdentity()->id;

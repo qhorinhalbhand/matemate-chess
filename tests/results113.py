@@ -17,6 +17,8 @@ def serve(route):
         writes.append(int(game[1]))
         route.fulfill(json={"id": 42})
         return
+    if not req.is_navigation_request():
+        assert "mm_results=1" in req.url
     cards = ""
     for i in range(9):
         cards += f"""<article class="matemate-single-game" data-game="{i}" data-open="{int(i not in writes)}"><div>Board {i}</div>
@@ -25,7 +27,7 @@ def serve(route):
             <input name="token" type="hidden" value="1"><input name="return_id" type="hidden" value="42">
             <input name="game_id" type="hidden" value="{i}"><button name="result" value="white">Win</button>
             </form></article>"""
-    route.fulfill(content_type="text/html", body=f'<div id="mm-event-detail"><details class="matemate-round" open><summary>Round</summary>{cards}</details></div><script>{script}</script>')
+    route.fulfill(content_type="text/html", body=f'<div id="mm-event-detail"><div id="mm-results"><details class="matemate-round" open><summary>Round</summary>{cards}</details></div></div><script>{script}</script>')
 
 with sync_playwright() as pw:
     browser = pw.chromium.launch(executable_path=which("chromium") or which("chromium-browser"))
@@ -41,5 +43,11 @@ with sync_playwright() as pw:
     expect(page.locator("article p", has_text="1:0")).to_have_count(9,timeout=2000)
     expect(search).to_have_value("Board")
     assert sorted(writes)==list(range(9)) and len(loads)==1
+    expect(page.locator("form span")).to_have_count(0)
+    page.evaluate("document.activeElement.blur()")
+    writes.remove(3)
+    page.evaluate("window.dispatchEvent(new Event('focus'))")
+    expect(page.locator("article[data-open='1']")).to_have_count(1,timeout=1400)
+    expect(search).to_have_value("Board")
     browser.close()
     print("PASS: nine concurrent saves without navigation")

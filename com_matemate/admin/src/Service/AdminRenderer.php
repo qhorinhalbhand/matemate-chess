@@ -735,12 +735,16 @@ class AdminRenderer
 
     private function tournaments(int $id): string
     {
-        $list=$this->filterOverview(S::tournaments(null,false)); $t=$id?S::tournament($id):null;
+        $t=$id?S::tournament($id):null;
+        $list=$t?[]:$this->filterOverview(S::tournaments(null,false));
         $user=Factory::getApplication()->getIdentity();
         if (Rights::configured()) {
             $allowed=static fn($event)=>Rights::allows($user,'C01',['tournament'=>(int)$event->id]);
             if ($t && !$allowed($t)) throw new \RuntimeException(Text::_('JERROR_ALERTNOAUTHOR'),403);
             $list=array_filter($list,$allowed);
+        }
+        if ($t && Factory::getApplication()->getInput()->getInt('mm_results') && S::isSingle($t)) {
+            return $this->singleDetail($t);
         }
         Factory::getApplication()->getDocument()->getWebAssetManager()->registerAndUseScript(
             'com_matemate.time-control', 'com_matemate/time-control.js', ['version'=>'auto'], ['defer'=>true]
@@ -903,9 +907,13 @@ class AdminRenderer
         $rounds=S::rounds($id);$canChange=S::participantWindow($t,$rounds);
         $pool=S::consolationRoster($t);
         $edit=$this->canEdit(); $correct=$this->canCorrect();
-        $action=$this->url('tournaments',$id); $names=[]; $roster=$this->eventRoster($participants);
+        $action=$this->url('tournaments',$id); $names=[];
         foreach($participants as $p) $names[(int)$p->player_id]=S::h(trim($p->snapshot_first.' '.$p->snapshot_last));
         $name=static fn(int $pid)=>$names[$pid]??'Unbekannt';
+        $results=fn()=>'<div id="mm-results">'.RoundPanel::render($t,$rounds,$participants,$action,$edit,$correct)
+            .SingleRenderer::games($t,$name,$action,true,$edit,$correct,$edit,$edit,$this->frontend).'</div>';
+        if (Factory::getApplication()->getInput()->getInt('mm_results')) return $results();
+        $roster=$this->eventRoster($participants);
         $html='<div class="card mt-4"><div class="card-body"><h2>'.S::h($t->title).'</h2><p>'.S::h(EventDetails::summary($t)).' · '.S::h(S::formatLabel($t)).' · '.S::h(Text::_('COM_MATEMATE_FILTER_'.strtoupper($t->status))).' · '.S::h(R::modeLabel($t->rating_mode)).'</p>';
         $html.=$this->positionControls($t,$rounds);
         if ($edit && !$this->frontend) $html.=\MateMate\Component\MateMate\Administrator\Shared\Qualification::controls($t,$rounds,$name,$action);
@@ -965,8 +973,7 @@ class AdminRenderer
                     .'<button class="btn btn-primary">'.S::h(Text::_('COM_MATEMATE_CONSOLATION_CREATE')).'</button></form></details>';
             }
         }
-        $html.=RoundPanel::render($t,$rounds,$participants,$action,$edit,$correct);
-        return $html.SingleRenderer::games($t,$name,$action,true,$edit,$correct,$edit,$edit,$this->frontend).'</div></div>';
+        return $html.$results().'</div></div>';
     }
 
     private function tournamentDetail(object $t): string

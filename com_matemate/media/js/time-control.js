@@ -1,5 +1,7 @@
+function initializeMateMateEditor(scope) {
+const lifecycle = new AbortController();
 // The organizer's own entry is retained when the discipline changes.
-for (const select of document.querySelectorAll('.matemate-admin select[name="discipline"]')) {
+for (const select of scope.querySelectorAll('.matemate-admin select[name="discipline"]')) {
     const field = select.form.elements.namedItem('time_control');
     const list = field?.list;
     if (!list) continue;
@@ -14,7 +16,7 @@ for (const select of document.querySelectorAll('.matemate-admin select[name="dis
     refresh();
 }
 
-for (const select of document.querySelectorAll('.matemate-admin select[name="format"]')) {
+for (const select of scope.querySelectorAll('.matemate-admin select[name="format"]')) {
     const field = select.form.elements.namedItem('rounds');
     if (!field) continue;
     const bye = select.form.elements.namedItem('bye_points');
@@ -41,7 +43,7 @@ for (const select of document.querySelectorAll('.matemate-admin select[name="for
     refresh();
 }
 
-for (const select of document.querySelectorAll('.matemate-admin select[name="discipline"]')) {
+for (const select of scope.querySelectorAll('.matemate-admin select[name="discipline"]')) {
     const refreshRatingFields = () => {
         for (const field of select.form.querySelectorAll('[data-rating-discipline]')) {
             field.hidden = field.dataset.ratingDiscipline !== (select.value === 'opening' ? 'classic' : select.value);
@@ -53,7 +55,7 @@ for (const select of document.querySelectorAll('.matemate-admin select[name="dis
     refreshRatingFields();
 }
 
-for (const discipline of document.querySelectorAll('.matemate-admin select[name="discipline"]')) {
+for (const discipline of scope.querySelectorAll('.matemate-admin select[name="discipline"]')) {
     const format = discipline.form.elements.namedItem('format');
     const hint = discipline.form.querySelector('[data-opening-hint]');
     if (!format) continue;
@@ -73,7 +75,7 @@ for (const discipline of document.querySelectorAll('.matemate-admin select[name=
 }
 
 // A compact stage editor. Submit one JSON field to avoid PHP max_input_vars truncation.
-for (const panel of document.querySelectorAll('[data-duel]')) {
+for (const panel of scope.querySelectorAll('[data-duel]')) {
     const form = panel.closest('form');
     const format = form.elements.namedItem('format');
     const field = key => form.elements.namedItem('ko_rules[' + key + ']');
@@ -226,14 +228,14 @@ for (const panel of document.querySelectorAll('[data-duel]')) {
     append(sudden);
 }
 
-for (const panel of document.querySelectorAll('[data-team-ko]')) {
+for (const panel of scope.querySelectorAll('[data-team-ko]')) {
     const format = panel.closest('form').elements.namedItem('format');
     const sync = () => { panel.disabled = panel.hidden = !['team_ko','team_ko_random'].includes(format.value); };
     format.addEventListener('change',sync);
     sync();
 }
 
-for (const panel of document.querySelectorAll('[data-rules]')) {
+for (const panel of scope.querySelectorAll('[data-rules]')) {
     const form = panel.closest('form'), matrix = JSON.parse(panel.dataset.rules);
     const mode = form.elements.namedItem('rule_mode'), format = form.elements.namedItem('format');
     const discipline = form.elements.namedItem('discipline'), check = form.elements.namedItem('rules_confirm');
@@ -260,7 +262,7 @@ for (const panel of document.querySelectorAll('[data-rules]')) {
     syncRules();
 }
 
-for (const panel of document.querySelectorAll('details[data-prizes]')) {
+for (const panel of scope.querySelectorAll('details[data-prizes]')) {
     const refresh = () => {
         const used = new Set();
         let count = 0;
@@ -290,7 +292,7 @@ for (const panel of document.querySelectorAll('details[data-prizes]')) {
 }
 
 // A custom order is submitted in document order, independently of saved presets.
-for (const box of document.querySelectorAll('[data-order]')) {
+for (const box of scope.querySelectorAll('[data-order]')) {
     const form=box.closest('form'), f=form.elements;
     const available=JSON.parse(box.dataset.order);
     const list=box.querySelector('fieldset'), custom=box.querySelector('[data-custom-order]');
@@ -334,7 +336,7 @@ for (const box of document.querySelectorAll('[data-order]')) {
     update();
 }
 
-for (const panel of document.querySelectorAll('[data-review]')) {
+for (const panel of scope.querySelectorAll('[data-review]')) {
     const form=panel.closest('form'), f=form.elements;
     const labels=JSON.parse(panel.dataset.review);
     const selected=field=>field?.selectedOptions?.[0]?.text;
@@ -398,7 +400,7 @@ for (const panel of document.querySelectorAll('[data-review]')) {
     review();
 }
 
-for (const q of document.querySelectorAll('[name="ko_rules[qualification]"]')) {
+for (const q of scope.querySelectorAll('[name="ko_rules[qualification]"]')) {
     const fields=q.closest('details'), tie=fields?.querySelector('[name="ko_rules[tie]"]');
     if (!tie) continue;
     function update(){
@@ -414,7 +416,7 @@ for (const q of document.querySelectorAll('[name="ko_rules[qualification]"]')) {
     update();
 }
 
-for (const form of document.querySelectorAll('form[data-event-new],.mm-event-times form')) {
+for (const form of scope.querySelectorAll('form[data-event-new],.mm-event-times form')) {
     let section;
     for (const child of [...form.children]) {
         if (child.matches('.mm-event-special')) {
@@ -434,7 +436,7 @@ for (const form of document.querySelectorAll('form[data-event-new],.mm-event-tim
     }
 }
 // Capture invalid before the browser tries to focus a control inside closed details.
-for (const form of document.querySelectorAll('.matemate-admin form')) {
+for (const form of scope.querySelectorAll('.matemate-admin form')) {
     const settings=form.closest('.mm-event-settings');
     if (!settings && !document.querySelector('.matemate-tournament-overview,.matemate-admin [data-event-setup]')) continue;
     const task=form.elements.namedItem('matemate_task')?.value;
@@ -505,5 +507,14 @@ for (const form of document.querySelectorAll('.matemate-admin form')) {
         } catch {
             feedback(JSON.parse(document.querySelector('[data-review]')?.dataset.review||'{}').RETRY||'⚠');
         }
-    });
+    }, {signal:lifecycle.signal});
 }
+return lifecycle;
+}
+initializeMateMateEditor(document);
+let refreshedEditor;
+document.addEventListener('matemate:refresh', event => {
+    if (event.detail.id !== 'mm-event-detail') return;
+    refreshedEditor?.abort();
+    refreshedEditor = initializeMateMateEditor(event.detail);
+});
