@@ -138,7 +138,7 @@ class DisplayController extends BaseController
         $view = $input->getCmd('view', 'tournaments');
         $id = $input->getInt('id', 0);
         $renderer = new \MateMate\Component\MateMate\Site\Service\SiteRenderer();
-        if (in_array($view, ['player','players','ranking','tournament','series','manage','squads','calendar'], true)) {
+        if (in_array($view, ['clubteam','clubteams','player','players','ranking','tournament','series','manage','squads','calendar'], true)) {
             // Profile choices may change after a page is first requested.
             if (method_exists($app, 'getDispatcher')) {
                 $app->getDispatcher()->addListener('onPageCacheIsExcluded', static function ($event): void {

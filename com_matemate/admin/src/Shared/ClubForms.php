@@ -176,6 +176,13 @@ trait ClubForms
             if ($canPublish) $body.=$this->field('visibility',$this->caption('visibility'),$e['visibility']??'none',$this->visibility());
             $body.=$this->field('description',$this->caption('description'),$e['description']??'','textarea')
                 .'<div class="mm-team-wide">'.$this->linkRows('links',$e['links']??[]).'</div>';
+            if ($canPublish) {
+                $body.='<fieldset class="mm-team-wide"><legend>'.$this->t('Mannschaftsseite','Team page').'</legend>'
+                    .'<input type="hidden" name="pageOptions" value="1">'
+                    .$this->field('publishPage',$this->t('Seite mit Beschreibung, Spielort und Links veröffentlichen','Publish page including description, venue and links'),$e['publishPage']??0,'check')
+                    .$this->field('publicRoster',$this->t('Kader und Wertungszahlen freigeben','Publish roster and ratings'),$e['publicRoster']??0,'check')
+                    .$this->field('publicCaptain',$this->t('Namen der Mannschaftsführung freigeben','Publish captain name'),$e['publicCaptain']??0,'check').'</fieldset>';
+            }
             $out.=$this->clubForm('squad',$body,$this->caption($id?'save':'new'));
         }
         if (!$id) return $out;

@@ -124,10 +124,12 @@ class SiteRenderer
         $user=Factory::getApplication()->getIdentity();
         if (method_exists(Rights::class,'teamAccess') && Rights::teamAccess($user)) $links['squads']=Text::_('COM_MATEMATE_SQUADS');
         $links+=$this->overviewLabels();
+        $links['clubteams']=Text::_('COM_MATEMATE_PUBLIC_TEAM_LIST');
         $links['players']=Text::_('COM_MATEMATE_PROFILE_DIRECTORY');
         $links['ranking']='ELO · '.Text::_('COM_MATEMATE_PROFILE_RANKING');
         if (Rules::canFrontendManage($user)) $links['manage']=Text::_('COM_MATEMATE_NAV_DIRECTOR');
         $body = match ($view) {
+            'clubteams','clubteam'=>\MateMate\Component\MateMate\Administrator\Shared\PublicSquads::render($view==='clubteams',$id),
             'squads'=>\MateMate\Component\MateMate\Administrator\Shared\Squads::render(),
             'calendar' => \MateMate\Component\MateMate\Administrator\Shared\ClubCalendar::site(),
             'tournament' => $this->tournament($id),

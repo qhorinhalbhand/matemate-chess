@@ -260,6 +260,13 @@ trait SquadWorkspace
             if (!$manager) $this->refreshGrants($e);
         }
         $this->check(!$e['captain'] || $e['captain']!==$e['deputy']);
+        if (!empty($in['pageOptions'])) {
+            $this->demand('O34',$e);
+            $e['publishPage']=$this->number($in,'publishPage',1);
+            foreach (['publicRoster','publicCaptain'] as $key) $e[$key]=$e['publishPage']?$this->number($in,$key,1):0;
+        } elseif (!empty($old['publishPage'])) {
+            $this->demand('O34',$e);
+        }
         if (isset($in['audience'])) {
             $e['audience']=$this->number($in,'audience');
             if ($e['audience']!==($old['audience']??0)) {

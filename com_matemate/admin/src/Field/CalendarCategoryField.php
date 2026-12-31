@@ -25,6 +25,8 @@ final class CalendarCategoryField extends ListField
     protected function getOptions()
     {
         $items=[];
+        if ($this->fieldname==='mm_season') $items[]=HTMLHelper::_('select.option','',\Joomla\CMS\Language\Text::_('COM_MATEMATE_PUBLIC_TEAM_CURRENT'));
+        if ($this->fieldname==='mm_team') $items[]=HTMLHelper::_('select.option','',\Joomla\CMS\Language\Text::_('JSELECT'));
         $values=ClubCalendar::filterOptions((bool)(int)$this->element['sections'],(string)$this->element['dimension']);
         // Never silently drop a saved filter when a category is disabled or no longer accessible.
         foreach (array_filter((array)$this->value) as $value) $values[$value]??='#'.$value;

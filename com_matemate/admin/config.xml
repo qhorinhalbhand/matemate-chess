@@ -8,6 +8,7 @@
     </field>
     <field name="nav_items" type="Navigation" addfieldprefix="MateMate\Component\MateMate\Administrator\Field" multiple="true" filter="array" showon="nav_mode:custom" label="COM_MATEMATE_N_NAV">
       <option value="calendar">COM_MATEMATE_N_CALENDAR</option>
+      <option value="clubteams">COM_MATEMATE_PUBLIC_TEAM_LIST</option>
       <option value="squads">COM_MATEMATE_N_SQUADS</option>
       <option value="tournaments">COM_MATEMATE_N_TOURNAMENTS</option>
       <option value="archive">COM_MATEMATE_N_ARCHIVE</option>

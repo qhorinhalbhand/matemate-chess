@@ -230,7 +230,13 @@ trait CalendarListing
         return $notices;
     }
 
-    private static function events(object $params,bool $feed,array $filters,string $search,int $event,string $part): array
+    public static function squadDates(): array
+    {
+        $params=new \Joomla\Registry\Registry(['cc_sources'=>['match']]);
+        return self::events($params,false,[],'',0,'',true);
+    }
+
+    private static function events(object $params,bool $feed,array $filters,string $search,int $event,string $part,bool $squadOnly=false): array
     {
         $cats=self::categories();
         $sections=array_column($cats,'section','id');
@@ -277,6 +283,13 @@ trait CalendarListing
                 $key=$tid?$tid.':'.$p['start']:$id.':'.$p['uid'];
                 if (($kind==='series' || isset($row['automatic'])) && isset($results[$key])) continue;
                 $color=self::colour($p['color']??'')===($p['color']??'')?$p['color']:$fallback;
+                if ($squadOnly) {
+                    if ($kind==='match' && empty($row['archived']) && empty($row['pending_sync'])) {
+                        $results[$key]=['fixture'=>(int)substr($row['source_key'],6),'caption'=>self::tr($status)]
+                            +compact('id','title','status','location')+array_intersect_key($p,array_flip(['start','time','uid']));
+                    }
+                    continue;
+                }
                 if (!$feed && $kind==='match' && $status!=='cancelled')
                     $boardSources[(int)substr($row['source_key'],6)]=$key;
                 $results[$key]=['isPublic'=>$e['visibility']==='public']+compact('id','color','short','status','title','description','location','links','names','ids','kind')

@@ -1,0 +1,19 @@
+<metadata>
+  <layout title="COM_MATEMATE_PUBLIC_TEAM_TEAM"><message>COM_MATEMATE_PUBLIC_TEAM_TEAM</message></layout>
+  <fields name="params">
+    <fieldset name="basic">
+      <field name="mm_team" label="COM_MATEMATE_PUBLIC_TEAM_TEAM" type="CalendarCategory" dimension="squad" addfieldprefix="MateMate\Component\MateMate\Administrator\Field" required="true"/>
+      <field name="mm_season" label="COM_MATEMATE_PUBLIC_TEAM_SEASON" type="CalendarCategory" dimension="season" addfieldprefix="MateMate\Component\MateMate\Administrator\Field"/>
+      <field type="list" name="mm_show_description" default="1" label="COM_MATEMATE_PUBLIC_TEAM_DESCRIPTION"><option value="1">JYES</option><option value="0">JNO</option></field>
+      <field type="list" name="mm_show_captain" default="1" label="COM_MATEMATE_PUBLIC_TEAM_CAPTAIN"><option value="1">JYES</option><option value="0">JNO</option></field>
+      <field type="list" name="mm_show_roster" default="1" label="COM_MATEMATE_PUBLIC_TEAM_ROSTER"><option value="1">JYES</option><option value="0">JNO</option></field>
+      <field type="list" name="mm_show_reserve" default="1" label="COM_MATEMATE_PUBLIC_TEAM_RESERVE"><option value="1">JYES</option><option value="0">JNO</option></field>
+      <field type="list" name="mm_show_dwz" default="1" label="COM_MATEMATE_PUBLIC_TEAM_DWZ"><option value="1">JYES</option><option value="0">JNO</option></field>
+      <field type="list" name="mm_show_elo" default="1" label="COM_MATEMATE_PUBLIC_TEAM_ELO"><option value="1">JYES</option><option value="0">JNO</option></field>
+      <field type="list" name="mm_show_future" default="1" label="COM_MATEMATE_PUBLIC_TEAM_FUTURE"><option value="1">JYES</option><option value="0">JNO</option></field>
+      <field type="list" name="mm_show_past" default="0" label="COM_MATEMATE_PUBLIC_TEAM_PAST"><option value="1">JYES</option><option value="0">JNO</option></field>
+      <field type="list" name="mm_show_links" default="1" label="COM_MATEMATE_PUBLIC_TEAM_LINKS"><option value="1">JYES</option><option value="0">JNO</option></field>
+      <field name="mm_hide_navigation" type="list" default="0" label="COM_MATEMATE_N_HIDE"><option value="0">JGLOBAL_USE_GLOBAL</option><option value="1">JYES</option></field>
+    </fieldset>
+  </fields>
+</metadata>
