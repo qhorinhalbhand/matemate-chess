@@ -59,3 +59,13 @@ body:has(.mm-screen) { overflow:hidden }
 .mm-columns > figure.mm-screen-opening figcaption { font-size:1em; line-height:1.15; max-height:2.4em; overflow:auto }
 .mm-screen-opening strong { margin-inline-start:.6em; color:var(--ink) }
 .mm-screen-opening > div:not([data-diagram]) { font-size:.88em; line-height:1.2; max-height:3.6em; overflow:auto; overflow-wrap:anywhere; margin:.16em auto }
+
+.mm-compact-tree { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); width:100%; align-items:center; column-gap:3em; row-gap:.65em; color:var(--ink); overflow:auto }
+.mm-compact-tree b,.mm-compact-tree strong { color:var(--accent) }
+.mm-compact-tree article { display:grid; grid-template-columns:minmax(0,1fr) auto; position:relative; gap:.3em; background:var(--stripe); padding:.48em .8em; border-left:.2em solid var(--accent) }
+.mm-compact-tree span { text-overflow:ellipsis; white-space:nowrap; overflow:hidden }
+.mm-compact-tree strong { grid-area:1/2/3/3; align-self:center; max-width:9em; overflow-wrap:anywhere }
+.mm-compact-tree article + article { margin-top:.5em }
+.mm-compact-tree > div { position:relative }
+.mm-compact-tree > div::after { content:''; position:absolute; inset:24% -1.5em 24% 100%; border:2px solid var(--accent); border-left:none }
+.mm-compact-tree > article::before { content:''; position:absolute; width:1.75em; right:100%; top:50%; border-top:2px solid var(--accent) }

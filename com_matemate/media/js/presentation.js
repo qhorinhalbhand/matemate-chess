@@ -143,8 +143,38 @@
     }
 
     let renderPage;
+    function compactTree(panel) {
+        const size = parseFloat(getComputedStyle(grid).fontSize);
+        const limit = Math.max(1,Math.floor((grid.clientHeight - 2*size)/(9*size)));
+        const pages = Math.ceil(panel.branches.length/limit);
+        function node(tag, label) {
+            const element = document.createElement(tag);
+            element.textContent = label;
+            return element;
+        }
+        function card([first,second,score]) {
+            const el = document.createElement('article');
+            el.append(node('span',first),node('span',second),node('strong',score));
+            return el;
+        }
+        return {pages,render(step) {
+            page = step ? (page + step + pages) % pages : Math.min(page,pages-1);
+            const tree = document.createElement('div');
+            tree.className = 'mm-compact-tree';
+            tree.append(node('b',panel.title),node('b',panel.nextTitle));
+            for (const branch of panel.branches.slice(page*limit,(page+1)*limit)) {
+                const left = document.createElement('div');
+                left.append(...branch.current.map(card));
+                tree.append(left,card(branch.next));
+            }
+            grid.replaceChildren(tree);
+            root.querySelector('output').textContent = (page+1)+' / '+pages;
+        }};
+    }
+
     function measure() {
         const panels = data.panels;
+        if (panels[0]?.branches?.length) return compactTree(panels[0]);
         const ceremony = panels[0]?.awards && panels.length > 1;
         const style = getComputedStyle(grid);
         const em = parseFloat(style.fontSize);
