@@ -106,8 +106,10 @@ with sync_playwright() as pw:
             visit(url+'&pane=availability')
             cell=page.locator(f'select[name="available[{group[0]}]"]')
             cell.select_option('3')
-            with page.expect_navigation():
-                form('availability').locator('button').click()
+            page.evaluate('window.mmAvailability = true')
+            form('availability').locator('button').click()
+            form('availability').locator('[role=status]').filter(has_text='✓').wait_for()
+            assert page.evaluate('window.mmAvailability === true')
             assert cell.input_value()=='3'
             shot('provisional')
             visit(url+'&pane=roster')
