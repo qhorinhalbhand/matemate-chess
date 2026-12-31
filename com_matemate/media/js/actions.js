@@ -253,7 +253,8 @@
         if (event.defaultPrevented || !event.submitter) return;
         const task = form.elements.matemate_task?.value;
         const region = form.closest('#mm-results,#mm-event-detail,#mm-helper-detail');
-        if (rosterTasks.has(task) && form.elements.return_id && (region || form.closest('#mm-registration'))) {
+        const rosterBoard = task==='board_event' && ['team','formation','lineup'].includes(event.submitter.value);
+        if ((rosterTasks.has(task) || rosterBoard) && form.elements.return_id && (region || form.closest('#mm-registration'))) {
             event.preventDefault();
             await roster(form,event.submitter);
             return;

@@ -3,7 +3,7 @@ declare(strict_types=1);
 namespace MateMate\Component\MateMate\Administrator\Service;
 \defined('_JEXEC') or die;
 
-use MateMate\Component\MateMate\Administrator\Shared\{MateMateService as S,TeamState,TeamBoards,Ranking,RankingTemplates,Rights,Squads};
+use MateMate\Component\MateMate\Administrator\Shared\{MateMateService as S,TeamState,SeriesTeams,TournamentRules,TeamBoards,Ranking,RankingTemplates,Rights,Squads};
 
 final class BoardPanel
 {
@@ -87,10 +87,12 @@ final class BoardPanel
         }
         $names=[0=>'–'];
         $ratings=[];
-        foreach (S::tournamentPlayers((int)$t->id) as $player) {
+        $players=S::tournamentPlayers((int)$t->id);
+        $aliases=(int)($t->nickname_only??0)===1 && !Rights::allows($user,'B03',$scope) ? TournamentRules::eventAliases((int)$t->id,$players) : [];
+        foreach ($players as $player) {
             if ($player->player_active && $player->tournament_active) $ratings[$player->player_id]=(int)($player->seed_rating??0);
             $names[$player->player_id]=S::h(\MateMate\Component\MateMate\Administrator\Shared\PublicIdentity::restrictedLabel($player)
-                ??trim($player->snapshot_first.' '.$player->snapshot_last));
+                ??$aliases[$player->player_id]??trim($player->snapshot_first.' '.$player->snapshot_last));
         }
         $options=[];
         if ($picker!=='') {
@@ -114,6 +116,7 @@ final class BoardPanel
             $html.='<datalist id="mm-members">';
             $sql='SELECT id,first_name,last_name FROM #__matemate_players WHERE active=1 ORDER BY last_name,first_name,id';
             foreach (S::db()->setQuery($sql)->loadObjectList() as $p) {
+                if (!$s['rounds'] && !isset($ratings[$p->id])) continue;
                 $options[$p->id]=trim($p->first_name.' '.$p->last_name).' · #'.$p->id;
                 $html.='<option value="'.S::h($options[$p->id]).'"></option>';
             }
@@ -125,11 +128,11 @@ final class BoardPanel
             $html.='<details'.(!$s['rounds']?' open':'').'><summary>'.($de?'Kader bearbeiten':'Edit rosters').'</summary>';
             $copies=[];
             if (!$s['rounds'] && Rights::teamAccess($user)) {
-                foreach ((new Squads())->boardCopies() as $key=>$source) $copies[$key]=$source['label'];
+                foreach ((new Squads())->boardCopies()+SeriesTeams::copies((int)$t->id) as $key=>$source) $copies[$key]=$source['label'];
             }
             foreach ($teams as $id=>$row) {
                 $html.=$form.'<input type="hidden" name="team_id" value="'.(int)$id.'">'.self::input('team_name','Team',$row['name'])
-                    .(!$row['ids'] && $copies?self::select('copy_entry',$de?'Vereinskader kopieren':'Copy club roster',[''=>'–']+$copies):'')
+                    .(!$row['ids'] && $copies?self::select('copy_entry',$de?'Vereins- oder Serienkader kopieren':'Copy club or series roster',[''=>'–']+$copies):'')
                     .self::members($row['ids'],$options,$tandem?2:max(count($row['ids']),$cfg['boards']+1),!$tandem,$de).$save('team',$de?'Speichern':'Save');
             }
             $html.='</details>';
@@ -169,7 +172,7 @@ final class BoardPanel
                     $html.=$save('playoff',$de?'Stichkampf speichern':'Save playoff');
                 }
                 if (isset($m['decision'])) {
-                    $html.='<p>'.S::h($teams[$m[$m['decision']['side']?'b':'a']]['name']).' · '.S::h($m['decision']['reason']).'</p>';
+                    $html.='<p>'.S::h($teams[$m[$m['decision']['side']?'b':'a']]['name']).(Rights::allows($user,'E20',$scope)?' · '.S::h($m['decision']['reason']):'').'</p>';
                 } elseif ($edit && $current && $cfg['system']==='ko' && Rights::allows($user,'E17',$scope)
                     && Rights::allows($user,'E20',$scope) && $outcome==='manual') {
                     $html.=$begin.self::select('side',$de?'Sieger':'Winner',[$teams[$m['a']]['name'],$teams[$m['b']]['name']])

@@ -318,7 +318,7 @@ class AdminRenderer
             .'<form method="post">'.$this->form('rename_event','tournaments',$id).$hidden
             .$this->field(Text::_('COM_MATEMATE_EDIT_NAME'),'title',$t->title,'text',true,'maxlength="190"')
             .'<button class="btn btn-primary">'.Text::_('JSAVE').'</button></form></details>';
-        if ($t->status!=='planned' || $t->archived || !empty($t->rule_profile) || !empty($t->ko_plan)
+        if ($t->format==='team_boards' || $t->status!=='planned' || $t->archived || !empty($t->rule_profile) || !empty($t->ko_plan)
             || isset(json_decode($t->ko_rules??'{}',true)['consolation'])) return $html;
         $current=($t->format==='team_ko' && S::isRandom($t)?'team_ko_random':$t->format).':'.$t->discipline;
         $label=Text::_('COM_MATEMATE_EDIT_FORMAT');
@@ -842,7 +842,7 @@ class AdminRenderer
         }
         $html.=$this->seedFields(null).self::section('STAFF').$parts['staff']
             .self::section('PRIZES').$parts['ages'].$this->prizeFields(null,$kind,Factory::getApplication()->getInput()->getCmd('prize_error')==='create')
-            .self::section('MORE').$this->nameMode($kind==='tandem'?1:2).(class_exists(AliasBook::class)?AliasBook::fields($de):'').OpeningBook::commentField(null)
+            .self::section('MORE').$this->nameMode($kind==='tandem'?1:2).(class_exists(AliasBook::class)?AliasBook::fields($de,$kind):'').OpeningBook::commentField(null)
             .'<h3 data-event-section="PUBLISH" class="h5 mt-3 pt-3 border-top">'.$l('PUBLISH').'</h3><div class="form-check mb-3"><input class="form-check-input" type="checkbox" name="published" id="pub" value="1">'
             .'<label class="form-check-label" for="pub">'.$l('PUBLISH').'</label></div>'
             .TournamentCalendar::fields(null)
@@ -1018,7 +1018,11 @@ class AdminRenderer
                 .'<input type="hidden" name="tournament_id" value="'.$id.'"><input type="hidden" name="expected_rounds" value="0">'
                 .PlayerPicker::participants($t,$this->eventRoster($players),$players).'</form>';
         }
-        return BoardPanel::detail($t,$this->form('board_event','tournaments',$id),$de,$user,$picker);
+        $desk=$picker!==''?\MateMate\Component\MateMate\Administrator\Shared\RegistrationDesk::render($user,$t,
+            $this->frontend?Route::_('index.php?option=com_matemate&view=manage&id='.$id,false):$this->url('tournaments',$id)):'';
+        $settings=!$this->frontend && (!Rights::configured() || Rights::allows($user,'C03',$scope))
+            ?$this->eventControls($t).$this->prizeControls($t):'';
+        return $settings.$desk.BoardPanel::detail($t,$this->form('board_event','tournaments',$id),$de,$user,$picker);
     }
 
     private function tournamentDetail(object $t): string
@@ -1040,7 +1044,7 @@ class AdminRenderer
         } else {
             $archiveControl = '<button class="btn btn-sm btn-outline-secondary" disabled title="Erst nach Turnierabschluss möglich">Archivieren</button>';
         }
-        $html = '<div class="card mt-4"><div class="card-header d-flex justify-content-between flex-wrap"><strong>' . S::h($t->title) . ' · ' . S::h(EventDetails::summary($t)) . '</strong><div class="d-flex gap-2"><form method="post">' . $this->form('toggle_published', 'tournaments', $tid) . '<input type="hidden" name="tournament_id" value="' . $tid . '"><input type="hidden" name="value" value="' . ((int) $t->published ? 0 : 1) . '"><button class="btn btn-sm btn-outline-secondary">' . ((int) $t->published ? 'Web ausblenden' : 'Web freigeben') . '</button></form>' . $archiveControl . '</div></div><div class="card-body"><div class="row g-4"><div class="col-xl-5"><h3 class="h5">Teilnehmer</h3><p>'.S::h(ParticipantInfo::summary($t,$participants,ParticipantInfo::selectRound($t,$rounds,0))).'</p>';
+        $html = '<div class="card mt-4"><div class="card-header d-flex justify-content-between flex-wrap"><strong>' . S::h($t->title) . ' · ' . S::h(EventDetails::summary($t)) . '</strong><div class="d-flex gap-2"><form method="post">' . $this->form('toggle_published', 'tournaments', $tid) . '<input type="hidden" name="tournament_id" value="' . $tid . '"><input type="hidden" name="value" value="' . ((int) $t->published ? 0 : 1) . '"><button class="btn btn-sm btn-outline-secondary">' . ((int) $t->published ? 'Web ausblenden' : 'Web freigeben') . '</button></form>' . $archiveControl . '</div></div><div class="card-body"><div class="row g-4"><div class="col-12"><h3 class="h5">Teilnehmer</h3><p>'.S::h(ParticipantInfo::summary($t,$participants,ParticipantInfo::selectRound($t,$rounds,0))).'</p>';
         $html .= '<div class="alert alert-info py-2"><strong>Wertung:</strong> ' . S::h($this->ratingSummary($t)) . '</div>';
         $user = Factory::getApplication()->getIdentity();
         $canCorrect = $t->status !== 'completed' && $this->canCorrect();
@@ -1070,7 +1074,7 @@ class AdminRenderer
         if($canEdit&&S::participantWindow($t,$rounds)&&!S::isDyp($t)&&(!S::isRandom($t)||$rounds)){$eligible=[];foreach($participants as $p)if((int)$p->tournament_active&&!isset($used[(int)$p->player_id]))$eligible[]=$p;$html.='<hr><h3 class="h5">Feste Teams</h3><form method="post">'.$this->form('create_fixed_team','tournaments',$tid).'<input type="hidden" name="tournament_id" value="'.$tid.'"><label class="form-label">Spieler/-in 1</label><select class="form-select mb-2" name="player1_id">';foreach($eligible as $p)$html.='<option value="'.(int)$p->player_id.'">'.S::h($p->snapshot_first.' '.$p->snapshot_last).'</option>';$html.='</select><label class="form-label">Spieler/-in 2</label><select class="form-select mb-2" name="player2_id">';foreach($eligible as $p)$html.='<option value="'.(int)$p->player_id.'">'.S::h($p->snapshot_first.' '.$p->snapshot_last).'</option>';$html.='</select>'.$this->field('Teamname (optional)','team_name','').'<button class="btn btn-sm btn-primary">Team speichern</button></form>';}
         if(S::isRandom($t)&&$t->status==='planned'&&!$teams){$html.='<hr><h3 class="h5">Zufällige Teams</h3><p class="small text-muted">Die Spieler werden jetzt zufällig zu festen Teams zusammengelost. Danach können Sie Teamnamen vergeben.</p><form method="post">'.$this->form('randomize_teams','tournaments',$tid).'<input type="hidden" name="tournament_id" value="'.$tid.'"><button class="btn btn-sm btn-primary">Teams zufällig erstellen</button></form>';}
         if($teams){$html.='<ul class="mt-3 list-unstyled">';foreach($teams as $team){$memberNames=implode(' / ',array_map([S::class,'formatName'],S::teamPlayers((int)$team->id)));$html.='<li class="border-bottom py-2"><div><b>'.S::h($team->team_name?:'Team').'</b> – '.S::h($memberNames).'</div>';if($t->status==='planned')$html.='<div class="d-flex gap-2 mt-1"><form method="post" class="d-flex gap-2 flex-grow-1">'.$this->form('set_team_name','tournaments',$tid).'<input type="hidden" name="team_id" value="'.(int)$team->id.'"><input class="form-control form-control-sm" name="team_name" maxlength="120" placeholder="Teamname (optional)" value="'.S::h($team->team_name).'"><button class="btn btn-sm btn-outline-secondary">Name speichern</button></form><form method="post" onsubmit="return confirm(\'Team wirklich löschen?\')">'.$this->form('delete_team','tournaments',$tid).'<input type="hidden" name="team_id" value="'.(int)$team->id.'"><button class="btn btn-sm btn-danger">Entfernen</button></form></div>';$html.='</li>';}$html.='</ul>';}
-        $html.='</div><div class="col-xl-7"><h3 class="h5">Runden und Ergebnisse</h3>';
+        $html.='</div><div class="col-12"><h3 class="h5">Runden und Ergebnisse</h3>';
         if ($t->status !== 'completed' && $t->format!=='team_ko' && !S::isRoundRobin($t) && $t->format!=='monster_whist') {
             $html .= '<form method="post" class="mb-3 d-flex gap-2 flex-wrap align-items-end">' . $this->form('change_round_count','tournaments',$tid)
                 . '<input type="hidden" name="tournament_id" value="'.$tid.'"><div><label for="matemate-round-count" class="form-label">Geplante Runden</label><input id="matemate-round-count" class="form-control" type="number" name="rounds" value="'.(int)$t->rounds.'" min="'.max(1,count($rounds)).'" max="30" required></div><button class="btn btn-secondary">Rundenzahl ändern</button></form>';

@@ -23,8 +23,9 @@ final class Signup
     {
         $defaults=['enabled'=>false,'verify'=>true,'auto'=>false,'limit'=>0,'wait'=>false,
             'promote'=>false,'companions'=>false,'opens'=>0,'closes'=>0,'notify'=>false,
-            'showCount'=>false,'showConfirmed'=>false,'showWaiting'=>false,'aliases'=>false,'names'=>false];
-        $cfg=array_replace($s['cfg']??$defaults,$changes);
+            'showCount'=>false,'showConfirmed'=>false,'showWaiting'=>false,'aliases'=>false,'names'=>false,'groups'=>['open']];
+        $cfg=array_replace($defaults,$s['cfg']??[],$changes);
+        self::check(is_array($cfg['groups']) && $cfg['groups'] && !array_diff($cfg['groups'],['open','members','youth','guests']));
         foreach ($cfg as $key=>$value) self::check(isset($defaults[$key]) && gettype($value)===gettype($defaults[$key]));
         self::check(!$cfg['companions'] || $s['unit']==='person');
         self::check($cfg['limit']>=0 && (!$cfg['limit'] || $cfg['limit']>=self::used($s)),'limit');
@@ -114,7 +115,11 @@ final class Signup
             self::check(($row['sent']??0)+120<=$now,'cooldown');
         }
         $id=count($s['rows'])+1;
-        $s['rows'][$id]=compact('name','email')+['size'=>1+$extra,'state'=>$cfg['verify']?'unverified':'review',
+        $wish=trim(strip_tags((string)($data['wish']??'')));
+        $group=$data['group']??'open';
+        self::check(in_array($group,$cfg['groups']??['open'],true));
+        self::check($wish==='' || (mb_strlen($wish)<=80 && $cfg[in_array($s['unit'],['pair','team'],true)?'names':'aliases']));
+        $s['rows'][$id]=compact('name','email','group','wish')+['approved'=>'','consent'=>!empty($data['consent'])]+['size'=>1+$extra,'state'=>$cfg['verify']?'unverified':'review',
             'created'=>$now,'present'=>false,'entered'=>false,'order'=>0];
         if (!$cfg['verify']) {
             $s['rows'][$id]['order']=++$s['sequence'];
@@ -139,6 +144,12 @@ final class Signup
             $r['state']='review';
             $r['order']=++$s['sequence'];
             if ($s['cfg']['auto']) self::approve($s,$id);
+        } elseif ($op==='approve_name') {
+            self::check(in_array($state,['review','waiting','confirmed'],true) && !empty($r['wish']));
+            foreach ($s['rows'] as $other=>$item) {
+                if ($other!==$id) self::check(mb_strtolower($item['approved']??'')!==mb_strtolower($r['wish']),'duplicate');
+            }
+            $r['approved']=$r['wish'];
         } elseif ($op==='approve') {
             self::check(in_array($state,['review','waiting'],true));
             self::approve($s,$id);

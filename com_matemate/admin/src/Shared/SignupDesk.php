@@ -55,7 +55,10 @@ final class SignupDesk
         $db=S::db();
         if ($lock) {
             $owner=$kind==='calendar'?'calendar':'tournaments';
-            if (!$db->setQuery("SELECT id FROM #__matemate_$owner WHERE id=$id FOR UPDATE")->loadResult())
+            $event=$db->setQuery("SELECT * FROM #__matemate_$owner WHERE id=$id FOR UPDATE")->loadObject();
+            if (!$event || ($kind==='calendar'
+                ? (!empty($event->source_key) || !empty(json_decode($event->payload,true,32,JSON_THROW_ON_ERROR)['archived']))
+                : ($event->archived || $event->status==='completed')))
                 throw new \DomainException('invalid');
         }
         return $db->setQuery('SELECT * FROM '.self::TABLE." WHERE {$kind}_id=$id".($lock?' FOR UPDATE':''))->loadObject();
@@ -65,6 +68,24 @@ final class SignupDesk
     {
         if ($record) return json_decode($record->payload,true,64,JSON_THROW_ON_ERROR);
         return Signup::start($unit,['verify'=>(bool)ComponentHelper::getParams('com_matemate')->get('signup_verify',1)]);
+    }
+
+    /** Never publish contact data, raw wishes or administrative names. */
+    public static function listing(string $kind,int $owner): string
+    {
+        $record=self::load($kind,$owner,false);
+        if (!$record) return '';
+        $s=self::state($record,'');
+        $cfg=$s['cfg'];
+        if (!$cfg['enabled']) return '';
+        $out=$cfg['showCount']?'<p>'.self::label('Bestätigt','Confirmed').' · '.Signup::used($s).'</p>':'';
+        foreach (['confirmed'=>'showConfirmed','waiting'=>'showWaiting'] as $status=>$flag) {
+            if (!$cfg[$flag]) continue;
+            $names=[];
+            foreach ($s['rows'] as $r) if ($r['state']===$status && !empty($r['consent']) && !empty($r['approved'])) $names[]=S::h($r['approved']);
+            if ($names) $out.='<p>'.($status==='confirmed'?self::label('Bestätigt','Confirmed'):self::label('Warteliste','Waitlist')).' · '.implode(', ',$names).'</p>';
+        }
+        return $out;
     }
 
     public static function panel(string $kind,int $id): string
@@ -85,14 +106,24 @@ final class SignupDesk
             .'<p role="status"></p>'.$form;
         foreach (['enabled'=>$t('Aktiv','Enabled'),'verify'=>$t('E-Mail bestätigen','Verify email'),'auto'=>$t('Automatisch freigeben','Auto approve'),
             'wait'=>$t('Warteliste','Waitlist'),'promote'=>$t('Automatisch nachrücken','Auto promote'),
-            'notify'=>$t('Statusmail','Status email')] + ($unit==='person'?['companions'=>$t('Begleitung','Companions')]:[]) as $key=>$label)
+            'showCount'=>$t('Zahl veröffentlichen','Publish count'),'showConfirmed'=>$t('Freigegebene Namen veröffentlichen','Publish approved aliases'),
+            'showWaiting'=>$t('Warteliste mit Einwilligung','Waitlist with consent'),'aliases'=>$t('Kampfnamenwünsche','Alias requests'),
+            'names'=>$t('Teamnamenwünsche','Team name requests'),'notify'=>$t('Statusmail','Status email')] + ($unit==='person'?['companions'=>$t('Begleitung','Companions')]:[]) as $key=>$label)
             $html.='<label><input type="checkbox" name="cfg['.$key.']" value="1"'.($cfg[$key]?' checked':'').'> '.$label.'</label>';
+        $groups=['open'=>$t('Offen','Open'),'members'=>$t('Mitglieder','Members'),'youth'=>$t('Jugend','Youth'),'guests'=>$t('Gäste','Guests')];
+        $allowed=$cfg['groups']??['open'];
+        foreach ($groups as $key=>$label) $html.='<label><input type="checkbox" name="groups[]" value="'.$key.'"'.(in_array($key,$allowed,true)?' checked':'').'> '.$label.'</label>';
         foreach (['opens'=>$t('Beginn','Start'),'closes'=>$t('Anmeldeschluss','Deadline')] as $key=>$label)
             $html.='<label>'.$label.' (UTC)<input type="datetime-local" class="form-control" name="'.$key.'" value="'.($cfg[$key]?gmdate('Y-m-d\TH:i',$cfg[$key]):'').'"></label>';
         $html.='<label>'.$t('Limit (0 unbegrenzt)','Limit (0 unlimited)').'<input class="form-control" type="number" min="0" name="capacity" value="'.$cfg['limit'].'"></label>'
             .$button('configure',$t('Speichern','Save')).'</form>';
         if ($cfg['enabled']) {
-            $html.=$form.'<label>'.(in_array($unit,['pair','team'],true)?$t('Teamname','Team name'):'Name').'<input class="form-control" required name="person" maxlength="120"></label>'
+            $choices='';
+            foreach ($allowed as $key) $choices.='<option value="'.$key.'">'.$groups[$key].'</option>';
+            $html.=$form.'<label>'.$t('Gruppe','Group').'<select class="form-select" name="group">'.$choices.'</select></label>'
+                .($cfg[in_array($unit,['team','pair'],true)?'names':'aliases']?'<label>'.$t('Wunschname','Requested alias').'<input class="form-control" name="wish" maxlength="80"></label>'
+                    .'<label><input type="checkbox" name="consent" value="1"> '.$t('Einwilligung zur Veröffentlichung des Wunschnamens liegt vor','Consent to publish requested alias recorded').'</label>':'')
+                .'<label>'.(in_array($unit,['pair','team'],true)?$t('Teamname','Team name'):'Name').'<input class="form-control" required name="person" maxlength="120"></label>'
                 .'<label>E-Mail<input type="email" required name="email" class="form-control"></label>'
                 .($cfg['companions']?'<label>'.$t('Begleitpersonen','Companions').'<input class="form-control" type="number" min="0" max="99" name="extra" value="0"></label>':'')
                 .$button('add',$t('Voranmelden','Register')).'</form>';
@@ -102,6 +133,12 @@ final class SignupDesk
             'expired'=>$t('Abgelaufen','Expired'),'rejected'=>$t('Abgelehnt','Rejected')];
         foreach ($s['rows'] as $key=>$r) {
             $html.=$form.'<input type="hidden" name="entry" value="'.$key.'"><strong>'.$h($r['name']).' × '.$r['size'].'</strong> '.$labels[$r['state']];
+            $html.=' · '.$groups[$r['group']??'open'];
+            if (in_array($r['state'],['review','waiting','confirmed'],true)) {
+                $html.='<input class="form-control w-auto" aria-label="Name" name="person" value="'.$h($r['name']).'" maxlength="120">'.$button('edit',$t('Ändern','Edit'));
+                if (!empty($r['wish'])) $html.=' · '.$h($r['wish']).(!empty($r['approved'])?' ✓':$button('approve_name',$t('Namen freigeben','Approve name')));
+            }
+            if ($kind==='tournament' && $r['state']==='confirmed') $html.=$button('entered',($r['entered']?'✓ ':'').$t('In Startliste übernommen','Added to start list'));
             if (in_array($r['state'],['review','waiting'],true)) $html.=$button('approve',$t('Freigeben','Approve'));
             if ($r['state']==='unverified') $html.=$button('resend',$t('Erneut senden','Resend'));
             if ($r['state']==='confirmed') $html.=$button('present',($r['present']?'✓ ':'').$t('Anwesend','Present'));
@@ -117,7 +154,15 @@ final class SignupDesk
         $params=ComponentHelper::getParams('com_matemate');
         $recipient=$params->get('signup_test',0)?trim((string)$params->get('signup_sink','')):$row['email'];
         if (!filter_var($recipient,FILTER_VALIDATE_EMAIL)) return false;
-        $body=self::label('Voranmeldung','Pre-registration').' · '.$row['state'];
+        $body=match($row['state']) {
+            'unverified'=>self::label('Bitte bestätigen Sie Ihre E-Mail-Adresse.','Please verify your email address.'),
+            'review'=>self::label('Ihre Anmeldung wird geprüft.','Your registration is under review.'),
+            'confirmed'=>self::label('Ihre Anmeldung wurde bestätigt.','Your registration has been confirmed.'),
+            'expired'=>self::label('Ihre Anmeldung ist abgelaufen.','Your registration has expired.'),
+            'waiting'=>self::label('Sie stehen auf der Warteliste.','You are on the waiting list.'),
+            'withdrawn'=>self::label('Ihre Anmeldung wurde zurückgezogen.','Your registration has been withdrawn.'),
+            'rejected'=>self::label('Ihre Anmeldung wurde abgelehnt.','Your registration was declined.'),
+        };
         foreach ($tokens as $op=>$value) {
             $body.="\n".($op==='verify'?self::label('Bestätigen (24 Stunden)','Verify (24 hours)'):self::label('Zurückziehen','Withdraw'))."\n"
                 .Uri::root().'index.php?'.http_build_query(['option'=>'com_matemate','signup_link'=>$op,'kind'=>$kind,'owner'=>$owner,'entry'=>$id,'key'=>$value]);
@@ -166,17 +211,22 @@ final class SignupDesk
                 } elseif ($op==='configure') {
                     $flags=$post->get('cfg',[],'array');
                     $changes=[];
-                    foreach (['enabled','verify','auto','wait','promote','notify','companions'] as $key) $changes[$key]=!empty($flags[$key]);
-                    Signup::configure($s,$changes+['limit'=>$post->getInt('capacity',-1),
+                    foreach (['enabled','verify','auto','wait','promote','notify','companions','aliases','names','showCount','showConfirmed','showWaiting'] as $key) $changes[$key]=!empty($flags[$key]);
+                    Signup::configure($s,$changes+['groups'=>$post->get('groups',[],'array'),'limit'=>$post->getInt('capacity',-1),
                         'opens'=>self::timestamp($post->getString('opens')),'closes'=>self::timestamp($post->getString('closes'))]);
                 } elseif ($op==='add') {
-                    $tokens=Signup::add($s,['name'=>$post->getString('person'),'email'=>$post->getString('email'),'extra'=>$post->getInt('extra')],$now);
+                    $tokens=Signup::add($s,['name'=>$post->getString('person'),'wish'=>$post->getString('wish',''),
+                        'group'=>$post->getCmd('group','open'),'consent'=>$post->getInt('consent'),'email'=>$post->getString('email'),'extra'=>$post->getInt('extra')],$now);
                     $id=array_key_last($s['rows']);
+                } elseif ($op==='edit') {
+                    $name=trim(strip_tags($post->getString('person','')));
+                    if ($name==='' || mb_strlen($name)>120 || !in_array($s['rows'][$id]['state']??'',['review','waiting','confirmed'],true)) throw new \DomainException('invalid');
+                    $s['rows'][$id]['name']=$name;
                 } elseif ($op==='resend') {
                     if (($s['rows'][$id]['state']??null)!=='unverified') throw new \DomainException('invalid');
                     $tokens=Signup::credentials($s,$id,$now);
                 } else {
-                    if (!in_array($op,['approve','withdraw','reject','present'],true)) throw new \DomainException('invalid');
+                    if (!in_array($op,['approve','withdraw','reject','present','approve_name','entered'],true)) throw new \DomainException('invalid');
                     Signup::change($s,$id,$op,$now);
                 }
                 foreach ($s['rows'] as $index=>$row) {

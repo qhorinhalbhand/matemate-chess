@@ -26,7 +26,7 @@ final class TournamentActions
     public static function quick(string $task,object $post): bool
     {
         return $post->getInt('event_feedback') && $post->getCmd('return_view')==='tournaments'
-            && (($task==='board_event' && $post->getCmd('board_action')==='result') || in_array($task,['single_result','single_correct','set_result','correct_result',
+            && (($task==='board_event' && in_array($post->getCmd('board_action'),['result','formation','team','lineup'],true)) || in_array($task,['single_result','single_correct','set_result','correct_result',
                 'onsite_player','add_participants','remove_participant','set_participant_active',
                 'withdraw_player','create_fixed_team','delete_team','set_team_name','set_start_numbers'],true));
     }

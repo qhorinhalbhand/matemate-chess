@@ -972,7 +972,10 @@ PY;
             return count($public['events']) === 1 && count($private['events']) === 2
                 && $public['rows'][$a]['total'] === 17 && $private['rows'][$a]['total'] === 34
                 && !isset($public['rows'][$absent]) && !isset($private['rows'][$absent])
-                && $public['names'][$a] === trim(S::player($a)->first_name.' '.S::player($a)->last_name)
+                && $private['names'][$a] === trim(S::player($a)->first_name.' '.S::player($a)->last_name)
+                && $public['names'][$a] !== $private['names'][$a]
+                && $public['names'][$a] === \MateMate\Component\MateMate\Administrator\Shared\TournamentRules::eventAliases(
+                    (int)array_key_first($public['events']), S::tournamentPlayers((int)array_key_first($public['events'])))[$a]
                 && str_contains($html, S::h($public['names'][$a]))
                 && str_contains($html, 'Series &lt;test&gt;') && !str_contains($html, 'Series event 1')
                 && str_contains($html, 'view=tournament&amp;id='.$tid.'">Series event 2</a>')

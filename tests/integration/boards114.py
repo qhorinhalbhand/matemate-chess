@@ -10,7 +10,7 @@ def formfields(selector):
     return page.locator(selector+' input[type=hidden]').evaluate_all('els=>Object.fromEntries(els.map(e=>[e.name,e.value]))')
 with sync_playwright() as pw:
     browser=pw.chromium.launch()
-    page=browser.new_page(viewport={'width':1366,'height':900})
+    page=browser.new_context(viewport={"width":1366,"height":900}).new_page()
     page.set_default_timeout(90000)
     page.on('pageerror',lambda e: print('JS',str(e)[:110],flush=True))
     page.route("**/*",lambda r:r.continue_() if r.request.url.startswith(origin+'/') else r.abort())
@@ -22,6 +22,9 @@ with sync_playwright() as pw:
     page.goto(base+'?option=com_matemate&view=tournaments&kind=single',wait_until='domcontentloaded',timeout=80000)
     page.locator('a[data-switch][href*="kind=boards"]').click(timeout=5000)
     assert not page.locator('[name=fixed_tandem]').count()
+    page.locator('[data-team-names] summary').click()
+    for key in ['team_alias','team_random']:
+        page.locator('[name='+key+']').check()
     page.locator('[name=event_time]').fill('18:30')
     page.locator('[name=published]').check()
     page.locator('input[name=title]').first.fill('PSV Mannschaftsturnier 2027')
@@ -70,7 +73,24 @@ with sync_playwright() as pw:
     page.locator('[data-preview=balanced]').click()
     expect(page.locator('[data-squad-preview]')).to_have_count(4)
     page.locator('button[value=formation]').click()
-    expect(page.locator('button[value=draw]')).to_have_count(1)
+    expect(page.locator('button[value=draw]')).to_have_count(1,timeout=20000)
+    assert page.evaluate('window.mm114')==1
+    manager=page.context.new_page()
+    manager.goto(base+'?option=com_matemate&view=tournaments&id='+tid)
+    names=manager.locator('form:has(input[name=team]):has(input[name=alias])')
+    expect(names).to_have_count(4)
+    values=names.locator('[name=alias]').evaluate_all('els=>els.map(e=>e.value)')
+    assert len(set(values))==4 and not any(x.startswith('Team ') for x in values)
+    manager.locator('details[data-signup]:has(input[name=alias]) summary').first.click()
+    manager.evaluate('window.mm114=1')
+    names.first.locator('[name=alias]').fill('PSV Duisburg')
+    names.first.locator('[value=manual]').click()
+    expect(manager.locator('[data-signup]:has(input[name=alias]) [role=status]').first).to_contain_text('Saved')
+    names.first.locator('[value=lock]').click()
+    expect(names.first.locator('[value=unlock]')).to_have_count(1)
+    assert manager.evaluate('window.mm114')==1
+    page.reload()
+    print('PASS team names',flush=True)
     for r in range(3):
         page.locator('button[value=draw]').click()
         forms=page.locator('form:has(input[name=board_revision])')
@@ -93,6 +113,7 @@ with sync_playwright() as pw:
     expect(final.locator('table:has(caption:text("Teams")) tbody tr')).to_have_count(4)
     for row in final.locator('table:has(caption:text("Teams")) tbody tr').all():
         assert row.locator('td').all_inner_texts()[2:4]==['3','6']
+    expect(final.locator('body')).to_contain_text('PSV Duisburg')
     print('PASS finished',flush=True)
     browser.close()
 

@@ -75,6 +75,7 @@ final class SeriesTeams
 
     public static function supported(object $t): bool
     {
+        if ($t->format==='team_ko' && !empty(json_decode($t->rotation_config??'{}',true)['fixed_draw'])) return false;
         return in_array($t->format,['team_boards','rr_fixed','rr_fixed_double','swiss_fixed','team_ko'],true);
     }
 
@@ -110,6 +111,28 @@ final class SeriesTeams
             if (!$team['warning'] || ($ref['approval']??'')!==hash('sha256',serialize([$team['rule'],$entry['lines'],$entry['ids']]))) return null;
         }
         return $ref['id'];
+    }
+
+    public static function detach(int $sid,int $event): void
+    {
+        $cfg=self::config($sid);
+        if (!isset($cfg['links'][$event])) return;
+        unset($cfg['links'][$event]);
+        $row=(object)['series_id'=>$sid,'payload'=>json_encode($cfg,JSON_THROW_ON_ERROR)];
+        S::db()->updateObject(self::TABLE,$row,'series_id');
+    }
+
+    public static function copies(int $tid): array
+    {
+        $copies=[];
+        foreach (S::db()->setQuery("SELECT series_id FROM #__matemate_series_events WHERE tournament_id=$tid")->loadColumn() as $sid) {
+            $cfg=self::config((int)$sid);
+            foreach ($cfg['teams']??[] as $id=>$row) if ($row['active']) {
+                $copies['series_'.$sid.'_'.$id]=['name'=>$row['name'],'label'=>SeriesService::find((int)$sid)->title.' · '.$row['name'],
+                    'ids'=>array_merge($row['core'],$row['reserves'])];
+            }
+        }
+        return $copies;
     }
 
     public static function update(int $sid,object $post): void

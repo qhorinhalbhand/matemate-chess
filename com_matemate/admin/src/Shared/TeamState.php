@@ -72,7 +72,7 @@ final class TeamState
             && array_is_list($ids) && count(array_unique($ids))===count($ids));
         foreach ($ids as $pid) self::check(is_int($pid) && $pid>0);
         foreach ($s['teams'] as $other=>$team) {
-            if ($other!==$id) self::check(!array_intersect($team['ids'],$ids) && $name!==$team['name']);
+            if ($other!==$id) self::check(!array_intersect($team['ids'],$ids) && mb_strtolower($name)!==mb_strtolower($team['name']));
         }
         $s['teams'][$id]=compact('name','ids');
         return $s;

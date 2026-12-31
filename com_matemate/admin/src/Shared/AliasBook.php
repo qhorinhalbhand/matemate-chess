@@ -83,7 +83,7 @@ final class AliasBook
             $db->insertObject(self::TABLE,$row);
         }
         foreach ($db->setQuery('SELECT t.id FROM #__matemate_tournaments t LEFT JOIN '.self::TABLE.' a ON a.tournament_id=t.id WHERE a.id IS NULL AND t.nickname_only=1')->loadColumn() as $id)
-            self::fill($db,(int)$id);
+            self::fill($db,(int)$id,[],true);
     }
 
     private static function read(object $db,int $tid=0,bool $lock=false): array
@@ -109,16 +109,18 @@ final class AliasBook
         return $pool;
     }
 
-    public static function fill(object $db,int $tid,array $options=[]): void
+    public static function fill(object $db,int $tid,array $options=[],bool $historic=false): void
     {
         $state=self::read($db,$tid,true);
         $cfg=$state['cfg']??($options+['topics'=>[1],'personal'=>true,'random'=>true,'number'=>true,'wish'=>false]);
         $rows=$state['rows']??[];
         $players=$db->setQuery("SELECT id,player_id,snapshot_nickname FROM #__matemate_tournament_players WHERE tournament_id=$tid ORDER BY id")->loadObjectList();
+        $previous=$historic?TournamentRules::eventAliases($tid,$players):[];
         $live=[];
         foreach ($players as $p) {
             $id=(int)$p->player_id;
-            if (isset($rows[$id]) && $rows[$id]['entry']==$p->id) $live[$id]=$rows[$id];
+            if (isset($previous[$id])) $live[$id]=['name'=>$previous[$id],'source'=>trim((string)$p->snapshot_nickname)===''?'random':'personal','fixed'=>false,'entry'=>(int)$p->id];
+            elseif (isset($rows[$id]) && $rows[$id]['entry']==$p->id) $live[$id]=$rows[$id];
             elseif ($cfg['personal'] && trim((string)$p->snapshot_nickname)!=='')
                 $live[$id]=['name'=>trim($p->snapshot_nickname),'source'=>'personal','fixed'=>false,'entry'=>(int)$p->id];
         }
@@ -128,7 +130,12 @@ final class AliasBook
             $id=(int)$p->player_id;
             if (!isset($rows[$id])) $rows[$id]=['name'=>self::pick($pool,$rows,$cfg['number']),'source'=>'random','fixed'=>false,'entry'=>(int)$p->id];
         }
-        self::store($db,$tid,compact('cfg','rows'));
+        self::store($db,$tid,compact('cfg','rows')+$state);
+    }
+
+    public static function showRoster(int $id): bool
+    {
+        return self::read(S::db(),$id)['cfg']['team']['players']??true;
     }
 
     public static function hydrate(object $db,int $tid,array $players): void
@@ -145,12 +152,17 @@ final class AliasBook
         if (!$post->getInt('alias_options')) return [];
         $opts=['topics'=>array_values(array_unique(array_filter(array_map('intval',$post->get('topics',[],'array')))))];
         foreach (['personal','random','number','wish'] as $key) $opts[$key]=(bool)$post->getInt('alias_'.$key);
+        if ($post->getInt('team_alias')) {
+            $opts['team']=['topics'=>array_values(array_unique(array_filter(array_map('intval',$post->get('team_topics',[],'array'))))),
+                'number'=>$opts['number'],'random'=>(bool)$post->getInt('team_random'),'wish'=>(bool)$post->getInt('team_wish'),
+                'players'=>(bool)$post->getInt('team_players')];
+        }
         return $opts;
     }
 
     private static function h(string $s): string {return htmlspecialchars($s,ENT_QUOTES,'UTF-8');}
 
-    public static function fields(bool $de): string
+    public static function fields(bool $de,string $kind='single'): string
     {
         $book=self::read(MateMateService::db());
         $html='<details><summary>'.($de?'Kampfnamen':'Aliases').'</summary><input type="hidden" name="alias_options" value="1">';
@@ -160,6 +172,15 @@ final class AliasBook
         $html.='<fieldset><legend>'.($de?'Themen':'Themes').'</legend>';
         foreach ($book['topics'] as $key=>$topic) if ($topic['active'])
             $html.='<label class="m-2"><input type="checkbox" name="topics[]" value="'.$key.'"'.($key===1?' checked':'').'> '.self::h($topic['name']).'</label>';
+        $html.='</fieldset></details>';
+        if (!in_array($kind,['boards','tandem'],true)) return $html;
+        $html.='<details data-team-names><summary>'.($de?'Individuelle Teamnamen':'Individual team names').'</summary>';
+        foreach (['alias'=>$de?'Teamnamen erlauben':'Allow team names','random'=>$de?'Zufällig vergeben':'Draw random names',
+            'wish'=>$de?'Namenswünsche zulassen':'Allow name requests','players'=>$de?'Spieler anzeigen':'Show players'] as $key=>$label)
+            $html.='<label class="m-2"><input type="checkbox" name="team_'.$key.'" value="1"'.($key==='players'?' checked':'').'> '.$label.'</label>';
+        $html.='<fieldset><legend>'.($de?'Themen für Teams':'Team themes').'</legend>';
+        foreach ($book['topics'] as $key=>$topic) if ($topic['active'])
+            $html.='<label class="m-2"><input type="checkbox" name="team_topics[]" value="'.$key.'"'.($key===1?' checked':'').'> '.self::h($topic['name']).'</label>';
         return $html.'</fieldset></details>';
     }
 
@@ -227,6 +248,71 @@ final class AliasBook
         }
     }
 
+    /** Keep the official roster and its original label independent of name draws. */
+    public static function syncTeams(object $t,?array &$boards=null): void
+    {
+        if (!SeriesTeams::supported($t)) return;
+        $db=S::db();
+        $tid=(int)$t->id;
+        $state=self::read($db,$tid,true);
+        $cfg=$state['cfg']['team']??null;
+        if (!$cfg) return;
+        $labels=$boards!==null?array_column($boards['teams'],'name'):array_column(S::fixedTeams($tid),'team_name','id');
+        if ($boards!==null) $labels=array_combine(array_keys($boards['teams']),$labels);
+        $rows=array_intersect_key($state['teams']??[],$labels);
+        $pool=$cfg['random']?self::pool($db,$cfg):[];
+        foreach ($labels as $key=>$name) {
+            if (isset($rows[$key]) && $name===$rows[$key]['name']) continue;
+            if (!empty($rows[$key]['fixed'])) throw new \DomainException('COM_MATEMATE_SAVE_CONFLICT');
+            $rows[$key]=['name'=>$name,'original'=>$name,'fixed'=>false,'source'=>'manual'];
+            if ($cfg['random'] && !isset($state['teams'][$key]) && ($name==='' || $name==='Team '.$key)) {
+                $draw=self::pick($pool,$rows,$cfg['number']);
+                if ($draw!=='') {
+                    $rows[$key]['name']=$draw;
+                    $rows[$key]['source']='random';
+                    if ($boards!==null) $boards['teams'][$key]['name']=$draw;
+                    else {
+                        $record=(object)['id'=>$key,'team_name'=>$draw];
+                        $db->updateObject('#__matemate_teams',$record,'id');
+                    }
+                }
+            }
+        }
+        $used=array_map('mb_strtolower',array_filter(array_column($rows,'name'),'strlen'));
+        if (count($used)!==count(array_unique($used))) throw new \DomainException('COM_MATEMATE_SAVE_CONFLICT');
+        $state['teams']=$rows;
+        self::store($db,$tid,$state);
+    }
+
+    private static function manageTeams(int $tid): bool
+    {
+        $user=Factory::getApplication()->getIdentity();
+        return Rights::configured()?Rights::allows($user,'D10',['tournament'=>$tid]):$user->authorise('core.admin','com_matemate');
+    }
+
+    private static function rename(int $tid,array &$state,object $post): void
+    {
+        $key=$post->getInt('team');
+        $t=S::tournament($tid);
+        if (!self::manageTeams($tid) || !SeriesTeams::supported($t) || !isset($state['teams'][$key])) throw new \DomainException('invalid');
+        $data=['cfg'=>$state['cfg']['team'],'rows'=>$state['teams']];
+        $previous=$data['rows'][$key];
+        self::apply($data,self::pool(S::db(),$data['cfg']),$post->getCmd('operation'),$key,$post->getString('alias',''),$previous['original']);
+        $state['teams']=$data['rows'];
+        $name=$state['teams'][$key]['name'];
+        if ($t->format==='team_boards') {
+            $s=json_decode($t->rotation_config,true,64,JSON_THROW_ON_ERROR);
+            if (($s['teams'][$key]['name']??null)!==$previous['name']) throw new \DomainException('invalid');
+            $s['teams'][$key]['name']=$name;
+            $record=(object)['id'=>$tid,'rotation_config'=>json_encode($s,JSON_THROW_ON_ERROR)];
+            S::db()->updateObject('#__matemate_tournaments',$record,'id');
+        } else {
+            if ((array_column(S::fixedTeams($tid),'team_name','id')[$key]??null)!==$previous['name']) throw new \DomainException('invalid');
+            $record=(object)['id'=>$key,'team_name'=>$name];
+            S::db()->updateObject('#__matemate_teams',$record,'id');
+        }
+    }
+
     private static function allowed(int $tid): bool
     {
         $user=Factory::getApplication()->getIdentity();
@@ -241,7 +327,7 @@ final class AliasBook
     {
         if (!self::allowed($tid)) return '';
         $state=self::read(MateMateService::db(),$tid);
-        if (empty($state['rows'])) return '';
+        if (empty($state['rows']) && empty($state['teams'])) return '';
         $de=str_starts_with(Factory::getApplication()->getLanguage()->getTag(),'de');
         $html='<details data-signup class="card p-3 my-2"><summary>'.($de?'Kampfnamen':'Aliases').'</summary><p role="status"></p>';
         $form='<form method="post" class="d-flex flex-wrap gap-2 align-items-center mb-2">'.HTMLHelper::_('form.token')
@@ -259,6 +345,15 @@ final class AliasBook
                 .'<input class="form-control" name="alias" maxlength="80" value="'.self::h($row['name']).'"'.($row['fixed']?' readonly':'').'></label>';
             $html.=($row['fixed']?$button('unlock',$de?'Lösen':'Unlock'):$button('manual',$de?'Speichern':'Save').$button('draw',$de?'Auslosen':'Draw')
                 .$button('restore',$de?'Profilname':'Profile alias').$button('lock',$de?'Fixieren':'Lock')).'</form>';
+        }
+        if (!empty($state['teams']) && self::manageTeams($tid)) {
+            $html.='<h4>'.($de?'Teamnamen':'Team names').'</h4>';
+            foreach ($state['teams'] as $id=>$row) {
+                $html.=$form.'<input type="hidden" name="team" value="'.$id.'"><label>Team '.(int)$id.' · '.self::h($row['original'])
+                    .'<input class="form-control" name="alias" maxlength="80" value="'.self::h($row['name']).'"'.($row['fixed']?' readonly':'').'></label>';
+                $html.=($row['fixed']?$button('unlock',$de?'Lösen':'Unlock'):$button('manual',$de?'Speichern':'Save').$button('draw',$de?'Auslosen':'Draw')
+                    .($row['original']!==''?$button('restore',$de?'Ursprung':'Original'):'').$button('lock',$de?'Fixieren':'Lock')).'</form>';
+            }
         }
         return $html.'</details>';
     }
@@ -278,6 +373,11 @@ final class AliasBook
                     if (!self::allowed($tid)) throw new \RuntimeException();
                     $state=self::read($db,$tid,true);
                     if (!hash_equals(hash('sha256',serialize($state)),$post->getString('revision',''))) throw new \RuntimeException();
+                    if ($post->getInt('team')) {
+                        self::rename($tid,$state,$post);
+                        self::store($db,$tid,$state);
+                        return;
+                    }
                     $pid=$post->getInt('player',0);
                     $personal='';
                     if ($pid) {

@@ -30,6 +30,22 @@ fieldset[data-picker] > legend {
 [data-picker] .mm-picker-scroll { overflow: auto; max-height: 36vh; margin-top: .5rem; }
 [data-picker] .mm-picker-scroll thead { position: sticky; top: 0; background: var(--body-bg, Canvas); }
 [data-picker] .mm-picker-scroll label { display: block; cursor: pointer; min-width: 9rem; }
-[data-picker] .mm-picker-scroll td { overflow-wrap: anywhere; }
+[data-picker] .mm-picker-scroll td { overflow-wrap: normal; word-break: normal; hyphens: none; }
 [data-picker] .mm-picker-scroll input { vertical-align: middle; width: 1.15rem; height: 1.15rem; }
 [data-picker] .mm-picker-scroll tr:has(:checked) { outline: 2px solid currentColor; outline-offset: -2px; }
+
+.matemate-tournament-overview :is(.row > div, .card):has(fieldset[data-picker]) {
+    flex-basis: 100%; width: 100%; max-width: 100%; min-width: 0;
+}
+[data-picker] .mm-picker-scroll th { white-space: nowrap; }
+[data-picker] .mm-picker-scroll td:has(label) { min-width: min(16rem, 55vw); }
+[data-picker] :focus-visible, .matemate-tournament-overview :focus-visible {
+    outline: 3px solid currentColor; outline-offset: 3px;
+}
+[data-bs-theme="dark"] :is([data-picker],.matemate-tournament-overview,[data-signup]) .btn-outline-primary {
+    --bs-btn-color: #9dcaff;
+    --bs-btn-border-color: #9dcaff;
+    --bs-btn-hover-bg: #9dcaff;
+    --bs-btn-hover-color: #102238;
+    --bs-btn-disabled-color: #b7c8dc;
+}

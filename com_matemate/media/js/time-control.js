@@ -18,6 +18,12 @@ for (const select of scope.querySelectorAll('.matemate-admin select[name="discip
 }
 
 for (const select of scope.querySelectorAll('.matemate-admin select[name="format"]')) {
+    const names=select.form.querySelector('[data-team-names]');
+    if (names) {
+        const toggle=()=>names.hidden=!['rr_fixed','rr_fixed_double','swiss_fixed','team_ko'].includes(select.value);
+        select.addEventListener('change',toggle,{signal:lifecycle.signal});
+        toggle();
+    }
     const field = select.form.elements.namedItem('rounds');
     if (!field) continue;
     const bye = select.form.elements.namedItem('bye_points');
