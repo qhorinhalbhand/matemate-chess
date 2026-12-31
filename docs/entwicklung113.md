@@ -1,6 +1,6 @@
 # MateMate Chess 1.1.3 · Entwicklungsprotokoll
 
-Basis main 917a562, produktiver Stand 1.1.0, letzte abgenommene Vorschau 1.1.2. Kein Release. GitHub-Milestone 15 umfasst #46, #48–50, #113 und #124–129. Die spätere Verwaltungsoptimierung liegt in #130 für 1.1.7.
+Basis main 917a562, produktiver Stand 1.1.0, letzte veröffentlichte Vorschau 1.1.2. Kein Release. GitHub-Milestone 15 umfasst #46, #48–50, #113 und #124–129. Die spätere Verwaltungsoptimierung liegt in #130 für 1.1.7.
 
 ## Rotation
 
@@ -43,3 +43,30 @@ Chromium, lokale Einzelprozess-PHP-Umgebung, erste Runde, fünf parallele Klicks
 |100|15,09 / 60 / 10325517|16,47 / 60 / 5655111|
 
 Weniger Übertragung bei allen Feldgrößen, Zeitgewinn uneinheitlich. 20 Tastaturanmeldungen im ersten Lauf in 12,75 s bei 60 Abrufen und 3974056 Bytes ohne Seitenwechsel. Bei 375, 768, 1366 und 1920 CSS-Pixeln kein Überlauf des Gesamtdokuments in dieser Ansicht. Dies prüft keine Lesbarkeit. Der separate simulierte HTTP-Test prüft neun gleichzeitige Eingaben, Doppelklick und Fensterfokus.
+
+## Vergleich mit veröffentlichter 1.1.2
+
+Lokal archiviertes GitHub-Paket mit SHA-256 802fe12a6ebf5990f1b8d4eb68d2857babf402dee786f8735ccf0210ebee83e5 gegen die mitgelieferte Prüfsumme geprüft. Separate Joomla-Installation unter PHP 8.5.14, MySQL 8.4.10 und deaktiviertem compat6. Nach Korrektur des lokalen Joomla-Basispfads wurde die erste 18er-Messung verworfen und mit neuem Turnier wiederholt. Gleiche synthetische Feldgrößen und Blitzdisziplin, Schweizer System ohne Rating. Die Testdaten setzen keine Bedenkzeit. Ein Durchlauf je Version, kein kontrollierter Lasttest. Bestehende Datenbestände und Hintergrundlast sind unterschiedlich. 1.1.3 ist eine lokal aktualisierte Installation des Zwischenstands.
+
+| Vorgang | 1.1.2 Sekunden | 1.1.3 Sekunden | Seitenwechsel vorher / jetzt |
+|---|---:|---:|---:|
+| 20 Spieler nacheinander anmelden | 24,77 | 15,03 | 20 / 0 |
+| 18 Teilnehmer, 9 Ergebnisse | 8,33 | 5,14 | 9 / 0 |
+| 32 Teilnehmer, 16 Ergebnisse | 25,48 | 8,36 | 16 / 0 |
+| 40 Teilnehmer, 20 Ergebnisse | 29,39 | 9,19 | 20 / 0 |
+| 64 Teilnehmer, 32 Ergebnisse | 54,48 | 14,89 | 32 / 0 |
+| 100 Teilnehmer, 50 Ergebnisse | 86,98 | 31,97 | 50 / 0 |
+
+Chromium automatisiert. Bei 1.1.2 jeweils bis zum Ladeereignis, bei 1.1.3 bis zum aktualisierten Ergebnis bzw. leeren Suchfeld mit Fokus. Die Suche wurde bei 1.1.2 mit der Schaltfläche bestätigt, bei 1.1.3 per Tastatur. 1.1.3 übertrug im 100er-Lauf 26.463.380 Bytes für 100 Fetch-Anfragen. Bei 1.1.2 wurden ausschließlich die Dokumentübertragungen gemessen, daher kein direkter Vergleich der gesamten Netzwerkbytes.
+
+Zwei getrennte Joomla-Superuser in zwei Chromium-Sitzungen. Beide sahen dasselbe offene Brett. Weißsieg gespeichert, nachfolgender Schwarzsieg auf veraltetem Stand abgewiesen, Weißsieg in der zweiten Sitzung überprüft. Zwei weitere Bretter unabhängig gespeichert. Wiederholung nach Präzisierung der Konfliktmeldung erfolgreich. Der lokale PHP-Server arbeitet die Anfragen seriell ab. Gleichzeitige InnoDB-Transaktionen und eingeschränkte Rollen sind damit nicht nachgewiesen.
+
+## Mannschaften und Beamer
+
+Interner Mannschaftsmodus ohne Rating, Vereinsliga oder öffentliche Freigabe. Die Konfiguration und rundenweisen Aufstellungen liegen im vorhandenen JSON-Feld rotation_config des eigenen Formats team_boards. Der Turnierdienst prüft die Revision unter Zeilensperre. Kopien übernehmen nur geordnete Spieler-IDs und Teamnamen. Die UI verwendet noch IDs. Automatische Gruppenübergänge, Beamerausgabe der Mannschaftsturniere und integrierte Stichkämpfe fehlen.
+
+Echte Browserstrecke auf der separaten Joomla-Installation mit zwei synthetischen Teams zu je vier Spielern, K.-o., 5+0, alternierenden Farben. W/D/D/W aus Weißsicht ergibt aus Mannschaftssicht 2 zu 2 und 6,5 zu 3,5. Team 1 nach Abschluss als Sieger angezeigt. Erneut nach Einbau der Kopieroption mit manuell eingetragenen IDs geprüft. Der Kaderimport selbst wurde nur im Sortiertest geprüft.
+
+Simulation tests/team-rounds113.php mit synthetischen Resultaten. 4×4 einfach sechs Kämpfe, 6×3 doppelt 30, 8×4 K.-o. sieben, 12×6 und 13×4 Schweizer System je 30 in fünf Runden, beim ungeraden Feld fünf verschiedene Freilose. 16×4 mit vier unabhängigen Gruppen und manuell verketteter Endrunde, 24 plus drei Begegnungen. tests/team-state113.php prüft Kaderwechsel, Doppelbesetzung, gemeinsamen ersten Platz und manuelle K.-o.-Entscheidung. Der SQLite-Diensttest prüft vier feste Tandempaare mit zwölf Hin- und Rückspielen.
+
+Für feste Einzel-K.-o.-Bäume sind zusammenhängende Zweige seitenweise darstellbar. Simulierter Chromium-Test mit acht Zweigen und PHP-Test mit Teilergebnis bestanden. Keine kompakte Vorschau bei Neusetzung, Double Elimination oder vorgelagerter Qualifikation. Platzierungsspiele und vollständige Abschlussplatzierungen fehlen in diesem Modus.

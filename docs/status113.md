@@ -54,16 +54,16 @@
 - [~] 6.6 Stichkämpfe
 - [~] 6.7 Fortschrittsanzeige
 - [ ] 6.8 Beameransicht für Mehrpartienbegegnungen
-- [ ] 6.9 Neue Beameransicht „K.-o.-Turnierbaum kompakt“
+- [~] 6.9 Neue Beameransicht „K.-o.-Turnierbaum kompakt“
 - [~] 6.10 Automatische Seiteneinteilung
-- [ ] 7. Arbeitspaket F – Mannschaftsturniere
+- [~] 7. Arbeitspaket F – Mannschaftsturniere
 - [~] 7.1 Allgemeine Mannschaftsturniere
 - [~] 7.2 Mannschaftsgröße und Aufstellungen
 - [~] 7.3 Mannschaftswertungen
 - [~] 7.4 Berliner Wertung
-- [ ] 7.5 Farbverteilungen und Sitzordnungen
+- [~] 7.5 Farbverteilungen und Sitzordnungen
 - [~] 7.6 Mannschaftsbezogene Ergebnisverwaltung
-- [ ] 8. Arbeitspaket G – Tandem, Monster-DYP und Whist
+- [~] 8. Arbeitspaket G – Tandem, Monster-DYP und Whist
 - [~] 8.1 Feste Tandemteams
 - [~] 8.2 Wechselnde Tandempartner
 - [~] 8.3 Optimierung der Paarungsqualität
@@ -74,15 +74,15 @@
 - [~] 10.1 Allgemeine Anforderungen
 - [~] 10.2 Praktische Performance- und Belastungstests
 - [ ] Verbindliche Bedienungsziele
-- [ ] 10.3 Weitere verbindliche Testfälle
+- [~] 10.3 Weitere verbindliche Testfälle
 - [ ] Navigation
 - [ ] Kalender und Dokumente
 - [~] Mannschaftsseiten
-- [ ] Asynchrone Ergebniserfassung
-- [ ] K.-o.-Turniere und Beamer
+- [~] Asynchrone Ergebniserfassung
+- [~] K.-o.-Turniere und Beamer
 - [~] Mannschaftsturniere
 - [~] Tandem und DYP
 - [~] 10.4 Regressionstests
 - [x] 11. Abgrenzung gegenüber späteren Versionen
 - [ ] 12. GitHub und Veröffentlichung
-- [ ] 13. Abschlussbericht
+- [~] 13. Abschlussbericht
