@@ -337,6 +337,8 @@ Die Architektur muss auch für spätere Mannschaftsturniere und feste Tandemteam
 
 Geplant. Noch keine Entwicklungsfreigabe.
 
+Zusätzlich gelten die [Abnahmepakete A bis H](status113.md) und die GitHub-Issues #124 bis #129. [Entwicklungsstand und Vergleichsmessungen](entwicklung113.md).
+
 ## 6.1 Allgemeine Mannschaftsturniere
 
 Mannschaftsturniere sollen unabhängig vom regulären Ligabetrieb stattfinden können.

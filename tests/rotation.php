@@ -111,3 +111,12 @@ $d=Rotation::draw('classic',$four,[['matches'=>[[[8,6],[4,2]]],'byes'=>[]]],2);
 checkRotation(Rotation::quality($four,[$d,['matches'=>[[[2,4],[6,8]]],'byes'=>[]]])['summary']['identical']===0,'Canonical signature');
 echo "Rotation fallback OK\n";
 
+
+foreach ([45,49,81,117,121] as $n) {
+    checkRotation(Rotation::whistRounds($n)===$n,'Missing Whist '.$n);
+    $p=rotationPlayers($n);
+    $short=[];
+    for ($i=1;$i<=5;$i++) $short[]=Rotation::draw('whist',$p,$short,$i,['seed'=>51,'rounds'=>5]);
+    $q=Rotation::quality($p,$short)['summary'];
+    checkRotation(!$q['partner_repeats'] && $q['max_byes']===1 && !$q['identical'],'Short schedule '.$n);
+}

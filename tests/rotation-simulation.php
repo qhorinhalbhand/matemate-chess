@@ -41,13 +41,19 @@ function rotationTrial(string $mode, int $n, int $rounds, int $seed, float $bye,
         return max($ratings)-min($ratings);
     };
     if ($streaks || ($mode!=='random' && $s['identical'])) throw new LogicException('Invalid draw');
+    $quartets=[];
+    foreach ($h as $round) foreach ($round['matches'] as [$a,$b]) {
+        $ids=[...$a,...$b];
+        sort($ids);
+        $quartets[]=implode(',',$ids);
+    }
     return [2*$s['partner_repeats']/$n,2*$s['opponent_repeats']/$n,$s['identical'],$s['min_byes'],
         $s['max_byes'],$streaks,$spread('partner_rating'),$spread('opponent_rating'),$s['gap'],
         100*$error/$games,$s['fallbacks'],$milliseconds,(int)($p[$n]['points']===max(array_column($p,'points'))),
-        $weak/max(1,$weakGames)];
+        $weak/max(1,$weakGames),count($quartets)-count(array_unique($quartets))];
 }
 
-echo "mode,trials,failed,partner,opponent,identical,minBye,maxBye,streak,partnerRange,opponentRange,gap,deviationPP,fallbacks,ms,strongTop,weakWin\n";
+echo "mode,trials,failed,partner,opponent,identical,minBye,maxBye,streak,partnerRange,opponentRange,gap,deviationPP,fallbacks,ms,strongTop,weakWin,quartetRepeats\n";
 foreach (['random','classic','balanced','swiss','whist'] as $mode) {
     $result=[];
     $fail=0;
@@ -60,7 +66,7 @@ foreach (['random','classic','balanced','swiss','whist'] as $mode) {
             fwrite(STDERR,"$mode n=$n seed=$seed bye=$bye ".$error->getMessage()."\n");
         }
     }
-    $means=array_map(fn($i)=>round(array_sum(array_column($result,$i))/count($result),3),range(0,13));
+    $means=array_map(fn($i)=>round(array_sum(array_column($result,$i))/count($result),3),range(0,14));
     echo implode(',',[$mode,count($result),$fail,...$means])."\n";
 }
 
