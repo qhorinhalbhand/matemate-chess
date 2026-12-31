@@ -1,6 +1,6 @@
 {
   "version": "1.1.4",
-  "summary": "Internal test build for team events, series, aliases and pre-registration. Stable remains 1.1.0.",
+  "summary": "Pre-release for team events, series, aliases and pre-registration. Stable remains 1.1.0.",
   "security": 0,
   "php": "8.4.0",
   "mysql": "8.0.13",

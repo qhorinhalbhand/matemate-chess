@@ -15,3 +15,12 @@ if (ST::valid('half',[1,4,5],[1,2,3],[4,5],3) || !ST::valid('half',[1,2,5],[1,2,
     || ST::valid('fixed',[1,2,4],[1,2,3],[4],3) || !ST::valid('registered',[1,2,4],[1,2,3],[4],3))
     throw new RuntimeException('roster rules');
 echo "PASS team attendance, forfeits, registered reserves, odd threshold\n";
+
+$g=T::start(['boards'=>1,'system'=>'group_final','groups'=>2,'quota'=>1]);
+foreach (range(1,4) as $pid) $g=T::roster($g,$pid,'Club '.$pid,[$pid]);
+$g=T::draw($g);
+foreach ([0,1] as $i) $g=T::result($g,$i,0,'white');
+$g=T::advance($g);
+$g=T::advance(T::result($g,0,0,'black'));
+if (array_column(ST::standings($g),'rank')!==[1,2,3,3]) throw new RuntimeException('eliminated teams missing');
+echo "PASS group participants and shared elimination rank\n";

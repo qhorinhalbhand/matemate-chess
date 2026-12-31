@@ -37,6 +37,7 @@ trait EventEdit
     {
         $out=[];
         foreach (self::formats()+['team_ko_random'=>'Tandem DYP – K.-o.'] as $format=>$label) {
+            if ($format==='team_boards') continue;
             if (!self::isSingle((object)compact('format'))) {
                 $out[$format.':tandem']=Text::_('COM_MATEMATE_EDIT_'.strtoupper($format));
                 continue;

@@ -66,6 +66,10 @@ with sync_playwright() as pw:
     expect(page.locator('[data-pool-player]')).to_have_count(16)
     assert page.evaluate('window.mm114')==1
     print('PASS 16 registrations',flush=True)
+    page.locator('[name=pool_role]').select_option('assigned')
+    expect(page.locator('[data-pool-player]:visible')).to_have_count(0)
+    page.locator('[name=pool_role]').select_option('free')
+    expect(page.locator('[data-pool-player]:visible')).to_have_count(16)
     page.locator('[name=formation_count]').fill('4')
     page.locator('[data-preview=random]').click()
     ids=page.locator('[data-squad-preview] input').evaluate_all('els=>els.map(e=>e.value)')
@@ -75,6 +79,9 @@ with sync_playwright() as pw:
     page.locator('button[value=formation]').click()
     expect(page.locator('button[value=draw]')).to_have_count(1,timeout=20000)
     assert page.evaluate('window.mm114')==1
+    expect(page.locator('[data-pool-player]:visible')).to_have_count(0)
+    page.locator('[name=pool_role]').select_option('team1')
+    expect(page.locator('[data-pool-player]:visible')).to_have_count(4)
     manager=page.context.new_page()
     manager.goto(base+'?option=com_matemate&view=tournaments&id='+tid)
     names=manager.locator('form:has(input[name=team]):has(input[name=alias])')

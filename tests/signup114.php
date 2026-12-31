@@ -34,3 +34,14 @@ S::change($t,1,'approve',1100);
 ensure114(S::used($t)===1);
 blocked114(fn()=>S::change($t,1,'approve',1200));
 echo "PASS confirmation limits, group FIFO, expiry and replay protection\n";
+
+$pair=S::start('pair',['enabled'=>true,'auto'=>true,'verify'=>false,'names'=>true,'groups'=>['members'],'limit'=>1]);
+$entry=['name'=>'Pair','email'=>'pair@example.invalid','wish'=>'Example','consent'=>true];
+blocked114(fn()=>S::add($pair,$entry,1200));
+S::add($pair,$entry+['group'=>'members'],1200);
+ensure114(S::used($pair)===1 && $pair['rows'][1]['approved']==='');
+S::change($pair,1,'approve_name',1201);
+ensure114($pair['rows'][1]['approved']==='Example');
+S::change($pair,1,'entered',1202);
+blocked114(fn()=>S::change($pair,1,'withdraw',1203));
+echo "PASS group restriction, explicit name approval and start list protection\n";

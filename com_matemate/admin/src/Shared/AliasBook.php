@@ -165,14 +165,16 @@ final class AliasBook
     public static function fields(bool $de,string $kind='single'): string
     {
         $book=self::read(MateMateService::db());
-        $html='<details><summary>'.($de?'Kampfnamen':'Aliases').'</summary><input type="hidden" name="alias_options" value="1">';
+        $available=[];
+        foreach ($book['names'] as $entry) if ($entry['active']) $available[]=$entry['topics'];
+        $html='<details data-count-themes="'.self::h(json_encode($available,JSON_THROW_ON_ERROR)).'"><summary>'.($de?'Kampfnamen':'Aliases').'</summary><input type="hidden" name="alias_options" value="1">';
         foreach (['personal'=>$de?'Persönliche Kampfnamen bevorzugen':'Prefer profile aliases','random'=>$de?'Fehlende auslosen':'Draw missing names',
             'number'=>$de?'Nummerierte Varianten':'Numbered variants','wish'=>$de?'Namenswünsche zulassen':'Allow requested aliases'] as $key=>$label)
             $html.='<label class="m-2"><input type="checkbox" name="alias_'.$key.'" value="1"'.($key==='wish'?'':' checked').'> '.$label.'</label>';
         $html.='<fieldset><legend>'.($de?'Themen':'Themes').'</legend>';
         foreach ($book['topics'] as $key=>$topic) if ($topic['active'])
             $html.='<label class="m-2"><input type="checkbox" name="topics[]" value="'.$key.'"'.($key===1?' checked':'').'> '.self::h($topic['name']).'</label>';
-        $html.='</fieldset></details>';
+        $html.='</fieldset><p>'.($de?'Verfügbare Namen':'Available names').' <output data-alias-count>'.count(array_filter($available,static fn($ids)=>!empty($book['topics'][1]['active']) && in_array(1,$ids,true))).'</output></p></details>';
         if (!in_array($kind,['boards','tandem'],true)) return $html;
         $html.='<details data-team-names><summary>'.($de?'Individuelle Teamnamen':'Individual team names').'</summary>';
         foreach (['alias'=>$de?'Teamnamen erlauben':'Allow team names','random'=>$de?'Zufällig vergeben':'Draw random names',

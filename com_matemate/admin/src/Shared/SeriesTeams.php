@@ -41,7 +41,33 @@ final class SeriesTeams
     {
         $used=self::played($s);
         $rows=[];
-        foreach (TeamState::tables($s) as $table) foreach ($table as $row) {
+        $tables=TeamState::tables($s);
+        // Parallel pools have no cross-pool tie breaks. Equal elimination stages share a place.
+        if (isset($s['initialPools'],$s['finalists'])) {
+            $preliminary=$s;
+            $preliminary['rounds']=array_slice($s['rounds'],0,$s['offset']);
+            $preliminary['offset']=0;
+            $preliminary['pools']=$s['initialPools'];
+            $preliminary['cfg']['system']='rr';
+            $eliminated=[];
+            foreach (TeamState::tables($preliminary) as $table) {
+                $next=count($s['finalists'])+1;
+                $position=0;
+                foreach ($table as $candidate) {
+                    if (in_array($candidate->team_id,$s['finalists'],true)) continue;
+                    if ($candidate->rank!==$position) {
+                        $position=$candidate->rank;
+                        $rank=$next;
+                    }
+                    $candidate->rank=$rank;
+                    $next+=count($preliminary['pools']);
+                    $eliminated[]=$candidate;
+                }
+            }
+            usort($eliminated,static fn($a,$b)=>$a->rank<=>$b->rank);
+            $tables[]=$eliminated;
+        }
+        foreach ($tables as $table) foreach ($table as $row) {
             $team=$row->team_id;
             $row->team_name=$s['teams'][$team]['name'];
             $row->players=array_map(static fn($id)=>(object)['id'=>$id],array_keys($used[$team]??[]));

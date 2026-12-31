@@ -81,6 +81,18 @@
     const versions = new WeakMap();
     for (const type of ['input', 'change']) {
         document.addEventListener(type, event => {
+            const filters=event.target.closest('[data-pool-filter]');
+            if (filters) {
+                const query=filters.querySelector('[name=pool_query]').value.trim().toLocaleLowerCase();
+                const role=filters.querySelector('[name=pool_role]').value;
+                const age=filters.querySelector('[name=pool_age]')?.value || 'all';
+                for (const row of filters.nextElementSibling.children) {
+                    row.hidden=!(row.textContent+' '+row.dataset.search).toLocaleLowerCase().includes(query)
+                        || role!=='all' && !row.dataset.role.split(' ').includes(role)
+                        || age!=='all' && !row.dataset.age.split(' ').includes(age);
+                }
+                return;
+            }
             if (event.target.closest('.mm-result-filter')) return;
             const region = event.target.closest('#mm-results,#mm-event-detail,#mm-helper-detail,#mm-registration');
             if (region) {
@@ -133,7 +145,12 @@
             document.addEventListener('click',guard,true);
             setTimeout(() => document.removeEventListener('click',guard,true),350);
         }
+        for (const el of current.querySelectorAll('[data-pool-filter] [name]')) {
+            const field=next.querySelector('[data-pool-filter] [name="'+el.name+'"]');
+            if (field && (field.tagName!=='SELECT' || [...field.options].some(o=>o.value===el.value))) field.value=el.value;
+        }
         current.replaceWith(next);
+        next.querySelector('[name=pool_query]')?.dispatchEvent(new Event('input',{bubbles:true}));
         document.dispatchEvent(new CustomEvent('matemate:refresh', {detail: next}));
         if (replacement && !replacement.hidden) {
             replacement.tabIndex = -1;

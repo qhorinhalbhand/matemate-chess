@@ -779,7 +779,7 @@ final class MateMateService
                     $source=((new Squads())->boardCopies()+SeriesTeams::copies($id))[$copy]??null;
                     if (!$source) throw new \DomainException('COM_MATEMATE_SETUP_INVALID');
                     $players=$source['ids'];
-                    if ($teamName==='') $teamName=$source['name'];
+                    if (trim((string)$teamName)==='') $teamName=$source['name'];
                 } else {
                     if (!$post->getInt('complete_roster')) throw new \DomainException('COM_MATEMATE_SETUP_INVALID');
                     $players=TeamState::entries($post->get('members',[],'array'),$op==='lineup');
@@ -793,6 +793,12 @@ final class MateMateService
                 if ($op==='lineup') {
                     $demand('D09');
                     $demand('E04');
+                }
+                if ($op==='team') {
+                    if ($teamName===null || trim($teamName)==='' || mb_strlen($teamName)>120) throw new \DomainException('COM_MATEMATE_BOARD_ROSTER');
+                    foreach ($s['teams'] as $other=>$team) if ($other!==$post->getInt('team_id') &&
+                        (array_intersect($team['ids'],$players) || mb_strtolower($team['name'])===mb_strtolower(trim($teamName))))
+                        throw new \DomainException('COM_MATEMATE_BOARD_ROSTER');
                 }
                 $s=$op==='team'?TeamState::roster($s,$post->getInt('team_id'),$teamName,$players)
                     :TeamState::lineup($s,$index,$post->getInt('side',-1),$players);
@@ -821,6 +827,10 @@ final class MateMateService
                         $decisions[$group][$rank]=array_map('intval',explode(',',$line));
                     }
                 }
+                if (!$s['rounds'] && (count($s['teams'])<2 || array_filter($s['teams'],static fn($row)=>!$row['ids'])))
+                    throw new \DomainException('COM_MATEMATE_BOARD_EMPTY');
+                if ($s['rounds']) foreach ($s['rounds'][array_key_last($s['rounds'])] as $match)
+                    if ($match['score']['open']) throw new \DomainException('COM_MATEMATE_BOARD_OPEN');
                 $s=$s['rounds']?TeamState::advance($s,$decisions):TeamState::draw($s);
             } elseif ($op==='playoff') {
                 $demand('E17');
@@ -1316,13 +1326,18 @@ final class MateMateService
     public static function removeParticipant(int $tid,int $pid): void
     {
         self::transactional(static function()use($tid,$pid):void{
-            $t=self::lockTournament($tid);
+            $t=self::lockTournament($tid,null);
+            if ($t->format==='team_boards') {
+                $s=json_decode($t->rotation_config,true,64,JSON_THROW_ON_ERROR);
+                foreach ($s['teams'] as $team) if (in_array($pid,$team['ids'],true)) throw new \DomainException('COM_MATEMATE_SAVE_CONFLICT');
+            }
             self::phaseGuard(empty($t->phase_plan));
             if($t->status!=='planned'||self::rounds($tid))throw new \RuntimeException('Entfernen nur vor der ersten Runde möglich.');
             if(!in_array($pid,array_map('intval',array_column(self::tournamentPlayers($tid),'player_id')),true))throw new \RuntimeException('Person nicht im Turnier.');
             foreach(self::tournamentPlayers($tid) as $p) if((int)$p->player_id===$pid) self::roundGuard(!self::adjustmentList($p));
             foreach(self::fixedTeams($tid) as $team)if(in_array($pid,[(int)$team->player1_id,(int)$team->player2_id],true))self::deleteTeamRecord((int)$team->id);
-            $db=self::db();$db->setQuery('DELETE FROM '.$db->quoteName('#__matemate_tournament_players').' WHERE tournament_id = '.$tid.' AND player_id = '.$pid)->execute();
+            $db=self::db();$db->setQuery('DELETE FROM '.$db->quoteName('#__matemate_tournament_players').' WHERE tournament_id = '.$tid .' AND player_id = '.$pid)->execute();
+            if (class_exists(AliasBook::class)) AliasBook::fill($db,$tid);
         });
     }
     public static function activeParticipants(int $tid): array
@@ -1417,6 +1432,7 @@ final class MateMateService
         }
         $db = self::db();
         $db->setQuery($db->createQuery()->delete($db->quoteName('#__matemate_teams'))->where('id = ' . $teamId))->execute();
+        if (class_exists(AliasBook::class)) AliasBook::syncTeams($t);
     }
 
     public static function createRandomTeams(int $tournamentId): int

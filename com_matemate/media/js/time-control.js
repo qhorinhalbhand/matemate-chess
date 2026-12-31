@@ -1,6 +1,28 @@
 (() => {
 function initializeMateMateEditor(scope) {
 const lifecycle = new AbortController();
+for (const el of scope.querySelectorAll('[data-team-names]')) {
+    const allow=el.querySelector('[name=team_alias]');
+    const refresh=()=>{
+        for (const child of el.querySelectorAll(':scope > label,:scope > fieldset'))
+            child.hidden=!child.contains(allow) && !allow.checked;
+    };
+    allow.addEventListener('change',refresh,{signal:lifecycle.signal});
+    refresh();
+}
+for (const el of scope.querySelectorAll('[data-count-themes]')) {
+    const mode=el.closest('form')?.elements.nickname_only;
+    const visibility=()=>el.hidden=mode?.value==='2';
+    mode?.addEventListener('change',visibility,{signal:lifecycle.signal});
+    visibility();
+    const groups=JSON.parse(el.dataset.countThemes);
+    const count=()=> {
+        const chosen=new Set([...el.querySelectorAll('[name="topics[]"]:checked')].map(e=>Number(e.value)));
+        el.querySelector('output').value=groups.filter(ids=>ids.some(id=>chosen.has(id))).length;
+    };
+    el.addEventListener('change',count,{signal:lifecycle.signal});
+    count();
+}
 // The organizer's own entry is retained when the discipline changes.
 for (const select of scope.querySelectorAll('.matemate-admin select[name="discipline"]')) {
     const field = select.form.elements.namedItem('time_control');

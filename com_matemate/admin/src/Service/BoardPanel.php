@@ -3,7 +3,7 @@ declare(strict_types=1);
 namespace MateMate\Component\MateMate\Administrator\Service;
 \defined('_JEXEC') or die;
 
-use MateMate\Component\MateMate\Administrator\Shared\{MateMateService as S,TeamState,SeriesTeams,TournamentRules,TeamBoards,Ranking,RankingTemplates,Rights,Squads};
+use MateMate\Component\MateMate\Administrator\Shared\{MateMateService as S,AgeClass,TeamState,SeriesTeams,TournamentRules,TeamBoards,Ranking,RankingTemplates,Rights,Squads};
 
 final class BoardPanel
 {
@@ -96,11 +96,40 @@ final class BoardPanel
         }
         $options=[];
         if ($picker!=='') {
-            $assigned=[];
-            foreach ($s['teams'] as $team) foreach ($team['ids'] as $pid) $assigned[$pid]=$team['name'];
-            $html.='<h3>'.($de?'Spielerpool':'Player pool').' ('.(count($names)-1).')</h3><ul>';
-            foreach ($names as $pid=>$name) if ($pid) {
-                $html.='<li data-pool-player="'.$pid.'" data-seed="'.($ratings[$pid]??-1).'"><span>'.$name.'</span>'.' · '.S::h($assigned[$pid]??($de?'Frei':'Free')).'</li>';
+            $assigned=$roles=$lookup=[];
+            $filters=['all'=>$de?'Alle':'All','free'=>$de?'Frei':'Free','assigned'=>$de?'Zugeordnet':'Assigned',
+                'core'=>$de?'Stammspieler':'Core','reserve'=>$de?'Ersatz':'Reserve'];
+            foreach ($s['teams'] as $key=>$team) {
+                $filters['team'.$key]=$team['name'];
+                foreach ($team['ids'] as $i=>$pid) {
+                    $assigned[$pid]=$team['name'];
+                    $roles[$pid]='assigned team'.$key.' '.($i<$cfg['boards']?'core':'reserve');
+                }
+            }
+            $year=AgeClass::year($t);
+            if (Rights::allows($user,'B03') && Rights::allows($user,'B02')) {
+                $sql='SELECT p.id,p.club,p.birth_year FROM #__matemate_players p JOIN #__matemate_tournament_players tp ON tp.player_id=p.id WHERE tp.tournament_id='.(int)$t->id;
+                $lookup=S::db()->setQuery($sql)->loadObjectList('id');
+            }
+            $total=count($players);
+            $html.='<h3>'.($de?'Spielerpool':'Player pool').' ('.$total.')</h3><p>'.$filters['assigned'].' '.count($assigned).' · '.$filters['free'].' '.($total-count($assigned))
+                .' · '.($de?'Bretter':'Boards').' '.$cfg['boards'].' · '.($de?'Mögliche volle Teams':'Possible full teams').' '.intdiv(count($ratings),$cfg['boards'])
+                .' · '.($de?'Erstellt':'Created').' '.count($s['teams']).'</p><div data-pool-filter class="d-flex flex-wrap gap-2">'
+                .self::input('pool_query',$de?'Name, Kampfname, Verein oder Wertungszahl':'Name, alias, club or rating','','search')
+                .self::select('pool_role',$de?'Zuordnung':'Assignment',$filters)
+                .($lookup?self::select('pool_age',$de?'Altersklasse':'Age class',['all'=>$filters['all']]+AgeClass::options($year)):'').'</div><ul>';
+            foreach ($players as $p) {
+                $pid=(int)$p->player_id;
+                $age=implode(' ',AgeClass::keys((int)($lookup[$pid]->birth_year??0),$year));
+                $seed=$ratings[$pid]??-1;
+                $html.='<li data-pool-player="'.$pid.'" data-seed="'.$seed.'" data-role="'.($roles[$pid]??'free').'" data-age="'.$age.'" data-search="'
+                    .S::h(($p->event_alias??$p->snapshot_nickname).' '.($lookup[$pid]->club??'')).'"><span>'.$names[$pid].'</span> · '.($seed>0?$seed:'–')
+                    .' · '.S::h($assigned[$pid]??$filters['free']);
+                if (!isset($assigned[$pid]) && Rights::allows($user,'D04',$scope)) {
+                    $html.=str_replace('value="board_event"','value="remove_participant"',$form)
+                        .'<input type="hidden" name="player_id" value="'.$pid.'"><button class="btn btn-sm btn-outline-danger">'.($de?'Entfernen':'Remove').'</button></form>';
+                }
+                $html.='</li>';
             }
             $html.='</ul>';
             if ($roster && !$s['teams'] && !$tandem && count($ratings)>=2) {
