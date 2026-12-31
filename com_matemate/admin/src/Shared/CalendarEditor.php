@@ -287,6 +287,11 @@ trait CalendarEditor
         if ($mode==='edit' || $mode==='copy') {
             $item=$rows[$input->getInt('event')]??null;
             $html.=$item?self::editor($item,$mode==='copy'):self::tr('unavailable');
+            if ($item && $mode==='edit' && class_exists(SignupDesk::class)) {
+                Factory::getApplication()->getDocument()->getWebAssetManager()->registerAndUseScript(
+                    'com_matemate.actions','com_matemate/actions.js',['version'=>'auto'],['defer'=>true]);
+                $html.=SignupDesk::panel('calendar',(int)$item['id']);
+            }
         } elseif (in_array($mode,$tabs,true)) {
             if ($mode==='new') $html.=self::editor(['youth'=>!self::can('H04')],false);
             if ($mode==='categories') $html.=self::categoryEditor(self::categories());

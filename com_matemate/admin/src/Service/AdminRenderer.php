@@ -467,7 +467,8 @@ class AdminRenderer
         $body=match($view){
             'master','venues','opponents','openings','presets','templates'=>$this->master($view,$id,$user),
             'players'=>$this->players($id),
-            'tournaments'=>$this->tournaments($id),
+            'tournaments'=>$this->tournaments($id).($id && class_exists(\MateMate\Component\MateMate\Administrator\Shared\SignupDesk::class)
+                ?\MateMate\Component\MateMate\Administrator\Shared\SignupDesk::panel('tournament',$id):''),
             'series'=>$this->series($id),
             'data'=>DataPanel::render(S::db()),
             'rights'=>RightsPanel::render($user),

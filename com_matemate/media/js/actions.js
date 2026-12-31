@@ -1,6 +1,26 @@
 (() => {
     'use strict';
     if (window.MateMateActions) return;
+    document.addEventListener('submit',async event=>{
+        const form=event.target, panel=form.closest('[data-signup]');
+        if (!panel) return;
+        event.preventDefault();
+        if (panel.hasAttribute('aria-busy')) return;
+        panel.setAttribute('aria-busy','true');
+        const status=panel.querySelector('[role=status]');
+        status.textContent='…';
+        try {
+            const result=await window.MateMateActions.post(form,new FormData(form,event.submitter));
+            if (result.error) {status.textContent=result.error;return;}
+            const next=new DOMParser().parseFromString(result.html,'text/html').querySelector('[data-signup]');
+            if (!next) throw new Error();
+            next.open=true;
+            next.querySelector('[role=status]').textContent=result.message;
+            panel.replaceWith(next);
+        } catch {
+            status.textContent=document.documentElement.lang.startsWith('de')?'Stand unklar. Bitte neu laden.':'State uncertain. Reload.';
+        } finally {panel.removeAttribute('aria-busy');}
+    });
     document.addEventListener('click', event => {
         const button=event.target.closest('[data-preview=balanced],[data-preview=random]');
         if (!button || !button.form?.elements.formation_count) return;

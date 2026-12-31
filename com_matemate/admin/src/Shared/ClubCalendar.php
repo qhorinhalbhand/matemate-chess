@@ -208,6 +208,12 @@ final class ClubCalendar
         return empty($row['archived']) && isset($row['roster'][$ids[0]]);
     }
 
+    public static function signupAccess(int $id): bool
+    {
+        $item=self::rows()[$id]??null;
+        return $item && empty($item['archived']) && empty($item['source_key']) && self::editable($item);
+    }
+
     private static function editable(array $e): bool
     {
         // A tightened youth policy must still allow an authorised administrator

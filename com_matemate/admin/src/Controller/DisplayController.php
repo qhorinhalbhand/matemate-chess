@@ -37,6 +37,10 @@ class DisplayController extends BaseController
             if (!Rights::memberAccess($app->getIdentity())) throw new \RuntimeException(Text::_('JERROR_ALERTNOAUTHOR'),403);
         } elseif (Rights::configured()) TaskRights::demand($app->getIdentity(),'A04');
         $quick=$task!=='' && TournamentActions::quick($task,$input->post);
+        if ($task==='signup_admin') {
+            \MateMate\Component\MateMate\Administrator\Shared\SignupDesk::respond($app,false);
+            return $this;
+        }
         if ($task==='squads_save') {\MateMate\Component\MateMate\Administrator\Shared\Squads::submit();return $this;}
         if ($task !== '') {
             $seriesAction = in_array($task, ['series_save', 'series_link', 'series_unlink', 'series_archive', 'series_unarchive'], true);
