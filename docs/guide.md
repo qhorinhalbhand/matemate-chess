@@ -1,5 +1,33 @@
 # MateMate Chess · Vereinshandbuch / User guide
 
+## 1.1.3 · Anleitung zum Entwicklungsstand
+
+Nur auf einer isolierten Testkopie mit gesicherten Dateien und Datenbank erproben. [Manuelle Abnahme](abnahme-1.1.3.md) · [Testprotokoll](entwicklung113.md)
+
+### Navigation und Kalender
+
+In den Joomla-Komponentenoptionen die Frontend-Navigation und die Turnierreiter getrennt einstellen. Automatisch übernimmt die zulässigen Einträge. Individuell erlaubt auch eine leere Auswahl. Ein ausgeblendeter Link entzieht kein Zugriffsrecht. Bei einem eigenen Joomla-Menü kann die interne Navigation im Menüeintrag ausgeblendet werden.
+
+Für einen Termin oder ein vorhandenes Turnier im Editor eine PDF-Datei oder eine HTTPS-Adresse mit PDF-Pfad eintragen. Titel ergänzen und speichern. Zum Ersetzen eines Links durch eine Datei das Adressfeld leeren. Ein abgelehnter Ersatz darf die bisherige Datei nicht entfernen. Downloads in einer abgemeldeten Sitzung kontrollieren. Für Turnierausschreibungen ist C20 zusätzlich zur Bearbeitung erforderlich.
+
+Bei einer Vereinsmannschaft zuerst Beschreibung, Spielort und Links auf öffentliche Eignung prüfen. Seite, Kader und Namen der Mannschaftsführung getrennt freigeben. Im Menü die Mannschaft und bei Bedarf eine feste Saison wählen. Eine automatische Seite bleibt leer, falls die aktuelle Saison keine Freigabe hat.
+
+### Turnierleitung
+
+Bei der Aufnahme den Suchbegriff mit Enter bestätigen. Mit Pfeil nach unten zum Treffer wechseln und mit Enter übernehmen. Anschließend kehrt der Fokus ins Suchfeld zurück. Bei unklarem Speicherstatus zuerst den Serverstand kontrollieren. Eine abgewiesene Meldung darf nur mit Korrekturrecht und nach Abgleich erneut erfasst werden.
+
+Im Einzelturnier nach Namen oder Brett suchen und den Filter für offene Partien verwenden. Mehrere Spiele eines Duells erscheinen zusammen. Beim festen Einzel-K.-o. zeigt die kompakte Beameransicht jeweils zusammengehörige Zweige. Die Anzeige mit allen Runden bleibt verfügbar.
+
+### Mannschaftswettbewerb
+
+In der Administration unter Turniere den Eintrag Mannschaftsturnier wählen. Für einen Mannschaftsblitz 5+0, vier Bretter, relative Aufstellung und 2/1/0 eintragen. Die Kürzel mp,bp,bh_mp,sb_mp sortieren nach Mannschaftspunkten, Brettpunkten, Buchholz und Sonneborn-Berger. Mit berlin wird das erste Brett bei vier Brettern vierfach und das letzte einfach gewertet.
+
+Die Spieler-IDs in Brettreihenfolge mit Komma trennen oder einen zugelassenen Saisonkader kopieren. Für eine Lücke in der Aufstellung 0 verwenden. Der Stand einer Begegnung folgt der Mannschaftsreihenfolge. Das einzelne Ergebnis wird aus Weißsicht eingegeben. Erst nach allen Brettern zur nächsten Runde wechseln. Bei einem bereits gewerteten Brett vor einer Besetzungskorrektur das Ergebnis mit Korrekturberechtigung zurücknehmen.
+
+Bei Gruppen mit anschließender Finalgruppe oder K.-o. Gruppenanzahl und Anzahl der Qualifikanten je Gruppe vorab festlegen. Bei punktgleichen Teams an der Qualifikationsgrenze die verlangten Team-IDs in entschiedener Reihenfolge eingeben. Feste Tandempaare verwenden genau zwei Spieler und eine gemeinsame Ergebnismeldung. Der neue Gruppenmodus ist ungewertet. Für das Doppelrundenturnier mit bisheriger Tandemwertung steht die entsprechende Auswahl im Tandemeditor bereit.
+
+Die Veröffentlichung ist eine eigene Entscheidung. Vor der Freigabe Teamnamen und Aufstellungen prüfen. Eine Freigabe kann auch nach Abschluss zurückgenommen werden.
+
 ## Schnellstart für 1.1.0
 
 1. [Installieren oder direkt aktualisieren](updates.md). Zeitzone, Vereinsbranding und [Rechte](rechte110.md) einrichten. Auftrag mit einem zweiten Konto prüfen. Öffentliche Menüeinträge als Gast testen.
