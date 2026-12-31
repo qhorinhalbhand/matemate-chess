@@ -28,6 +28,7 @@ final class TaskRights
             'save_venue'=>$id?'I04':'I03','status_venue'=>'I05','delete_venue'=>'I06',
             'save_opening'=>$id?'J01 J03':'J01 J02','delete_opening'=>'J01 J04',
             'create_tournament','create_consolation'=>'C02',
+            'board_event'=>'C01',
             'rename_event','change_nickname_only'=>'C03',
             'change_position'=>'E18',
             'change_opening'=>'E19 J01 J05',

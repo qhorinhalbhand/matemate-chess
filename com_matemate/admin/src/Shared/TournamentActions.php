@@ -36,6 +36,10 @@ final class TournamentActions
         $userId = (int) Factory::getApplication()->getIdentity()->id;
         TaskRights::check(Factory::getApplication()->getIdentity(),$task,$input->post,true);
         switch ($task) {
+            case 'board_event':
+                if ($input->post->getInt('tournament_id')<1) throw new \RuntimeException('C01',403);
+                Service::boardEvent($input->post,Factory::getApplication()->getIdentity());
+                break;
             case 'record_decision':
                 if (!Rights::configured()) throw new \RuntimeException('E20',403);
                 Service::recordDecision($input->post->getInt('tournament_id'),$input->post->getString('reason'));

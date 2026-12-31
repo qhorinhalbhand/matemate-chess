@@ -134,13 +134,13 @@ final class MateMateService
     }
 
     /** Serialize round generation, rating-mode changes and finalization. */
-    private static function lockTournament(int $id,bool $boardEvent=false): object
+    private static function lockTournament(int $id,?bool $boardEvent=false): object
     {
         $db = self::db();
         $t = self::fetchOne('SELECT * FROM ' . $db->quoteName('#__matemate_tournaments')
             . ' WHERE id = ' . $id . ' FOR UPDATE');
         if (!$t) throw new \RuntimeException('Turnier nicht gefunden.');
-        if (($t->format==='team_boards')!==$boardEvent) throw new \DomainException('COM_MATEMATE_SETUP_INVALID');
+        if ($boardEvent!==null && ($t->format==='team_boards')!==$boardEvent) throw new \DomainException('COM_MATEMATE_SETUP_INVALID');
         return $t;
     }
 
@@ -1161,7 +1161,14 @@ final class MateMateService
 
     private static function registerParticipants(int $tournamentId,array $playerIds,?int $expectedRounds): int
     {
-        $t = self::lockTournament($tournamentId);
+        // The shared participant pool is the only format-neutral registration path.
+        $t = self::lockTournament($tournamentId,null);
+        if ($t->format==='team_boards') {
+            $s=json_decode($t->rotation_config,true,64,JSON_THROW_ON_ERROR);
+            if ($t->archived || $t->status!=='planned' || $s['rounds'] || ($expectedRounds??0)!==0)
+                throw new \DomainException('COM_MATEMATE_SAVE_CONFLICT');
+            return self::capturePlayers($t,$playerIds,1);
+        }
         $pool=self::consolationRoster($t,true);
         if ($pool!==null && array_diff(array_map('intval',$playerIds),$pool)) {
             throw new \RuntimeException('Nur endgültig ausgeschiedene Spieler des Hauptturniers können teilnehmen.');

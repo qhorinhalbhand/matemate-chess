@@ -74,7 +74,7 @@ final class BoardPanel
             .'<button class="btn btn-primary">'.($de?'Anlegen':'Create').'</button></form>';
     }
 
-    public static function detail(object $t,string $token,bool $de,object $user): string
+    public static function detail(object $t,string $token,bool $de,object $user,string $picker=''): string
     {
         $s=json_decode($t->rotation_config,true,64,JSON_THROW_ON_ERROR);
         $cfg=$s['cfg'];
@@ -96,6 +96,15 @@ final class BoardPanel
                 ??trim($player->snapshot_first.' '.$player->snapshot_last));
         }
         $options=[];
+        if ($picker!=='') {
+            $assigned=[];
+            foreach ($s['teams'] as $team) foreach ($team['ids'] as $pid) $assigned[$pid]=$team['name'];
+            $html.='<h3>'.($de?'Spielerpool':'Player pool').' ('.(count($names)-1).')</h3><ul>';
+            foreach ($names as $pid=>$name) if ($pid) {
+                $html.='<li data-pool-player="'.$pid.'">'.$name.' · '.S::h($assigned[$pid]??($de?'Frei':'Free')).'</li>';
+            }
+            $html.='</ul>'.$picker;
+        }
         if ($roster && Rights::allows($user,'B02') && Rights::allows($user,'B03')) {
             $html.='<datalist id="mm-members">';
             $sql='SELECT id,first_name,last_name FROM #__matemate_players WHERE active=1 ORDER BY last_name,first_name,id';

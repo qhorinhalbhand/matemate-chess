@@ -131,6 +131,10 @@ class AdminRenderer
             $t=S::tournament($id);
             if (!$t || $t->status === 'completed' || (Rights::configured() && ($t->archived || (!$t->published && !Rights::allows($account,'C01',['tournament'=>$id]))))) return '<p>Turnier nicht gefunden.</p>';
             $extra=$controls!==''?'<div class="mm-tools">'.$controls.'</div>':'';
+            if ($t->format==='team_boards') {
+                $de=str_starts_with(Factory::getApplication()->getLanguage()->getTag(),'de');
+                return $extra.'<div class="matemate-admin">'.$this->boardDetail($t,$de,$account).'</div>';
+            }
             if (Rights::configured()) {
                 $documents=\MateMate\Component\MateMate\Administrator\Shared\Documents::menu($account,$t,$this->form('event_document','tournaments',$id));
                 $extra=EventDesk::render($account,$t,$this->url('tournaments',$id),$controls.$documents,str_starts_with(Factory::getApplication()->getLanguage()->getTag(),'de'));
@@ -840,7 +844,7 @@ class AdminRenderer
                 if (Factory::getApplication()->getInput()->getCmd('kind')==='boards')
                     return $nav.BoardPanel::create($this->form('board_event','tournaments'),$de);
             }
-            if ($t && $t->format==='team_boards') return $nav.BoardPanel::detail($t,$this->form('board_event','tournaments',$id),$de,$user);
+            if ($t && $t->format==='team_boards') return $nav.$this->boardDetail($t,$de,$user);
         }
         if ($t && $t->format==='team_boards') return $nav;
         if ($new) return $nav.$html.'</div>';
@@ -983,6 +987,21 @@ class AdminRenderer
             }
         }
         return $html.$results().'</div></div>';
+    }
+
+    private function boardDetail(object $t,bool $de,object $user): string
+    {
+        $id=(int)$t->id;
+        $scope=['tournament'=>$id];
+        $picker='';
+        if ($t->status==='planned' && !$t->archived && Rights::allows($user,'D02',$scope)
+            && Rights::allows($user,'B03',$scope) && ($t->published || Rights::allows($user,'C01',$scope))) {
+            $players=S::tournamentPlayers($id,$t);
+            $picker='<form method="post">'.$this->form('add_participants','tournaments',$id)
+                .'<input type="hidden" name="tournament_id" value="'.$id.'"><input type="hidden" name="expected_rounds" value="0">'
+                .PlayerPicker::participants($t,$this->eventRoster($players),$players).'</form>';
+        }
+        return BoardPanel::detail($t,$this->form('board_event','tournaments',$id),$de,$user,$picker);
     }
 
     private function tournamentDetail(object $t): string
