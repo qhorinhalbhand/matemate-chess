@@ -2,9 +2,10 @@
 namespace Joomla\CMS\Language { class Text {public static function _($key){return $key;}} }
 namespace Joomla\CMS\Component {
     class ComponentHelper {
+        public static array $navigation=[];
         public static function getParams($component) {
             return new class {
-                public function get($key,$default=null) { return $key==='initial_chess960_fixed'?1250:$default; }
+                public function get($key,$default=null) { if (isset(ComponentHelper::$navigation[$key])) return ComponentHelper::$navigation[$key]; return $key==='initial_chess960_fixed'?1250:$default; }
             };
         }
     }
@@ -76,6 +77,15 @@ namespace {
     \Joomla\CMS\Factory::$query=[];
     require __DIR__.'/../com_matemate/site/src/Service/SiteRenderer.php';
     $site=new \MateMate\Component\MateMate\Site\Service\SiteRenderer();
+    $tabs=new \ReflectionMethod($site,'overviewTabs');
+    foreach ([['auto',[],4],['off',[],0],['custom',[],0],['custom',['archive'],1]] as [$mode,$items,$count]) {
+        \Joomla\CMS\Component\ComponentHelper::$navigation=['tabs_mode'=>$mode,'tabs_items'=>$items];
+        $links=$tabs->invoke($site,'archive');
+        if (substr_count($links,'<a ')!==$count || (!$count && $links!==''))
+            throw new \RuntimeException("Navigation $mode");
+    }
+    \Joomla\CMS\Component\ComponentHelper::$navigation=[];
+
     $directory=(new ReflectionMethod($site,'directory'))->invoke($site,true);
     $new = $renderer->render('players');
     $checks=[

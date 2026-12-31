@@ -2,7 +2,7 @@
     'use strict';
     const fold = window.MateMateFold;
     const collator = new Intl.Collator(document.documentElement.lang || undefined, {sensitivity: 'base', numeric: true});
-    document.querySelectorAll('[data-picker]').forEach(root => {
+    const bind = scope => scope.querySelectorAll('[data-picker]').forEach(root => {
         const tools = root.querySelector('[data-picker-tools]');
         const controls = Array.from(tools.querySelectorAll('[data-filter]'));
         const action = key => root.querySelector('[data-action="' + key + '"]');
@@ -119,4 +119,6 @@
         tools.hidden = false;
         refresh();
     });
+    bind(document);
+    document.addEventListener('matemate:refresh', event => bind(event.detail));
 })();

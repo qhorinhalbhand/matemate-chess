@@ -1,5 +1,9 @@
 # Entwicklungsplan und Abnahmekriterien für 1.2.0
 
+## Zwischenstand 1.1.3
+
+Die praktische Erweiterung umfasst #124 bis #129 zusätzlich zu den bisherigen Mannschafts- und Tandemaufgaben. [Arbeitsliste](status113.md), [Messergebnisse](entwicklung113.md) und [Abnahme](abnahme-1.1.3.md) werden getrennt geführt. #130 bleibt für 1.1.7 vorgemerkt. Der Ligabetrieb bleibt deaktiviert. Die Freigabe der nächsten Entwicklungsstufe steht aus.
+
 Diese Anforderungen sind Prüfziele. Der veröffentlichte Funktionsstand steht in den [Versionshinweisen](releases/1.1.0.de.md). Bis zur jeweiligen Abnahme sind auch bereits vorhandene Teilfunktionen keine Zusage für vollständige Unterstützung.
 
 ## Abhängigkeiten und prüfbare Übergänge
@@ -336,6 +340,8 @@ Die Architektur muss auch für spätere Mannschaftsturniere und feste Tandemteam
 # 6. Version 1.1.3 – Mannschaftsturniere und Tandemerweiterungen
 
 Geplant. Noch keine Entwicklungsfreigabe.
+
+Zusätzlich gelten die [Abnahmepakete A bis H](status113.md) und die GitHub-Issues #124 bis #129. [Entwicklungsstand und Vergleichsmessungen](entwicklung113.md).
 
 ## 6.1 Allgemeine Mannschaftsturniere
 

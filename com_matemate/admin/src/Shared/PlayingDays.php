@@ -76,7 +76,7 @@ final class PlayingDays
             return (int)ceil(log($entries, 2));
         }
         // An odd Berger field includes an empty slot.
-        return ($entries - 1 + $entries % 2) * ($t->format === MateMateService::FORMAT_SINGLE_RR_DOUBLE ? 2 : 1);
+        return ($entries - 1 + $entries % 2) * (in_array($t->format,[MateMateService::FORMAT_SINGLE_RR_DOUBLE,MateMateService::FORMAT_RR_FIXED_DOUBLE],true) ? 2 : 1);
     }
 
     public static function expectation(object $t, int $entries): int
@@ -99,7 +99,7 @@ final class PlayingDays
             if ($entries === null) {
                 $id = (int)$t->id;
                 $entries = match ($t->format) {
-                     'team_ko',MateMateService::FORMAT_RR_FIXED => count(MateMateService::activeTeams($id)),
+                     'team_ko',MateMateService::FORMAT_RR_FIXED_DOUBLE,MateMateService::FORMAT_RR_FIXED => count(MateMateService::activeTeams($id)),
                     MateMateService::FORMAT_RR_RANDOM => intdiv(count(MateMateService::activeParticipants($id)), 2),
                     default => count(MateMateService::activeParticipants($id)),
                 };

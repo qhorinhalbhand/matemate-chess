@@ -31,8 +31,9 @@ class DisplayController extends BaseController
         $app = Factory::getApplication();
         $input = $app->getInput();
         $task = $input->post->getCmd('matemate_task', '');
+        $quick=$task!=='' && TournamentActions::quick($task,$input->post);
         if ($task==='squads_save') {\MateMate\Component\MateMate\Administrator\Shared\Squads::submit();return $this;}
-        $feedback=$input->post->getInt('event_feedback') && $input->post->getCmd('return_view')==='tournaments'
+        $feedback=$quick || $input->post->getInt('event_feedback') && $input->post->getCmd('return_view')==='tournaments'
             && in_array($task,['change_event_details','change_format','change_prizes','change_ranking','change_venue','rename_event'],true);
         if ($task !== '') {
             try {
@@ -67,7 +68,7 @@ class DisplayController extends BaseController
                     if ($tid<1 || $tid!==$postedTid || !Service::tournament($tid)) throw new \RuntimeException('Ungültiges Turnier.');
                     if (in_array($task,['delete_team','set_team_name'],true) && !in_array($input->post->getInt('team_id'),array_map('intval',array_column(Service::fixedTeams($tid),'id')),true)) throw new \RuntimeException('Team gehört nicht zum Turnier.');
                     TournamentActions::execute($task,$input);
-                    $app->enqueueMessage('Änderung gespeichert.','message');
+                    if (!$quick) $app->enqueueMessage('Änderung gespeichert.','message');
                     if ($feedback) {
                         UpdateGuard::unlock(Service::db());
                         $locked=false;
@@ -114,13 +115,13 @@ class DisplayController extends BaseController
                 }
             } catch (\Throwable $e) {
                 $message = $task==='event_document' ? \Joomla\CMS\Language\Text::_('COM_MATEMATE_TRF_INVALID') : $e->getMessage();
-                $app->enqueueMessage((str_starts_with($message,'COM_MATEMATE_PHASE_') || str_starts_with($message,'COM_MATEMATE_RANK_') || str_starts_with($message,'COM_MATEMATE_VENUE_')) ? \Joomla\CMS\Language\Text::_($message) : $message, 'error');
+                if (!$quick) $app->enqueueMessage((str_starts_with($message,'COM_MATEMATE_PHASE_') || str_starts_with($message,'COM_MATEMATE_RANK_') || str_starts_with($message,'COM_MATEMATE_VENUE_')) ? \Joomla\CMS\Language\Text::_($message) : $message, 'error');
             } finally {
                 if ($locked ?? false) UpdateGuard::unlock(Service::db());
             }
             if ($feedback && isset($e)) {
                 $this->editorReply(['error'=>\Joomla\CMS\Language\Text::_($e instanceof \DomainException || $e instanceof \InvalidArgumentException
-                    ? $message : 'COM_MATEMATE_SETUP_INVALID')]);
+                    ? $message : ($quick ? ($e->getCode()===409?'COM_MATEMATE_SAVE_CONFLICT':'COM_MATEMATE_SAVE_FAILED') : 'COM_MATEMATE_SETUP_INVALID'))]);
                 return $this;
             }
             if ($input->post->getCmd('return_view','') === 'tournaments') {
@@ -136,7 +137,7 @@ class DisplayController extends BaseController
         $view = $input->getCmd('view', 'tournaments');
         $id = $input->getInt('id', 0);
         $renderer = new \MateMate\Component\MateMate\Site\Service\SiteRenderer();
-        if (in_array($view, ['player','players','ranking','tournament','series','manage','squads','calendar'], true)) {
+        if (in_array($view, ['clubteam','clubteams','player','players','ranking','tournament','series','manage','squads','calendar'], true)) {
             // Profile choices may change after a page is first requested.
             if (method_exists($app, 'getDispatcher')) {
                 $app->getDispatcher()->addListener('onPageCacheIsExcluded', static function ($event): void {
@@ -146,6 +147,11 @@ class DisplayController extends BaseController
             if (method_exists($app, 'setHeader')) {
                 $app->setHeader('Cache-Control', 'private, no-store', true);
             }
+        }
+        if ($view==='tournament' && $input->getCmd('format')==='raw' && $input->getInt('pdf')) {
+            $event=Service::tournament($id);
+            if (!$event || !$event->published || (!empty(Rights::youth()['private']) && Rights::youthEvent($id))) throw new \RuntimeException('404',404);
+            \MateMate\Component\MateMate\Administrator\Shared\EventDocument::send('tournament',$id);
         }
         if ($view==='calendar' && $input->getCmd('format')==='raw' && $input->getInt('ics')===1) {
             $data=\MateMate\Component\MateMate\Administrator\Shared\ClubCalendar::site(null,true);

@@ -40,8 +40,14 @@ with sync_playwright() as pw:
                 field.select_option(str(v))
             else:
                 field.fill(str(v))
-        with page.expect_navigation():
+        if op == 'availability':
+            page.evaluate('window.mmAvailability = true')
             f.locator('button[type="submit"]').click()
+            f.locator('[role=status]').filter(has_text='✓').wait_for()
+            assert page.evaluate('window.mmAvailability === true')
+        else:
+            with page.expect_navigation():
+                f.locator('button[type="submit"]').click()
         assert page.locator('[data-squads]').count() and not page.locator('joomla-alert[type=warning]').count(), (op, page.locator('body').inner_text()[:800])
 
     def shot(key):

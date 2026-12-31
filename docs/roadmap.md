@@ -14,7 +14,7 @@ Für spätere Versionen Rückmeldungen zur Kartei, Beitragssätze mit Gültigkei
 
 1. [1.1.1](releases/1.1.1.md) · Kalenderintegration und getrennte Spielersichtbarkeit praktisch bestätigt (#111, #112)
 2. [1.1.2 · Gruppen, erweiterte Ausscheidungsphasen und Spielereditor](abnahme-1.1.2.md) · Testversion
-3. 1.1.3 · Mannschaftsturniere, Berliner Wertung, Sitzpläne, Tandem und Whist
+3. [1.1.3](entwicklung113.md) · Mannschaftsturniere, Berliner Wertung, Sitzpläne, Tandem, Whist, schnelle Turnierleitung, Beamer, Navigation, Kalenderdokumente und öffentliche Mannschaftsseiten
 4. 1.1.4 · gemeinsamer Anmeldekern mit Warteliste und Joomla-Mail
 5. 1.1.5 · öffentliche Turniervoranmeldung mit kontrollierter Zuordnung
 6. 1.1.6 · Veranstaltungsanmeldung getrennt von Spielerdaten

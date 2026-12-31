@@ -36,6 +36,20 @@ final class Squads
         $this->stamp=hash('sha256',serialize($raw));
     }
 
+    /** Return a detached sporting projection, without contact details or availability. */
+    public function boardCopies(): array
+    {
+        $out=[];
+        foreach ($this->rows['entry']??[] as $id=>$entry) {
+            if (empty($entry['roster']) || !empty($entry['archived']) || !$this->can('O03',$entry)
+                || !$this->can('O04',$entry) || !isset($this->rows['team'][$entry['team']],$this->rows['season'][$entry['season']])) continue;
+            $name=$entry['clubTitle']??($entry['title']?:$this->rows['team'][$entry['team']]['title']);
+            $season=$this->rows['season'][$entry['season']]['title'];
+            $out[$id.'_'.$entry['rev']]=['name'=>$name,'label'=>$name.' · '.$season,'ids'=>TeamState::copyIds($entry['roster'])];
+        }
+        return $out;
+    }
+
     private function t(string $de,string $en): string {return $this->de?$de:$en;}
     private function check(bool $ok,string $why='invalid'): void
     {
@@ -82,26 +96,49 @@ final class Squads
         return (int)$o->id;
     }
 
+    public static function fixtureEditors(): array
+    {
+        if (!Rights::teamAccess(Factory::getApplication()->getIdentity())) return [];
+        $workspace=new self();
+        $entries=$workspace->clubEntries();
+        $links=[];
+        foreach ($workspace->rows['fixture']??[] as $fixture) {
+            $entry=$entries[$fixture['entry']]??null;
+            if ($entry && empty($entry['archived']) && $workspace->can('O33',$entry)) {
+                $links['match:'.$fixture['id']]=$workspace->url($entry['id'],'fixtures');
+            }
+        }
+        return $links;
+    }
+
     public static function submit(): void
     {
         $app=Factory::getApplication();
         $input=$app->getInput();
         if (!Session::checkToken('post')) throw new \RuntimeException('403',403);
         $db=S::db();
+        $async=$input->post->getInt('mm_async') && $input->post->getCmd('action113')==='availability';
         $back=$input->getInt('entry',0);
         $pane=$input->getCmd('pane','overview');
         try {
             UpdateGuard::lock($db);
             try {
-                Archive::atomic($db,static function()use($input,&$back){
+                Archive::atomic($db,static function()use($input,&$back,$async,&$stamp){
                     $workspace=new self(true);
                     $back=$workspace->apply($input->post->getArray(array_fill_keys(array_keys($_POST),'raw')));
+                    if ($async) $stamp=(new self())->stamp;
                 });
             } finally {UpdateGuard::unlock($db);}
-        } catch (\InvalidArgumentException $ex) {
-            $app->enqueueMessage(S::h($ex->getMessage()),'warning');
-        } catch (\DomainException $ex) {
-            $app->enqueueMessage(S::h($ex->getMessage()),'warning');
+        } catch (\InvalidArgumentException|\DomainException $ex) {
+            if (!$async) $app->enqueueMessage(S::h($ex->getMessage()),'warning');
+        }
+        if ($async) {
+            $app->setHeader('Content-Type','application/json; charset=utf-8',true);
+            $app->setHeader('Cache-Control','private, no-store',true);
+            $app->sendHeaders();
+            echo json_encode(isset($ex)?['error'=>$ex->getMessage()]:['stamp'=>$stamp],JSON_THROW_ON_ERROR);
+            $app->close();
+            return;
         }
         $app->redirect(Route::_('index.php?option=com_matemate&view=squads&entry='.(int)$back.'&pane='.urlencode($pane),false));
     }

@@ -172,9 +172,17 @@ trait ClubForms
                 .$this->field('time',$this->caption('time'),$e['time']??'','time')
                 .CalendarPalette::render('colour',$this->caption('colour'),$e['colour']??'',$this->de)
                 .$this->field('category',$this->caption('category'),$e['category']??0,[0=>'–']+ClubCalendar::teamCategories());
+            if ($canPublish) $body.=$this->field('audience',$this->t('Zielgruppe','Audience'),$e['audience']??0,[0=>$this->t('Automatisch','Automatic')]+ClubCalendar::categoryLabels(false,'audience'));
             if ($canPublish) $body.=$this->field('visibility',$this->caption('visibility'),$e['visibility']??'none',$this->visibility());
             $body.=$this->field('description',$this->caption('description'),$e['description']??'','textarea')
                 .'<div class="mm-team-wide">'.$this->linkRows('links',$e['links']??[]).'</div>';
+            if ($canPublish) {
+                $body.='<fieldset class="mm-team-wide"><legend>'.$this->t('Mannschaftsseite','Team page').'</legend>'
+                    .'<input type="hidden" name="pageOptions" value="1">'
+                    .$this->field('publishPage',$this->t('Seite mit Beschreibung, Spielort und Links veröffentlichen','Publish page including description, venue and links'),$e['publishPage']??0,'check')
+                    .$this->field('publicRoster',$this->t('Kader und Wertungszahlen freigeben','Publish roster and ratings'),$e['publicRoster']??0,'check')
+                    .$this->field('publicCaptain',$this->t('Namen der Mannschaftsführung freigeben','Publish captain name'),$e['publicCaptain']??0,'check').'</fieldset>';
+            }
             $out.=$this->clubForm('squad',$body,$this->caption($id?'save':'new'));
         }
         if (!$id) return $out;
@@ -270,6 +278,22 @@ trait ClubForms
         $states=[];
         foreach (['planned','confirmed','postponed','cancelled'] as $k) $states[$k]=$this->caption($k);
         $i=0;
+        $publish=$this->can('O34',$e);
+        if ($publish) {
+            $inherit=[0=>$this->t('Wie Mannschaft','Team default')];
+            $teams=$inherit+ClubCalendar::teamCategories();
+            $audiences=$inherit+ClubCalendar::categoryLabels(false,'audience');
+            $ids=array_filter(array_map('intval',array_column($matches,'calendar')));
+            if ($ids) {
+                $sql='SELECT id,source_key,payload FROM #__matemate_calendar WHERE id IN ('.implode(',',$ids).')';
+                foreach ($this->db->setQuery($sql)->loadAssocList() as $row) {
+                    $mid=(int)substr($row['source_key']??'',6);
+                    if ($row['source_key']==='match:'.$mid && isset($matches[$mid]) && (int)$matches[$mid]['calendar']===(int)$row['id']) {
+                        $matches[$mid]['short_title']??=json_decode($row['payload'],true)['short_title']??'';
+                    }
+                }
+            }
+        }
         foreach ([...array_values($matches),[]] as $m) {
             $prefix='matches['.$i.']';
             $field=fn($k,$label,$type='text',$default='')=>$this->field($prefix.'['.$k.']',$label,$m[$k]??$default,$type);
@@ -288,7 +312,10 @@ trait ClubForms
                 .'<button type="button" class="btn btn-sm btn-secondary" data-estimate>'.$this->t('Automatisch berechnen','Estimate automatically').'</button>'
                 .'<output class="d-block" data-end></output></div>'
                 .CalendarPalette::render($prefix.'[colour]',$this->caption('colour'),$m['colour']??'',$this->de,$e['colour']);
-            if ($this->can('O34',$e)) $row.=$field('visibility',$this->caption('visibility'),[''=>$this->t('Wie Mannschaft','Team default')]+$this->visibility());
+            if ($publish) $row.=$field('short_title',$this->t('Kalenderkurztitel','Short calendar title'))
+                .$field('category',$this->caption('category'),$teams,0)
+                .$field('audience',$this->t('Zielgruppe','Audience'),$audiences,0)
+                .$field('visibility',$this->caption('visibility'),[''=>$this->t('Wie Mannschaft','Team default')]+$this->visibility());
             $row.=$field('state',$this->t('Status','Status'),$states,'confirmed').'</div>'.$this->linkRows($prefix.'[links]',$m['links']??[]).'</details>'
                 .'<div class="mm-team-wide"><button class="btn btn-sm btn-secondary" type="button" data-duplicate>'.$this->t('Duplizieren','Duplicate').'</button> '
                 .$field('remove',$this->caption('remove'),'check').'</div></div>';

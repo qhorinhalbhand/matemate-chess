@@ -8,6 +8,7 @@ use MateMate\Component\MateMate\Administrator\Shared\PlayerSearch;
 use MateMate\Component\MateMate\Administrator\Shared\BergerSchedule;
 use MateMate\Component\MateMate\Administrator\Shared\PlayingDays;
 use Joomla\CMS\Factory;
+use MateMate\Component\MateMate\Administrator\Shared\EventDocument;
 use MateMate\Component\MateMate\Administrator\Shared\Rights;
 use MateMate\Component\MateMate\Administrator\Shared\Ranking;
 use MateMate\Component\MateMate\Administrator\Shared\DrawScores;
@@ -119,10 +120,17 @@ class SiteRenderer
         $this->participantIndex = [];
         $showCalendar=!class_exists(\Joomla\CMS\Component\ComponentHelper::class) ||
             \Joomla\CMS\Component\ComponentHelper::getParams('com_matemate')->get('calendar_tab',1);
-        $calendarTab=$showCalendar?'<a href="'.$this->url('calendar').'">'.Text::_('COM_MATEMATE_CLUB_CALENDAR').'</a>':'';
-        if (method_exists(\MateMate\Component\MateMate\Administrator\Shared\Rights::class,'teamAccess') && \MateMate\Component\MateMate\Administrator\Shared\Rights::teamAccess(Factory::getApplication()->getIdentity()))
-            $calendarTab.='<a href="'.$this->url('squads').'">'.Text::_('COM_MATEMATE_SQUADS').'</a>';
+        $links=[];
+        if ($showCalendar) $links['calendar']=Text::_('COM_MATEMATE_CLUB_CALENDAR');
+        $user=Factory::getApplication()->getIdentity();
+        if (method_exists(Rights::class,'teamAccess') && Rights::teamAccess($user)) $links['squads']=Text::_('COM_MATEMATE_SQUADS');
+        $links+=$this->overviewLabels();
+        $links['clubteams']=Text::_('COM_MATEMATE_PUBLIC_TEAM_LIST');
+        $links['players']=Text::_('COM_MATEMATE_PROFILE_DIRECTORY');
+        $links['ranking']='ELO · '.Text::_('COM_MATEMATE_PROFILE_RANKING');
+        if (Rules::canFrontendManage($user)) $links['manage']=Text::_('COM_MATEMATE_NAV_DIRECTOR');
         $body = match ($view) {
+            'clubteams','clubteam'=>\MateMate\Component\MateMate\Administrator\Shared\PublicSquads::render($view==='clubteams',$id),
             'squads'=>\MateMate\Component\MateMate\Administrator\Shared\Squads::render(),
             'calendar' => \MateMate\Component\MateMate\Administrator\Shared\ClubCalendar::site(),
             'tournament' => $this->tournament($id),
@@ -136,7 +144,7 @@ class SiteRenderer
             default => $this->tournaments(),
         };
 
-        return '<div class="matemate-public container">'.Branding::frontend('header').'<header class="matemate-head"><h1>'.S::h(Text::_('COM_MATEMATE_PUBLIC_TITLE')).'</h1><nav>'.$calendarTab.'<a href="' . $this->url('tournaments') . '">'.S::h(Text::_('COM_MATEMATE_NAV_CURRENT')).'</a><a href="' . $this->url('archive') . '">'.S::h(Text::_('COM_MATEMATE_COMPLETED_EVENTS')).'</a><a href="' . $this->url('serieslist') . '">' . S::h(Text::_('COM_MATEMATE_SERIES_CURRENT')) . '</a><a href="' . $this->url('seriesarchive') . '">' . S::h(Text::_('COM_MATEMATE_SERIES_ARCHIVED')) . '</a><a href="' . $this->url('players') . '">'.Text::_('COM_MATEMATE_PROFILE_DIRECTORY').'</a><a href="' . $this->url('ranking') . '">ELO · '.Text::_('COM_MATEMATE_PROFILE_RANKING').'</a>' . (Rules::canFrontendManage(Factory::getApplication()->getIdentity()) ? '<a href="'.$this->url('manage').'">'.S::h(Text::_('COM_MATEMATE_NAV_DIRECTOR')).'</a>' : '') . '</nav></header>' . $body . Branding::frontend('footer').'</div>';
+        return '<div class="matemate-public container">'.Branding::frontend('header').'<header class="matemate-head"><h1>'.S::h(Text::_('COM_MATEMATE_PUBLIC_TITLE')).'</h1>'.$this->navigation('nav',$links).'</header>' . $body . Branding::frontend('footer').'</div>';
     }
 
     private function management(int $id): string
@@ -149,9 +157,32 @@ class SiteRenderer
 
     private function overviewTabs(string $active): string
     {
-        $labels = ['tournaments' => Text::_('COM_MATEMATE_NAV_CURRENT'), 'archive' => Text::_('COM_MATEMATE_COMPLETED_EVENTS'),
+        return $this->navigation('tabs',$this->overviewLabels(),$active);
+    }
+
+    private function overviewLabels(): array
+    {
+        return ['tournaments' => Text::_('COM_MATEMATE_NAV_CURRENT'), 'archive' => Text::_('COM_MATEMATE_COMPLETED_EVENTS'),
             'serieslist' => Text::_('COM_MATEMATE_SERIES_CURRENT'), 'seriesarchive' => Text::_('COM_MATEMATE_SERIES_ARCHIVED')];
-        $html = '<nav class="matemate-tabs">';
+    }
+
+    private function navigation(string $area,array $labels,string $active=''): string
+    {
+        $app=Factory::getApplication();
+        if (method_exists($app,'getMenu')) {
+            $item=$app->getMenu()?->getActive();
+            if (($item->component??'')==='com_matemate' && $item->getParams()->get('mm_hide_navigation',0)) return '';
+        }
+        $params=class_exists(\Joomla\CMS\Component\ComponentHelper::class)
+            ? \Joomla\CMS\Component\ComponentHelper::getParams('com_matemate') : null;
+        $mode=$params?->get($area.'_mode','auto');
+        if ($mode==='off') return '';
+        if ($mode==='custom') {
+            $selected=(array)$params->get($area.'_items',[]);
+            $labels=array_filter($labels,static fn($key)=>in_array($key,$selected,true),ARRAY_FILTER_USE_KEY);
+        }
+        if (!$labels) return '';
+        $html=$area==='tabs'?'<nav class="matemate-tabs">':'<nav>';
         foreach ($labels as $view => $label) {
             $html .= '<a'.($active === $view ? ' class="is-active" aria-current="page"' : '')
                 .' href="'.$this->url($view).'">'.S::h($label).'</a>';
@@ -193,7 +224,7 @@ class SiteRenderer
             $date = EventDetails::overviewSummary($t);
             $status = (int) $t->archived ? S::h(Text::_('COM_MATEMATE_NAV_ARCHIVED')) : S::h(Text::_(match ($t->status) { 'completed' => 'COM_MATEMATE_NAV_DONE', 'planned' => 'COM_MATEMATE_SERIES_PLANNED_STATUS', default => 'COM_MATEMATE_SERIES_RUNNING' }));
             $link = $this->url('tournament', '&id=' . (int) $t->id);
-            $html .= '<article class="matemate-card"><div class="matemate-card-meta">' . S::h($date) . ' · ' . S::h(S::formatLabel($t,true)) . ' · ' . S::h(Text::_('COM_MATEMATE_NAV_'.strtoupper($t->rating_mode))) . '</div><h2><a href="' . $link . '">' . S::h($t->title) . '</a></h2><div class="matemate-card-foot"><span>' . $status . '</span><a href="' . $link . '">'.S::h(Text::_('COM_MATEMATE_NAV_OPEN')).' →</a></div></article>';
+            $html .= '<article class="matemate-card"><div class="matemate-card-meta">' . S::h($date) . ' · ' . S::h(S::formatLabel($t,true)) . ' · ' . S::h(Text::_('COM_MATEMATE_NAV_'.strtoupper($t->rating_mode))) . '</div><h2><a href="' . $link . '">' . S::h($t->title) . '</a> '.$this->announcement((int)$t->id,true).'</h2><div class="matemate-card-foot"><span>' . $status . '</span><a href="' . $link . '">'.S::h(Text::_('COM_MATEMATE_NAV_OPEN')).' →</a></div></article>';
         }
         return $html . '</div>';
     }
@@ -262,6 +293,13 @@ class SiteRenderer
         return $html.'</tbody></table></div></section>';
     }
 
+    private function announcement(int $id,bool $icon=false): string
+    {
+        if (class_exists(EventDocument::class) && !empty(Rights::youth()['private']) && Rights::youthEvent($id)) return '';
+        return class_exists(EventDocument::class)?EventDocument::link('tournament',$id,
+            $this->url('tournament','&id='.$id.'&format=raw&pdf=1'),$icon):'';
+    }
+
     private function tournament(int $id): string
     {
         $t = S::tournament($id);
@@ -292,12 +330,32 @@ class SiteRenderer
                 'com_matemate.print','com_matemate/print.js',['version'=>'auto'],['defer'=>true]);
             $paper='<button class="btn btn-outline-secondary" data-event-print type="button">'.S::h(Text::_('COM_MATEMATE_EVENT_PRINT')).'</button>';
         }
+        if ($t->format==='team_boards') {
+            if (!empty(Rights::youth()['private']) && Rights::youthEvent($id)) return '';
+            $state=json_decode($t->rotation_config,true,64,JSON_THROW_ON_ERROR);
+            $html='<h2>'.S::h($t->title).'</h2>'.$paper;
+            $participantsById=$this->participantIndex;
+            $safeName=fn($pid)=>isset($participantsById[$pid])
+                ?(PublicIdentity::restrictedLabel($participantsById[$pid])??($this->nicknameOnly ? ($this->eventAliases[$pid]??'–') : trim($participantsById[$pid]->snapshot_first.' '.$participantsById[$pid]->snapshot_last))):'–';
+            foreach (\MateMate\Component\MateMate\Administrator\Shared\TeamState::panels($state,$safeName,true) as $panel) {
+                $html.='<div class="matemate-table-wrap"><table class="matemate-table"><caption>'.S::h($panel['title']).'</caption><thead><tr>';
+                foreach ($panel['head'] as $label) $html.='<th>'.S::h($label).'</th>';
+                $html.='</tr></thead><tbody>';
+                foreach ($panel['rows'] as $row) {
+                    $html.='<tr>';
+                    foreach ($row as $value) $html.='<td>'.S::h($value).'</td>';
+                    $html.='</tr>';
+                }
+                $html.='</tbody></table></div>';
+            }
+            return $html;
+        }
         $status=static fn($p)=>\MateMate\Component\MateMate\Administrator\Shared\Withdrawal::state($t,(int)$p->player_id)
             ?'<small>'.S::h(Text::_('COM_MATEMATE_EVENT_OUT')).'</small>':(!(int)$p->tournament_active?' <small>(pausiert)</small>':'');
         $offers=$paper.\MateMate\Component\MateMate\Administrator\Shared\Venues::html($t).EventDetails::contacts($t).OpeningBook::commentHtml($t).PlayingDays::summary($t).EventDetails::offers($t);
         $prizes=\MateMate\Component\MateMate\Administrator\Shared\PrizeEngine::render($t,$name,false);
         if (S::isSingle($t)) {
-            $html='<div class="matemate-back"><a href="'.$this->url('tournaments').'">Zur Turnierübersicht</a></div><section class="matemate-title"><h2>'.S::h($t->title).'</h2><p>'.S::h(S::formatLabel($t,true)).' · '.S::h(EventDetails::summary($t)).' · '.S::h(Text::_('COM_MATEMATE_NAV_'.strtoupper($t->rating_mode))).'</p></section>'.$offers.'<h3>Teilnehmer ('.count($participants).')</h3><div class="matemate-table-wrap"><table class="matemate-table"><thead><tr><th>Spieler/-in</th><th>'.Ratings::seedLabel($t).' bei Anmeldung</th></tr></thead><tbody>';
+            $html='<div class="matemate-back"><a href="'.$this->url('tournaments').'">Zur Turnierübersicht</a></div><section class="matemate-title"><h2>'.S::h($t->title).'</h2>'.$this->announcement($id).'<p>'.S::h(S::formatLabel($t,true)).' · '.S::h(EventDetails::summary($t)).' · '.S::h(Text::_('COM_MATEMATE_NAV_'.strtoupper($t->rating_mode))).'</p></section>'.$offers.'<h3>Teilnehmer ('.count($participants).')</h3><div class="matemate-table-wrap"><table class="matemate-table"><thead><tr><th>Spieler/-in</th><th>'.Ratings::seedLabel($t).' bei Anmeldung</th></tr></thead><tbody>';
             foreach($participants as $p) $html.='<tr><td>'.$name((int)$p->player_id).$status($p).((int)$p->entry_round>1?' <small>(ab Runde '.(int)$p->entry_round.')</small>':'').'</td><td>'.Ratings::seedValue($t,$p).'</td></tr>';
             $allowed=(bool)$t->published&&!(int)$t->archived&&!$user->guest;
             return $html.'</tbody></table></div>'.$prizes.SingleRenderer::games($t,$name,Route::_('index.php?option=com_matemate&view=tournament&id='.$id,false),false,$allowed&&$can('E08')&&$can('E09')&&Rights::sport($user,'matemate.report'),$allowed&&$can('E09')&&Rights::sport($user,'matemate.correct'),$allowed&&$can('E02')&&Rights::sport($user,'matemate.pair'),false);
@@ -309,7 +367,7 @@ class SiteRenderer
         $matches = array_values(array_filter(S::matches($id),static fn($m)=>isset($visible[$m->round_id])));
         $isDyp = S::isDyp($t);
         $backTarget = $this->url((int) $t->archived ? 'archive' : 'tournaments');
-        $html = '<div class="matemate-back"><a href="' . $backTarget . '">← Zur Turnierübersicht</a></div><section class="matemate-title"><div class="matemate-kicker">' . S::h(EventDetails::summary($t)) . ' · ' . S::h(S::formatLabel($t,true)) . ' · ' . S::h(Text::_('COM_MATEMATE_NAV_'.strtoupper($t->rating_mode))) . '</div><h2>' . S::h($t->title) . '</h2><p>' . ((int) $t->archived ? 'Archiviertes Turnier' : S::h(match ($t->status) { 'completed' => 'Abgeschlossen', 'planned' => 'Geplant', default => 'Laufend' })) . '</p></section>';
+        $html = '<div class="matemate-back"><a href="' . $backTarget . '">← Zur Turnierübersicht</a></div><section class="matemate-title"><div class="matemate-kicker">' . S::h(EventDetails::summary($t)) . ' · ' . S::h(S::formatLabel($t,true)) . ' · ' . S::h(Text::_('COM_MATEMATE_NAV_'.strtoupper($t->rating_mode))) . '</div><h2>' . S::h($t->title) . '</h2>'.$this->announcement($id).'<p>' . ((int) $t->archived ? 'Archiviertes Turnier' : S::h(match ($t->status) { 'completed' => 'Abgeschlossen', 'planned' => 'Geplant', default => 'Laufend' })) . '</p></section>';
 
         $html .= ($rounds?BergerSchedule::numbers($t,$name):'').$offers.'<section class="matemate-section"><h3>Teilnehmer (' . count($participants) . ')</h3><div class="matemate-table-wrap"><table class="matemate-table"><thead><tr><th>Spieler/-in</th><th>'.Ratings::seedLabel($t).' bei Anmeldung</th></tr></thead><tbody>';
         foreach ($participants as $p) {

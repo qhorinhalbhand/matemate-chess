@@ -193,8 +193,8 @@ with sync_playwright() as pw:
                 for width in (375, 768, 1366, 1920):
                     lead.set_viewport_size({"width": width, "height": 900})
                     region.screenshot(path=folder / f"registration-{width}.png")
-        with lead.expect_navigation(wait_until="domcontentloaded"):
-            button.press("Enter")
+        button.press("Enter")
+        expect(query).to_have_value("")
         expect(query).to_be_focused()
         query.fill(term)
         expect(region.locator("tbody tr")).to_have_count(1)
@@ -202,8 +202,8 @@ with sync_playwright() as pw:
     region.locator("summary").click()
     region.locator("[name=first_name]").fill("Manual115")
     region.locator("[name=last_name]").fill("Example")
-    with lead.expect_navigation(wait_until="domcontentloaded"):
-        region.locator("details button").click()
+    region.locator("details button").click()
+    expect(region.locator("details [role=status]")).to_contain_text("✓")
     stage("deskcheck", desk)
     lead.close()
 
@@ -214,7 +214,11 @@ with sync_playwright() as pw:
     expect(availability).to_be_visible()
     key = f"available[{player}]"
     expect(captain.locator(f'select[form="avail{fixture_id}"][name="{key}"]')).to_have_count(1)
-    captain.request.post(squads, form={**fields(availability), key: "1"}, max_redirects=0)
+    captain.evaluate("window.mmNoReload = true")
+    captain.locator(f'select[form="avail{fixture_id}"][name="{key}"]').select_option("1")
+    availability.locator("button").click()
+    expect(availability.locator('[role=status]')).to_contain_text("✓")
+    assert captain.evaluate("window.mmNoReload")
     captain.goto(squads)
     expect(captain.locator(f'select[form="avail{fixture_id}"][name="{key}"]')).to_have_value("1")
     retry = {**fields(availability), key: "2"}

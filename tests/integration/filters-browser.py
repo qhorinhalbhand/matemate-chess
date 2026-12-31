@@ -163,8 +163,9 @@ with sync_playwright() as pw:
         count("selected",2)
         same_page()
         assert picker.locator('[name=picker_end]').count() == 1
-        with page.expect_navigation(wait_until="domcontentloaded"):
-            action("add").click()
+        action("add").click()
+        expect(row(eva)).to_have_count(0)
+        same_page()
         page.goto(url,wait_until="domcontentloaded")
         expect(picker).to_be_visible()
         expect(row(eva)).to_have_count(0)

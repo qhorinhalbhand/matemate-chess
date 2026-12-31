@@ -80,7 +80,8 @@ trait SquadForms
         $assets=Factory::getApplication()->getDocument()->getWebAssetManager();
         CalendarPalette::assets($assets);
         $assets->registerAndUseStyle('com_matemate.squads','com_matemate/squads.css',['version'=>'auto']);
-        $assets->registerAndUseScript('com_matemate.squads','com_matemate/squads.js',['version'=>'auto'],['defer'=>true]);
+        $assets->registerAndUseScript('com_matemate.actions','com_matemate/actions.js',['version'=>'auto'],['defer'=>true]);
+        $assets->registerAndUseScript('com_matemate.squads','com_matemate/squads.js',['version'=>'auto'],['defer'=>true],['com_matemate.actions']);
         $assets->registerAndUseScript('com_matemate.ranks','com_matemate/ranks.js',['version'=>'auto'],['defer'=>true]);
         return (new self())->clubPage();
     }
@@ -403,7 +404,8 @@ trait SquadForms
             $summary=' ✓ '.($n[1]??0).' / '.$e['boards'].' · × '.($n[2]??0).' · ≈ '.($n[3]??0).' · ? '.($n[0]??0);
             if (($n[1]??0)<$e['boards']) $summary.=$this->t(' Unterbesetzt',' Understaffed');
             $days[$id]=$pool;
-            $head.='<th>'.S::h(DisplayDate::compact($m['date']).' '.$m['title'].' · '.$this->message($m['state']).$summary).'</th>';
+            $head.='<th>'.S::h(DisplayDate::compact($m['date']).' '.$m['title'].' · '.$this->message($m['state']))
+                .'<span data-summary="'.$id.'" data-boards="'.(int)$e['boards'].'">'.S::h($summary).'</span></th>';
         }
         if (!$matches || !$names) return $this->t('Zuerst Spieler und Spieltage anlegen.','Add players and matches first.');
         $html=($e['stage']==='draft'||$e['stage']==='submitted'?$this->t('Vorläufig · keine Nominierung','Provisional · no nomination'):'').'<div class="mm-team-scroll"><table class="table"><thead><tr><th>'.$this->t('Spieler','Player').'</th>'.$head.'</tr></thead><tbody>';

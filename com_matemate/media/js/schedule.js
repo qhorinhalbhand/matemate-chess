@@ -80,7 +80,7 @@ for (const root of document.querySelectorAll('[data-schedule]')) {
     const offset = () => !phase() ? 0 : phase()==='rr' ? size()-1+size()%2 : qual?.rounds || Number(setting('qual_rounds')) || 0;
     function target() {
         const rotation=formats()==='monster_whist' && !(field('whist_short')?.checked ?? shortened);
-        const rr=rotation || ['rr_fixed','rr_random','single_rr','single_rr_double'].includes(formats());
+        const rr=rotation || ['rr_fixed','rr_fixed_double','rr_random','single_rr','single_rr_double'].includes(formats());
         if (expected) expected.closest('label').hidden=expected.disabled=!ko()&&!rr;
         if (actual) return actual;
         if (!ko()&&!rr) return field('rounds')?.valueAsNumber || 0;
@@ -97,7 +97,7 @@ for (const root of document.querySelectorAll('[data-schedule]')) {
             }
             return offset()+rounds+1+Number(policy()==='reset');
         }
-        return ko()?offset()+Math.ceil(Math.log2(phase()?cut():n)):(n-1+n%2)*(formats()==='single_rr_double'?2:1);
+        return ko()?offset()+Math.ceil(Math.log2(phase()?cut():n)):(n-1+n%2)*(['single_rr_double','rr_fixed_double'].includes(formats())?2:1);
     }
     function title(n) {
         const count=target();

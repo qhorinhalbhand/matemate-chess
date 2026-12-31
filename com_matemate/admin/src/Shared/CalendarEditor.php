@@ -163,7 +163,7 @@ trait CalendarEditor
 
     private static function form(string $task,array $row=[]): string
     {
-        return '<form method="post" class="mm-cc-form"'.($task==='save'?' data-cc-editor':'').' >'.HTMLHelper::_('form.token')
+        return '<form method="post" class="mm-cc-form"'.($task==='save'?' enctype="multipart/form-data" data-cc-editor':'').' >'.HTMLHelper::_('form.token')
             .'<input type="hidden" name="matemate_task" value="calendar_'.$task.'"><input type="hidden" name="return_view" value="calendar">'
             .'<input type="hidden" name="calendar_id" value="'.(int)($row['id']??0).'"><input type="hidden" name="revision" value="'.(int)($row['revision']??0).'">';
     }
@@ -219,6 +219,7 @@ trait CalendarEditor
         if (!empty($e['source_key'])) $e['title']=$e['custom_title']??'';
         $basic=self::field('title',$e).self::field('short_title',$e).self::paint($e).self::field('organiser',$e).self::select('status',self::labels(self::STATES),$e['status']??'confirmed')
             .self::field('description',$e,'textarea').self::field('external',$e,'checkbox');
+        if (empty($e['source_key']) && class_exists(EventDocument::class)) $basic.=EventDocument::fields('calendar',(int)($e['id']??0));
         $area=(int)!empty($e['youth']);
         $areas=[self::tr('general_area'),self::tr('youth_scope')];
         if (empty($e['id']) || self::areaChange($e)) {

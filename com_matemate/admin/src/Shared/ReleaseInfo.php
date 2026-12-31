@@ -5,13 +5,13 @@ use Joomla\CMS\Language\Text;
 
 final class ReleaseInfo
 {
-    public const VERSION = '1.1.2';
+    public const VERSION = '1.1.3';
 
     /** Local release snapshot. Only an explicit release retires a planned entry. */
     private const PLAN = [
         ['PREVIEW111','1.1.1','1.1.1'],
         ['BACKUP','1.1.0','1.1.0'], ['CALENDAR','1.1.0','1.1.0'],
-        ['PHASES','1.1.2','1.1.2'], ['TEAMS','1.1.3',null],
+        ['PHASES','1.1.2','1.1.2'], ['FRONTEND','1.1.3','1.1.3'], ['TEAMS','1.1.3','1.1.3'],
         ['SIGNUPS','1.2.0',null], ['LEAGUE','1.3.0',null],
         ['ANALYSIS','1.4.0',null], ['DUTCH','1.5.0',null], ['FUTURE','2.0.0',null],
     ];

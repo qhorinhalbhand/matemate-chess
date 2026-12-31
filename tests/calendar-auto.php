@@ -158,3 +158,10 @@ checkResult(!$view());
 MateMateService::$tournaments=[];
 checkResult(!$view());
 echo "Automatic tournament calendar OK\n";
+
+$filter=new \ReflectionMethod(ClubCalendar::class,'sourceSelected');
+foreach (['manual','external','match','tournament','series'] as $kind) {
+    checkResult($filter->invoke(null,'own',$kind)===in_array($kind,['manual','external'],true));
+    checkResult($filter->invoke(null,'',$kind));
+    checkResult($filter->invoke(null,'match',$kind)===($kind==='match'));
+}

@@ -83,6 +83,9 @@ jobs:
           python tests/schedule.py
           python tests/presentation.py
           python tests/registration115.py
+          python tests/results113.py
+          python tests/availability113.py
+          python tests/seat113.py
       - name: Resolve newest stable Joomla 6 from official releases
         env:
           GH_TOKEN: ${{ github.token }}

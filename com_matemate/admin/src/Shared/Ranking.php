@@ -6,6 +6,8 @@ use MateMate\Component\MateMate\Administrator\Shared\MateMateService as S;
 /** Competition ranks. IDs stabilize display within a shared place only. */
 final class Ranking
 {
+    public const TEAM = ['mp','bp','bh_mp','sb_mp','bh_bp','sb_bp','direct','berlin','match_wins','board_wins'];
+
     public const STANDARD = ['points','buchholz','sb'];
 
     public const MONSTER = ['points','played_wins','buchholz','partner_buchholz','sb','overperformance','partner_rating','opponent_rating','win_rate'];
@@ -13,6 +15,7 @@ final class Ranking
     public static function available(object $t): array
     {
         if (!empty($t->rule_profile)) return StrictRules::CRITERIA;
+        if (($t->format??'')==='team_boards') return self::TEAM;
         if (($t->format??'')==='team_ko' || S::isSingleKnockout($t)) return [];
         $keys = [...self::STANDARD,'all_wins','played_wins'];
         if (S::isDyp($t)) return array_values(array_unique([...$keys,...self::MONSTER]));
@@ -21,6 +24,7 @@ final class Ranking
 
     public static function validate(object $t, array $active, array $info): array
     {
+        if (($t->format??'')==='team_boards' && !in_array($active[0]??'',['mp','bp'],true)) throw new \InvalidArgumentException('COM_MATEMATE_RANK_INVALID');
         if (!empty($t->rule_profile) && ($active[0]??null)!=='points') throw new \InvalidArgumentException('COM_MATEMATE_RANK_INVALID');
         $allowed = self::available($t);
         $seen = [];
@@ -54,6 +58,11 @@ final class Ranking
 
     public static function config(object $t): array
     {
+        if (($t->format??'')==='team_boards') {
+            if (empty($t->ranking_config)) return ['active'=>['mp','bp','bh_mp','sb_mp'],'info'=>[]];
+            $config=json_decode($t->ranking_config,true,16,JSON_THROW_ON_ERROR);
+            return self::validate($t,$config['active'],$config['info']);
+        }
         if (($t->format??'')==='team_ko' || S::isSingleKnockout($t)) {
             $qual=json_decode($t->ko_rules??'{}',true)['qual']??[];
             return ['active'=>empty($t->ko_plan)?($qual['criteria']??[]):[], 'info'=>[]];
@@ -82,6 +91,11 @@ final class Ranking
                 $encounters[$g->black_id][$g->white_id][] = $b;
             }
         }
+        return self::sortGroups($groups,$criteria,$encounters,$legs);
+    }
+
+    public static function sortGroups(array $groups,array $criteria,array $encounters,int $legs): array
+    {
         foreach ($criteria as $key) {
             $next = [];
             foreach ($groups as $group) {

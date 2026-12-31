@@ -1,0 +1,88 @@
+# Arbeitsstand 1.1.3 · interner Zwischenstand
+
+[x] lokal geprüft, [~] in Arbeit, [ ] ausstehend. Siehe [Messungen](entwicklung113.md) und [Abnahmeplan](abnahme-1.1.3.md).
+
+- [~] MateMate Chess 1.1.3 – Mannschaftsturniere, Tandem, Frontend-Integration und Optimierung des praktischen Turnierbetriebs
+- [~] 1. Vorbereitung und Arbeitsorganisation
+- [~] 2. Arbeitspaket A – Konfigurierbare Frontend-Navigation
+- [x] 2.1 Globale Navigationseinstellungen
+- [x] 2.2 Individuelle Navigationspunkte
+- [~] 2.3 Berechtigungen
+- [~] 2.4 Zusätzliche Turnierübersichtsreiter
+- [~] 2.5 Joomla-Menüeintragstypen
+- [~] 3. Arbeitspaket B – Vereinskalender
+- [~] 3.1 Vereinheitlichung der Kalenderintegration
+- [~] 3.2 Kalenderkonfiguration der Mannschaften
+- [~] 3.3 Backend-Gesamtübersicht
+- [~] 3.4 Migration und bestehende Verknüpfungen
+- [x] 3.5 Dateianhang für Termine und Turniere
+- [~] Darstellung
+- [~] Sicherheit und Dateiverwaltung
+- [~] 4. Arbeitspaket C – Öffentliche Mannschaftsseiten
+- [~] 4.1 Neuer Joomla-Menüeintragstyp „Vereinsmannschaft“
+- [~] 4.2 Konfiguration des Menüeintrags
+- [~] 4.3 Darstellung der Mannschaft
+- [~] 4.4 Mannschaftstermine
+- [~] 4.5 Automatischer Saisonwechsel
+- [x] 4.6 Mannschaftsübersicht
+- [~] 4.7 Externe Ligaverlinkungen
+- [~] 4.8 Datenschutz
+- [~] 5. Arbeitspaket D – Asynchrone Bedienung und Performance
+- [~] 5.1 Systematische Bestandsaufnahme
+- [~] 5.2 Gemeinsame technische Infrastruktur
+- [~] 5.3 Asynchrone Ergebniserfassung
+- [~] 5.4 Benutzerfeedback
+- [~] 5.5 Aktualisierung abhängiger Informationen
+- [~] 5.6 Gleichzeitige Eingaben mehrerer Benutzer
+- [~] 5.7 Teilnehmerverwaltung ohne Seitenreload
+- [~] 5.8 Schnellanmeldung von Spielern
+- [~] 5.9 Asynchrone Mannschaftsverwaltung
+- [~] 5.10 Weitere geeignete Aktionen
+- [~] 5.11 Aktionen mit weiterhin zulässigem Seitenreload
+- [ ] 5.12 Vorbereitungen für spätere Versionen
+- [ ] 1.1.4
+- [ ] 1.1.5
+- [ ] 1.1.6
+- [~] 1.1.7
+- [~] 6. Arbeitspaket E – Optimierung der Turnierleiter- und Beameransicht
+- [~] 6.1 Allgemeine Optimierung der Turnierleiteransicht
+- [~] 6.2 Schneller Zugriff auf relevante Bereiche
+- [~] 6.3 Schnellfilter und Ergebnissuche
+- [~] 6.4 Kompakte Ergebniseingabe
+- [x] 6.5 Mehrpartienbegegnungen als gemeinsame Duelle
+- [~] Beispiel für die Turnierleiteransicht
+- [~] 6.6 Stichkämpfe
+- [~] 6.7 Fortschrittsanzeige
+- [x] 6.8 Beameransicht für Mehrpartienbegegnungen
+- [~] 6.9 Neue Beameransicht „K.-o.-Turnierbaum kompakt“
+- [~] 6.10 Automatische Seiteneinteilung
+- [~] 7. Arbeitspaket F – Mannschaftsturniere
+- [~] 7.1 Allgemeine Mannschaftsturniere
+- [~] 7.2 Mannschaftsgröße und Aufstellungen
+- [~] 7.3 Mannschaftswertungen
+- [x] 7.4 Berliner Wertung
+- [~] 7.5 Farbverteilungen und Sitzordnungen
+- [~] 7.6 Mannschaftsbezogene Ergebnisverwaltung
+- [~] 8. Arbeitspaket G – Tandem, Monster-DYP und Whist
+- [~] 8.1 Feste Tandemteams
+- [~] 8.2 Wechselnde Tandempartner
+- [~] 8.3 Optimierung der Paarungsqualität
+- [x] 8.4 Whist und Rotationspläne
+- [~] 8.5 Wertungsberechnung
+- [~] 9. Installation und Migration
+- [~] 10. Arbeitspaket H – Qualitätssicherung und Performance
+- [~] 10.1 Allgemeine Anforderungen
+- [~] 10.2 Praktische Performance- und Belastungstests
+- [~] Verbindliche Bedienungsziele
+- [~] 10.3 Weitere verbindliche Testfälle
+- [x] Navigation
+- [~] Kalender und Dokumente
+- [x] Mannschaftsseiten
+- [x] Asynchrone Ergebniserfassung
+- [~] K.-o.-Turniere und Beamer
+- [~] Mannschaftsturniere
+- [~] Tandem und DYP
+- [~] 10.4 Regressionstests
+- [x] 11. Abgrenzung gegenüber späteren Versionen
+- [ ] 12. GitHub und Veröffentlichung
+- [~] 13. Abschlussbericht

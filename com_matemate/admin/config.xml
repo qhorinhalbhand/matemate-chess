@@ -1,9 +1,42 @@
 <?xml version="1.0" encoding="utf-8"?>
 <config>
+  <fieldset name="navigation" label="COM_MATEMATE_N_TITLE">
+    <field name="nav_mode" type="list" label="COM_MATEMATE_N_NAV" default="auto" validate="options">
+      <option value="auto">COM_MATEMATE_N_AUTO</option>
+      <option value="custom">COM_MATEMATE_N_CUSTOM</option>
+      <option value="off">COM_MATEMATE_N_OFF</option>
+    </field>
+    <field name="nav_items" type="Navigation" addfieldprefix="MateMate\Component\MateMate\Administrator\Field" multiple="true" filter="array" showon="nav_mode:custom" label="COM_MATEMATE_N_NAV">
+      <option value="calendar">COM_MATEMATE_N_CALENDAR</option>
+      <option value="clubteams">COM_MATEMATE_PUBLIC_TEAM_LIST</option>
+      <option value="squads">COM_MATEMATE_N_SQUADS</option>
+      <option value="tournaments">COM_MATEMATE_N_TOURNAMENTS</option>
+      <option value="archive">COM_MATEMATE_N_ARCHIVE</option>
+      <option value="serieslist">COM_MATEMATE_N_SERIESLIST</option>
+      <option value="seriesarchive">COM_MATEMATE_N_SERIESARCHIVE</option>
+      <option value="players">COM_MATEMATE_N_PLAYERS</option>
+      <option value="ranking">COM_MATEMATE_N_RANKING</option>
+      <option value="manage">COM_MATEMATE_N_MANAGE</option>
+    </field>
+    <field name="tabs_mode" type="list" label="COM_MATEMATE_N_TABS" default="auto" validate="options">
+      <option value="auto">COM_MATEMATE_N_AUTO</option>
+      <option value="custom">COM_MATEMATE_N_CUSTOM</option>
+      <option value="off">COM_MATEMATE_N_OFF</option>
+    </field>
+    <field name="tabs_items" type="Navigation" addfieldprefix="MateMate\Component\MateMate\Administrator\Field" multiple="true" filter="array" showon="tabs_mode:custom" label="COM_MATEMATE_N_TABS">
+      <option value="tournaments">COM_MATEMATE_N_TOURNAMENTS</option>
+      <option value="archive">COM_MATEMATE_N_ARCHIVE</option>
+      <option value="serieslist">COM_MATEMATE_N_SERIESLIST</option>
+      <option value="seriesarchive">COM_MATEMATE_N_SERIESARCHIVE</option>
+    </field>
+  </fieldset>
   <fieldset name="members" label="COM_MATEMATE_MEMBERS_TITLE">
     <field name="members_enabled" type="radio" layout="joomla.form.field.radio.switcher" label="COM_MATEMATE_MEMBERS_ENABLED" default="0" filter="integer" validate="options">
       <option value="0">JNO</option><option value="1">JYES</option>
     </field>
+  </fieldset>
+  <fieldset name="documents" label="COM_MATEMATE_PDF_TITLE">
+    <field name="pdf_mb" type="number" label="COM_MATEMATE_PDF_LIMIT" default="10" min="1" max="32" filter="integer" />
   </fieldset>
   <fieldset name="dates" label="COM_MATEMATE_CC_FORMAT">
     <field name="date_format" type="list" label="COM_MATEMATE_CC_FORMAT" default="d-m-y" filter="string" validate="options">

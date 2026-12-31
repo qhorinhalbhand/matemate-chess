@@ -36,6 +36,7 @@ class DisplayController extends BaseController
         if ($directory) {
             if (!Rights::memberAccess($app->getIdentity())) throw new \RuntimeException(Text::_('JERROR_ALERTNOAUTHOR'),403);
         } elseif (Rights::configured()) TaskRights::demand($app->getIdentity(),'A04');
+        $quick=$task!=='' && TournamentActions::quick($task,$input->post);
         if ($task==='squads_save') {\MateMate\Component\MateMate\Administrator\Shared\Squads::submit();return $this;}
         if ($task !== '') {
             $seriesAction = in_array($task, ['series_save', 'series_link', 'series_unlink', 'series_archive', 'series_unarchive'], true);
@@ -76,8 +77,13 @@ class DisplayController extends BaseController
                 if ($seriesAction || $software || in_array($task,['maintenance_purge','setup_roles'],true)) {
                     TaskRights::check($app->getIdentity(),$task,$input->post);
                 }
-                if (str_starts_with($task,'calendar_')) {
-                    \MateMate\Component\MateMate\Administrator\Shared\ClubCalendar::manage($task,$input);
+                if ($task==='board_event') {
+                    $input->post->set('return_id',Service::boardEvent($input->post,$app->getIdentity()));
+                } elseif (str_starts_with($task,'calendar_')) {
+                    $manage=static fn()=>\MateMate\Component\MateMate\Administrator\Shared\ClubCalendar::manage($task,$input);
+                    if ($task==='calendar_save') {
+                        \MateMate\Component\MateMate\Administrator\Shared\Archive::atomic(Service::db(),$manage);
+                    } else $manage();
                 } elseif (str_starts_with($task,'template_')) {
                     $created=\MateMate\Component\MateMate\Administrator\Shared\TemplateDesk::execute($task,$input->post);
                 } elseif ($task==='opponent') {
@@ -137,7 +143,7 @@ class DisplayController extends BaseController
                     throw new \RuntimeException('Für diese Aktion fehlt die erforderliche Berechtigung.');
                 } else {
                     TournamentActions::execute($task, $input);
-                    $app->enqueueMessage('Änderung gespeichert.', 'message');
+                    if (!$quick) $app->enqueueMessage('Änderung gespeichert.', 'message');
                 }
             } catch (\Throwable $e) {
                 $message = $e->getMessage();
@@ -159,11 +165,11 @@ class DisplayController extends BaseController
                 if (in_array($task,['memberships','player_visibility'],true)) $message=Text::_('COM_MATEMATE_CATALOG_INVALID');
                 if ($task==='event_document') $message=Text::_('COM_MATEMATE_TRF_INVALID');
                 if (str_starts_with($task,'data_')) $message = Text::_('COM_MATEMATE_DATA_INVALID');
-                $app->enqueueMessage($message, 'error');
+                if (!$quick) $app->enqueueMessage($message, 'error');
             } finally {
                 if ($locked ?? false) UpdateGuard::unlock(Service::db(), $scope);
             }
-            if ($input->post->getInt('event_feedback')
+            if ($quick || $input->post->getInt('event_feedback')
                 && in_array($task,['create_tournament','template_create','change_event_details','change_format','change_prizes','change_ranking','change_venue','rename_event'],true)) {
                 $app->setHeader('Content-Type','application/json',true);
                 $app->setHeader('Cache-Control','private, no-store',true);
@@ -174,7 +180,7 @@ class DisplayController extends BaseController
                     return $this;
                 }
                 $error=$e instanceof \InvalidArgumentException || $e instanceof \DomainException
-                    ? Text::_($message) : Text::_('COM_MATEMATE_SETUP_INVALID');
+                    ? Text::_($message) : Text::_($quick ? ($e->getCode()===409?'COM_MATEMATE_SAVE_CONFLICT':'COM_MATEMATE_SAVE_FAILED') : 'COM_MATEMATE_SETUP_INVALID');
                 echo json_encode(['error'=>$error],JSON_THROW_ON_ERROR);
                 $app->close();
                 return $this;

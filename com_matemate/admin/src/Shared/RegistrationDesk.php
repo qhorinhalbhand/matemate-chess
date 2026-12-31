@@ -188,11 +188,13 @@ final class RegistrationDesk
         $can=static fn($code)=>Rights::allows($user,$code,['tournament'=>$id]);
         if ((!$can('D02') && !$can('D13')) || (!$can('B03') && !$can('D03'))) return '';
         Factory::getApplication()->getDocument()->getWebAssetManager()->registerAndUseScript(
-            'com_matemate.registration','com_matemate/registration.js',['version'=>'auto'],['defer'=>true]);
+            'com_matemate.actions','com_matemate/actions.js',['version'=>'auto'],['defer'=>true]);
+        Factory::getApplication()->getDocument()->getWebAssetManager()->registerAndUseScript(
+            'com_matemate.registration','com_matemate/registration.js',['version'=>'auto'],['defer'=>true],['com_matemate.actions']);
         Factory::getApplication()->getDocument()->getWebAssetManager()->registerAndUseStyle(
             'com_matemate.registration','com_matemate/registration.css',['version'=>'auto']);
         $labels=[];
-        foreach (explode(' ','registered register take linked_register review inactive external linked done empty error internal hits') as $key) {
+        foreach (explode(' ','registered register take linked_register review inactive external linked done empty error internal hits refresh') as $key) {
             $labels[$key]=Text::_('COM_MATEMATE_REG_'.strtoupper($key));
         }
         $label=static fn($key)=>S::h(Text::_('COM_MATEMATE_REG_'.$key));

@@ -26,3 +26,9 @@ foreach ([['3+0','','09-01-2027 4 25:00'],['3+2','','09-01-2027 4 09:00 08:00'],
     throw new RuntimeException('Invalid calendar accepted');
 }
 echo "PASS Berger pairings, colors, board order and rest slots.\n";
+
+require_once __DIR__.'/../com_matemate/admin/src/Shared/MateMateService.php';
+$t=(object)['format'=>'rr_fixed_double'];
+if (!\MateMate\Component\MateMate\Administrator\Shared\MateMateService::isRoundRobin($t)
+    || \MateMate\Component\MateMate\Administrator\Shared\PlayingDays::plan((object)['format'=>$t->format,'status'=>'planned','rounds'=>0],8)['actual']!==14)
+    throw new RuntimeException('Tandem return legs');

@@ -376,3 +376,55 @@ for (const root of document.querySelectorAll('[data-squads]')) {
         });
     });
 }
+
+// A workspace revision covers every fixture. Submit consecutive changes in order.
+for (const root of document.querySelectorAll('[data-squads]')) {
+    if (!window.MateMateActions) continue;
+    const de = document.documentElement.lang.startsWith('de');
+    let queue = Promise.resolve();
+    let uncertain = false;
+    for (const form of root.querySelectorAll('form[data-op=availability]')) {
+        const status = document.createElement('span');
+        status.setAttribute('role','status');
+        form.append(status);
+        let edits = 0;
+        for (const field of form.elements) field.addEventListener('change', () => {
+            ++edits;
+            status.textContent = de ? 'Ungespeichert' : 'Unsaved';
+        });
+        form.addEventListener('submit', event => {
+            event.preventDefault();
+            if (form.hasAttribute('aria-busy')) return;
+            const data = new FormData(form);
+            const version = edits;
+            form.setAttribute('aria-busy','true');
+            status.textContent = de ? 'Speichern …' : 'Saving …';
+            queue = queue.then(async () => {
+                if (uncertain) throw new Error();
+                data.set('mm_async','1');
+                data.set('stamp',form.elements.stamp.value);
+                const result = await window.MateMateActions.post(form,data);
+                if (result.error) {
+                    status.textContent = result.error;
+                    return;
+                }
+                if (!result.stamp) throw new Error();
+                for (const field of root.querySelectorAll('form[data-op=availability] input[name=stamp]')) {
+                    field.value = result.stamp;
+                }
+                const summary = root.querySelector('[data-summary="'+form.elements.fixture.value+'"]');
+                if (summary) {
+                    const counts = [0,0,0,0];
+                    for (const [name,value] of data) if (name.startsWith('available[')) counts[value]++;
+                    const boards = Number(summary.dataset.boards);
+                    summary.textContent = ' ✓ '+counts[1]+' / '+boards+' · × '+counts[2]+' · ≈ '+counts[3]+' · ? '+counts[0]
+                        + (counts[1] < boards ? (de ? ' Unterbesetzt' : ' Understaffed') : '');
+                }
+                if (edits === version) status.textContent = de ? '✓ Gespeichert' : '✓ Saved';
+            }).catch(() => {
+                uncertain = true;
+                status.textContent = de ? 'Stand unklar. Bitte neu laden.' : 'State uncertain. Please refresh.';
+            }).finally(() => form.removeAttribute('aria-busy'));
+        });
+    }
+}

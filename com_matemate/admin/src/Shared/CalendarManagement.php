@@ -77,6 +77,12 @@ trait CalendarManagement
         return $html.'</tbody></table></details>';
     }
 
+    private static function sourceSelected(string $filter,string $kind): bool
+    {
+        if ($filter==='own') return in_array($kind,['manual','external'],true);
+        return $filter==='' || $filter===$kind;
+    }
+
     private static function calendarIndex(object $input,array $rows,string $base): string
     {
         $now=(new \DateTimeImmutable('now',D::zone()))->format('Y-m-d H:i');
@@ -87,7 +93,7 @@ trait CalendarManagement
         $sections=array_column($categories,'section','id');
         $settings=[
             'period'=>self::labels($tabs),'category'=>array_column($categories,'title','id'),
-            'sources'=>self::labels(['manual','external','tournament','series','match']),
+            'sources'=>self::labels(['own','manual','external','tournament','series','match']),
             'visibility'=>self::labels(['public','groups','draft','registered','team']),'status'=>self::labels(self::STATES),
             'month'=>array_combine(range(1,12),range(1,12)),'limit'=>[20=>20,50=>50,100=>100],
         ];
@@ -98,7 +104,7 @@ trait CalendarManagement
         $html='<form method="get" class="mm-cc-form"><input type="hidden" name="option" value="com_matemate">'
             .'<input type="hidden" name="view" value="calendar">';
         foreach ($settings as $key=>$options) {
-            $query[$key]??=(string)$input->getCmd($key, '');
+            $query[$key]??=(string)$input->getCmd($key, $key==='sources'?'own':'');
             if (!in_array($key,['limit','period'],true)) $options=[''=>self::tr('all')]+$options;
             if (!isset($options[$query[$key]])) $query[$key]='';
             $html.='<label>'.self::tr($key).'<select name="'.$key.'">';
@@ -118,12 +124,21 @@ trait CalendarManagement
                 $menus[]=[$item['title'],$params,self::teamFilter($params,'team'),self::teamFilter($params,'season')];
             }
         }
+        if (self::sourceSelected($query['sources'],'tournament')) {
+            // Include protected legacy links in the suppression set before filtering by editor rights.
+            $all=self::rows();
+            $existing=array_fill_keys(array_column($all,'source_key'),true);
+            foreach (self::automaticTournaments($all,$categories,0) as $index=>$event) {
+                if (!isset($existing[$event['source_key']]) && self::editable($event)) $rows[$index]=$event;
+            }
+        }
+        $editors=self::sourceSelected($query['sources'],'match')?Squads::fixtureEditors():[];
         $found=[];
         foreach ($rows as $id=>$row) {
             $archived=!empty($row['archived']);
             if ($tab!=='all' && $archived!==($tab==='archive')) continue;
             $kind=$row['source_key']?explode(':',$row['source_key'])[0]:($row['external']?'external':'manual');
-            if (($query['sources'] && $query['sources']!==$kind)
+            if (!self::sourceSelected($query['sources'],$kind)
                 || ($query['visibility'] && $query['visibility']!==$row['visibility'])
                 || ($query['status'] && $query['status']!==$row['status'])
                 || ($query['category'] && !in_array((int)$query['category'],$row['categories'],true))) continue;
@@ -162,14 +177,19 @@ trait CalendarManagement
             $when=DisplayDate::compact($item['date']).' '.$item['time'];
             if ($item['count']>1) $when.=' (+'.($item['count']-1).')';
             $html.='<article data-cc-item><span>';
-            if (!$match) $html.='<input form="mm-cc-bulk" aria-label="'.S::h($item['title']).'" type="checkbox" name="cc[selected]['.$id.']" value="'.(int)$e['revision'].'"> ';
+            if (!$match && !isset($e['automatic'])) $html.='<input form="mm-cc-bulk" aria-label="'.S::h($item['title']).'" type="checkbox" name="cc[selected]['.$id.']" value="'.(int)$e['revision'].'"> ';
             $html.='<strong>'.S::h($item['title']).'</strong>'.($item['archived']?' · '.self::tr('archive'):'').'</span><span>'.S::h($when).'</span>'
                 .'<div>'.$label.'</div>';
             if ($match) {
-                $html.='<details><summary>'.self::tr('managed_match').'</summary>'
-                    .(self::can('H15',$e) && ($e['visibility']==='draft' || self::can('H06',$e))
-                        ?self::form('short',$e).self::field('short_title',$e).self::paint($e).self::submit():'')
-                    .(!empty($e['pending_sync'])?'<p>'.self::tr('pending_sync').'</p>':'').'</details>';
+                $link=$editors[$e['source_key']]??'';
+                $html.='<div>'.($link?'<a class="btn btn-primary" href="'.$link.'">'.self::tr('edit').'</a>':self::tr('managed_match'))
+                    .(!empty($e['pending_sync'])?'<p>'.self::tr('pending_sync').'</p>':'').'</div>';
+            } elseif (isset($e['automatic'])) {
+                $tid=(int)$e['automatic']->id;
+                if (Rights::allows(Factory::getApplication()->getIdentity(),'C01',['tournament'=>$tid])) {
+                    $link=\Joomla\CMS\Router\Route::_('index.php?option=com_matemate&view=tournaments&id='.$tid);
+                    $html.='<a class="btn btn-primary" href="'.$link.'">'.self::tr('edit').'</a>';
+                }
             } else {
                 $html.='<div><a class="btn btn-primary" href="'.$base.'edit&amp;event='.$id.'">'.self::tr('edit').'</a>'
                     .'<details><summary>'.self::tr('actions').'</summary>';

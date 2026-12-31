@@ -155,6 +155,37 @@ final class KnockoutDuel
         return self::batch($w,$b,$place,0,1,$rules['main'],$rules['early']);
     }
 
+    /** Display from the first pairing's perspective. Keep the actual colours in storage. */
+    public static function summary(array $group): array
+    {
+        $state=self::state($group);
+        $a=(int)$group[0]->white_id;
+        $b=(int)$group[0]->black_id;
+        $stages=[];
+        $number=static fn(float $n)=>$n==floor($n)?(string)(int)$n:(($n>=1?(string)(int)$n:'').'½');
+        $score=static fn($x,$y)=>$number($x).':'.$number($y);
+        foreach ($group as $game) {
+            if (in_array((int)$game->id,$state['obsolete'],true)) continue;
+            $m=self::meta($game);
+            $i=(int)$m['stage'];
+            $stages[$i]??=['meta'=>$m,'points'=>[0,0],'scores'=>[],'colours'=>[],'total'=>'–'];
+            $row=&$stages[$i];
+            $white=(int)$game->white_id===$a;
+            $row['colours'][]=$white?'○':'●';
+            if ($game->result===null) {
+                $row['scores'][]='–';
+                continue;
+            }
+            $points=SingleEngine::scores($game->result);
+            [$x,$y]=$white?$points:array_reverse($points);
+            $row['scores'][]=$score($x,$y);
+            $row['points'][0]+=$x;
+            $row['points'][1]+=$y;
+            $row['total']=$score(...$row['points']);
+        }
+        return $state+compact('a','b','stages');
+    }
+
     /** Derive the winner from actual results, independently of any cached ko_winner. */
     public static function state(array $group,int $legs=1): array
     {

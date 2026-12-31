@@ -23,6 +23,14 @@ final class TournamentActions
         return preg_match('/^[0-9]{1,3}$/D',$raw)?(int)$raw:-1;
     }
 
+    public static function quick(string $task,object $post): bool
+    {
+        return $post->getInt('event_feedback') && $post->getCmd('return_view')==='tournaments'
+            && (($task==='board_event' && $post->getCmd('board_action')==='result') || in_array($task,['single_result','single_correct','set_result','correct_result',
+                'onsite_player','add_participants','remove_participant','set_participant_active',
+                'withdraw_player','create_fixed_team','delete_team','set_team_name','set_start_numbers'],true));
+    }
+
     public static function execute(string $task, $input): void
     {
         $userId = (int) Factory::getApplication()->getIdentity()->id;
@@ -268,7 +276,7 @@ final class TournamentActions
                     $input->post->get('registration_minutes',null,'raw'),(!Rights::configured() || Rights::allows(Factory::getApplication()->getIdentity(),'C13',['tournament'=>$input->post->getInt('tournament_id')]))
                         ?$input->post->get('officials',null,'array'):null,
                     ['age_year'=>$input->post->get('age_year',null,'raw'),'age_group'=>$input->post->get('age_group',null,'raw')],
-                    TournamentCalendar::input($input->post));
+                    TournamentCalendar::input($input->post)+['documentPost'=>$input->post]);
                 break;
             case 'change_ranking':
                 Service::setRanking($input->post->getInt('tournament_id'),(array)$input->post->get('ranking',[],'array'),

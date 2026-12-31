@@ -104,6 +104,7 @@ final class Presentation
         $chess=in_array($t->discipline??'',['960','opening'],true) && (!Rights::configured() || Rights::allows($user,'F06',['tournament'=>$id]));
         $modes=$chess?self::MODES:array_diff(self::MODES,['position','pairs960']);
         if (self::hasBracket($t)) $modes[]='bracket';
+        if (self::compact($t)) $modes[]='compact';
         if (Rights::configured() && !Rights::allows($user,'F02',['tournament'=>$id])) $modes=['auto'];
         if (!self::awards($t) || (Rights::configured() && !Rights::allows($user,'F05',['tournament'=>$id]))) $modes=array_values(array_diff($modes,['awards']));
         foreach (['mode'=>array_combine($modes,array_map(self::label(...),$modes)), 'round'=>$rounds,
@@ -168,7 +169,7 @@ final class Presentation
                 .'<span>'.self::label('page').' <output></output></span></footer></section>';
         }
         $mode=$input->getCmd('mode','auto');
-        if ((!in_array($mode,self::MODES,true) && !($mode==='bracket' && self::hasBracket($t)))
+        if ((!in_array($mode,self::MODES,true) && !($mode==='bracket' && self::hasBracket($t)) && !($mode==='compact' && self::compact($t)))
             || (Rights::configured() && !Rights::allows($user,'F02',['tournament'=>$id]))) $mode='auto';
         if (!$can960 && in_array($mode,['position','pairs960'],true)) $mode='pairs';
         $number=$mode==='auto'?0:$input->getInt('round',0);
@@ -244,6 +245,13 @@ final class Presentation
         return empty($plan['started'])?[]:$plan;
     }
 
+    private static function compact(object $t): bool
+    {
+        $plan=json_decode($t->ko_plan??'{}',true);
+        return !empty($plan['seeds']) && empty($plan['double']) && empty($plan['reseed'])
+            && empty($plan['offset']) && S::isSingle($t);
+    }
+
     private static function hasBracket(object $t): bool
     {
         return !empty($t->ko_plan) || (self::publishedPlan($t)['mode']??'')==='ko';
@@ -268,6 +276,13 @@ final class Presentation
             $names[$pid]=$private??((int)$t->nickname_only===1?$aliases[$pid]:trim($p->snapshot_first.' '.$p->snapshot_last));
             if ($ratings) $values[$pid]=$private===null?RatingRenderer::seedValue($t,$p,false):'–';
         }
+        if (($t->format??'')==='team_boards') {
+            $state=json_decode($t->rotation_config,true,64,JSON_THROW_ON_ERROR);
+            $panels=\MateMate\Component\MateMate\Administrator\Shared\TeamState::panels($state,static fn($pid)=>$names[$pid]??'–');
+            if (in_array($mode,['standings','final'],true)) return array_values(array_filter($panels,static fn($p)=>!empty($p['table'])));
+            if ($mode==='pairs' && $state['rounds']) return array_values(array_filter($panels,static fn($p)=>empty($p['table'])));
+            return $panels;
+        }
         if ($mode==='participants') {
             $head=[self::label('number'),self::label('player')];
             if ($ratings) $head[]=RatingRenderer::seedLabel($t);
@@ -287,6 +302,23 @@ final class Presentation
         $panels=[];
         $single=S::isSingle($t);
         $phase=self::publishedPlan($t) && !in_array($mode,['final','awards'],true)?S::phaseState($t):null;
+        if ($mode==='compact') {
+            $plan=json_decode($t->ko_plan,true);
+            $visible=array_column(array_filter($rounds,ParticipantInfo::released(...)),'round_no','id');
+            $published=array_filter(S::singleGames((int)$t->id),static fn($g)=>isset($visible[$g->round_id]));
+            $n=$visible?(int)max($visible):0;
+            $finished=$t->status==='completed';
+            $rows=\MateMate\Component\MateMate\Administrator\Shared\CompactBracket::rows(
+                $plan,$published,$n,$t->format==='single_ko_double'?2:1,$finished,$name,self::label('winner_of'),self::label('bye'));
+            if ($rows) {
+                $count=count($plan['seeds']);
+                $total=(int)ceil(log($count,2));
+                $left=$finished?$total:min($n,max(1,$total-1));
+                $right=$left===$total?self::label('final'):Knockout::roundName($left+1,$total,$count);
+                return [['title'=>Knockout::roundName($left,$total,$count),'nextTitle'=>$right,'branches'=>$rows,'rows'=>[],'head'=>[]]];
+            }
+            $mode='bracket';
+        }
         if ($mode==='bracket' || (($phase || !empty($t->ko_plan)) && in_array($mode,['pairs','combined'],true))) {
             $panels=self::roundPanels($t,$rounds,$mode==='bracket'?null:$round,$phase,$name,$team,$ratings,$rotate);
             if ($mode==='bracket' || $mode==='pairs') return $panels;
@@ -411,6 +443,29 @@ final class Presentation
                 $title=Text::_('COM_MATEMATE_KO_QUALIFICATION').' '.$no;
             } else {
                 $title=$titles[$no]??($local<=$total?Knockout::roundName($local,$total,count($seeds)):self::label('round').' '.$no);
+            }
+            $duels=$single && !$phase && $local>0 && !empty($games[$rid][0]->ko_meta)
+                ? SingleEngine::knockoutGroups($games[$rid]) : [];
+            if (array_filter($duels,static fn($duel)=>count($duel)>1)) {
+                $rows=[];
+                foreach ($duels as $i=>$group) {
+                    $summary=KnockoutDuel::summary($group);
+                    $scores=$totals=[];
+                    foreach ($summary['stages'] as $stage=>$part) {
+                        $prefix=$stage?Text::_('COM_MATEMATE_DUEL_STAGE').' '.$stage.' ':'';
+                        if (($part['meta']['mode']??'')==='armageddon') $prefix='Armageddon ';
+                        $scores[]=$prefix.implode(' ',array_map(fn($colour,$score)=>$colour.$score,$part['colours'],$part['scores']));
+                        $totals[]=$part['total'];
+                    }
+                    $player=static fn($pid)=>($summary['winner']===$pid?'✓ ':'').$name($pid);
+                    $place=KnockoutDuel::meta($group[0])['place'];
+                    $rows[]=[$place>1?Text::_('COM_MATEMATE_KO_PLACE').' '.$place:$i+1,
+                        $player($summary['a']),$player($summary['b']),implode(' · ',$scores),
+                        implode(' · ',$totals).($summary['winner']?'':' …')];
+                }
+                foreach (S::individualByes($rid) as $bye) $rows[]=['–',$name($bye->player_id),self::label('bye'),'',''];
+                $panels[]=['title'=>$title,'head'=>['#','A','B',Text::_('COM_MATEMATE_DUEL_GAME').' (A ○/●)',self::label('score')],'rows'=>$rows];
+                continue;
             }
             $sections=[];
             foreach (self::pairs($t,$round,$name,$team,$ratings,$games[$rid]??[]) as $i=>$row) {

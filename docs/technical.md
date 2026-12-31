@@ -1,5 +1,13 @@
 # MateMate Chess · Technik und Datenhaltung
 
+## 1.1.3 · Entwicklung
+
+Der geschützte Formulardispatch bleibt der Schreibpfad. actions.js überträgt den angeklickten Submitter und das Joomla-Token, prüft die Antwort-ID und liest den autorisierten Bereich erneut. Fehlgeschlagene Anfragen werden nicht automatisch wiederholt. Ein vollständiger GET bleibt für Teilnehmerpflege und Mannschaftsbretter nötig. Die Einzelverwaltung kann mit mm_results=1 das Komponentenlayout einschränken.
+
+TeamState kapselt Turnierzustand und Aufstellungen. TeamBoards berechnet die Brett- und Mannschaftswertungen. TeamRounds delegiert an PairingEngine. PhaseEngine verteilt Teams und prüft die Reihenfolge punktgleicher Qualifikanten. team_boards nutzt rotation_config und die regulären Turnierteilnehmer für historische Referenzen. Die Revision eines Brettes bindet Runde, Begegnung, Spieler, Farbe, Entscheidung und bisherigen Wert. Die Veröffentlichung benötigt C05. Die Brettpartien sind noch kein eigener Teil des portablen Turnierexports.
+
+EventDocument verwaltet je einen Anhang in event_documents mit Fremdschlüsseln und kaskadierender Löschung. Inhalte sind Base64-kodiert und nur über die Sichtbarkeitsprüfung des Eigentümers abrufbar. Einzelfile- und MIME-Prüfung sind kein Virenscanner. Vor Commit einer Datei wird die lokale Sicherungskapazität geprüft. Die unkomprimierte signierte Gesamtsicherung darf 48 MiB erreichen. Sonstige Transferarchive bleiben auf 12 MiB begrenzt. PHP-Speicher, Uploadgrenzen und die maximale MySQL-Paketgröße zusätzlich überwachen.
+
 ## Einstieg für Änderungen
 
 [Arbeitsregeln](../AGENTS.md) · [Plattform](platform.md) · [Entwicklungsplan](planung-1.2.0.md) · [Releaseverfahren](github.md)

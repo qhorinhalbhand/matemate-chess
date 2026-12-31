@@ -9,26 +9,28 @@
     const body = panel.querySelector('tbody');
     const table = body.closest('div');
     let timer, pending, saving = false;
-    const confirmation = 'mm-registration-' + form.elements.tournament_id.value;
-    try {
-        if (sessionStorage.getItem(confirmation)) {
-            sessionStorage.removeItem(confirmation);
-            status.textContent = labels.done;
-            query.focus();
+    const request = (data, signal) => window.MateMateActions.post(form, data, signal);
+    panel.addEventListener('keydown', event => {
+        if (saving || (event.target !== query && !body.contains(event.target))) return;
+        if (event.key === 'Escape') {
+            event.preventDefault();
+            query.value = '';
+            search(0);
+            query.focus({preventScroll:true});
         }
-    } catch { /* Browser storage is optional. */ }
-
-    async function request(data, signal) {
-        const response = await fetch(form.action, {
-            method: 'POST', body: data, signal, mode: 'same-origin', cache: 'no-store'
-        });
-        if (!response.ok || response.redirected) throw new Error();
-        return response.json();
-    }
+        if (!['ArrowDown','ArrowUp'].includes(event.key)) return;
+        const choices = [query, ...body.querySelectorAll('button')];
+        event.preventDefault();
+        const index = choices.indexOf(event.target) + (event.key === 'ArrowDown' ? 1 : -1);
+        choices[(index + choices.length) % choices.length].focus();
+    });
 
     async function register(row) {
         if (saving) return;
         saving = true;
+        clearTimeout(timer);
+        pending?.abort();
+        query.readOnly = true;
         panel.setAttribute('aria-busy', 'true');
         const data = new FormData(form);
         data.set('matemate_task', 'registration_submit');
@@ -36,19 +38,23 @@
         try {
             const result = await request(data);
             if (result.ok) {
-                status.textContent = labels.done;
-                try { sessionStorage.setItem(confirmation, '1'); } catch { /* optional */ }
-                // Refresh the roster, entry revisions and draw controls after a successful write.
-                location.reload();
-                return;
-            }
-            status.textContent = result.error || labels.error;
+                query.value = '';
+                body.replaceChildren();
+                table.hidden = true;
+                try {
+                    await window.MateMateActions.refresh('mm-event-detail');
+                    status.textContent = labels.done;
+                } catch {
+                    status.textContent = labels.done + ' · ' + labels.refresh;
+                }
+            } else status.textContent = result.error || labels.error;
         } catch {
             status.textContent = labels.error;
         }
         panel.removeAttribute('aria-busy');
         saving = false;
-        query.focus();
+        query.readOnly = false;
+        query.focus({preventScroll:true});
     }
 
     function show(row) {

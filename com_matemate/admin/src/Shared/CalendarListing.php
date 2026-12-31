@@ -230,7 +230,13 @@ trait CalendarListing
         return $notices;
     }
 
-    private static function events(object $params,bool $feed,array $filters,string $search,int $event,string $part): array
+    public static function squadDates(): array
+    {
+        $params=new \Joomla\Registry\Registry(['cc_sources'=>['match']]);
+        return self::events($params,false,[],'',0,'',true);
+    }
+
+    private static function events(object $params,bool $feed,array $filters,string $search,int $event,string $part,bool $squadOnly=false): array
     {
         $cats=self::categories();
         $sections=array_column($cats,'section','id');
@@ -277,6 +283,13 @@ trait CalendarListing
                 $key=$tid?$tid.':'.$p['start']:$id.':'.$p['uid'];
                 if (($kind==='series' || isset($row['automatic'])) && isset($results[$key])) continue;
                 $color=self::colour($p['color']??'')===($p['color']??'')?$p['color']:$fallback;
+                if ($squadOnly) {
+                    if ($kind==='match' && empty($row['archived']) && empty($row['pending_sync'])) {
+                        $results[$key]=['fixture'=>(int)substr($row['source_key'],6),'caption'=>self::tr($status)]
+                            +compact('id','title','status','location')+array_intersect_key($p,array_flip(['start','time','uid']));
+                    }
+                    continue;
+                }
                 if (!$feed && $kind==='match' && $status!=='cancelled')
                     $boardSources[(int)substr($row['source_key'],6)]=$key;
                 $results[$key]=['isPublic'=>$e['visibility']==='public']+compact('id','color','short','status','title','description','location','links','names','ids','kind')
@@ -352,6 +365,11 @@ trait CalendarListing
     {
         $query=['event'=>$e['id'],'part'=>$e['uid']];
         $link=self::link($query);
+        $document='';
+        if (class_exists(EventDocument::class)) {
+            $owner=$e['ics_id']<0?'tournament':'calendar';
+            $document=EventDocument::link($owner,abs($e['ics_id']),self::link($query+['format'=>'raw','pdf'=>1]));
+        }
         $days=D::local($e['start'])->diff(D::local($e['end']))->days;
         $date=DisplayDate::compact($e['start'],true);
         $time=$e['time']?:self::tr(!empty($e['unknownTime'])?'time_open':'all_day');
@@ -359,7 +377,7 @@ trait CalendarListing
         if ($days===1 && $e['until']) $time.=' (+1)';
         elseif ($days) $date.=' '.self::tr('to').' '.DisplayDate::compact($e['end']);
         $summary='<time datetime="'.$e['start'].'">'.S::h($date).'</time><span>'.S::h($time).'</span>'
-            .'<strong>'.S::h($e['short']?:$e['title']).'</strong><span>'.S::h(explode(',',explode(' · ',$e['location'])[0])[0]).'</span>'
+            .'<strong>'.($document?'📎 ':'').S::h($e['short']?:$e['title']).'</strong><span>'.S::h(explode(',',explode(' · ',$e['location'])[0])[0]).'</span>'
             .($e['status']==='confirmed'?'':'<b>'.S::h($e['caption']).'</b>');
         $html='<article class="mm-cc-row"'.self::attributes($e).(!empty($e['next'])?' data-cc-next':'').'>';
         if (!$details) return $html.'<a class="mm-cc-line" href="'.$link.'">'.$summary.'</a></article>';
@@ -373,7 +391,7 @@ trait CalendarListing
         $html.='<details'.($open?' open':'').'><summary class="mm-cc-line">'.$summary.'</summary><div class="mm-cc-body">'
             .'<h3><a href="'.$link.'">'.S::h($e['title']).'</a></h3><p>'.S::h($when).' · '.S::h($e['caption']).'</p>'
             .'<p>'.S::h(implode(' · ',array_filter([$e['location'],...$e['names']]))).'</p>';
-        $html.='<p>'.nl2br(S::h($e['description'])).'</p>';
+        $html.=$document.'<p>'.nl2br(S::h($e['description'])).'</p>';
         foreach (['organiser','directions','meeting','meettime','deadline'] as $key)
             if ($e[$key]) $html.='<p><b>'.self::tr($key).'</b> '.S::h(in_array($key,['meettime','deadline'])?DisplayDate::full($e[$key]).' '.substr($e[$key],11,5):$e[$key]).'</p>';
         if (!empty($e['lineup'])) {
@@ -451,6 +469,12 @@ trait CalendarListing
         $events=self::events($params,$feed,$filters,$search,$event,$part);
         $current=fn($p)=>($p['end'].' '.($p['until']?:'23:59'))>=$now->format('Y-m-d H:i');
         if (!$archive || $module) $events=array_filter($events,$current);
+        if (!$module && !$feed && $input->getCmd('format')==='raw' && $input->getInt('pdf')) {
+            if (!$event || count($events)!==1) throw new \RuntimeException('404',404);
+            $visible=reset($events);
+            $owner=(int)$visible['ics_id'];
+            EventDocument::send($owner<0?'tournament':'calendar',abs($owner));
+        }
         if ($feed) return D::feed($opts['feeds']?$events:[],Uri::getInstance()->getHost());
         $wa=$app->getDocument()->getWebAssetManager();
         $wa->registerAndUseStyle('com_matemate.calendar','com_matemate/calendar.css',['version'=>'auto']);

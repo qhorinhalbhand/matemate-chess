@@ -10,6 +10,7 @@ final class Rotation
 {
     private array $partners = [], $opponents = [], $meetings = [], $byes = [], $last = [];
     private array $partnerSum = [], $opponentSum = [], $games = [], $repeatLoad = [];
+    private array $quartets = [];
     private int $backtracks = 0;
     private float $mean;
 
@@ -24,6 +25,8 @@ final class Rotation
                 $this->byes[$x] = ($this->byes[$x] ?? 0) + 1;
             }
             foreach ($row['matches'] as [$a, $b]) {
+                $set=self::quartet($a,$b);
+                $this->quartets[$set]=($this->quartets[$set]??0)+1;
                 $sig = self::signature($a, $b);
                 $this->meetings[$sig] = ($this->meetings[$sig] ?? 0) + 1;
                 foreach ([[$a,$b], [$b,$a]] as [[$x,$y],$other]) {
@@ -41,6 +44,13 @@ final class Rotation
                 }
             }
         }
+    }
+
+    private static function quartet(array $a,array $b): string
+    {
+        $ids=[...$a,...$b];
+        sort($ids);
+        return implode(',',$ids);
     }
 
     private static function signature(array $a, array $b): string
@@ -219,18 +229,15 @@ final class Rotation
     private function tableCost(array $a, array $b): array
     {
         $sum = fn($team,$field) => $this->players[$team[0]][$field] + $this->players[$team[1]][$field];
-        if ($this->mode === 'swiss') {
-            return [abs($sum($a,'points')-$sum($b,'points'))];
-        }
         $penalty = $drift = 0;
         foreach ($a as $x) {
             foreach ($b as $y) {
                 $penalty += ($this->opponents[$x][$y] ?? 0) ** 2;
             }
         }
-        if ($this->mode === 'classic') {
-            return [$penalty];
-        }
+        $priorities=[$penalty,$this->quartets[self::quartet($a,$b)]??0];
+        if ($this->mode === 'classic') return $priorities;
+        if ($this->mode === 'swiss') return [...$priorities,abs($sum($a,'points')-$sum($b,'points'))];
         foreach ([[$a,$b],[$b,$a]] as [$side,$other]) {
             foreach ($side as $x) {
                 $drift += abs((($this->opponentSum[$x] ?? 0)+$sum($other,'rating'))/(2+2*($this->games[$x] ?? 0))-$this->mean);
@@ -241,9 +248,9 @@ final class Rotation
             require_once __DIR__.'/OpenSkill.php';
             $states = fn($team) => [$this->players[$team[0]], $this->players[$team[1]]];
             $forecast = OpenSkill::rate($states($a), $states($b), true, $this->parameters);
-            return [abs($forecast['probability']-0.5), $gap, $drift, $penalty];
+            return [...$priorities,abs($forecast['probability']-0.5),$gap,$drift];
         }
-        return [$gap, $drift, $penalty];
+        return [...$priorities,$gap,$drift];
     }
 
     private function tables(array $teams): ?array
@@ -287,10 +294,39 @@ final class Rotation
         33=>[26,12,27,7,6,13,9,10,21,4,11,15,1,19,3,24,18,20,29,32,31,8,14,23,2,30,22,28,16,5,25,17],
     ];
 
+    // Product of two equal odd cyclic groups with an optional cyclic factor.
+    // The last factor uses a quarter turn u satisfying u*u = -1 modulo m.
+    private const PRODUCT = [45=>[3,5,2],49=>[7,1,0],81=>[9,1,0],117=>[3,13,5],121=>[11,1,0]];
+
+    private static function translate(int $i,int $r,int $n): int
+    {
+        [$d,$m]=self::PRODUCT[$n];
+        $q=$d*$d;
+        return ($i%$d+$r%$d)%$d
+            + $d*((intdiv($i,$d)+intdiv($r,$d))%$d)
+            + $q*((intdiv($i,$q)+intdiv($r,$q))%$m);
+    }
+
     private static function starter(int $n): array
     {
         if (isset(self::STARTERS[$n])) {
             return self::STARTERS[$n];
+        }
+        if (isset(self::PRODUCT[$n])) {
+            [$d,$m,$u]=self::PRODUCT[$n];
+            $row=$seen=[];
+            for ($i=1;$i<$n;$i++) {
+                if (isset($seen[$i])) continue;
+                $x=$i%$d;
+                $y=intdiv($i,$d)%$d;
+                $z=intdiv($i,$d*$d);
+                $pack=static fn($a,$b,$c)=>(($d+$a)%$d)+$d*(($d+$b)%$d)+$d*$d*((($c%$m)+$m)%$m);
+                foreach ([$i,$pack(-$x,-$y,-$z),$pack(-$y,$x,$z*$u),$pack($y,-$x,-$z*$u)] as $v) {
+                    $seen[$v]=true;
+                    $row[]=$v;
+                }
+            }
+            return $row;
         }
         // Orbits of an order-four unit with square -1.
         for ($u=2; $u<$n; $u++) {
@@ -330,7 +366,7 @@ final class Rotation
             foreach ($starter as $i) {
                 // For nine players translate in Z3 x Z3 instead of Z9.
                 $j = $n===9 ? (($i+$r)%3 + 3*((intdiv($i,3)+intdiv($r,3))%3))
-                    : ($i===$m ? $i : ($i+$r)%$m);
+                    : (isset(self::PRODUCT[$n]) ? self::translate($i,$r,$n) : ($i===$m ? $i : ($i+$r)%$m));
                 $row[] = $ids[$j];
             }
             $plan[] = ['matches'=>array_chunk(array_chunk($row,2),2), 'byes'=>$n%2 ? [$ids[$r]] : []];
@@ -450,7 +486,7 @@ final class Rotation
             'min_byes'=>min($counts),'max_byes'=>max($counts),
             'partner_repeats'=>intdiv(array_sum(array_column($rows,'partner_repeats')),2),
             'opponent_repeats'=>intdiv(array_sum(array_column($rows,'opponent_repeats')),2),
-            'identical'=>$games-count($index->meetings),'gap'=>$games ? $total/$games : null,
+            'quartet_repeats'=>$games-count($index->quartets),'identical'=>$games-count($index->meetings),'gap'=>$games ? $total/$games : null,
             'fallbacks'=>$fallbacks,
         ]];
     }

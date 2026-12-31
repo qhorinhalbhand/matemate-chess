@@ -9,8 +9,8 @@ use Joomla\CMS\Menu\AbstractMenu;
 /** Select a matching native Joomla menu item; preserve detail identities in SEF routes. */
 final class Router implements RouterInterface
 {
-    private const LISTS = ['tournaments', 'archive', 'serieslist', 'seriesarchive', 'runningseries', 'players', 'ranking', 'manage', 'squads', 'calendar'];
-    private const DETAILS = ['tournament', 'player', 'manage', 'series'];
+    private const LISTS = ['clubteams','tournaments', 'archive', 'serieslist', 'seriesarchive', 'runningseries', 'players', 'ranking', 'manage', 'squads', 'calendar'];
+    private const DETAILS = ['clubteam','tournament', 'player', 'manage', 'series'];
 
     public function __construct(private AbstractMenu $menu) {}
 
@@ -34,6 +34,15 @@ final class Router implements RouterInterface
         $items = $this->menu->getItems('component', 'com_matemate');
         if (!isset($query['view']) && !isset($query['id']) && isset($query['Itemid'])) {
             foreach ($items as $item) if ((int) $query['Itemid'] === (int) $item->id && $item->type === 'component') return $query;
+        }
+        $preferred=(int)($query['Itemid']??(method_exists($this->menu,'getActive')?$this->menu->getActive()?->id:0));
+        if ($preferred && $view!=='calendar') {
+            foreach ($items as $item) {
+                if ((int)$item->id===$preferred && $this->matches($item,$view,$id)) {
+                    $query['Itemid']=$preferred;
+                    return $query;
+                }
+            }
         }
         foreach ($items as $item) {
             // Only an explicitly selected calendar menu may impose its filters.

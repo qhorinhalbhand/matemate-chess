@@ -73,6 +73,7 @@ final class MateMateService
     use TandemRotation;
     use Consolation;
     public const FORMAT_SWISS_FIXED = 'swiss_fixed';
+    public const FORMAT_RR_FIXED_DOUBLE = 'rr_fixed_double';
     public const FORMAT_RR_FIXED = 'rr_fixed';
     public const FORMAT_SWISS_RANDOM = 'swiss_random';
     public const FORMAT_RR_RANDOM = 'rr_random';
@@ -133,12 +134,13 @@ final class MateMateService
     }
 
     /** Serialize round generation, rating-mode changes and finalization. */
-    private static function lockTournament(int $id): object
+    private static function lockTournament(int $id,bool $boardEvent=false): object
     {
         $db = self::db();
         $t = self::fetchOne('SELECT * FROM ' . $db->quoteName('#__matemate_tournaments')
             . ' WHERE id = ' . $id . ' FOR UPDATE');
         if (!$t) throw new \RuntimeException('Turnier nicht gefunden.');
+        if (($t->format==='team_boards')!==$boardEvent) throw new \DomainException('COM_MATEMATE_SETUP_INVALID');
         return $t;
     }
 
@@ -264,8 +266,10 @@ final class MateMateService
     public static function formats(): array
     {
         return [
+            'team_boards' => 'Team Chess',
             'team_ko' => 'Tandem – K.-o.',
             self::FORMAT_SWISS_FIXED => 'Schweizer System – feste Teams',
+            self::FORMAT_RR_FIXED_DOUBLE => \Joomla\CMS\Language\Text::_('COM_MATEMATE_TANDEM_RETURN'),
             self::FORMAT_RR_FIXED => 'Rundenturnier – feste Teams',
             self::FORMAT_SWISS_RANDOM => 'Schweizer System – zufällige Teams',
             self::FORMAT_RR_RANDOM => 'Rundenturnier – zufällige Teams',
@@ -327,7 +331,7 @@ final class MateMateService
 
     public static function isRoundRobin(object $tournament): bool
     {
-        return in_array($tournament->format, [self::FORMAT_RR_FIXED, self::FORMAT_RR_RANDOM], true);
+        return in_array($tournament->format, [self::FORMAT_RR_FIXED, self::FORMAT_RR_FIXED_DOUBLE, self::FORMAT_RR_RANDOM], true);
     }
 
     public static function isRandom(object $tournament): bool
@@ -618,7 +622,7 @@ final class MateMateService
         });
     }
 
-    private static function insertTournament(array $data,int $userId,string $snapshot): int
+    private static function insertTournament(array $data,int $userId,string $snapshot,?array $boards=null): int
     {
         $title = trim(strip_tags((string) ($data['title'] ?? '')));
         if ($title === '') throw new \RuntimeException('Bitte einen Turniernamen angeben.');
@@ -628,6 +632,7 @@ final class MateMateService
         if ($time==='' && (isset($data['tournament_type']) || array_key_exists('event_time',$data))) {
             throw new \InvalidArgumentException(\Joomla\CMS\Language\Text::_('COM_MATEMATE_EVENT_BAD_TIME'));
         }
+        if (($format==='team_boards')!==($boards!==null)) throw new \DomainException('COM_MATEMATE_SETUP_INVALID');
         $fixedDraw=$format==='team_ko_random';
         if ($fixedDraw) $format='team_ko';
         if (isset($data['tournament_type'])) {
@@ -659,10 +664,10 @@ final class MateMateService
         $rounds = max(1, min(30, (int) ($data['rounds'] ?? 5)));
         $single = self::isSingle((object)['format'=>$format]);
         if (self::isSingleRoundRobin((object)['format'=>$format]) || self::isRoundRobin((object)['format'=>$format])) $rounds=0;
-        $rotation=$single ? null : self::rotationSettings($format,$data);
+        $rotation=$boards ?? ($single ? null : self::rotationSettings($format,$data));
         if ($fixedDraw) $rotation['fixed_draw']=true;
         if ($format==='monster_whist' && !$rotation['shortened']) $rounds=1;
-        $discipline = $single ? (string)($data['discipline']??'classic') : 'tandem';
+        $discipline = ($single || $boards) ? (string)($data['discipline']??'classic') : 'tandem';
         if ($single && !isset(SingleEngine::DISCIPLINES[$discipline])) throw new \RuntimeException('Unbekannte Schachdisziplin.');
         $profile=StrictRules::profile($data);
         $rating = self::ratingModeData((string)($data['rating_mode'] ?? 'auto'),$discipline);
@@ -699,11 +704,129 @@ final class MateMateService
         ] + $rating + PlayingDays::validate($date,(string)($data['round_days']??''),(object)['format'=>$format]) + EventDetails::validate($data['event_time'] ?? '', $data['time_control'] ?? '')));
     }
 
+    public static function boardEvent(object $post,object $user): int
+    {
+        require_once __DIR__.'/TeamState.php';
+        return self::transactional(static function () use ($post,$user): int {
+            $id=$post->getInt('tournament_id',0);
+            $op=$post->getCmd('board_action','');
+            if ($id!==$post->getInt('return_id',0) || (!Rights::configured() && !$user->authorise('core.admin','com_matemate'))) throw new \RuntimeException('C01',403);
+            $scope=$id?['tournament'=>$id]:[];
+            $demand=static fn($code)=>TaskRights::demand($user,$code,$scope);
+            if (!$id && $op==='create') {
+                if ($post->getInt('youth_event')) throw new \DomainException('COM_MATEMATE_SETUP_INVALID');
+                TaskRights::check($user,'create_tournament',$post);
+                $demand('C02');
+                $demand('C11');
+                $system=$post->getCmd('system');
+                $subject=(object)['format'=>'team_boards'];
+                $template=$post->getCmd('ranking_template','');
+                $order=$template!==''?RankingTemplates::apply($subject,$template)['active']
+                    :array_values(array_filter($post->get('criteria',[],'array'),'strlen'));
+                $s=TeamState::start(['system'=>$system,'tandem'=>(bool)$post->getInt('fixed_tandem'),'chain'=>explode(',',$post->getString('chain','berlin,manual')),'boards'=>$post->getInt('boards'),'groups'=>$post->getInt('groups'),'quota'=>$post->getInt('quota'),
+                    'rounds'=>$post->getInt('rounds'),'pattern'=>$post->getCmd('pattern'),
+                    'seats'=>$post->getCmd('seats'),'reverse'=>(bool)$post->getInt('reverse'),'custom'=>strtoupper($post->getCmd('custom')),
+                    'lineup'=>$post->getCmd('lineup'),'order'=>$order,
+                    'points'=>[$post->getInt('win'),$post->getInt('draw'),$post->getInt('loss')]]);
+                if ($title=trim($post->getString('ranking_title',''))) {
+                    $demand('J07');
+                    RankingTemplates::save($subject,$title,['active'=>$s['cfg']['order'],'info'=>[]],(int)$user->id);
+                }
+                return self::insertTournament(['format'=>'team_boards','title'=>$post->getString('title'),
+                    'time_control'=>$post->getString('time_control'),'event_date'=>$post->getString('event_date'),
+                    'show_calendar'=>0,'rating_mode'=>'unrated','rounds'=>$s['cfg']['rounds'],
+                    'ranking'=>array_fill_keys($s['cfg']['order'],'active')],(int)$user->id,'',$s);
+            }
+            $demand('C01');
+            $t=self::lockTournament($id,true);
+            if ($op==='publish') {
+                $demand('C05');
+                $old=$post->getInt('published',-1);
+                if ($old!==(int)$t->published || !hash_equals(hash('sha256',$t->rotation_config),$post->getString('revision'))
+                    || (!$old && ($t->archived || (!empty(Rights::youth()['private']) && Rights::youthEvent($id)))))
+                    throw new \DomainException('COM_MATEMATE_SETUP_INVALID');
+                self::update('tournaments',(object)['id'=>$id,'published'=>1-$old,'modified'=>Factory::getDate()->toSql()]);
+                return $id;
+            }
+            if ($t->status==='completed' || $t->archived || ($op!=='result' && !hash_equals(hash('sha256',$t->rotation_config),$post->getString('revision'))))
+                throw new \DomainException('COM_MATEMATE_SETUP_INVALID');
+            $s=json_decode($t->rotation_config,true,64,JSON_THROW_ON_ERROR);
+            $index=$post->getInt('match_index',-1);
+            if ($op==='team' || $op==='lineup') {
+                $demand('D10');
+                $demand('B03');
+                $demand($t->status==='planned'?'D02':'D06');
+                $copy=$post->getCmd('copy_entry','');
+                $teamName=$post->getString('team_name');
+                if ($copy!=='') {
+                    if ($op!=='team' || $s['rounds']) throw new \DomainException('COM_MATEMATE_SETUP_INVALID');
+                    $source=(new Squads())->boardCopies()[$copy]??null;
+                    if (!$source) throw new \DomainException('COM_MATEMATE_SETUP_INVALID');
+                    $players=$source['ids'];
+                    if ($teamName==='') $teamName=$source['name'];
+                } else {
+                    if (!$post->getInt('complete_roster')) throw new \DomainException('COM_MATEMATE_SETUP_INVALID');
+                    $players=TeamState::entries($post->get('members',[],'array'),$op==='lineup');
+                }
+                foreach (array_filter($players) as $pid) {
+                    if (empty(self::player($pid)->active)) throw new \DomainException('COM_MATEMATE_SETUP_INVALID');
+                }
+                if ($op==='team' && array_diff($s['teams'][$post->getInt('team_id')]['ids']??[],$players)) $demand('D04');
+                if ($op==='lineup') {
+                    $demand('D09');
+                    $demand('E04');
+                }
+                $s=$op==='team'?TeamState::roster($s,$post->getInt('team_id'),$teamName,$players)
+                    :TeamState::lineup($s,$index,$post->getInt('side',-1),$players);
+                if ($op==='team') self::capturePlayers($t,$players,count($s['rounds'])+1);
+            } elseif ($op==='draw') {
+                $demand('E02');
+                if ($s['rounds']) $demand('E15');
+                $decisions=[];
+                foreach ((array)$post->get('cut',[],'array') as $group=>$ties) {
+                    $demand('E17');
+                    $demand('E20');
+                    foreach ((array)$ties as $rank=>$line) {
+                        if (!is_string($line) || !preg_match('/^\d+(?:,\d+)*$/D',$line)) throw new \DomainException('COM_MATEMATE_PHASE_INVALID');
+                        $decisions[$group][$rank]=array_map('intval',explode(',',$line));
+                    }
+                }
+                $s=$s['rounds']?TeamState::advance($s,$decisions):TeamState::draw($s);
+            } elseif ($op==='playoff') {
+                $demand('E17');
+                $demand('E08');
+                $results=$post->get('playoff',[],'array');
+                foreach ($results as $item) if (is_string($item) && str_contains($item,'forfeit')) $demand('E10');
+                $s=TeamState::playoff($s,$index,$results);
+            } elseif ($op==='decide') {
+                $demand('E17');
+                $demand('E20');
+                $s=TeamState::decide($s,$index,$post->getInt('side',-1),$post->getString('reason'));
+            } elseif ($op==='result') {
+                $board=$post->getInt('board',-1);
+                $value=$post->getCmd('result','');
+                if (!hash_equals(TeamState::revision($s,$index,$board),$post->getString('board_revision')))
+                    throw new \RuntimeException('COM_MATEMATE_SAVE_CONFLICT',409);
+                $old=$s['rounds'][array_key_last($s['rounds'])][$index]['results'][$board]??null;
+                $demand('E08');
+                if (isset($s['rounds'][array_key_last($s['rounds'])][$index]['decision'])) $demand('E20');
+                if ($old!==null) $demand('E09');
+                if (str_contains($value,'forfeit') || str_contains($old??'','forfeit')) $demand('E10');
+                $s=TeamState::result($s,$index,$board,$value===''?null:$value);
+            } else throw new \DomainException('COM_MATEMATE_SETUP_INVALID');
+            self::update('tournaments',(object)['id'=>$id,'rotation_config'=>json_encode($s,JSON_THROW_ON_ERROR),
+                'status'=>$s['winner']!==null?'completed':($s['rounds']?'active':'planned'),
+                'rounds'=>count($s['rounds']),'modified'=>Factory::getDate()->toSql()]);
+            return $id;
+        });
+    }
+
     public static function setTournamentFlag(int $id, string $field, int $value): void
     {
         if (!in_array($field, ['published', 'archived', 'nickname_only'], true)) throw new \InvalidArgumentException('Ungültiges Feld.');
         $t = self::tournament($id);
         if (!$t) throw new \RuntimeException('Turnier nicht gefunden.');
+        if ($t->format==='team_boards' && $field==='published' && $value) throw new \DomainException('COM_MATEMATE_SETUP_INVALID');
         if ($field === 'archived' && $value && $t->status !== 'completed') {
             throw new \RuntimeException('Nur abgeschlossene Turniere können archiviert werden.');
         }
@@ -835,6 +958,9 @@ final class MateMateService
             // Joomla skips nulls by default. Allow the organizer to clear either optional field.
             $record = (object)$row;
             self::db()->updateObject('#__matemate_tournaments', $record, 'id', true);
+            if (isset($calendar['documentPost']) && class_exists(EventDocument::class))
+                EventDocument::save('tournament',$id,$calendar['documentPost'],
+                    Rights::allows(Factory::getApplication()->getIdentity(),'C20',['tournament'=>$id]));
         });
     }
 
@@ -1050,6 +1176,18 @@ final class MateMateService
             }
             throw new \RuntimeException('Bei Zufallsteams ist die Teilnehmerliste nach der Auslosung gesperrt. Löschen Sie zuerst alle Teams, bevor Sie weitere Spieler hinzufügen.');
         }
+        $added=self::capturePlayers($t,$playerIds,count($rounds)+1);
+        if ($added && $rounds) {
+            ModernRatings::freeze($t);
+            if (self::isDyp($t)) self::freezeRotation($t);
+        }
+        return $added;
+    }
+
+    /** Keep roster history in the same protected entry table as other formats. */
+    private static function capturePlayers(object $t,array $playerIds,int $entryRound): int
+    {
+        $tournamentId=(int)$t->id;
         $added = 0;
         $db = self::db();
         $seeds = ($t->discipline==='960'||($t->discipline==='tandem' && SeedRating::config($t))) ? ModernRatings::states($playerIds) : [];
@@ -1063,14 +1201,10 @@ final class MateMateService
             self::insert('tournament_players', (object) (SeedRating::capture($t,$p,$seeds[$playerId] ?? []) + [
                 'tournament_id' => $tournamentId, 'player_id' => $playerId,
                 'snapshot_first' => $p->first_name, 'snapshot_last' => $p->last_name,
-                'snapshot_nickname' => $p->nickname, 'tournament_active'=>1, 'entry_round'=>count($rounds)+1,
+                'snapshot_nickname' => $p->nickname, 'tournament_active'=>1, 'entry_round'=>$entryRound,
                 'elo_change' => null, 'elo_before' => null, 'elo_after' => null,
             ]));
             $added++;
-        }
-        if ($added && $rounds) {
-            ModernRatings::freeze($t);
-            if (self::isDyp($t)) self::freezeRotation($t);
         }
         return $added;
     }
@@ -1406,7 +1540,7 @@ final class MateMateService
         $scores=self::isSingle($t)
             ? self::singleScores(SingleEngine::standings(self::tournamentPlayers($tid),[],[]))
             : array_column(self::teamStandings($tid),'points','team_id');
-        $schedule=BergerSchedule::rounds($order,$t->format===self::FORMAT_SINGLE_RR_DOUBLE);
+        $schedule=BergerSchedule::rounds($order,in_array($t->format,[self::FORMAT_SINGLE_RR_DOUBLE,self::FORMAT_RR_FIXED_DOUBLE],true));
         $created=Factory::getDate()->toSql();
         $first=0;
         foreach ($schedule as $index=>$pairs) {
@@ -2035,7 +2169,7 @@ final class MateMateService
                 if ((string)$game->result===$result) return;
                 self::phaseCorrection($t,$game,$result,$expected,$userId,$historical,$options);
             }
-            if (!$game || (string)$game->result!==$expected || ($historical && $expected==='')) throw new \RuntimeException('Partie oder Ergebnisstand ungültig. Bitte neu laden.');
+            if (!$game || (string)$game->result!==$expected || ($historical && $expected==='')) throw new \RuntimeException('Partie oder Ergebnisstand ungültig. Bitte neu laden.',409);
             self::resultStarted($tid,(int)$game->round_id,$t);
             if (empty($t->phase_plan) && !$historical && (int)$game->round_no!==BergerSchedule::reportRound($t,self::rounds($tid))) throw new \RuntimeException('Ältere Ergebnisse sind gesperrt.');
             $ko=self::isSingleKnockout($t) && !empty($game->ko_meta);
@@ -2257,7 +2391,7 @@ final class MateMateService
         // An open-match form cannot overwrite a result, and a correction must
         // refer to the winner currently stored. Check under the tournament lock.
         if ((int) $m->winner_team_id !== $expectedWinner || (bool)$m->forfeit!==$expectedForfeit) {
-            throw new \RuntimeException('Das Ergebnis wurde inzwischen geändert. Bitte die Seite neu laden.');
+            throw new \RuntimeException('Das Ergebnis wurde inzwischen geändert. Bitte die Seite neu laden.',409);
         }
         if ($expectedWinner && !in_array($expectedWinner, [(int)$m->team1_id, (int)$m->team2_id], true)) throw new \RuntimeException('Ungültiges bisheriges Gewinnerteam.');
         if ($forfeit && !self::isDyp($tournament) && !BergerSchedule::fixed($tournament)) throw new \RuntimeException('Kampflose Tandemergebnisse sind nur im festen Rundenplan möglich.');
