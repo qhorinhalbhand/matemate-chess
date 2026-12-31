@@ -91,8 +91,11 @@ with sync_playwright() as pw:
     picker.locator('[data-filter=search]').fill(marker)
     expect(picker.locator('[data-count=found]'),backend.locator('#system-message-container').inner_text()).to_have_text('20')
     picker.locator('[data-action=all]').click()
-    with backend.expect_navigation():
-        picker.locator('[data-action=add]').click()
+    previous = picker.element_handle()
+    picker.locator('[data-action=add]').click()
+    previous.wait_for_element_state('hidden')
+    picker.locator('[data-filter=search]').fill(marker)
+    expect(picker.locator('[data-count=found]')).to_have_text('0')
     manage = site + view + "manage&id=" + tid
     public = site + view + "tournament&id=" + tid
     manager.goto(manage)

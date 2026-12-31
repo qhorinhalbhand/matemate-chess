@@ -39,6 +39,23 @@ final class TeamState
         return ['cfg'=>$cfg,'teams'=>[],'rounds'=>[],'winner'=>null];
     }
 
+    public static function entries(array $values,bool $keepGaps): array
+    {
+        $ids=[];
+        self::check(array_is_list($values));
+        foreach ($values as $value) {
+            self::check(is_string($value));
+            if (trim($value)==='') {
+                if ($keepGaps) $ids[]=0;
+                continue;
+            }
+            self::check(preg_match('/(?:^| · #)([1-9][0-9]*)$/D',trim($value),$matches)===1);
+            $ids[]=(int)$matches[1];
+        }
+        self::check($ids!==[]);
+        return $ids;
+    }
+
     public static function copyIds(array $roster): array
     {
         $key=static fn(array $p)=>[($p['role']??'')==='reserve',(int)($p['order']??0)];

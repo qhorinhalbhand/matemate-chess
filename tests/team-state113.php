@@ -78,3 +78,7 @@ $s=State::draw(State::roster(State::roster($s,1,'X',[1]),2,'Y',[3]));
 $s=State::result(State::result($s,0,0,'draw'),0,1,'double_forfeit');
 $s=State::playoff($s,0,['black','double_forfeit']);
 if (State::advance($s)['winner']!==1) throw new RuntimeException('unoccupied replay');
+
+if (State::entries(['Ana Ort · #91','','Ben · #55'],false)!==[91,55] ||
+    State::entries(['Ana Ort · #91','','Ben · #55'],true)!==[91,0,55]) throw new RuntimeException('picks');
+reject113(fn()=>State::entries(['Unresolved'],false));

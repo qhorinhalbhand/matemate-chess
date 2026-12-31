@@ -719,11 +719,19 @@ final class MateMateService
                 $demand('C02');
                 $demand('C11');
                 $system=$post->getCmd('system');
+                $subject=(object)['format'=>'team_boards'];
+                $template=$post->getCmd('ranking_template','');
+                $order=$template!==''?RankingTemplates::apply($subject,$template)['active']
+                    :array_values(array_filter($post->get('criteria',[],'array'),'strlen'));
                 $s=TeamState::start(['system'=>$system,'tandem'=>(bool)$post->getInt('fixed_tandem'),'chain'=>explode(',',$post->getString('chain','berlin,manual')),'boards'=>$post->getInt('boards'),'groups'=>$post->getInt('groups'),'quota'=>$post->getInt('quota'),
                     'rounds'=>$post->getInt('rounds'),'pattern'=>$post->getCmd('pattern'),
                     'seats'=>$post->getCmd('seats'),'reverse'=>(bool)$post->getInt('reverse'),'custom'=>strtoupper($post->getCmd('custom')),
-                    'lineup'=>$post->getCmd('lineup'),'order'=>explode(',',$post->getString('criteria')),
+                    'lineup'=>$post->getCmd('lineup'),'order'=>$order,
                     'points'=>[$post->getInt('win'),$post->getInt('draw'),$post->getInt('loss')]]);
+                if ($title=trim($post->getString('ranking_title',''))) {
+                    $demand('J07');
+                    RankingTemplates::save($subject,$title,['active'=>$s['cfg']['order'],'info'=>[]],(int)$user->id);
+                }
                 return self::insertTournament(['format'=>'team_boards','title'=>$post->getString('title'),
                     'time_control'=>$post->getString('time_control'),'event_date'=>$post->getString('event_date'),
                     'show_calendar'=>0,'rating_mode'=>'unrated','rounds'=>$s['cfg']['rounds'],
@@ -746,7 +754,7 @@ final class MateMateService
             $index=$post->getInt('match_index',-1);
             if ($op==='team' || $op==='lineup') {
                 $demand('D10');
-                $demand('B01');
+                $demand('B03');
                 $demand($t->status==='planned'?'D02':'D06');
                 $copy=$post->getCmd('copy_entry','');
                 $teamName=$post->getString('team_name');
@@ -757,9 +765,8 @@ final class MateMateService
                     $players=$source['ids'];
                     if ($teamName==='') $teamName=$source['name'];
                 } else {
-                    $raw=trim($post->getString('players'));
-                    if (!preg_match('/^\d+(?:[ ,]+\d+)*$/D',$raw)) throw new \DomainException('COM_MATEMATE_SETUP_INVALID');
-                    $players=array_map('intval',preg_split('/[ ,]+/',$raw));
+                    if (!$post->getInt('complete_roster')) throw new \DomainException('COM_MATEMATE_SETUP_INVALID');
+                    $players=TeamState::entries($post->get('members',[],'array'),$op==='lineup');
                 }
                 foreach (array_filter($players) as $pid) {
                     if (empty(self::player($pid)->active)) throw new \DomainException('COM_MATEMATE_SETUP_INVALID');

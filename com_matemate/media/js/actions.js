@@ -1,6 +1,16 @@
 (() => {
     'use strict';
     if (window.MateMateActions) return;
+    document.addEventListener('click', event => {
+        const add = event.target.closest('[data-add-reserve]');
+        if (!add) return;
+        const copy = add.previousElementSibling.cloneNode(true);
+        copy.firstChild.textContent = add.parentNode.querySelectorAll('label').length + 1;
+        const input = copy.querySelector('input');
+        input.value = '';
+        add.before(copy);
+        input.focus();
+    });
     const pending = new WeakMap();
     const dirty = new WeakSet();
     const versions = new WeakMap();

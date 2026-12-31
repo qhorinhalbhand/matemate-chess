@@ -3,7 +3,7 @@ declare(strict_types=1);
 namespace MateMate\Component\MateMate\Administrator\Service;
 \defined('_JEXEC') or die;
 
-use MateMate\Component\MateMate\Administrator\Shared\{MateMateService as S,TeamState,TeamBoards,Ranking,Rights,Squads};
+use MateMate\Component\MateMate\Administrator\Shared\{MateMateService as S,TeamState,TeamBoards,Ranking,RankingTemplates,Rights,Squads};
 
 final class BoardPanel
 {
@@ -17,6 +17,30 @@ final class BoardPanel
         $html='<label class="m-1">'.S::h($label).'<select class="form-select" name="'.$name.'">';
         foreach ($values as $key=>$title) $html.='<option value="'.S::h($key).'">'.S::h($title).'</option>';
         return $html.'</select></label>';
+    }
+
+    private static function ranking(bool $de): string
+    {
+        $choices=[''=>'–'];
+        foreach (Ranking::TEAM as $key) $choices[$key]=\Joomla\CMS\Language\Text::_('COM_MATEMATE_RANK_'.strtoupper($key));
+        $html='<details><summary>'.($de?'Wertungen und Vorlagen':'Scoring and templates').'</summary>';
+        foreach (['mp','bp','bh_mp','sb_mp','','','','','',''] as $i=>$value) {
+            $available=$i?$choices:array_intersect_key($choices,['mp'=>1,'bp'=>1]);
+            $html.=self::select('criteria[]',(string)($i+1),[$value=>$choices[$value]]+$available);
+        }
+        return $html.RankingTemplates::fields((object)['format'=>'team_boards']).'</details>';
+    }
+
+    private static function members(array $ids,array $options,int $count,bool $more,bool $de): string
+    {
+        $html='<div class="d-flex flex-wrap gap-1" data-mm-members>';
+        for ($i=0;$i<$count;++$i) {
+            $pid=$ids[$i]??0;
+            $value=$pid?($options[$pid]??(string)$pid):'';
+            $html.='<label>'.($i+1).'<input type="text" autocomplete="off" class="form-control" list="mm-members" name="members[]" value="'.S::h($value).'"></label>';
+        }
+        return $html.($more?'<button type="button" class="btn btn-link" data-add-reserve>'.($de?'+ Ersatz':'+ Reserve').'</button>':'')
+            .'</div><input type="hidden" name="complete_roster" value="1">';
     }
 
     public static function create(string $token,bool $de): string
@@ -46,7 +70,7 @@ final class BoardPanel
                 'berlin,armageddon,manual'=>'Berlin → Armageddon',
                 'berlin,replay,armageddon,manual'=>'Berlin → '.($de?'Stichkampf':'replay').' → Armageddon',
                 'manual'=>$de?'Manuell':'Manual'])
-            .self::input('criteria',$de?'Wertungen':'Ranking','mp,bp,bh_mp,sb_mp').'<small>'.implode(', ',Ranking::TEAM).'</small></div>'
+            .self::ranking($de).'</div>'
             .'<button class="btn btn-primary">'.($de?'Anlegen':'Create').'</button></form>';
     }
 
@@ -57,7 +81,7 @@ final class BoardPanel
         $tandem=!empty($cfg['tandem']);
         $scope=['tournament'=>(int)$t->id];
         $edit=$s['winner']===null && !$t->archived;
-        $roster=$edit && Rights::allows($user,'D10',$scope) && Rights::allows($user,'B01',$scope);
+        $roster=$edit && Rights::allows($user,'D10',$scope) && Rights::allows($user,'B03',$scope) && Rights::allows($user,$t->status==='planned'?'D02':'D06',$scope);
         $form='<form method="post" class="d-flex flex-wrap gap-1 align-items-end">'.$token
             .'<input type="hidden" name="tournament_id" value="'.(int)$t->id.'"><input type="hidden" name="revision" value="'.hash('sha256',$t->rotation_config).'">';
         $save=static fn($action,$label)=>'<button class="btn btn-primary" name="board_action" value="'.$action.'">'.$label.'</button></form>';
@@ -71,6 +95,16 @@ final class BoardPanel
             $names[$player->player_id]=S::h(\MateMate\Component\MateMate\Administrator\Shared\PublicIdentity::restrictedLabel($player)
                 ??trim($player->snapshot_first.' '.$player->snapshot_last));
         }
+        $options=[];
+        if ($roster) {
+            $html.='<datalist id="mm-members">';
+            $sql='SELECT id,first_name,last_name FROM #__matemate_players WHERE active=1 ORDER BY last_name,first_name,id';
+            foreach (S::db()->setQuery($sql)->loadObjectList() as $p) {
+                $options[$p->id]=trim($p->first_name.' '.$p->last_name).' · #'.$p->id;
+                $html.='<option value="'.S::h($options[$p->id]).'"></option>';
+            }
+            $html.='</datalist>';
+        }
         $teams=$s['teams'];
         if (!$s['rounds']) $teams[count($teams)+1]=['name'=>'','ids'=>[]];
         if ($roster && (!$tandem || !$s['rounds'])) {
@@ -82,7 +116,7 @@ final class BoardPanel
             foreach ($teams as $id=>$row) {
                 $html.=$form.'<input type="hidden" name="team_id" value="'.(int)$id.'">'.self::input('team_name','Team',$row['name'])
                     .(!$row['ids'] && $copies?self::select('copy_entry',$de?'Vereinskader kopieren':'Copy club roster',[''=>'–']+$copies):'')
-                    .self::input('players',$de?'Spieler-IDs in Brettfolge':'Player IDs in board order',implode(',',$row['ids'])).$save('team',$de?'Speichern':'Save');
+                    .self::members($row['ids'],$options,$tandem?2:max(count($row['ids']),$cfg['boards']+1),!$tandem,$de).$save('team',$de?'Speichern':'Save');
             }
             $html.='</details>';
         }
@@ -127,8 +161,8 @@ final class BoardPanel
                     $html.=$begin.self::select('side',$de?'Sieger':'Winner',[$teams[$m['a']]['name'],$teams[$m['b']]['name']])
                         .self::input('reason',$de?'Begründung':'Reason').$save('decide',$de?'Entscheidung festhalten':'Record decision');
                 }
-                if ($current && $roster && !$tandem) foreach ($m['players'] as $side=>$ids)
-                    $html.=$begin.'<input type="hidden" name="side" value="'.$side.'">'.self::input('players',$teams[$m[$side?'b':'a']]['name'],implode(',',$ids)).$save('lineup',$de?'Aufstellen':'Set lineup');
+                if ($current && $roster && !$tandem && Rights::allows($user,'D09',$scope) && Rights::allows($user,'E04',$scope)) foreach ($m['players'] as $side=>$ids)
+                    $html.=$begin.'<input type="hidden" name="side" value="'.$side.'">'.'<b>'.S::h($teams[$m[$side?'b':'a']]['name']).'</b>'.self::members($ids,$options,count($ids),false,$de).$save('lineup',$de?'Aufstellen':'Set lineup');
                 foreach ($m['layout'] as $j=>$board) {
                     $a=$board['firstWhite']?0:1;
                     $value=$m['results'][$j];
