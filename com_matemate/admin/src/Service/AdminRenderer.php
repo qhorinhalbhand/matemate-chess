@@ -523,7 +523,9 @@ class AdminRenderer
             }
             $html .= '</ul><h3>'.$text('NEW').'</h3>';
         }
+        $de=str_starts_with(Factory::getApplication()->getLanguage()->getTag(),'de');
         $html .= '<form method="post" class="mb-4">'.$this->form('series_save', 'series', $id)
+            .($id?'':'<label>'.($de?'Wertungseinheit':'Scoring unit').'<select class="form-select" name="unit"><option value="player">'.($de?'Einzelspieler':'Player').'</option><option value="team">Team</option></select></label>')
             .'<input type="hidden" name="series_id" value="'.$id.'">'
             .$this->field(Text::_('COM_MATEMATE_SERIES_TITLE'), 'title', $series->title ?? '', 'text', true, 'maxlength="190"')
             .$this->field(Text::_('COM_MATEMATE_SERIES_PLANNED'), 'planned', $series->planned ?? 1, 'number', true, 'min="1" max="65535"')
@@ -541,6 +543,9 @@ class AdminRenderer
                 $html.='<a class="btn btn-primary my-2" href="'.S::h(Route::_('index.php?option=com_matemate&view=tournaments&new_series='.$id,false)).'">'.Text::_('COM_MATEMATE_VENUE_NEW_EVENT').'</a>';
             }
             $html .= $this->seriesEvents($series, $text);
+            if (class_exists(\MateMate\Component\MateMate\Administrator\Shared\SeriesTeams::class) &&
+                (!Rights::configured() || Rights::allows(Factory::getApplication()->getIdentity(),'G03',['series'=>$id])))
+                $html.=\MateMate\Component\MateMate\Administrator\Shared\SeriesTeams::panel($id,$this->form('series_team','series',$id),$de);
             if (!$this->frontend) $html.=Maintenance::panel('series',$series,$this->form('maintenance_purge','series'));
             $task = $series->archived ? 'series_unarchive' : 'series_archive';
             $html .= '<form method="post" class="mt-3">'.$this->form($task, 'series', $id)

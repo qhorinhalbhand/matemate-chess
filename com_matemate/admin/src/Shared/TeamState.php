@@ -119,7 +119,21 @@ final class TeamState
         $tables=[];
         foreach ($s['pools']??[$s['finalists']??array_keys($s['teams'])] as $ids) {
             $games=array_filter($history,static fn($m)=>in_array($m[0],$ids,true));
-            $tables[]=TeamBoards::table($ids,$games,$cfg['order'],$cfg['system']==='double'?2:1);
+            $table=TeamBoards::table($ids,$games,$cfg['order'],$cfg['system']==='double'?2:1);
+            if ($cfg['system']==='ko') {
+                $rank=[];
+                foreach (array_slice($s['rounds'],$s['offset']??0) as $matches) {
+                    $place=count($matches)+1;
+                    foreach ($matches as $match) {
+                        if (!$match['b']) continue;
+                        $side=self::outcome($s,$match);
+                        if (is_int($side)) $rank[$match[$side?'a':'b']]=$place;
+                    }
+                }
+                foreach ($table as $team) $team->rank=$rank[$team->team_id]??1;
+                usort($table,static fn($a,$b)=>$a->rank<=>$b->rank);
+            }
+            $tables[]=$table;
         }
         return $tables;
     }
@@ -303,19 +317,6 @@ final class TeamState
         $cfg=$s['cfg'];
         foreach (self::tables($s) as $group=>$table) {
             $rows=[];
-            if ($cfg['system']==='ko') {
-                $rank=[];
-                foreach (array_slice($s['rounds'],$s['offset']??0) as $matches) {
-                    $place=count($matches)+1;
-                    foreach ($matches as $match) {
-                        if (!$match['b']) continue;
-                        $side=self::outcome($s,$match);
-                        if (is_int($side)) $rank[$match[$side?'a':'b']]=$place;
-                    }
-                }
-                foreach ($table as $team) $team->rank=$rank[$team->team_id]??1;
-                usort($table,static fn($a,$b)=>$a->rank<=>$b->rank);
-            }
             foreach ($table as $team) {
                 $row=[$team->rank,$teams[$team->team_id]['name']];
                 foreach ($cfg['order'] as $key) $row[]=$team->$key??'–';

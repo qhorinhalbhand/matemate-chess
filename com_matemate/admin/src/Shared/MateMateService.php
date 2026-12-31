@@ -2612,6 +2612,12 @@ final class MateMateService
     public static function seriesAttendance(object $event): array
     {
         $id = (int) $event->id;
+        if ($event->format==='team_boards') {
+            $s=json_decode(self::tournament($id)->rotation_config,true,64,JSON_THROW_ON_ERROR);
+            $attended=[];
+            foreach (SeriesTeams::played($s) as $team) $attended+=$team;
+            return $attended;
+        }
         $attended = self::individualByeCounts($id);
         if (self::isSingle($event)) {
             foreach (self::singleGames($id) as $game) {
@@ -2645,6 +2651,7 @@ final class MateMateService
     {
         $t=self::tournament($tournamentId);
         if (!$t) return [];
+        if ($t->format==='team_boards') return SeriesTeams::standings(json_decode($t->rotation_config,true,64,JSON_THROW_ON_ERROR));
         if (!empty($t->phase_plan) && json_decode($t->phase_plan,true)['started']) return self::phaseState($t)['rows'];
         $criteria = Ranking::config($t)['active'];
         if (self::isSingle($t)) {

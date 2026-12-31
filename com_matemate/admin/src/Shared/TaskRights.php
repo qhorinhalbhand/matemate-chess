@@ -51,7 +51,7 @@ final class TaskRights
             'correct_result','single_correct'=>'E09','playoff_result'=>'E17',
             'add_point_adjustment'=>'E12','remove_adjustment'=>'E13',
             'finalize_tournament'=>'E15','record_decision'=>'E20',
-            'series_save'=>$post->getInt('series_id')?'G03 G05 G07':'G02 G05 G07',
+            'series_team'=>'G03 G04 G05','series_save'=>$post->getInt('series_id')?'G03 G05 G07':'G02 G05 G07',
             'series_archive','series_unarchive'=>'G08','series_link','series_unlink'=>'G04',
             'software_approve'=>'N13','software_settings'=>'N11','software_check'=>'N12',
             'setup_roles','rights_save'=>'N08','maintenance_purge'=>'N14',

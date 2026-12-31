@@ -271,7 +271,7 @@ class SiteRenderer
         $html .= '<div class="matemate-table-wrap"><table class="table matemate-table"><thead><tr>';
         $criteria = explode(',',$series->ranking_order??'total');
         foreach (['RANK', 'PLAYER', 'PLACEMENT', 'BONUS'] as $label) {
-            $html .= '<th scope="col">'.$text($label).'</th>';
+            $html .= '<th scope="col">'.($label==='PLAYER' && !empty($results['team_unit'])?'Team':$text($label)).'</th>';
         }
         foreach ($criteria as $key) $html .= '<th scope="col">'.S::h(Text::_('COM_MATEMATE_RANK_'.strtoupper($key))).'</th>';
         $html .= '<th scope="col">'.$text('BREAKDOWN').'</th></tr></thead><tbody>';
